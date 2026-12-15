@@ -74,3 +74,4 @@ The Bengali signs and fictional package artwork were drawn locally using [Noto B
 ## Inland district
 
 The asphalt diffuse, OpenGL normal and roughness maps in public/market/asphalt*.jpg come from [Poly Haven Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01), 1K JPEG, CC0. Six fictional shop and institution signs are rendered with Noto Serif Bengali Bold by tools/boards.py. New road ribbons, cycle frames, rickshaw hood, fruit and foliage meshes, shop units, dwellings and yard fixtures are generated locally in village.js. They reuse the CC0 maps and scanned props listed above.
+Household textiles use the red and green colorways and OpenGL normal map of [Poly Haven Fabric Pattern 07](https://polyhaven.com/a/fabric_pattern_07) in public/market/col_1.jpg, col_2.jpg and nor_gl.jpg, 1K, CC0.
