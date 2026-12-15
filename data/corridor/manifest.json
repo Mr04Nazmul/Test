@@ -2,7 +2,7 @@
   "generator": "scripts/refresh-rail-corridor.mjs",
   "source": "© OpenStreetMap contributors ODbL 1.0",
   "tileCount": 30,
-  "available": 0,
+  "available": 1,
   "tiles": [
     {
       "id": "000",
@@ -58,7 +58,7 @@
         "lon": 90.3634988
       },
       "radiusMeters": 480,
-      "exists": false
+      "exists": true
     },
     {
       "id": "004",
