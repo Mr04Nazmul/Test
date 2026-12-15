@@ -70,3 +70,7 @@ The following sets are sourced from 4096 × 4096 photographs and associated maps
 | moss | https://polyhaven.com/a/concrete_moss |
 
 The Bengali signs and fictional package artwork were drawn locally using [Noto Bengali](https://github.com/notofonts/bengali) under the SIL Open Font License. The output contains raster lettering only. Shop furniture, hanging packets, tube well, glass jars, mosque, school and utility line are original runtime meshes. The shop irradiance volume is original and can be regenerated with tools/bake.cpp.
+
+## Inland district
+
+The asphalt diffuse, OpenGL normal and roughness maps in public/market/asphalt*.jpg come from [Poly Haven Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01), 1K JPEG, CC0. Six fictional shop and institution signs are rendered with Noto Serif Bengali Bold by tools/boards.py. New road ribbons, cycle frames, rickshaw hood, fruit and foliage meshes, shop units, dwellings and yard fixtures are generated locally in village.js. They reuse the CC0 maps and scanned props listed above.
