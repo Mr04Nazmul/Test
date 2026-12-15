@@ -40,3 +40,33 @@ The homes, pinnate palm fronds, river geometry, jetties, boats, rice and sky are
 ## Runtime dependencies
 
 Three.js (MIT) includes GLTFLoader, KTX2Loader, Reflector and RGBELoader. Meshoptimizer is MIT licensed. The Basis Universal transcoder is Apache 2.0 licensed. Lucide provides interface icons under ISC and MIT. See LICENSES for notices.
+
+## Market lane
+
+These additional assets use the same [Poly Haven CC0 license](https://polyhaven.com/license). The imported 1K glTF models were repacked as Meshopt GLBs with 512 px embedded images. Each URL links to the source and author credits.
+
+| Runtime filename | Model |
+| --- | --- |
+| bananas.glb | https://polyhaven.com/a/bananas |
+| brass_pot_01.glb | https://polyhaven.com/a/brass_pot_01 |
+| cardboard_box_01.glb | https://polyhaven.com/a/cardboard_box_01 |
+| food_ginger_01.glb | https://polyhaven.com/a/food_ginger_01 |
+| food_lime_01.glb | https://polyhaven.com/a/food_lime_01 |
+| long_life_food.glb | https://polyhaven.com/a/long_life_food |
+| wicker_basket_01.glb | https://polyhaven.com/a/wicker_basket_01 |
+| wooden_broom.glb | https://polyhaven.com/a/wooden_broom |
+| wooden_crate_01.glb | https://polyhaven.com/a/wooden_crate_01 |
+| wooden_stool_02.glb | https://polyhaven.com/a/wooden_stool_02 |
+
+The following sets are sourced from 4096 × 4096 photographs and associated maps. The runtime c, n, arm and h files hold color, normal, packed occlusion/roughness/metalness, and displacement. ARM metalness for the sheet is derived from oxide coloration. Dielectric materials use zero metalness. The hd and max suffixes identify 2K and 4K albedo.
+
+| Market stem | Source |
+| --- | --- |
+| brick | https://polyhaven.com/a/red_brick_plaster_patch_02 |
+| lime | https://polyhaven.com/a/painted_worn_brick |
+| sheet | https://polyhaven.com/a/rusty_metal_sheet |
+| earth | https://polyhaven.com/a/stony_dirt_path |
+| plank | https://polyhaven.com/a/wood_planks_dirt |
+| moss | https://polyhaven.com/a/concrete_moss |
+
+The Bengali signs and fictional package artwork were drawn locally using [Noto Bengali](https://github.com/notofonts/bengali) under the SIL Open Font License. The output contains raster lettering only. Shop furniture, hanging packets, tube well, glass jars, mosque, school and utility line are original runtime meshes. The shop irradiance volume is original and can be regenerated with tools/bake.cpp.
