@@ -1,0 +1,7 @@
+import fs from 'node:fs'
+import path from 'node:path'
+for(let {id} of JSON.parse(fs.readFileSync('files.json'))){
+ const dst=path.join('public',id)
+ fs.mkdirSync(path.dirname(dst),{recursive:true})
+ fs.copyFileSync(path.join('..',id),dst)
+}

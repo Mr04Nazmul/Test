@@ -1,0 +1,373 @@
+import * as T from "three";
+import layout from "./layout.json";
+import { pinna, plant } from "./nursery.js";
+import { earth, plank, moss } from "./market.js";
+const { sin, cos, PI } = Math;
+const plants = new T.MeshLambertMaterial({
+  side: T.DoubleSide,
+  vertexColors: true,
+});
+const batches = [],
+  patches = [];
+export function gardens(ctx, kit) {
+  const {
+    scene,
+    put,
+    rod,
+    box,
+    parent,
+    grid,
+    plain,
+    flush,
+    time,
+    straw,
+    bank,
+    wood,
+  } = ctx;
+  const { rail, prop, board } = kit;
+  const mat = plants;
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.windTime = time;
+    s.vertexShader =
+      "uniform float windTime;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n transformed.x+=.038*uv.y*sin(windTime*1.6+instanceMatrix[3].z+position.y*1.3);",
+      );
+  };
+  const leaves = grid(4, 7, (u, v) => [
+    (u - 0.5) * Math.pow(sin(PI * v), 0.74),
+    v * 0.54 - 0.84 * v * v + 0.16 * Math.abs(u - 0.5) * sin(v * PI),
+    v,
+    u,
+    v,
+    0.78 + v * 0.27,
+  ]);
+  const pin = pinna(),
+    petal = new T.SphereGeometry(1, 9, 6);
+  function spray(x, y, z, size, n = 11) {
+    for (let i = 0; i < n; i++)
+      put(
+        leaves,
+        mat,
+        i % 2 ? 0x518333 : 0x749339,
+        x,
+        y,
+        z,
+        size * 0.35,
+        size,
+        size,
+        sin(i + x) * 0.59,
+        i * 2.4 + z,
+        cos(i) * 0.31,
+      );
+  }
+  function palm(x, z, h) {
+    let p = (t) => [x + 0.42 * t * t, 1.97 + h * t, z + 0.11 * sin(t * 3)];
+    for (let i = 0; i < 19; i++)
+      rail(
+        p(i / 19),
+        p((i + 1) / 19),
+        0.196 + 0.19 * (1 - i / 19) ** 4,
+        i % 2 ? 0xd3bfa1 : 0xb7a07e,
+        wood,
+      );
+    for (let i = 0; i < 21; i++) {
+      let l = 2.25 + 0.29 * sin(i * 4.1);
+      put(
+        pin,
+        mat,
+        i % 3 ? 0x527725 : 0x99a639,
+        ...p(1),
+        l * 1.18,
+        l,
+        l,
+        -1.06 + i * 0.085,
+        i * 2.4 + x,
+      );
+    }
+    for (let i = 0; i < 6; i++)
+      put(
+        petal,
+        plain,
+        0x818d35,
+        x + 0.42 + cos(i) * 0.22,
+        h + 1.74,
+        z + 0.22 * sin(i),
+        0.118,
+        0.158,
+        0.11,
+      );
+  }
+  function banana(x, z, j) {
+    const h = 2.3 + 0.38 * sin(j);
+    rail([x, 1.96, z], [x + 0.17, h + 2, z], 0.216, 0x9eaa57, plank);
+    for (let k = 0; k < 13; k++)
+      put(
+        leaves,
+        mat,
+        k % 3 ? 0x62952c : 0x87a333,
+        x + 0.17,
+        h + 2,
+        z,
+        0.48,
+        1.74,
+        1.57,
+        -1.21 + 0.14 * k,
+        k * 2.4 + j,
+        0.22 * sin(k),
+      );
+  }
+  const finish = (start, d) => {
+    flush();
+    for (let o of scene.children.slice(start)) {
+      o.userData.garden = d;
+      batches.push(o);
+    }
+  };
+  for (let [i, b] of layout.buildings
+    .filter((b) => b.type === "home")
+    .entries()) {
+    const mark = scene.children.length;
+    parent.makeRotationY((b.rotation * PI) / 180).setPosition(b.x, 0, b.z);
+    palm(-6.06, -0.91, 8.52 + sin(i) * 1.4);
+    for (let k = 0; k < 3; k++)
+      banana(5.66 + 0.64 * cos(2 * k), -1.88 + 0.69 * sin(2 * k), i + k);
+    finish(mark, 244);
+    const first = scene.children.length;
+    for (let s of [-1, 1]) {
+      for (let j = 0; j < 17; j++) {
+        let x = s * (2.01 + j * 0.286),
+          z = 7.3 + 0.32 * sin(j * 0.22);
+        rail(
+          [x, 1.97, z],
+          [x + 0.05 * sin(j), 3.04 + 0.11 * cos(j * 7), z],
+          0.063,
+        );
+        if (j < 16)
+          for (let y of [2.31, 2.84])
+            rail(
+              [x, y, z],
+              [x + s * 0.286, y, 7.3 + 0.32 * sin((j + 1) * 0.22)],
+              0.053,
+            );
+        if (j % 2 === 0) spray(x, 2.21, z + 0.37, 0.61);
+      }
+      for (let j = 0; j < 11; j++) {
+        let x = s * (3.86 + 0.31 * sin(j)),
+          z = 2 + j * 0.37;
+        rail([x, 1.97, z], [x, 2.82, z], 0.021, 0x425731, plain);
+        spray(x, 2.53, z, 0.63);
+        if (j % 2 === 0)
+          for (let k = 0; k < 6; k++)
+            put(
+              leaves,
+              mat,
+              i % 2 ? 0xe62327 : 0xeaa539,
+              x,
+              2.85,
+              z,
+              0.108,
+              0.13,
+              0.136,
+              -0.44,
+              (k * PI) / 3,
+            );
+      }
+    }
+    prop("broom", -2.49, 2.28, 3.33, 1.28);
+    prop("pot", 2.37, 2.28, 3.4, 0.46);
+    prop("stool", 1.47, 2.28, 3.58, 0.45);
+    prop("bucket", 5.1, 2.15, 4.85, 0.41);
+    box(moss, 0xe8e1c7, 5.69, 2.051, 4.66, 1.84, 0.19, 1.93);
+    const green = 0x16604e;
+    rail([5.82, 2.11, 4.5], [5.82, 3.27, 4.5], 0.159, green, plain);
+    rail([5.82, 2.94, 4.5], [5.46, 2.94, 4.5], 0.093, green, plain);
+    rail([5.46, 2.84, 4.5], [5.46, 2.96, 4.5], 0.075, green, plain);
+    rail([5.82, 3.23, 4.5], [6.46, 2.83, 4.5], 0.06, green, plain);
+    for (let j = 0; j < 14; j++)
+      rail(
+        [-5.2 + (j % 4) * 0.19, 2.11 + Math.floor(j / 4) * 0.16, 3.3],
+        [
+          -5.13 + (j % 4) * 0.19,
+          2.09 + Math.floor(j / 4) * 0.16,
+          4.56 + 0.21 * sin(j),
+        ],
+        0.19,
+      );
+    for (let x of [-3, 3]) rail([x, 2, -5.4], [x, 4.13, -5.4], 0.074);
+    rail([-3, 4, -5.4], [3, 4, -5.4], 0.012);
+    for (let x of [-2.26, -1.37, 1.54])
+      put(
+        leaves,
+        plain,
+        x > 0 ? 0x8a3742 : 0xd8ba74,
+        x,
+        3.91,
+        -5.4,
+        0.92,
+        1.15,
+        1.26,
+        PI * 0.52,
+      );
+    parent.identity();
+    finish(first, 71);
+  }
+  const bazaarStart = scene.children.length;
+  for (let b of layout.buildings.filter((b) => b.id.startsWith("shop-"))) {
+    parent.makeRotationY((b.rotation * PI) / 180).setPosition(b.x, 0, b.z);
+    for (let s of [-1, 1]) {
+      for (let k = 0; k < 5; k++) spray(3.64 * s, 2.21, -2 + k * 1.41, 0.56, 9);
+      if (s === 1) prop("fern", 3.45, 1.98, 3.41, 1.03);
+      rail([s * 2.86, 4.49, 3.89], [s * 2.86, 4.17, 4.87], 0.06);
+    }
+    const shopIndex = Number(b.id.slice(-2));
+    // Keep the shade trees between adjacent roofs. Crown starts above the cable.
+    if ([0, 2, 4, 7, 10, 12, 15].includes(shopIndex))
+      palm(4.87, 1.45, 11.8 + 1.6 * cos(shopIndex));
+    if ([1, 3, 5, 8, 9, 11, 14, 16].includes(shopIndex))
+      banana(4.84, 4.18, shopIndex);
+    for (let k = 0; k < 9; k++)
+      spray(4.6 + 0.2 * cos(k), 2.22, 4.8 - k * 0.68, 0.71, 9);
+    for (let j = 0; j < 7; j++) {
+      const col = [0x7d3228, 0xb6a075, 0x1e5045][
+        (j + Number(b.id.slice(-2))) % 3
+      ];
+      box(plain, col, j * 0.82 - 2.46, 4.38, 4.22, 0.82, 0.047, 1.73, 0.2);
+      box(plain, col, j * 0.82 - 2.46, 4.1, 5.06, 0.82, 0.27, 0.032);
+    }
+    parent.identity();
+  }
+  for (let x of [-30, -10, 10, 30, 50, 70]) {
+    let z = 94.98;
+    rail([x, 1.98, z], [x, 10.3, z], 0.23, 0xc8c8be, moss);
+    rail([x, 9.2, z], [x, 9.73, z + 1.61], 0.082, 0x66584d);
+    box(plain, 0xe9dec9, x, 9.65, z + 1.71, 0.34, 0.14, 0.73);
+    if (x < 70)
+      for (let j = 0; j < 14; j++)
+        for (let k of [0, 0.45]) {
+          let p = (n) => [
+            x + (n * 20) / 14,
+            10.12 - k - 0.68 * sin((PI * n) / 14),
+            z,
+          ];
+          rail(p(j), p(j + 1), 0.029, 0x211d19, plain);
+        }
+  }
+  finish(bazaarStart, 172);
+  // Palm beds, bamboo clumps and irrigated paddy bunds
+  for (let b of layout.buildings.slice(0, 3)) {
+    const j = scene.children.length;
+    parent.makeRotationY((b.rotation * PI) / 180).setPosition(b.x, 0, b.z);
+    for (let s of [-1, 1])
+      for (let z of [-0.29, -0.08, 0.21])
+        palm(s * (b.width / 2 - 4.3), z * b.depth, 10.26 + s);
+    parent.identity();
+    finish(j, 290);
+  }
+  const reed = grid(2, 5, (u, v) => [
+    (u - 0.5) * 0.065 * (1 - v * 0.93),
+    v - 0.29 * v * v,
+    v * v * 0.31,
+    u,
+    v,
+    0.53 + 0.63 * v,
+  ]);
+  for (let [i, [a, b, c, d]] of layout.fields.entries()) {
+    const m = scene.children.length;
+    for (let x = a; x < c; x += 11)
+      box(earth, 0xb3a06e, x, 2.05, (b + d) / 2, 0.54, 0.24, d - b);
+    for (let z = b; z < d; z += 18)
+      box(earth, 0xc2b387, (a + c) / 2, 2.04, z, c - a, 0.19, 0.52);
+    finish(m, 300);
+    for (let x = a + 1; x < c - 0.8; x += 11)
+      for (let z = b + 1; z < d - 1; z += 18) {
+        patches.push({
+          x,
+          z,
+          create() {
+            const first = scene.children.length;
+            for (let k = 0; k < 21 && x + k * 0.46 < c - 0.5; k++)
+              for (let j = 0; j < 35 && z + j * 0.48 < d - 0.4; j++) {
+                const X = x + k * 0.46 + 0.042 * sin(j * 2),
+                  Z = z + j * 0.48 + 0.06 * cos(k),
+                  h = 0.84 + 0.15 * sin(X * 23 + Z);
+                for (let n = 0; n < 4; n++)
+                  put(
+                    reed,
+                    mat,
+                    [0x98ac38, 0xb3aa31, 0x759237, 0x719333][i],
+                    X,
+                    1.97,
+                    Z,
+                    h,
+                    h,
+                    h,
+                    n * 0.056,
+                    j + k + n * 2.39,
+                  );
+              }
+            flush();
+            return scene.children.slice(first);
+          },
+        });
+      }
+  }
+  for (let [i, [x, z, w, h]] of layout.ponds.entries()) {
+    const start = scene.children.length;
+    for (let k = 0; k < 260; k++) {
+      let u = x + w * (0.57 * cos(k * 2.4) + 0.22 * cos(k * 0.27)),
+        v = z + h * (0.58 * sin(k * 2.4) + 0.22 * cos(k * 0.13));
+      if (bank(u, v) > -1) continue;
+      const l = 0.16 + 0.05 * cos(k);
+      put(
+        petal,
+        plain,
+        k % 2 ? 0x56783a : 0x718c42,
+        u,
+        0.042,
+        v,
+        l,
+        0.016,
+        l * 0.87,
+      );
+      if (k % 12 === 0)
+        for (let n = 0; n < 8; n++)
+          put(
+            leaves,
+            mat,
+            0xffc4d2,
+            u,
+            0.058,
+            v,
+            0.074,
+            0.142,
+            0.119,
+            -0.85,
+            n * 0.79,
+          );
+    }
+    finish(start, 75);
+  }
+}
+export function gardenVisibility(cam, q) {
+  let p = cam.position;
+  for (let t of patches) {
+    const d = Math.hypot(p.x - t.x - 5, p.z - t.z - 8, p.y - 3);
+    const range = [17, 22, 28, 35, 48][q];
+    if (d < range && !t.parts) t.parts = t.create();
+    if (t.parts && d > range + 12) {
+      for (let mesh of t.parts) {
+        mesh.removeFromParent();
+        mesh.dispose();
+      }
+      t.parts = null;
+    }
+  }
+  for (let o of batches) {
+    let b = o.boundingSphere;
+    o.visible =
+      p.distanceTo(b.center) <
+      b.radius + o.userData.garden * [0.55, 0.72, 1, 1.16, 1.45][q];
+  }
+}
