@@ -17,13 +17,10 @@ The assets below are distributed under [CC0 1.0](https://creativecommons.org/pub
 
 ## Rebuilt riverfront
 
-All additional models and materials below are from Poly Haven under CC0 1.0. Local GLBs are optimized adaptations. The island trees use reduced trunk and branch meshes, with compound-leaf sprays at sampled leaf positions. The canopy uses the Jacaranda leaf color and opacity scans. This is an artistic species approximation.
+All additional models and materials below are from Poly Haven under CC0 1.0. Local GLBs are optimized adaptations. The three crown families are approximate botanical stand-ins for regional species. See the library section below.
 
 | File or stem | Source | Artist or use |
 | --- | --- | --- |
-| island_tree_01.glb | https://polyhaven.com/a/island_tree_01 | Rob Tuytel, Rico Cilliers |
-| island_tree_02.glb | https://polyhaven.com/a/island_tree_02 | Rob Tuytel, Rico Cilliers |
-| Embedded leaf maps | https://polyhaven.com/a/jacaranda_tree | Rico Cilliers, Rob Tuytel |
 | fern_02.glb | https://polyhaven.com/a/fern_02 | Rob Tuytel, Rico Cilliers |
 | grass_bermuda_01.glb | https://polyhaven.com/a/grass_bermuda_01 | Rico Cilliers |
 | tree_stump_02.glb | https://polyhaven.com/a/tree_stump_02 | Rob Tuytel |
@@ -73,5 +70,13 @@ The Bengali signs and fictional package artwork were drawn locally using [Noto B
 
 ## Inland district
 
-The asphalt diffuse, OpenGL normal and roughness maps in public/market/asphalt*.jpg come from [Poly Haven Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01), 1K JPEG, CC0. Six fictional shop and institution signs are rendered with Noto Serif Bengali Bold by tools/boards.py. New road ribbons, cycle frames, rickshaw hood, fruit and foliage meshes, shop units, dwellings and yard fixtures are generated locally in village.js. They reuse the CC0 maps and scanned props listed above.
+The asphalt diffuse, OpenGL normal and roughness maps in public/market/asphalt*.jpg come from [Poly Haven Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01), 1K JPEG, CC0. Bengali signs are rendered by tools/signage.py. Architecture, furniture and merchandise are authored in village.js, civic.js and market.js.
 Household textiles use the red and green colorways and OpenGL normal map of [Poly Haven Fabric Pattern 07](https://polyhaven.com/a/fabric_pattern_07) in public/market/col_1.jpg, col_2.jpg and nor_gl.jpg, 1K, CC0.
+
+## Canopy library
+public/library contains three optimized mesh levels per Poly Haven CC0 model, numbered 0 to 2.
+- [Island Tree 03](https://polyhaven.com/a/island_tree_03)
+- [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree)
+- [Tree Small 02](https://polyhaven.com/a/tree_small_02)
+
+The source GLTF downloads for offline mesh reduction are external. Runtime GLBs are bundled. File identifiers and digests are in files.json.
