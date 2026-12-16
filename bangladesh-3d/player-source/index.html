@@ -6,7 +6,19 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
-    <title>Bangladesh · The Bengal Delta</title>
+    <title>AMAR GRAM — আমার গ্রাম</title>
+    <script>
+      // Keep world inspection, capture tooling and the classic player available.
+      const route = new URL(location.href)
+      const params = route.searchParams
+      if (!['world','survey','character','classic'].some(k => params.has(k)) &&
+          (params.has('play') || !params.has('capture'))) {
+        for (const name of ['play','motion','drive']) {
+          if (!params.has(name)) params.set(name, '')
+        }
+        history.replaceState(null, '', route)
+      }
+    </script>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./style.css" />
   </head>

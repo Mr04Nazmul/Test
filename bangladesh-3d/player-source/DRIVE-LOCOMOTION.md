@@ -1,10 +1,10 @@
-# Private locomotion review
+# Amar locomotion
 
-Use /?play&motion&drive with the private pack installed. The ordinary page and the previous motion review remain separate. On touch, use roughly half stick for walking, full for running, and hold the footprints control at full stick for sprint. W walks and Shift+W sprints.
+The game defaults to play, motion and drive. Use ?world for map inspection or ?play&classic for the previous player. On touch, use roughly half stick for walking, full for running, and hold the footprints control at full stick for sprint. W walks and Shift+W sprints.
 
 ## Input and rights
 
-The owner supplied Dhaka-Street-Original-Asset-Foundation.zip via Google Drive and stated permission to use the motion. No independent public redistribution license verified. Keep the inputs, generated motion and editable file private. The development branch contains the adapter, excluding those files. No engine binary is loaded or emulated.
+The owner supplied Dhaka-Street-Original-Asset-Foundation.zip via Google Drive and stated permission to use the motion. No independent public redistribution license verified. The requested Pages build includes the four retargeted Amar clips in ../drive-motion.glb. Keep the input archive, raw YCD, YFT and editable file private. No engine binary is loaded or emulated.
 
 For this specific pack only, extract move_m@generic.ycd and a_m_m_indian_01.yft, skip the 16 byte RSC7 header of each and decompress the Zstandard payloads to /tmp/generic.bin and /tmp/man.bin respectively. Use only trusted local files. The format reader covers the sequences required here and uses NumPy and SciPy. Binary layout reference [CodeWalker](https://github.com/dexyfex/CodeWalker).
 
@@ -14,7 +14,7 @@ Place the uncompressed mesh version of Amar.glb at /tmp/a.glb. With the village 
     blender -b -t 2 -P retarget.py -- --drive
     npm run build
 
-The pack is public/drive-motion.glb in the local Vite tree, copied to dist during build. Never deploy this dist publicly. Editable output goes to /workspace/Amar-Drive.blend. Serve dist on localhost port 3000 and run python drive-test.py with Playwright and Chromium.
+The pack is public/drive-motion.glb in the local Vite tree, copied to dist during build. For builds without the source archive, stage ../drive-motion.glb in public/ before building. Only deploy the game entry point, runtime assets and retargeted clips. Editable output goes to /workspace/Amar-Drive.blend. Serve dist on localhost port 3000 and run python drive-test.py with Playwright and Chromium.
 
 ## Timing
 
