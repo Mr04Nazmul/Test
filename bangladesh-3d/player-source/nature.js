@@ -25,7 +25,7 @@ export function clearance(x,z){
  const near=segments.filter(t=>abs(t.x+t.dx*.5-x)<abs(t.dx)*.5+12&&abs(t.z+t.dz*.5-z)<abs(t.dz)*.5+12)
  const sites=lots.filter(t=>hypot(t.x-x,t.z-z)<8+hypot(t.w,t.d)/2)
  return (u,v)=>{
-  if(u>224&&u<236&&v>86&&v<101)return false
+  if(u>226.45&&u<234&&v>86.42&&v<88.9 || u>226.48&&u<229.1&&v>=88.9&&v<100)return false
   for(const t of sites){
    const a=u-t.x,b=v-t.z
    if(abs(a*t.c-b*t.v)<t.w*.5+.35&&abs(a*t.v+b*t.c)<t.d*.5+.35)return false
@@ -40,7 +40,7 @@ export function clearance(x,z){
 function tuft(kind){
  const p=[],c=[],index=[]
  for(let i=0;i<(kind===0?13:kind===1?23:11);i++){
-  const a=i*2.39996,r=.28*(i%5)/5,len=.136+.115*(.5+.5*sin(i*9)),w=kind===2?.069:kind===1?.009:.014
+  const a=i*2.39996,r=.36*(i%5)/5,len=.136+.115*(.5+.5*sin(i*9)),w=kind===2?.069:kind===1?.009:.014
   const steps=kind===0?3:6
   for(let j=0;j<=steps;j++){
    let u=j/steps,d=r+len*(.32*u+.51*u*u)*(kind===2?2:1),y=len*u*(1.35-.54*u)*(1-.29*cos(i*4))
@@ -59,6 +59,7 @@ function tuft(kind){
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(index);g.computeVertexNormals()
  return g
 }
+export const botanical=[]
 const shapes=[0,1,2].map(tuft),tiles=new Map(),tmp=new T.Object3D(),color=new T.Color()
 const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
 let ready=false
@@ -82,27 +83,33 @@ export function meadow(scene,cam,q,time,height,bank){
   const lod=dist<range*.68?1:0,key=[i,j,lod,q].join('/')
   wanted.add(key)
   if(tiles.has(key))continue
-  const free=clearance(X,Z),groups=[[],[],[]]
+  const free=clearance(X,Z),groups=[[],[],[],[],[],[],[]]
   let seed=(i*73856093 ^ j*19349663)^173
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   for(let k=0;k<(lod?[310,545,870,1100,1330][q]:[50,88,138,176,208][q]);k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
-   if(abs(u)>499.65||abs(v)>499.65||h<-.09||!free(u,v))continue
-   const d=bank(u,v),density=.62+.23*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
+   if(abs(u)>499.65||abs(v)>499.65||h<-.055||!free(u,v))continue
+   const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
-   let kind=d<3.65?1:rand()<.053?2:0
+   let kind=d<3.65?1:rand()<.011?2:0
+   if(lod&&q>0&&d>2){
+    const pick=rand()
+    const type=pick<.004&&q>1?2:pick<.016?1:pick<.21?0:-1
+    if(botanical[type])kind=type+3
+    if(kind===0&&botanical[3])kind=6
+   }
    const scale=.69+.74*rand()+.38*density
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand()])
   }
   let parts=[]
   groups.forEach((g,k)=>{
    if(!g.length)return
-   const o=new T.InstancedMesh(shapes[k],mat,g.length)
+   const o=new T.InstancedMesh(botanical[k-3]?.g||shapes[k],botanical[k-3]?.m||mat,g.length)
    o.name='Meadow '+key;o.receiveShadow=true;o.userData.preserve=true
    g.forEach(([u,h,v,r,a,c],idx)=>{
-    tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);tmp.updateMatrix()
+    tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,color.setRGB(.26+c*.21,.38+c*.16,.11+c*.085))
+    o.setColorAt(idx,k>=3?color.setRGB(.72+c*.4,.89+c*.22,.65+c*.23):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
    })
    parts.push(o);scene.add(o)
   })
@@ -120,6 +127,7 @@ export function woods(base){
  let seed=17071
  const rand=()=>((seed=Math.imul(seed,48271)>>>0)/4294967296)
  const pockets=[[-78,-453],[-20,-486],[47,-434],[15,-381],[462,-380],[-56,-157],[-16,-195],[54,-135],[-77,-122],[23,-62],[291,62],[289,115],[214,48],[210,139],[276,151]]
+ pockets.push([-96,-125],[-69,-72],[8,-208],[70,-170],[85,-123],[301,105],[309,45],[194,54],[191,126],[-90,-422],[-45,-487],[40,-468])
  for(const [x0,z0] of pockets)for(let i=0;i<80;i++){
   let a=rand()*6.283,r=rand()**.58*25,x=x0+r*cos(a),z=z0+r*sin(a)
   if(abs(x)>490||abs(z)>490||!clearance(x,z)(x,z))continue

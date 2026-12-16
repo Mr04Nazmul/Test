@@ -972,7 +972,20 @@ function landing() {
   };
   cells.push(current);
   basis.makeTranslation(x, 0, z);
-  block(soil, 0xe2c28f, -5.92, 2.013, 5.94, 2.16, 0.103, 12.15);
+  // Maintain the access collider, but blend the edge of the path with the bank.
+  const track=soil.clone()
+  track.userData.preserve=true
+  track.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 localTrack;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalTrack=position.xz;')
+    s.fragmentShader='varying vec2 localTrack;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    vec2 st=localTrack*vec2(.92,5.2);
+    vec4 grit=texture2D(map,st);
+    float edge=abs(localTrack.x)+.027*sin(st.y*6.9)+.018*cos(st.y*11.7)+.12*(grit.g-.26);
+    if(edge>.48)discard;
+    diffuseColor*=grit;
+    diffuseColor.rgb*=mix(vec3(.71,.70,.65),vec3(.28,.55,.17),smoothstep(.32,.51,edge));`)
+  }
+  block(track, 0xdec196, -5.92, 2.013, 5.94, 2.16, 0.103, 12.15);
   block(plank, timber, -4.78, 2.005, 0, 0.54, 0.2, 2.46);
   for (let j = 0; j < 10; j++)
     block(

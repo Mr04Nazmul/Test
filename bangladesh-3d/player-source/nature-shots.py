@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 import math,json,base64,sys,time,pathlib,os
-out=pathlib.Path('proof/release')
+out=pathlib.Path('proof/final-nature')
 out.mkdir(parents=True,exist_ok=True)
 plan=json.load(open('parcels.json'))['sites']
 def view(kind,n,eye,t):
@@ -10,9 +10,10 @@ def view(kind,n,eye,t):
  return [coord(*eye),coord(*t)]
 views={'landing':[[219,6,82],[231,1,88]],'residential':view('home',1,(3,3.2,13),(0,1.9,0)),'bazaar':view('shop',2,(-4,2,8),(1,1.7,2)),'interior':view('home',1,(0,1.6,.11),(1,1.2,-3.5)),'farm':view('farm',2,(6,5,18),(0,0,0)),'mosque':'Mosque','school':'Secondary school','river':'River bend','grove':'Fruit orchards','sunset':'Village aerial','night':view('shop',1,(0,2,8),(1,1.6,0)),'aerial':[[0,1070,1],[0,0,0]],'street':view('home',3,(-2,2,12),(21,1.7,9))}
 views.update({'orchard': [[-336,3.7,-397],[-339,4.4,-404]],'shore':[[212,3.9,75],[241,0,64]],'hills':[[-69,6,-386],[-24,11,-449]],'pond':[[-49,3.8,-126],[-17,0,-129]]})
+views.update({'grass': [[-68,3.05,-383],[-68,2,-385]],'bank':[[226,3.35,74],[231,.3,61]],'water': [[-44,2.85,-125],[-36,.1,-126]]})
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-gpu','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
- p=b.new_page(viewport={'width':680,'height':408})
+ p=b.new_page(viewport={'width':810,'height':486})
  p.on('pageerror',lambda e:print(e))
  p.on('console',lambda m:print(m.text[:300]) if m.type=='error' else None)
  p.goto('http://127.0.0.1:3000/?village&capture&logic')
