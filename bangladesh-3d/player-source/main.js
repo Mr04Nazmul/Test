@@ -494,7 +494,9 @@ let game;const playing=new URLSearchParams(location.search).has("play");
 let last = 0,
   frames = 0,
   sample = 0;
+let pendingResize = false;
 function draw(ms) {
+  if (pendingResize) { resize(); pendingResize = false; }
   let dt = Math.min(0.15, (ms - last) * 0.001);
   last = ms;
   time.value += dt;
@@ -525,7 +527,7 @@ function draw(ms) {
       );
       if (r !== ratio) {
         ratio = r;
-        resize();
+        pendingResize = true;
       }
     }
   }
