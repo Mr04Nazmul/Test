@@ -1,3 +1,4 @@
+import {rise,meadow} from './nature.js'
 import {districts,streamDistricts} from './districts.js'
 import {civic} from "./civic.js";import {market,manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
@@ -170,7 +171,7 @@ export function bank(x,z){
 }
 export function height(x,z){
  const d=bank(x,z)
- return max(-4,min(2+.023*sin(x*.77)*sin(z*.41)+.021*cos(x*.41+z*.25),d*.46+.07*sin(x*1.25-z*.96)))
+ return max(-4,min(2+rise(x,z)+.023*sin(x*.77)*sin(z*.41)+.021*cos(x*.41+z*.25),d*.46+.07*sin(x*1.25-z*.96)))
 }
 function field(x, z) {
   let u = (x + sin(z * 0.04) * 3 + 3000) / 32,
@@ -183,18 +184,22 @@ function field(x, z) {
 }
 grass.vertexColors = true;
 grass.onBeforeCompile = (s) => {
+  s.uniforms.dirtN={value:soil.normalMap};s.uniforms.mudN={value:mud.normalMap}
+  s.uniforms.dirtR={value:soil.roughnessMap};s.uniforms.mudR={value:mud.roughnessMap}
   s.uniforms.bed = { value: mud.map };
   s.uniforms.dirt = { value: soil.map };
   s.fragmentShader =
-    "uniform sampler2D bed;uniform sampler2D dirt;\n" +
+    "uniform sampler2D dirtN,mudN,dirtR,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
     s.fragmentShader
+      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv),vColor.r),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))'))
+      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),texture2D(dirtR,vMapUv),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))'))
       .replace(
         "#include <map_fragment>",
         "diffuseColor *= mix(mix(texture2D(map,vMapUv),texture2D(dirt,vMapUv),vColor.r),texture2D(bed,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b));",
       )
       .replace(
         "#include <color_fragment>",
-        "vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.39+seed*1.08,1.04+.34*seed,.42),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);",
+        "vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.24+seed*.36,1.04+.25*seed,.36),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);",
       );
 };
 function terrain(x, z, size, n, depth = size) {
@@ -215,13 +220,13 @@ function terrain(x, z, size, n, depth = size) {
       d = bank(X, Z),
       [edge, t] = field(X, Z);
 
-let dirt=d<2?1:edge?.4:0; if(X>-36&&X<81&&Z>85&&Z<115)dirt=.9
+let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.6,4.45); if(edge)dirt=max(dirt,.39); if(X>-36&&X<81&&Z>85&&Z<115)dirt=.68
     p.setY(i, h);
     g.attributes.uv.setXY(i, X / 5, Z / 5);
     colors.push(
       dirt,
       t,
-      (edge ? 0.67 : 1) * R(0.66, 1.06) * min(1, max(0.26, h)),
+      (edge ? 0.67 : 1) * R(.89, 1.04) * min(1, max(0.26, h)),
     );
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
@@ -284,9 +289,18 @@ export function expand(){
  districts(scene,{time,plain,soil,clay,weave,dark,straw})
  flush()
 }
-export function stream(cam,q){streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);updateKit(cam,kit,scene,flush);gardenVisibility(cam,q)
+export function stream(cam,q){meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);updateKit(cam,kit,scene,flush);gardenVisibility(cam,q)
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
- for(let {o,b,trim} of fixed)o.visible=pos.distanceTo(b.center)<b.radius+(o.userData.detail?32:trim?65+16*q:range)
+ for(const tile of fixed){
+  const {o,b,trim}=tile
+  const distance=pos.distanceTo(b.center)-b.radius
+  o.visible=distance<(o.userData.detail?32:trim?65+16*q:range)
+  // Keep collision arrays on CPU. Release GPU buffers outside a hysteresis band.
+  if(o.name==='ground'){
+   if(o.visible)tile.resident=true
+   else if(tile.resident&&distance>range+40){o.geometry.dispose();tile.resident=false}
+  }
+ }
 }
 export const flotilla = [];
 function boat(offset, cover) {

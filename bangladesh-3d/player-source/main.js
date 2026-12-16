@@ -217,6 +217,11 @@ function resize() {
   cam.fov = cam.aspect < 1 ? 72 : 53;
   cam.updateProjectionMatrix();
 }
+try{const v=localStorage.getItem('amar.nature.quality');if(!eco&&v&&/^[0-4]$/.test(v))q=+v}catch{}
+window.terrainQuality={quality,get current(){return q},set(i){
+ if(!quality[i])return
+ q=i;ratio=1;resize();try{localStorage.setItem('amar.nature.quality',i)}catch{}
+}}
 window.onresize = resize;
 resize();
 const icon = (i, size = 19) =>

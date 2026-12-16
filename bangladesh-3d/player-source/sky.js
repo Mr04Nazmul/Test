@@ -51,20 +51,20 @@ let sky = new T.Mesh(
 void main(){
 vec3 d=normalize(wp);
 float y=max(0.,d.y),r=length(d-sunDir);
-float air=exp(-y*5.8);
+float air=exp(-y*7.9);
 float glow=exp(-r*4.);
 vec3 c=mix(zenith,haze,air);
 c+=power*vec3(1.,.31,.085)*(.56*glow+.0035/(r*r+.001));
 if(y>.004){
  // Sample the cloud deck at successively higher altitudes, integrating
  // transmittance towards the light through each slab.
- vec2 uv=d.xz/(y+.06)*1.17+clock*vec2(.004,.001);
+ vec2 uv=d.xz/(y+.16)*1.17+clock*vec2(.004,.001);
  float trans=1.;
  vec3 cloudLight=vec3(0.);
  for(int i=0;i<6;i++){
   float t=float(i)/5.;
   vec2 q=uv*(1.+.095*t);
-  float density=fb(q+vec2(.015*t,-.016*t))-.448-.21*(t-.55)*(t-.55);
+  float density=fb(q+vec2(.015*t,-.016*t))-.539-.21*(t-.55)*(t-.55);
   float a=(1.-exp(-max(0.,density)*5.2))*smoothstep(.008,.084,y);
   float edge=clamp(.5+7.*(density-fb(q+sunDir.xz*.09)+.48),0.,1.);
   vec3 light=mix(zenith*.62+haze*.18,haze*.85+lightCol*power*(.24+.72*glow),edge*(1.-t*.48));
@@ -84,7 +84,18 @@ gl_FragColor=vec4(c,1.);
 sky.frustumCulled = false;
 sky.renderOrder = -10;
 scene.add(sky);
-let water = new Reflector(new T.PlaneGeometry(1000, 1000), {
+// Retain only tiles touching water. The overlapping land hides the clip margin.
+const lakeMesh=new T.PlaneGeometry(1000,1000,125,125), wet=[], regions=[]
+for(let j=0;j<125;j++)for(let i=0;i<125;i++){
+ const x=-496+i*8,z=-496+j*8
+ if(bank(x,z)>13)continue
+ const a=(125*j+i)*6
+ wet.push(...lakeMesh.index.array.subarray(a,a+6))
+ regions.push(new T.Sphere(new V(x,0,z),5.7))
+}
+lakeMesh.setIndex(wet)
+const visibleWater=new T.Frustum(),waterMatrix=new T.Matrix4()
+let water = new Reflector(lakeMesh, {
   textureWidth: 640,
   textureHeight: 400,
   multisample: 0,
@@ -95,6 +106,7 @@ Object.assign(water.material.uniforms, uniforms, {
   mudBed: { value: mud.map },
   wakes: { value: wakes },
 });
+let reflectionInterval=0,lastReflection=-2
 const reflect = water.onBeforeRender;
 const houses = layout.buildings.filter((b) => b.type === "home");
 function underRoof(p) {
@@ -117,7 +129,7 @@ water.onBeforeRender = function (...args) {
     !underRoof(p) &&
     !(p.x < -21 && p.x > -27 && p.z < 92 && p.z > 86 && p.y < 5)
   )
-    reflect.apply(this, args);
+    if(time.value-lastReflection>=reflectionInterval){reflect.apply(this,args);lastReflection=time.value}
 };
 water.material.vertexShader = `uniform mat4 textureMatrix; varying vec4 proj; varying vec3 wp;
 void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
@@ -144,20 +156,27 @@ for(int i=0;i<3;i++){
  wake+=exp(-delta*delta*2.)*smoothstep(0.,3.,along)*(1.-smoothstep(3.,15.,along))*sin(delta*14.-clock*3.);
 }
 slope+=wake*.22;
-vec3 normal=normalize(vec3(slope.x*.078,1.,slope.y*.154));
+vec3 normal=normalize(vec3(slope.x*.061,1.,slope.y*.109));
 float incidence=clamp(dot(d,normal),0.,1.);
 float fres=.021+.979*pow(1.-incidence,5.);
-vec2 coords=proj.xy/proj.w+slope*vec2(.012,.032);
+vec2 coords=proj.xy/proj.w+slope*vec2(.009,.023);
 vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
 float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
 float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
-float depth=margin< -1.?4.:max(.01,.47*margin+.14*sin(wp.x*1.3+wp.z*.64));
+{vec2 uv=(wp.xz-vec2(-2.0,-126.0))/vec2(41.0,54.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-2.0))-length(uv))*41.0);}
+{vec2 uv=(wp.xz-vec2(86.0,-81.0))/vec2(32.0,29.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(86.0))-length(uv))*29.0);}
+{vec2 uv=(wp.xz-vec2(139.0,251.0))/vec2(49.0,40.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(139.0))-length(uv))*40.0);}
+{vec2 uv=(wp.xz-vec2(-368.0,185.0))/vec2(40.0,26.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-368.0))-length(uv))*26.0);}
+{vec2 uv=(wp.xz-vec2(-250.0,-140.0))/vec2(31.0,36.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-250.0))-length(uv))*31.0);}
+{vec2 uv=(wp.xz-vec2(431.0,-155.0))/vec2(25.0,30.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(431.0))-length(uv))*25.0);}
+{vec2 uv=(wp.xz-vec2(-47.0,355.0))/vec2(27.0,35.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-47.0))-length(uv))*27.0);}
+float depth=max(.005,.46*margin-.07*sin(wp.x*1.25-wp.z*.96));
 vec3 ray=refract(-d,normal,.7504);
 float path=min(6.,depth/max(.16,-ray.y));
 vec3 bottom=texture2D(mudBed,(wp.xz+ray.xz*path)*.4).rgb*vec3(1.25,1.05,.85);
 vec3 turbidity=exp(-vec3(1.28,.85,1.04)*path);
-vec3 body=mix(vec3(.032,.071,.061),bottom,turbidity)*power;
-vec3 c=mix(body,ref,.14+.86*fres)+power*.065*abs(wake);
+vec3 body=mix(vec3(.021,.108,.119),bottom,turbidity)*power;
+vec3 c=mix(body,ref,.19+.68*fres)+power*.065*abs(wake);
 c=mix(c,vec3(.042,.104,.104)*power*(.87+.23*fb(wp.xz*.012)),smoothstep(120.,179.,cameraPosition.y));
 float spec=max(dot(reflect(-d,normal),sunDir),0.);
 c+=lightCol*power*(pow(spec,2300.)*6.+pow(spec,120.)*.15);
@@ -171,7 +190,7 @@ sky.name = "atmosphere";
 scene.add(water);
 export const climates = {
   Sunset: [0.076, 0xffc479, 6.2, 0xc49180, 0x424d86, 0.007, 0.35],
-  Daylight: [0.78, 0xffe4b4, 4.1, 0xcde0e8, 0x4583bb, 0.006, 0.38],
+  Daylight: [0.78, 0xffe4b4, 4.1, 0xb8dcf4, 0x267ae0, 0.006, 0.38],
   Sunrise: [0.085, 0xffad77, 3, 0xffd4bc, 0x779cc5, 0.011, 0.41],
   Fog: [0.28, 0xffddb4, 1.4, 0xd2d3c8, 0x97a6aa, 0.026, 0.42],
   Rain: [0.4, 0xcfdfff, 0.55, 0x87949f, 0x48566b, 0.014, 0.29],
@@ -227,7 +246,11 @@ export function sunlight(cam, q) {
   flotilla.forEach(({ group }, i) =>
     wakes[i].set(group.position.x, group.position.z, group.rotation.y),
   );
-  water.visible=true
+  cam.updateMatrixWorld()
+  visibleWater.setFromProjectionMatrix(waterMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  reflectionInterval=[.09,.044,0,0,0][q]
+  const reach=Math.max([176,270,355,440,520][q],v.y*4)
+  water.visible=regions.some(t=>v.distanceToSquared(t.center)<reach*reach&&visibleWater.intersectsSphere(t))
   let rt = water.getRenderTarget(),
     w = [128, 256, 480, 1024, 1536][q];
   if (rt.width !== w) rt.setSize(w, Math.floor(w * 0.625));

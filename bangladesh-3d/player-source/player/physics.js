@@ -1,3 +1,4 @@
+import {rise} from '../nature.js'
 import {profile as cfg} from './profile'
 import layout from '../layout.json'
 import R from '@dimforge/rapier3d-compat'
@@ -34,7 +35,7 @@ export async function physics(scene,p){
   }
  }
  scene.traverse(o=>{if(o.userData.persistentID?.endsWith('.entry'))moving.push({hinge:o,open:true,goal:o.rotation.y})})
- for(let t of vegetation)add(new V(t.x,3.35,t.z),new V(.38,2.7,.38),undefined,'wood')
+ for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
  for(const b of layout.buildings)if(b.type==='home'){
   const q=new T.Quaternion().setFromAxisAngle(up,b.rotation*Math.PI/180)
   add(new V(-1.68,2.615,-.96).applyQuaternion(q).add(new V(b.x,0,b.z)),new V(1.83,.7,3),q,'wood')

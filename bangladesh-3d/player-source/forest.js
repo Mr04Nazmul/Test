@@ -1,3 +1,4 @@
+import {rise} from './nature.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -36,7 +37,7 @@ export function prepareForest(scene, clock) {
               s.fragmentShader = s.fragmentShader.replace(
                 "#include <opaque_fragment>",
                 `#if NUM_DIR_LIGHTS > 0
-        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*.075*max(0.,-dot(normal,directionalLights[0].direction));
+        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*.142*max(0.,-dot(normal,directionalLights[0].direction));
         #endif
         #include <opaque_fragment>`,
               );
@@ -80,15 +81,15 @@ export function streamForest(cam, q) {
     for (let t of trees) {
       const d = Math.hypot(x - t.x, z - t.z, y - 5);
       if (
-        (d < high ? 0 : d < mid ? 1 : d < 39 + q * 21 ? 2 : 3) !== level ||
+        (d < high ? 0 : d < mid ? 1 : d < 55 + q * 26 ? 2 : 3) !== level ||
         d > Math.max((q ? 175 : 94) + q * 66, y * 3.5)
       )
         continue;
-      sphere.center.set(t.x, 2 + t.height * 0.5, t.z);
+      sphere.center.set(t.x, 2 + rise(t.x,t.z) + t.height * 0.5, t.z);
       sphere.radius = t.radius + t.height * 0.56;
       if (y < 500 && d > 25 && !frustum.intersectsSphere(sphere)) continue;
       let s = t.height / metrics.height;
-      temp.position.set(t.x, 1.94 - metrics.min[1] * s, t.z);
+      temp.position.set(t.x, 1.94 + rise(t.x,t.z) - metrics.min[1] * s, t.z);
       temp.scale.setScalar(s);
       if (level === 3) temp.scale.y *= 0.92 + 0.16 * Math.sin(t.rotation);
       temp.rotation.y = t.rotation;
@@ -195,7 +196,7 @@ function horizonGrove(scene) {
       side: T.DoubleSide,
       vertexColors: true,
       map: new T.CanvasTexture(atlas),
-      alphaTest: 0.38,
+      emissive:0x0b1604, alphaTest: 0.38,
     }),
     stock.length,
   );
