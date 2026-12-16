@@ -1,3 +1,5 @@
+import {driveMovement} from './drive-movement'
+import tune from './drive-tuning.json'
 import {profile as cfg} from './profile'
 import {review,runWeight} from './capture'
 import * as T from 'three'
@@ -21,6 +23,7 @@ export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
  let grace=0,peak=p.y
  let vy=0,crouched=false,jump=false,acc=0,notice=0,saveT=0,step=0,breath=0,turn=0
+ const drive=driveMovement()
  const body=ph.crate(s.crate)
  const local=(b,x,y,z)=>new V(x,y,z).applyAxisAngle(Y,b.rotation*PI/180).add(new V(b.x,0,b.z))
  const targets=[]
@@ -147,7 +150,8 @@ export function controller(s,ph,bank){
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
   const sprint=n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
-  const pace=(s.swim?1.18:s.carry?1.03:crouched?.84:input.slow?.63:sprint?cfg.runSpeed:n>.91&&input.analog?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
+  const stickRun=input.analog&&(review?!s.winded:n>.91)
+  const pace=(s.swim?1.18:s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?-1:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
@@ -160,8 +164,7 @@ export function controller(s,ph,bank){
   const traction=s.surface==='grass'?.85:s.surface==='wood'?.95:1
   const rate=desired.lengthSq()<v.lengthSq()?cfg.deceleration:cfg.acceleration
   if(locked)v.setScalar(0)
-  // Drive BU main.js impulse / mass, applied as velocity for Rapier KCC.
-  else if(review)v.lerp(desired,1-Math.exp(-(s.ground?13:2)*dt))
+  else if(review)drive(s,v,desired,n,sprint,dt)
   else v.add(desired.sub(v).clampLength(0,dt*rate*(s.ground||s.swim?traction:cfg.airControl)))
   if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){
    s.jumpStage='prepare';s.jumpTime=s.ground&&review?0:.24
@@ -179,12 +182,17 @@ export function controller(s,ph,bank){
   peak=max(peak,p.y)
   s.verticalSpeed=vy
   if(s.swim)s.jumpStage=null
-  if(result.ground&&s.jumpStage==='air'){
+  const landingJump=result.ground&&s.jumpStage==='air'
+  if(landingJump){
    s.jumpStage='recover';s.jumpTime=0
   }
   if(result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
-   if(vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight){s.fall=1.62;s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
+   const heightLimit=landingJump?tune.LandRollHeightFromJump:tune.LandRollHeight
+   const hardFall=review
+    ? vy<tune.VelocityZThresholdForSuperHighFall||(vy<tune.VelocityZThresholdForHighHighFall&&peak-p.y>heightLimit)
+    : vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight
+   if(hardFall){s.fall=1.62;s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
   }
   if(result.ground)peak=p.y
   grace=result.ground?cfg.coyoteTime:max(0,grace-dt)
@@ -193,14 +201,10 @@ export function controller(s,ph,bank){
   const travel=p.clone().sub(old);travel.y=0
   const actual=travel.length()
   s.speed=T.MathUtils.damp(s.speed,actual/dt,15,dt)
-  if(review&&actual/dt>.12){
-   const angle=Math.atan2(travel.x,travel.z)-s.angle
-   s.angle+=Math.atan2(sin(angle),cos(angle))*min(1,dt*11)
-  }
   if(actual>.00025){
    travel.normalize();s.forward=travel.dot(facing);s.lateral=travel.dot(new V(cos(s.angle),0,-sin(s.angle)))
   }
-  s.stride=review?2*T.MathUtils.lerp(cfg.walkCycle.strideLength,cfg.runCycle.strideLength,runWeight(s.speed)):clamp(.72+s.speed*.4,.8,2.58)
+  s.stride=review?2*T.MathUtils.lerp(cfg.walkCycle.strideLength,cfg.runCycle.strideLength,min(s.moveBlend||0,runWeight(s.speed))):clamp(.72+s.speed*.4,.8,2.58)
   if(s.ground||s.swim){
    s.phase=(s.phase+actual/s.stride)%1
    let next=Math.floor(s.phase*2)

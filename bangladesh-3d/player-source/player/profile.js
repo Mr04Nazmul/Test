@@ -1,13 +1,14 @@
+import tune from './drive-tuning.json'
 // Adapted from main_player_physics.json v1 (SI units). Preserve Amar's height.
 export const profile = {
   "height": 1.7,
   // Clearance references measured in the supplied male player bounds.
-  capsuleRadius: .25,
-  runRadius: .45,
-  radiusRate: .3,
-  probeRadius: .1,
-  headRadius: .125,
-  "mass": 68,
+  capsuleRadius: tune.Radius,
+  runRadius: tune.RadiusRunning,
+  radiusRate: tune.RadiusGrowSpeed,
+  probeRadius: tune.ProbeRadius,
+  headRadius: tune.RadiusFPSHeadBlocker,
+  mass: tune.Mass,
   "skinWidth": 0.02,
   "acceleration": 10,
   "airControl": 0.35,
@@ -15,7 +16,7 @@ export const profile = {
   "deceleration": 12,
   "fallRagdollDropHeight": 2.2,
   "fallRagdollImpactSpeed": 7.5,
-  "footSnapDistance": 0.25,
+  footSnapDistance: tune.GroundOffsetExtend,
   "jumpVelocity": 4.6,
   "maxFallSpeed": 20,
   "runCycle": {

@@ -23,7 +23,8 @@ with sync_playwright() as pw:
    if(i===30)result.second=c.act('jump')
  }
  Object.assign(result,{apex,stages:[...stages],ground:s.ground,landing:s.p.y-start.y})
- c.input.y=1;advance(65);result.walk=s.speed
+ c.input.analog=true;c.input.y=.09;advance(30);result.deadzone=s.speed
+ c.input.analog=false;c.input.y=1;advance(65);result.walk=s.speed
  c.input.analog=true;advance(55);result.run=s.speed;result.radiusRun=ph.capsule.radius()
  c.input.y=0;advance(55);result.stop=s.speed;result.standingRadius=ph.capsule.radius()
  const fixedY=man.bones.Pelvis.position.y;advance(120)
@@ -35,6 +36,16 @@ with sync_playwright() as pw:
  c.input.y=1;advance(90)
  result.gap=obstacle.x-s.p.x-.23-ph.capsule.radius()
  c.input.y=0;advance(45)
+ const heading=s.angle
+ c.input.y=-1
+ let peakTurn=0
+ for(let i=0;i<100;i++){
+  const old=s.angle;tick()
+  peakTurn=Math.max(peakTurn,Math.abs(s.angle-old)*60)
+ }
+ c.input.run=true;advance(50);result.fastRun=s.speed
+ result.peakTurn=peakTurn
+ result.reversal=Math.abs(s.angle-heading)
  return result
  }""")
  print(result)
@@ -44,6 +55,8 @@ with sync_playwright() as pw:
  assert abs(result['height']-1.7)<.001 and abs(result['walk']-1.291)<.03
  assert abs(result['run']-2.606)<.03 and result['stop']<.02
  assert abs(result['radiusRun']-.45)<.001 and abs(result['standingRadius']-.25)<.001
+ assert result['deadzone']<.01 and abs(result['fastRun']-2.606*1.1)<.04
+ assert result['peakTurn']<=3.142 and abs(result['reversal']-3.14159)<.01
  assert -.005<=result['gap']<.32
  session=p.context.new_cdp_session(p)
  joy=p.locator('.joy').bounding_box()

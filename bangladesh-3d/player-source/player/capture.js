@@ -19,7 +19,7 @@ export async function capturedActor(root,model,bones,solve){
   })
   walk.paused=run.paused=jump.paused=true
   const adapt=terrain(root,bones,solve)
-  // Drive main.js playback thresholds and fade time. Keep phase on the
+  // Keep clip phase on the
   // Rapier distance clock, using the Main Player gait measurements.
   const land=mixer.clipAction(T.AnimationClip.findByName(animations,'Land')).play()
   land.paused=true
@@ -27,7 +27,6 @@ export async function capturedActor(root,model,bones,solve){
   // clip pose before mixing so terrain corrections cannot accumulate.
   const cleanPelvis=bones.Pelvis.position.clone()
   const links=['ThighL','ShinL','FootL','ThighR','ShinR','FootR'].map(n=>[bones[n],bones[n].quaternion.clone()])
-  let gait=0
   function update(s,dt,floor){
     const t=s.jumpTime||0,stage=s.jumpStage
     const airborne=stage==='air'||(!stage&&!s.ground)
@@ -46,8 +45,7 @@ export async function capturedActor(root,model,bones,solve){
     jump.setEffectiveWeight(weight)
     land.setEffectiveWeight(contact)
     const base=1-weight-contact
-    const goal=s.speed>1.74?2:s.speed>.12?1:0
-    gait+=T.MathUtils.clamp(goal-gait,-dt/.19,dt/.19)
+    const gait=T.MathUtils.smoothstep(s.speed,0,cfg.walkSpeed)+Math.min(s.moveBlend??0,runWeight(s.speed))
     idle.setEffectiveWeight(base*Math.max(0,1-gait))
     walk.setEffectiveWeight(base*(1-Math.abs(1-gait)))
     run.setEffectiveWeight(base*Math.max(0,gait-1))
