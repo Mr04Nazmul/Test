@@ -1,3 +1,4 @@
+import {driveClips,speeds} from './gait'
 import { MathUtils } from 'three'
 import tune from './drive-tuning.json'
 import { profile } from './profile'
@@ -35,13 +36,15 @@ export function driveMovement(){
   else angularSpeed=damp(angularSpeed,0,tune.Player_IdleTurnRate,dt)
 
   const fast=running&&amount>=1
-  const demand=fast?1+tune.FastRunRateMax:desired.length()/profile.walkSpeed
-  const requested=moving?min(fast?1+tune.FastRunRateMax:2,demand)*max(0,cos(target-s.angle)):0
+  const demand=driveClips?(running?3*amount:min(2,desired.length()/profile.walkSpeed)):fast?1+tune.FastRunRateMax:desired.length()/profile.walkSpeed
+  const requested=moving?min(driveClips?3:fast?1+tune.FastRunRateMax:2,demand)*max(0,cos(target-s.angle)):0
   ratio=approach(ratio,requested,dt*(requested>ratio?tune.Player_MBRAcceleration:tune.Player_MBRDeceleration))
   const blend=clamp(ratio-1,0,1)
   const walk=profile.walkSpeed*min(ratio,lerp(tune.FastWalkRateMin,tune.FastWalkRateMax,blend))
   const run=profile.runSpeed*(ratio>2?clamp(ratio-1,tune.FastRunRateMin,tune.FastRunRateMax):lerp(tune.SlowRunRateMin,tune.SlowRunRateMax,blend))
-  const speed=lerp(walk,run,blend)
+  const speed=driveClips?
+    (ratio<=1?ratio*speeds[0]:ratio<=2?lerp(speeds[0],speeds[1],blend):lerp(speeds[1],speeds[2],ratio-2))
+    :lerp(walk,run,blend)
   desired.set(sin(s.angle),0,cos(s.angle)).multiplyScalar(speed)
   if(airborne){
    desired.clampLength(0,tune.InAirMovementRate)

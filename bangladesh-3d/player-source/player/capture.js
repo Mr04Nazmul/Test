@@ -1,3 +1,4 @@
+import {driveClips,speeds} from './gait'
 import {profile as cfg} from './profile'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -7,9 +8,18 @@ export const review = new URLSearchParams(location.search).has('motion')
 export const runWeight = speed => T.MathUtils.smoothstep(speed, cfg.walkSpeed, cfg.runSpeed)
 
 export async function capturedActor(root,model,bones,solve){
-  const {animations}=await new GLTFLoader(new T.LoadingManager()).loadAsync(url)
+  const loader=new GLTFLoader(new T.LoadingManager())
+  const {animations}=await loader.loadAsync(url)
+  if(driveClips){
+    const pack=await loader.loadAsync('./drive-motion.glb')
+    for(const name of ['Idle','Walk','Run','Sprint']){
+      const clip=T.AnimationClip.findByName(pack.animations,name)
+      if(!clip)throw Error('Missing Drive clip '+name)
+      animations.unshift(clip)
+    }
+  }
   const mixer=new T.AnimationMixer(model)
-  const [idle,walk,run,jump]=['Idle','Walk','Run','Jump'].map(name=>{
+  const [idle,walk,run,jump,sprint]=['Idle','Walk','Run','Jump',...(driveClips?['Sprint']:[])].map(name=>{
     const clip=T.AnimationClip.findByName(animations,name)
     for(const track of clip.tracks){
       const bone=track.name.split('.')[0]
@@ -18,6 +28,7 @@ export async function capturedActor(root,model,bones,solve){
     return mixer.clipAction(clip).play()
   })
   walk.paused=run.paused=jump.paused=true
+  if(sprint)sprint.paused=true
   const adapt=terrain(root,bones,solve)
   // Keep clip phase on the
   // Rapier distance clock, using the Main Player gait measurements.
@@ -45,12 +56,20 @@ export async function capturedActor(root,model,bones,solve){
     jump.setEffectiveWeight(weight)
     land.setEffectiveWeight(contact)
     const base=1-weight-contact
-    const gait=T.MathUtils.smoothstep(s.speed,0,cfg.walkSpeed)+Math.min(s.moveBlend??0,runWeight(s.speed))
+    const gait=driveClips?
+      Math.min(1,s.speed/.7)+T.MathUtils.clamp(T.MathUtils.inverseLerp(speeds[0],speeds[1],s.speed),0,1)
+      :T.MathUtils.smoothstep(s.speed,0,cfg.walkSpeed)+Math.min(s.moveBlend??0,runWeight(s.speed))
     idle.setEffectiveWeight(base*Math.max(0,1-gait))
     walk.setEffectiveWeight(base*(1-Math.abs(1-gait)))
-    run.setEffectiveWeight(base*Math.max(0,gait-1))
-    walk.time=s.phase*walk.getClip().duration
-    run.time=s.phase*run.getClip().duration
+    const fast=sprint?T.MathUtils.clamp(T.MathUtils.inverseLerp(speeds[1],speeds[2],s.speed),0,1):0
+    run.setEffectiveWeight(base*Math.max(0,gait-1-fast))
+    const phase=s.phase/(driveClips?2:1)
+    if(sprint){
+      sprint.setEffectiveWeight(base*fast)
+      sprint.time=phase*sprint.getClip().duration
+    }
+    walk.time=phase*walk.getClip().duration
+    run.time=phase*run.getClip().duration
     bones.Pelvis.position.copy(cleanPelvis)
     for(const [link,rotation] of links)link.quaternion.copy(rotation)
     mixer.update(dt)

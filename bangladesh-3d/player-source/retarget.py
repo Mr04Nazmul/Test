@@ -3,9 +3,14 @@ import bpy,math,json,struct,sys
 from math import atan2,radians
 import os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from drive_motion import extract
-source=extract('/tmp/mp.glb')
-labels={'idle_breathing':'Idle','walk':'Walk','run':'Run','jump':'Jump','land':'Land','sit_down':'Sit','stand_up':'Stand','fall_recover':'Recover','drink_tea':'Tea','use_phone':'Phone','talk_gesture':'Talk','rickshaw_pedal':'Pedal'}
+drive='--drive' in sys.argv
+if drive:
+ labels={k:k.title() for k in ['idle','walk','run','sprint']}
+ source={k:[{j:V(v) for j,v in frame.items()} for frame in frames] for k,frames in json.load(open('/tmp/gta.json')).items()}
+else:
+ from drive_motion import extract
+ source=extract('/tmp/mp.glb')
+ labels={'idle_breathing':'Idle','walk':'Walk','run':'Run','jump':'Jump','land':'Land','sit_down':'Sit','stand_up':'Stand','fall_recover':'Recover','drink_tea':'Tea','use_phone':'Phone','talk_gesture':'Talk','rickshaw_pedal':'Pedal'}
 takes=[source[k] for k in labels]
 raw=open('/tmp/a.glb','rb').read()
 size=struct.unpack_from('<I',raw,12)[0]
@@ -54,7 +59,16 @@ for j,(name,a,b) in enumerate(clips):
    w['Clavicle'+s]=chest@rest('Clavicle'+s)
    aim('Arm'+s,diff('Arm','ForeArm'))
    aim('Forearm'+s,diff('ForeArm','Hand'))
-   aim('Hand'+s,diff('Hand','FingerBase'))
+   if drive:
+    palm=basis(diff('12','3'),diff('Hand','FingerBase'))
+    bind=basis(pos('finger2-1'+s)-pos('finger5-1'+s),pos('finger3-1'+s))
+    w['Hand'+s]=palm@bind.inverted()
+    local['Hand'+s]=w['Forearm'+s].inverted()@w['Hand'+s]
+    for digit in range(5):
+     for link in range(2):
+      index=digit*3+link
+      aim(f'finger{digit+1}-{link+1}'+s,diff(str(index),str(index+1)))
+   else:aim('Hand'+s,diff('Hand','FingerBase'))
    thigh=diff('UpLeg','Leg')
    aim('Thigh'+s,thigh)
    aim('Shin'+s,diff('Leg','Foot'))
@@ -64,7 +78,8 @@ for j,(name,a,b) in enumerate(clips):
    levels.append(min((ankle+rot@V((0,-.088,z))).y for z in (-.06,.18)))
   height=-min(levels)
   delta=t[i]['Hips']-t[0]['Hips']
-  if name=='Run':height+=max(0,min(p['LeftFoot'].y,p['RightFoot'].y)-.083)
+  if drive and name in ('Run','Sprint'):height+=max(0,min(p['LeftFoot'].y,p['RightFoot'].y)+.88)
+  elif name=='Run':height+=max(0,min(p['LeftFoot'].y,p['RightFoot'].y)-.083)
   if name in ['Sit','Stand','Recover']:height=p['Hips'].y*.97
   local['offset']=V((delta.x,height,.00075+delta.z))
   return local
@@ -88,9 +103,9 @@ for view in small['bufferViews']:view['byteOffset']-=base
 for anim in small['animations']:
  for sampler in anim['samplers']:
   for key in ['input','output']:sampler[key]-=av
-save('player/motion.glb',small,data[base:])
+save('public/drive-motion.glb' if drive else 'player/motion.glb',small,data[base:])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.render.fps=30
 bpy.ops.import_scene.gltf(filepath='/tmp/full.glb')
 bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('Amar.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('/workspace/Amar-Drive.blend' if drive else 'Amar.blend'),compress=True)

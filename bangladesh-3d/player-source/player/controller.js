@@ -1,3 +1,4 @@
+import {driveClips,stride} from './gait'
 import {driveMovement} from './drive-movement'
 import tune from './drive-tuning.json'
 import {profile as cfg} from './profile'
@@ -204,9 +205,9 @@ export function controller(s,ph,bank){
   if(actual>.00025){
    travel.normalize();s.forward=travel.dot(facing);s.lateral=travel.dot(new V(cos(s.angle),0,-sin(s.angle)))
   }
-  s.stride=review?2*T.MathUtils.lerp(cfg.walkCycle.strideLength,cfg.runCycle.strideLength,min(s.moveBlend||0,runWeight(s.speed))):clamp(.72+s.speed*.4,.8,2.58)
+  s.stride=driveClips?stride(s.speed):review?2*T.MathUtils.lerp(cfg.walkCycle.strideLength,cfg.runCycle.strideLength,min(s.moveBlend||0,runWeight(s.speed))):clamp(.72+s.speed*.4,.8,2.58)
   if(s.ground||s.swim){
-   s.phase=(s.phase+actual/s.stride)%1
+   s.phase=(s.phase+actual/s.stride)%(driveClips?2:1)
    let next=Math.floor(s.phase*2)
    if(next!==step){
     step=next;s.surface=ph.floor(p)?.type||'grass';a.play(s.surface);a.play('cloth')
