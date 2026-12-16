@@ -5,7 +5,14 @@ import os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 drive='--drive' in sys.argv
 cart='--cart' in sys.argv
-if cart:
+ride='--ride' in sys.argv
+if ride:
+ labels={'step':'StepOver','sit':'Saddle'}
+ source={}
+ for key,file,heading,cut in [('step','111_29',0,slice(36,76)),('sit','85_09',math.pi/2,slice(6,58))]:
+  rotation=Q(V((0,1,0)),heading)
+  source[key]=[{k:rotation@V(v) for k,v in frame.items()} for frame in json.load(open(os.path.join(sys.argv[-1],file+'.json')))[cut]]
+elif cart:
  labels={'push':'Push'}
  heading=Q(V((0,1,0)),-math.pi/2-.05)
  source={'push':[{k:heading@V(v) for k,v in frame.items()} for frame in json.load(open(sys.argv[-1]))[164:261:2]]}
@@ -101,15 +108,15 @@ def save(path,obj,blob):
  obj['buffers']=[dict(byteLength=len(blob))]
  h=json.dumps(obj,separators=(',',':')).encode();h+=b' '*(-len(h)%4)
  open(path,'wb').write(struct.pack('<4s4I',b'glTF',2,28+len(h)+len(blob),len(h),0x4e4f534a)+h+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
-if not cart:save('/tmp/full.glb',g,data)
+if not cart and not ride:save('/tmp/full.glb',g,data)
 small=dict(asset={'version':'2.0'},animations=g['animations'],accessors=g['accessors'][av:],bufferViews=g['bufferViews'][bv:],nodes=[dict(name=n.get('name','')) for n in nodes],scenes=[dict(nodes=list(range(len(nodes))))],scene=0)
 for acc in small['accessors']:acc['bufferView']-=bv
 for view in small['bufferViews']:view['byteOffset']-=base
 for anim in small['animations']:
  for sampler in anim['samplers']:
   for key in ['input','output']:sampler[key]-=av
-if cart:
- save('transport/push.glb',small,data[base:])
+if cart or ride:
+ save('transport/ride.glb' if ride else 'transport/push.glb',small,data[base:])
  sys.exit(0)
 save('public/drive-motion.glb' if drive else 'player/motion.glb',small,data[base:])
 bpy.ops.wm.read_factory_settings(use_empty=True)

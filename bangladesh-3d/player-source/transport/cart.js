@@ -1,3 +1,4 @@
+import { riding } from "./ride.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { running } from "./running.js";
@@ -82,11 +83,15 @@ export async function manual(scene, s, ph, man, id) {
       !s.seat &&
       !s.short &&
       s.speed < 0.44 &&
-      target().distanceTo(s.p) < 0.66 &&
-      Math.abs(cart.speed) < 0.22
+      target().distanceTo(s.p) < (pushing ? 0.66 : 0.37) &&
+      Math.abs(cart.speed) < 0.16
     );
   }
+  const ride = pushing
+    ? null
+    : await riding(s, ph, man, cart, model, id, local, near, panel);
   function toggle() {
+    if (s.riding) return;
     if (s.pushing) {
       stopping = true;
       return;
@@ -151,6 +156,7 @@ export async function manual(scene, s, ph, man, id) {
     return delta.multiplyScalar(10).add(u).clampLength(0, 1.67);
   }
   function restore() {
+    ride?.restore();
     for (const { bone, rest } of gripBones) bone.quaternion.copy(rest);
     for (const [bone, q] of clean) bone.quaternion.copy(q);
   }
@@ -171,6 +177,9 @@ export async function manual(scene, s, ph, man, id) {
           : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h  ·  ↑ W  ◀ A  D ▶"
       : "";
     for (const [bone, q] of clean) q.copy(bone.quaternion);
+    button.hidden = !!s.riding;
+    document.body.classList.toggle("riding", !!s.riding);
+    if (ride?.paint()) return;
     if (!grip) return;
     motion.time = phase * clip.duration;
     if (pushing) layer.update(0);
@@ -240,6 +249,7 @@ export async function manual(scene, s, ph, man, id) {
     }
   }
   return {
+    ride,
     tick,
     paint,
     restore,

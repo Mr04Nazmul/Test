@@ -98,3 +98,15 @@
 .cart-panel output{display:block;margin-top:6px}
 body.cart-active #game .controls{visibility:hidden}
 body:not(.cart-active) .cart-panel{bottom:calc(10px + env(safe-area-inset-bottom));right:50%;transform:translateX(50%)}
+body.riding #game .controls{visibility:hidden}
+.cart-panel button[hidden]{display:none}
+.cart-panel:not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:92vw;width:max-content}
+.cart-panel .mount{background:#075845ef;border:2px solid #f3c67b;color:white}
+.cart-panel .ride-brake{background:#812d1ff2;color:white}
+.cart-panel output:empty{display:none}
+body.riding .cart-panel{right:max(14px,env(safe-area-inset-right));transform:none;bottom:calc(20px + env(safe-area-inset-bottom));max-width:42vw}
+@media(orientation:portrait){
+body:not(.cart-active):not(.riding) .cart-panel{bottom:calc(41px + env(safe-area-inset-bottom))}
+.cart-panel button{padding:9px 14px;font-size:14px}
+body.riding .cart-panel{bottom:15%;flex-direction:column}
+}

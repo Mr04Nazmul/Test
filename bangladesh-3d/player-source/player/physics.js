@@ -74,13 +74,32 @@ export async function physics(scene,p){
   }
  }
  const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x,p.y+cfg.height/2,p.z))
- const capsule=world.createCollider(R.ColliderDesc.capsule(cfg.height/2-cfg.capsuleRadius,cfg.capsuleRadius),body)
+ let capsule=world.createCollider(R.ColliderDesc.capsule(cfg.height/2-cfg.capsuleRadius,cfg.capsuleRadius),body)
  const control=world.createCharacterController(cfg.skinWidth)
  control.enableAutostep(cfg.stepHeight,cfg.stepMinWidth,false);control.enableSnapToGround(cfg.footSnapDistance)
  control.setMaxSlopeClimbAngle(cfg.slopeLimitDeg*Math.PI/180);control.setMinSlopeSlideAngle((cfg.slopeLimitDeg+2)*Math.PI/180)
  control.setApplyImpulsesToDynamicBodies(true);control.setCharacterMass(cfg.mass)
+ let mounted=null,riderHull=null
+ function footing(pos,vehicle){
+  const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
+  const hit=world.castRayAndGetNormal(ray,.75,true,undefined,undefined,capsule,vehicle)
+  if(!hit||hit.normal.y<.87||hit.collider.parent())return null
+  const y=pos.y+.42-hit.timeOfImpact+.028
+  const dest=new V(pos.x,y+cfg.height/2,pos.z)
+  const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle)
+  return block?null:new V(pos.x,y,pos.z)
+ }
+ function onBoard(vehicle){
+  mounted=vehicle;world.removeCollider(capsule,true);capsule=undefined
+  riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,-.11).setMass(0),vehicle)
+ }
+ function offBoard(){
+  world.removeCollider(riderHull,true);mounted=riderHull=null
+  body.setTranslation(new V(p.x,p.y+h/2,p.z),true);capsule=world.createCollider(R.ColliderDesc.capsule(h/2-radius,radius),body)
+ }
+ function advanceRide(){region();doors();world.step()}
  function cast(origin,dir,length){
-  return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,body)
+  return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,mounted||body)
  }
  function floor(at,lift=.36,range=.9){
   const h=cast(at.clone().addScaledVector(up,lift),down,range)
@@ -117,7 +136,7 @@ export async function physics(scene,p){
   world.step()
   return {ground:control.computedGrounded(),short:h<cfg.height,d}
  }
- return {surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,capsule,cast,floor,step,moving,place,crate(pos){
+ return {footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b

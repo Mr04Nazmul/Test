@@ -9,8 +9,30 @@ without the transport parameter.
 Stop by the grips and tap the Bengali grip button or G. Push forward on the
 joystick or hold W and steer with A/D. Release to brake. Tap again or press G
 to stop and release. The player pushes the handcart with both arms and walks
-alongside each of the other three vehicles. There is no seated driving mode.
-Do not treat the standalone power tests as rider gameplay.
+alongside each of the other three vehicles.
+## Seated riding
+
+Open ?play&transport=roadster (or rickshaw or van). Add &hd for fixed
+resolution capped at 2.5 device pixels per CSS pixel and 2.4 megapixels.
+The standard route uses adaptive resolution and a lighter material pass.
+The HUD shows submitted scene frames per second and canvas buffer dimensions.
+This does not measure panel refresh rate or GPU presentation time.
+
+While stopped beside the saddle tap চালান or R. Forward joystick/W pedals,
+left/right or A/D steers, release coasts. Pull back, tap and hold ব্রেক or
+hold Space to brake. নামুন or R brakes before testing exit clearance.
+If blocked, move to a clear spot and retry. The handcart remains push only.
+
+ride.glb uses two adapted CMU samples from the same licensed conversion below,
+data/111/111_29.bvh [36,76) and data/085/85_09.bvh [6,58).
+Run markers.mjs for each, naming JSON after each BVH stem in one folder.
+Use blender -b -P retarget.py -- --ride FOLDER with the same character input.
+Step-over and motorcycle seated motion are blended with vehicle-relative
+pelvis and leg guidance, wrist IK and ankle goals driven by the crank.
+These sources are not dedicated bicycle mount or pedalling captures.
+The transition path is assisted. Frame clearance, shoe contact and finger
+grip are not guaranteed. Rigid body balance assist is active on the bicycle.
+
 
 ## Sources and licences
 
@@ -66,7 +88,7 @@ These are early assets with colour-based PBR materials. Detailed weathering,
 complete frame contact, foot planting and grip fidelity still need work.
 Tyres use ray contacts and simplified compound colliders, with balance assist.
 Ballast is a fixture parameter, not inventory. Wet mud is a test surface.
-No boarding, riding, powered vehicles, additional carts, boat controls, new
+No passenger boarding, powered vehicles, additional carts, boat controls, new
 swimming, fare, cargo, ownership, vehicle sound or vehicle save system ships here.
 
 ### Final handcart run (89cdf6f)
@@ -79,3 +101,19 @@ omits HTML controls and is very choppy. The screenshot shows the HTML
 overlay while pushing. The script tapped grip, held the joystick, dragged
 the camera with a second pointer, cancelled touch and tapped release. It
 verified entering and leaving the grip state. This is not a mobile FPS result.
+
+### Mounted test evidence
+
+Run python transport/ride-test.py http://localhost:3000/ - roadster
+(repeat with van and rickshaw, or replace - with a JPEG path).
+The proof/ride-*.txt logs use Chromium with touch emulation and fixed steps.
+The first line after ready includes mount acceptance and jump rejection.
+Next are straight acceleration (155 steps of 1/60 s), steering and automatic
+braking for dismount. Rows show player position, state with contact errors
+in metres, sampled peak ankle error, speed in m/s, and tyre ray contacts.
+These IK goals are bone targets, not mesh separation measurements.
+
+The earlier portrait test (390x660 CSS pixels, DPR 1.5) used live touch
+and software rendering with concurrent tests. The counter sampled only
+0.1–0.2 FPS. The overlay was clear of the mount controls. This was before
+the final collider fix and inland reflection throttle. No phone benchmark.

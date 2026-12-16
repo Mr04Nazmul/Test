@@ -69,10 +69,10 @@ export async function start({scene,cam,canvas,bank}){
   if(!manual)ui.read()
   c.update(dt)
   ph.transport?.restore()
-  man.update(s,dt,ph.floor);display()
+  man.update(s,dt,s.riding?null:ph.floor);display()
   ph.transport?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
-  const focus=s.p.clone().add(new V(0,s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
+  const focus=s.p.clone().add(new V(0,s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   const dir=new V(-Math.sin(yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(yaw)*Math.cos(s.pitch))
   const range=s.first?.005:s.zoom*(cam.aspect<1?1.28:1)
   const hit=ph.cast(focus,dir,range+.18)
@@ -81,7 +81,7 @@ export async function start({scene,cam,canvas,bank}){
   man.root.visible=d>.47&&!s.first
   cam.position.copy(focus).addScaledVector(dir,d)
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
-  cam.near=.035;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
+  cam.near=cartMode?.075:.035;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
   ui.paint()
  }
  addEventListener('pagehide',c.save)

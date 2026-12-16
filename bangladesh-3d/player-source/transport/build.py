@@ -145,7 +145,7 @@ def build(name):
    pad(red,0,.4,-.526,1.024,.05,.34)
    for a in (-1,1):rod(black,(a*.45,.37,-1.28),(a*.45,.37,-.36),.021)
   if name=='van':deck(-1.06,1.29)
-  crank=(0,.313,-.045);neck=(0,.892,.416);seat=(0,.902,-.178)
+  crank=(0,.313,-.045);neck=(0,.892,.416);seat=(0,.796,-.178)
   for p,q in [(seat,neck),(crank,seat),(crank,(0,.72,.458)),((0,.72,.458),neck)]:
    rod(black,p,q,.021,14)
    for t in [.21,.24,.73]:
@@ -155,10 +155,10 @@ def build(name):
    rod(black,seat,(a*.057,.35,rear),.012)
    if not bike:rod(black,(a*.053,.35,rear),(a*.38,.4 if name=='rickshaw' else .7,rear),.019)
    rod(steel,(a*.073,.347,rear),(a*.073,.35,rear),.016)
-   for i in range(5):rod(steel,(a*.06,.925+i*.008,-.235),(a*.06,.929+i*.008,-.235),.019)
-  rod(steel,seat,(0,.97,-.188),.015)
-  pad(tan,0,.984,-.169,.213,.064,.262,.72)
-  pad(black,0,.996,-.179,.22,.052,.248,.72)
+   for i in range(5):rod(steel,(a*.06,.819+i*.008,-.235),(a*.06,.823+i*.008,-.235),.019)
+  rod(steel,seat,(0,.864,-.188),.015)
+  pad(tan,0,.878,-.169,.213,.064,.262,.72)
+  pad(black,0,.89,-.179,.22,.052,.248,.72)
   if bike:
    for a in (-1,1):
     rod(black,(a*.069,.35,rear),(a*.069,.779,-.63),.009)

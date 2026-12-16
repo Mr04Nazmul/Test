@@ -1,5 +1,8 @@
 import {economy} from './efficiency.js'
-const eco=new URLSearchParams(location.search).has('eco')
+const params=new URLSearchParams(location.search)
+const transport=params.has('transport')
+const eco=params.has('eco')||transport
+const hd=transport&&params.has('hd')
 import { portrait } from "./portrait.js";
 import { registry } from "./village.js";
 import { renderPlan } from "./plan.js";
@@ -49,7 +52,7 @@ const $ = (s) => document.querySelector(s),
   survey = location.search.includes("survey"),
   capture = survey || location.search.includes("capture");
 let renderer = new T.WebGLRenderer({
-  antialias: !eco,
+  antialias: transport || !eco,
   preserveDrawingBuffer: capture,
 });
 startTextures(renderer);
@@ -202,7 +205,7 @@ Object.assign(places,{
 })
 const quality = ["Low", "Medium", "High", "Ultra", "Cinematic Maximum"],
   icons = [Sunset, Sun, Sunrise, CloudFog, CloudRain, Moon, CloudRain, Sun];
-let q = eco ? 0 : innerWidth < 700 ? 1 : 2,
+let q = hd ? 1 : eco ? 0 : innerWidth < 700 ? 1 : 2,
   mode,
   transition,
   focus = new V(),
@@ -214,7 +217,7 @@ let q = eco ? 0 : innerWidth < 700 ? 1 : 2,
   flight = 0;
 function resize() {
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
+    transport ? Math.min(devicePixelRatio,hd?2.5:1.8,Math.sqrt((hd?2400000:1650000)/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
   );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
@@ -518,6 +521,17 @@ let last = 0,
   frames = 0,
   sample = 0;
 let pendingResize = false;
+let lastDisplay=0,displayFrames=0
+document.addEventListener('visibilitychange',()=>{lastDisplay=displayFrames=0})
+function sampleDisplay(ms){
+ if(!lastDisplay){lastDisplay=ms;return}
+ displayFrames++
+ const span=ms-lastDisplay
+ if(span<1000)return
+ const stats=document.querySelector('#game .stats')
+ if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height
+ displayFrames=0;lastDisplay=ms
+}
 function draw(ms) {
   if (pendingResize) { resize(); pendingResize = false; }
   let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
@@ -531,13 +545,14 @@ function draw(ms) {
     animate(time.value, cam);
     sunlight(cam, q);
     stream(cam, q);
-    if(eco)economy(scene)
+    if(eco&&!hd)economy(scene)
     if (survey) renderPlan(renderer, scene);
     else renderer.render(scene, cam);
   }
   $("#loading")?.remove();
   $("#needle").style.transform = "rotate(" + cam.rotation.y + "rad)";
   $("#readout span").textContent = Math.round(cam.position.y) + " m";
+  if(transport&&!capture)sampleDisplay(ms)
   frames++;
   if (!capture && ms - sample > 1300 && frames > 1) {
     fps = (frames * 1000) / (ms - sample);
@@ -546,7 +561,7 @@ function draw(ms) {
     if (!capture) {
       let r = T.MathUtils.clamp(
         ratio + (fps < 30 ? -0.1 : fps > 54 ? 0.05 : 0),
-        0.55,
+        transport?(hd?1:.75):.55,
         1,
       );
       if (r !== ratio) {

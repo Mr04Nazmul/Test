@@ -137,10 +137,11 @@ export function hud(s,c,canvas){
   s.look=look
   if(keys.ArrowLeft)s.yaw-=.036;if(keys.ArrowRight)s.yaw+=.036
  }
+ const vehicleStats=new URLSearchParams(location.search).has("transport")
  let frameStart=0,frames=0
  function paint(){
   const now=performance.now();if(!frameStart)frameStart=now;else frames++
-  if(now-frameStart>650){
+  if(now-frameStart>650&&!vehicleStats){
    const ms=(now-frameStart)/frames
    $('.stats').textContent='▂▅▇  '+ms.toFixed(1)+' ms | FPS '+(1000/ms).toFixed(1)
    frames=0;frameStart=now

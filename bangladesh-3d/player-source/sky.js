@@ -109,9 +109,17 @@ function underRoof(p) {
     );
   });
 }
+const ridingView=new URLSearchParams(location.search).has("transport")
+let lastReflection=-Infinity
 water.onBeforeRender = function (...args) {
   const p = args[2].position;
   if(!water.visible)return;
+  // Reuse the reflection texture inland. Keep real-time reflections along banks.
+  if(ridingView && bank(p.x,p.z)>18){
+    const now=performance.now()
+    if(now-lastReflection<250)return
+    lastReflection=now
+  }
   if (
     p.y < 180 &&
     !underRoof(p) &&
