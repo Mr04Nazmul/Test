@@ -1,3 +1,4 @@
+import {profile as cfg} from './profile'
 import layout from '../layout.json'
 import R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
@@ -5,7 +6,7 @@ import vegetation from '../planting.json'
 const V=T.Vector3, up=new V(0,1,0),down=new V(0,-1,0)
 export async function physics(scene,p){
  await R.init()
- const world=new R.World({x:0,y:-9.81,z:0}),dt=1/60
+ const world=new R.World({x:0,y:-cfg.gravity,z:0}),dt=cfg.dt
  world.timestep=dt
  const index=new Map(),moving=[],tiles=[],active=new Map()
  const key=(x,z)=>Math.floor(x/12)*10000+Math.floor(z/12)
@@ -68,12 +69,12 @@ export async function physics(scene,p){
    d.c.setTranslation(v);d.c.setRotation(o.getWorldQuaternion(new T.Quaternion()))
   }
  }
- const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x,p.y+.85,p.z))
- const capsule=world.createCollider(R.ColliderDesc.capsule(.61,.24),body)
- const control=world.createCharacterController(.009)
- control.enableAutostep(.302,.16,false);control.enableSnapToGround(.26)
- control.setMaxSlopeClimbAngle(.79);control.setMinSlopeSlideAngle(.87)
- control.setApplyImpulsesToDynamicBodies(true);control.setCharacterMass(65)
+ const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x,p.y+cfg.height/2,p.z))
+ const capsule=world.createCollider(R.ColliderDesc.capsule(cfg.height/2-cfg.capsuleRadius,cfg.capsuleRadius),body)
+ const control=world.createCharacterController(cfg.skinWidth)
+ control.enableAutostep(cfg.stepHeight,cfg.stepMinWidth,false);control.enableSnapToGround(cfg.footSnapDistance)
+ control.setMaxSlopeClimbAngle(cfg.slopeLimitDeg*Math.PI/180);control.setMinSlopeSlideAngle((cfg.slopeLimitDeg+2)*Math.PI/180)
+ control.setApplyImpulsesToDynamicBodies(true);control.setCharacterMass(cfg.mass)
  function cast(origin,dir,length){
   return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,body)
  }
@@ -81,25 +82,38 @@ export async function physics(scene,p){
   const h=cast(at.clone().addScaledVector(up,lift),down,range)
   return h?{y:at.y+lift-h.timeOfImpact,type:material.get(h.collider.handle)}:null
  }
- let h=1.7
+ let h=cfg.height, radius=cfg.capsuleRadius
  function place(){
   body.setTranslation(new V(p.x,p.y+h/2,p.z),true)
   region(true);doors();world.step()
  }
  place()
- function step(delta,short){
+ function step(delta,short,running=false){
   region();doors()
-  let height=short?1.16:1.7
-  if(height>h&&cast(new V(p.x,p.y+h-.01,p.z),up,height-h+.03))height=h
-  if(height!==h){h=height;capsule.setHalfHeight(h/2-.24);body.setTranslation(new V(p.x,p.y+h/2,p.z),true)}
+  let height=short?1.16:cfg.height
+  // Maintain the same sole height. Reject growth under ceilings or beside a wall.
+  const target=running&&!short?cfg.runRadius:cfg.capsuleRadius
+  let next=radius+T.MathUtils.clamp(target-radius,-cfg.radiusRate*dt,cfg.radiusRate*dt)
+  if(height>h||next>radius){
+   const shape=new R.Capsule(height/2-next,next)
+   const center=new V(p.x,p.y+height/2,p.z)
+   if(world.intersectionWithShape(center,body.rotation(),shape,undefined,undefined,capsule,body)){
+    height=Math.min(height,h);next=Math.min(next,radius)
+   }
+  }
+  if(height!==h||radius!==next){
+   h=height;radius=next
+   capsule.setHalfHeight(h/2-radius);capsule.setRadius(radius)
+   body.setTranslation(new V(p.x,p.y+h/2,p.z),true)
+  }
   control.computeColliderMovement(capsule,delta)
   let d=control.computedMovement()
   p.add(d);p.x=T.MathUtils.clamp(p.x,-499.6,499.6);p.z=T.MathUtils.clamp(p.z,-499.6,499.6)
   body.setNextKinematicTranslation(new V(p.x,p.y+h/2,p.z))
   world.step()
-  return {ground:control.computedGrounded(),short:h<1.7,d}
+  return {ground:control.computedGrounded(),short:h<cfg.height,d}
  }
- return {world,cast,floor,step,moving,place,crate(pos){
+ return {world,capsule,cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b

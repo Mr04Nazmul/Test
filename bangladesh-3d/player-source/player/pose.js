@@ -1,3 +1,4 @@
+import {review,capturedActor} from './capture'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -82,6 +83,7 @@ export async function actor(){
   if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}
   if(o.isBone){bones[o.name]=o;last[o.name]=o.quaternion.clone();rest[o.name]=o.quaternion.clone()}
  })
+ if(review)return capturedActor(root,model,bones,solve)
  const morph=facial(root)
  const B=(n,s)=>bones[n.replace('.','')+s],P=bones.Pelvis,origin=P.position.clone()
  let crouch=0,sit=0,lie=0,move=0,lower=0,swim=0

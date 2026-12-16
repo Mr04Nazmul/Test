@@ -1,3 +1,4 @@
+import {profile as cfg} from './profile'
 import * as T from 'three'
 import {actor} from './pose'
 import {physics} from './physics'
@@ -33,7 +34,7 @@ function props(scene,man,s,c){
  }
  const tools={}
  function prop(ids,left=false){
-  let g=new T.Group();tools[ids]=g
+  let g=new T.Group();g.visible=false;tools[ids]=g
   man.bones[left?'HandL':'HandR'].add(g);g.position.y=.07
   return g
  }
@@ -72,7 +73,7 @@ export async function start({scene,cam,canvas,bank}){
   const dir=new V(-Math.sin(yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(yaw)*Math.cos(s.pitch))
   const range=s.first?.005:s.zoom*(cam.aspect<1?1.28:1)
   const hit=ph.cast(focus,dir,range+.18)
-  const limit=hit?Math.max(.015,hit.timeOfImpact-.17):range
+  const limit=hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
   d=Math.min(limit,T.MathUtils.damp(d,range,9,dt))
   man.root.visible=d>.47&&!s.first
   cam.position.copy(focus).addScaledVector(dir,d)

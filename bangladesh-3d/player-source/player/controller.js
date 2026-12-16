@@ -1,9 +1,11 @@
+import {profile as cfg} from './profile'
+import {review,runWeight} from './capture'
 import * as T from 'three'
 import layout from '../layout.json'
 import {sound} from './audio'
 const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils.clamp
 const spawn=[-32,2.15,100]
-export const key='amar.player.1'
+export const key=review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']
 export const label={hoe:'কোদাল',seed:'বীজ',can:'পানির ঝাঁঝরি',rice:'ভাত',water:'পানি',tea:'চা',fruit:'ফল',rod:'ছিপ',broom:'ঝাড়ু',crop:'ফসল',fish:'মাছ',phone:'ফোন',book:'বই'}
 export function state(){
@@ -17,6 +19,7 @@ export function state(){
 }
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
+ let grace=0,peak=p.y
  let vy=0,crouched=false,jump=false,acc=0,notice=0,saveT=0,step=0,breath=0,turn=0
  const body=ph.crate(s.crate)
  const local=(b,x,y,z)=>new V(x,y,z).applyAxisAngle(Y,b.rotation*PI/180).add(new V(b.x,0,b.z))
@@ -57,13 +60,14 @@ export function controller(s,ph,bank){
  const duration={door:.9,water:1.6,tea:1.8,rice:2.1,fruit:1.8,hoe:2.1,sow:1.7,waterCrop:2,harvest:2.6,fish:6,sweep:3,wash:2.6,phone:5,read:5,yawn:2.7,lie:1.2,wake:1.1,stand:.8,ground:.83,bed:1.05,chair:1.05,bench:1.05}
  const deny=msg=>{tell(msg);return false}
  function act(id){
+  if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
    if(s.action?.start&&s.action.sitting){p.copy(s.action.start);ph.place()}
    s.action=null;s.expression=null;s.pulse=0;a.stop();return true
   }
-  if(s.action||s.fall>0)return deny('কাজ চলছে')
-  if(id==='jump'){if(!jump&&!s.seat&&!s.carry&&s.ground&&!s.short&&s.stamina>=8&&!s.swim){jump=true;return true}return false}
+  if(s.jumpStage||s.action||s.fall>0)return deny('কাজ চলছে')
+  if(id==='jump'){if(!jump&&!s.jumpStage&&!s.seat&&!s.carry&&(s.ground||grace>0)&&!s.short&&s.stamina>=8&&!s.swim){jump=true;return true}return false}
   if(id==='crouch'&&!s.seat&&!s.swim){crouched=!crouched;return true}
   if(!s.ground&&!s.seat||s.swim)return false
   if(s.carry&&id!=='drop'||!s.carry&&id==='drop')return false
@@ -143,36 +147,60 @@ export function controller(s,ph,bank){
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
   const sprint=n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
-  const pace=(s.swim?1.18:s.carry?1.03:crouched?.84:input.slow?.63:sprint?4.95:n>.91&&input.analog?2.73:1.61)*(s.energy<12?.62:1)*(1-s.injury*.004)
+  const pace=(s.swim?1.18:s.carry?1.03:crouched?.84:input.slow?.63:sprint?cfg.runSpeed:n>.91&&input.analog?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?-1:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
-  if(!task&&!s.fall){
+  if(!review&&!task&&!s.fall){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
-   s.angle+=delta*(1-Math.exp(-dt*13))
+   s.angle+=delta*(1-Math.exp(-dt*cfg.turnSpeed))
   }
   s.lookYaw=Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
   facing.set(sin(s.angle),0,cos(s.angle))
   const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(n*pace)
-  const friction=s.surface==='grass'?10:s.surface==='wood'?13:15
-  if(locked)v.setScalar(0);else v.lerp(desired,1-Math.exp(-dt*(s.ground||s.swim?friction:3)))
-  if(jump&&s.ground&&!locked){vy=3.94;s.stamina-=8;s.ground=false;a.play('jump')}
+  const traction=s.surface==='grass'?.85:s.surface==='wood'?.95:1
+  const rate=desired.lengthSq()<v.lengthSq()?cfg.deceleration:cfg.acceleration
+  if(locked)v.setScalar(0)
+  // Drive BU main.js impulse / mass, applied as velocity for Rapier KCC.
+  else if(review)v.lerp(desired,1-Math.exp(-(s.ground?13:2)*dt))
+  else v.add(desired.sub(v).clampLength(0,dt*rate*(s.ground||s.swim?traction:cfg.airControl)))
+  if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){
+   s.jumpStage='prepare';s.jumpTime=s.ground&&review?0:.24
+  }
   jump=false
+  if(s.jumpStage)s.jumpTime+=dt
+  if(s.jumpStage==='prepare'&&(s.jumpTime>=.24||!s.ground)){
+   vy=cfg.jumpVelocity;s.stamina-=8;s.ground=false;grace=0;a.play('jump')
+   s.jumpStage='air';s.jumpTime=0
+  }
+  if(s.jumpStage==='recover'&&s.jumpTime>=20/30)s.jumpStage=null
   s.swim=bank(p.x,p.z)<-1.84&&p.y<-.49&&p.y>-4.1
-  vy=s.swim?clamp((-1.06-p.y)*4,-1.1,1.1):max(-28,vy-dt*9.81)
-  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim)
+  vy=s.swim?clamp((-1.06-p.y)*4,-1.1,1.1):max(-cfg.maxFallSpeed,vy-dt*cfg.gravity)
+  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>cfg.walkSpeed+.4)
+  peak=max(peak,p.y)
+  s.verticalSpeed=vy
+  if(s.swim)s.jumpStage=null
+  if(result.ground&&s.jumpStage==='air'){
+   s.jumpStage='recover';s.jumpTime=0
+  }
   if(result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
-   if(vy<-6){s.fall=1.62;s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
+   if(vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight){s.fall=1.62;s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
   }
+  if(result.ground)peak=p.y
+  grace=result.ground?cfg.coyoteTime:max(0,grace-dt)
   s.ground=result.ground;s.short=result.short
   if(s.ground||vy>0&&result.d.y<vy*dt*.4)vy=0
   const travel=p.clone().sub(old);travel.y=0
   const actual=travel.length()
   s.speed=T.MathUtils.damp(s.speed,actual/dt,15,dt)
+  if(review&&actual/dt>.12){
+   const angle=Math.atan2(travel.x,travel.z)-s.angle
+   s.angle+=Math.atan2(sin(angle),cos(angle))*min(1,dt*11)
+  }
   if(actual>.00025){
    travel.normalize();s.forward=travel.dot(facing);s.lateral=travel.dot(new V(cos(s.angle),0,-sin(s.angle)))
   }
-  s.stride=clamp(.72+s.speed*.4,.8,2.58)
+  s.stride=review?2*T.MathUtils.lerp(cfg.walkCycle.strideLength,cfg.runCycle.strideLength,runWeight(s.speed)):clamp(.72+s.speed*.4,.8,2.58)
   if(s.ground||s.swim){
    s.phase=(s.phase+actual/s.stride)%1
    let next=Math.floor(s.phase*2)
@@ -181,5 +209,5 @@ export function controller(s,ph,bank){
    }
   }
  }
- return {a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){acc+=min(.2,dt);while(acc>=1/60){tick(1/60);acc-=1/60}}}
+ return {a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){acc+=min(.2,dt);while(acc>=cfg.dt){tick(cfg.dt);acc-=cfg.dt}}}
 }

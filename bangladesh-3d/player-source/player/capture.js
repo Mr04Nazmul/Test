@@ -1,0 +1,108 @@
+import {profile as cfg} from './profile'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import url from './motion.glb?url'
+
+export const review = new URLSearchParams(location.search).has('motion')
+export const runWeight = speed => T.MathUtils.smoothstep(speed, cfg.walkSpeed, cfg.runSpeed)
+
+export async function capturedActor(root,model,bones,solve){
+  const {animations}=await new GLTFLoader(new T.LoadingManager()).loadAsync(url)
+  const mixer=new T.AnimationMixer(model)
+  const [idle,walk,run,jump]=['Idle','Walk','Run','Jump'].map(name=>{
+    const clip=T.AnimationClip.findByName(animations,name)
+    for(const track of clip.tracks){
+      const bone=track.name.split('.')[0]
+      if(!bones[bone])throw Error('Missing Amar joint '+bone)
+    }
+    return mixer.clipAction(clip).play()
+  })
+  walk.paused=run.paused=jump.paused=true
+  const adapt=terrain(root,bones,solve)
+  // Drive main.js playback thresholds and fade time. Keep phase on the
+  // Rapier distance clock, using the Main Player gait measurements.
+  const land=mixer.clipAction(T.AnimationClip.findByName(animations,'Land')).play()
+  land.paused=true
+  // Three skips unchanged tracks on paused actions. Restore the uncorrected
+  // clip pose before mixing so terrain corrections cannot accumulate.
+  const cleanPelvis=bones.Pelvis.position.clone()
+  const links=['ThighL','ShinL','FootL','ThighR','ShinR','FootR'].map(n=>[bones[n],bones[n].quaternion.clone()])
+  let gait=0
+  function update(s,dt,floor){
+    const t=s.jumpTime||0,stage=s.jumpStage
+    const airborne=stage==='air'||(!stage&&!s.ground)
+    let weight=0,contact=0
+    if(stage==='prepare'){
+      jump.time=(11/30)*Math.min(1,t/.24)
+      weight=Math.min(1,t/.19)
+    }else if(airborne){
+      const flight=T.MathUtils.clamp((1-s.verticalSpeed/cfg.jumpVelocity)/2,0,1)
+      jump.time=(11+19*flight)/30
+      weight=1
+    }else if(stage==='recover'){
+      contact=Math.max(0,Math.min(1,((20/30)-t)/.19))
+      land.time=Math.min(t,20/30-.0001)
+    }
+    jump.setEffectiveWeight(weight)
+    land.setEffectiveWeight(contact)
+    const base=1-weight-contact
+    const goal=s.speed>1.74?2:s.speed>.12?1:0
+    gait+=T.MathUtils.clamp(goal-gait,-dt/.19,dt/.19)
+    idle.setEffectiveWeight(base*Math.max(0,1-gait))
+    walk.setEffectiveWeight(base*(1-Math.abs(1-gait)))
+    run.setEffectiveWeight(base*Math.max(0,gait-1))
+    walk.time=s.phase*walk.getClip().duration
+    run.time=s.phase*run.getClip().duration
+    bones.Pelvis.position.copy(cleanPelvis)
+    for(const [link,rotation] of links)link.quaternion.copy(rotation)
+    mixer.update(dt)
+    cleanPelvis.copy(bones.Pelvis.position)
+    for(const [link,rotation] of links)rotation.copy(link.quaternion)
+    root.position.copy(s.p)
+    root.rotation.y=s.angle
+    root.updateMatrixWorld(true)
+    if(floor)adapt(s,dt,floor)
+  }
+  return {root,bones,update,mixer}
+}
+
+// Keep the captured swing, correcting only the stance foot for local relief.
+function terrain(root,bones,solve){
+  const ik=cfg.ik, V=T.Vector3
+  const legs=['L','R'].map(side=>({
+    thigh:bones['Thigh'+side],shin:bones['Shin'+side],foot:bones['Foot'+side],
+    phase:side==='L'?0:.5,offset:0,lock:null
+  }))
+  const pelvis=bones.Pelvis
+  let drop=0
+  return (s,dt,floor)=>{
+    const enabled=s.ground&&!s.jumpStage&&!s.swim&&s.speed<3.4
+    const alpha=1-Math.exp(-dt/ik.blendTime)
+    for(const leg of legs){
+      const ankle=leg.foot.getWorldPosition(new V())
+      const probe=new V(0,0,cfg.probeRadius/2).applyQuaternion(root.quaternion).add(ankle)
+      probe.y=s.p.y
+      const hit=enabled&&floor(probe,ik.footSnap,ik.rayLength)
+      const phase=(s.phase+leg.phase)%1
+      const stance=hit&&(s.speed<.08||phase<.46-.22*runWeight(s.speed))
+      const offset=stance?T.MathUtils.clamp(hit.y-s.p.y,-ik.maxCorrection,ik.maxCorrection):0
+      leg.offset+=(offset-leg.offset)*alpha
+      leg.target=ankle.clone()
+      leg.target.y+=leg.offset
+      if(!stance||s.speed<.08){leg.lock=null;continue}
+      leg.lock??=ankle.clone()
+      const correction=leg.lock.clone().sub(ankle)
+      correction.y=0
+      const fade=1-T.MathUtils.smoothstep(phase,.32-.18*runWeight(s.speed),.46-.22*runWeight(s.speed))
+      leg.target.addScaledVector(correction.clampLength(0,.065),fade)
+    }
+    drop+=(Math.max(-ik.pelvisMaxDrop,Math.min(0,...legs.map(l=>l.offset)))-drop)*alpha
+    pelvis.position.y+=drop
+    for(const {thigh,shin,foot,target} of legs){
+      const rotation=foot.getWorldQuaternion(new T.Quaternion())
+      solve(thigh,shin,foot,target,new V(0,0,1).applyQuaternion(root.quaternion))
+      foot.quaternion.copy(shin.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation))
+    }
+    root.updateMatrixWorld(true)
+  }
+}

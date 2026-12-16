@@ -1,3 +1,4 @@
+import {review} from './capture'
 import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
 import layout from '../layout.json'
 import {label,items} from './controller'
@@ -38,6 +39,7 @@ export function hud(s,c,canvas){
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
+ if(review){root.querySelectorAll('.tasks,.rail,.bar,.controls button:not([data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings])').forEach(el=>el.style.display='none')}
  let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
  function config(){
   const portrait=innerWidth<innerHeight
@@ -86,6 +88,7 @@ export function hud(s,c,canvas){
   c.act(({plot:c.plantIDs[s.plot],pump:'wash',box:'pickup',shore:'fish'})[t.id]||t.id)
  }
  function click(k){
+  if(review&&!['camera','settings','save','left','exit','close','in','out','jump'].includes(k))return
   const item=s.slots[s.slot],near=c.nearby()
   if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3));return}
   if(k.startsWith('equip-')){s.slots[s.slot]=k.slice(6);panel.hidden=true;return}
@@ -145,7 +148,7 @@ export function hud(s,c,canvas){
   renderT=s.t
   const near=c.nearby()[0]
   const value=s.action?actions[s.action.id]+' · '+Math.floor(100*s.action.elapsed/s.action.duration)+'% ×':s.carry?'বাক্স নামান':near?({door:near.d?.open?'দরজা বন্ধ':'দরজা খুলুন',plot:tasks[s.plot],shop:'দোকান',box:'বাক্স তুলুন',pump:'হাত ধোয়া',shore:'মাছ ধরুন'})[near.id]||actions[near.id]:''
-  $('.feedback').textContent=s.message||value
+  $('.feedback').textContent=review?s.message:s.message||value
   $('[data-k=interact]').classList.toggle('lit',!!value)
   $('[data-k=camera] small').textContent=s.first?'First Person':'Third Person'
   const heading=s.yaw*180/PI
