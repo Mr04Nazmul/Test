@@ -185,6 +185,11 @@
     "sha256": "e16273a009f0f588f03580f22fa6bedb82d377dc88dca1dad698ce116a46b6ce"
   },
   {
+    "id": "drive-motion.glb",
+    "size": 264708,
+    "sha256": "6888f4caf2bcc864336ca5eb6d66f32617b28f945160df80d5a7813214751035"
+  },
+  {
     "id": "fern_02.glb",
     "size": 136812,
     "sha256": "b48502e0bc7df6b9833a2915b113fbbc6ebbb1c7a699822bbe9e8ae52f65b951"
@@ -675,6 +680,96 @@
     "sha256": "59d75bd10402e1e100e8401d45d8f62e6e3d57def4e75bb0f3f744fdcb548f1b"
   },
   {
+    "id": "meadow/grass_medium_01/grass_medium_01.bin",
+    "size": 1006632,
+    "sha256": "f4587cabdb96a2e96d8be644923dc954a248edfaaa717a0ff224cacb898bee1f"
+  },
+  {
+    "id": "meadow/grass_medium_01/grass_medium_01.gltf",
+    "size": 27110,
+    "sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+  },
+  {
+    "id": "meadow/grass_medium_01/mask.jpg",
+    "size": 447537,
+    "sha256": "90ad8db2b471de6b61597c60bc218d1295c4bf68230be9083aa2001b9067b2e2"
+  },
+  {
+    "id": "meadow/grass_medium_01/textures/grass_medium_01_arm_1k.jpg",
+    "size": 679518,
+    "sha256": "9a3a30f72bc02f4398967c5b08f2d20cce30bd423a2613b42a727034296fa3ae"
+  },
+  {
+    "id": "meadow/grass_medium_01/textures/grass_medium_01_diff_1k.jpg",
+    "size": 395673,
+    "sha256": "71495bd6a11fddcab0aaff38246fea1a7b802a705483f1c7cbca53955daa8050"
+  },
+  {
+    "id": "meadow/grass_medium_01/textures/grass_medium_01_nor_gl_1k.jpg",
+    "size": 956166,
+    "sha256": "cae298d3d1d7ff7c7e210ad8ac772b96706e356f9315a6b04fde373ce01ccf1e"
+  },
+  {
+    "id": "meadow/grass_medium_02/grass_medium_02.bin",
+    "size": 272048,
+    "sha256": "aa8493bc1544a89e08bf440c7ba361042bfe6ea48b1fefc7e4af2dfff42fdf4a"
+  },
+  {
+    "id": "meadow/grass_medium_02/grass_medium_02.gltf",
+    "size": 8864,
+    "sha256": "7037f8d2dfc6aeec0bf72f4eeb96cfa3f6b3a5e6c6f0bc5de537c055b2fd5d04"
+  },
+  {
+    "id": "meadow/grass_medium_02/mask.jpg",
+    "size": 114863,
+    "sha256": "5d832bb55433c8f401b314d5b7676b427e86ed74f4feb124bfae1581e38a772c"
+  },
+  {
+    "id": "meadow/grass_medium_02/textures/grass_medium_02_arm_1k.jpg",
+    "size": 241181,
+    "sha256": "f0d57bfd95bff7710526b49d47cf2326ee3796e425639d53b983d1472480b57d"
+  },
+  {
+    "id": "meadow/grass_medium_02/textures/grass_medium_02_diff_1k.jpg",
+    "size": 161235,
+    "sha256": "91ae99005b449011aceb207a68a937258fd9bfd66ff367d344c50398b1df389c"
+  },
+  {
+    "id": "meadow/grass_medium_02/textures/grass_medium_02_nor_gl_1k.jpg",
+    "size": 118146,
+    "sha256": "0b464550366ed72a6cad9c357e19ac4c83fc9adc87272771479138129853b300"
+  },
+  {
+    "id": "meadow/periwinkle_plant/mask.jpg",
+    "size": 154029,
+    "sha256": "b8da8db432705c834e35bb6334f21ef420f6b1fdbe02695718a4030f34a9b0ff"
+  },
+  {
+    "id": "meadow/periwinkle_plant/periwinkle_plant.bin",
+    "size": 1859752,
+    "sha256": "f039855d84d59f764838285c2b041a5cf255d103afc856e219a62482826d9655"
+  },
+  {
+    "id": "meadow/periwinkle_plant/periwinkle_plant.gltf",
+    "size": 15189,
+    "sha256": "df781eea76123fc6eee97e6e8d466743e3a5fb08e1a2c3f5025a57e090d2cc55"
+  },
+  {
+    "id": "meadow/periwinkle_plant/textures/periwinkle_plant_arm_1k.jpg",
+    "size": 281673,
+    "sha256": "d964e2e1118c2ca88c137b45590f48d83d3471fef48e913cbd57bf7122bbe4a3"
+  },
+  {
+    "id": "meadow/periwinkle_plant/textures/periwinkle_plant_diff_1k.jpg",
+    "size": 349879,
+    "sha256": "32d61084e6c07fa3ca8e03b35b347a12717f971efc90e8fe1185931ee2298c56"
+  },
+  {
+    "id": "meadow/periwinkle_plant/textures/periwinkle_plant_nor_gl_1k.jpg",
+    "size": 418428,
+    "sha256": "36d2464e7500f741500228b955c1fb0f26d954e869bd26f93dd25c0fafc5087d"
+  },
+  {
     "id": "plastered_wall_02_ao.jpg",
     "size": 36313,
     "sha256": "d2a6a183eb2f4c86afc70e42ebe1724f9a3cc8465b620222f5bdf39e6c8172fc"
@@ -848,10 +943,5 @@
     "id": "worn_mossy_plasterwall_rough.jpg",
     "size": 41197,
     "sha256": "ce10a4ac73bfa3311f9db416d2307fb32a126c9f9d393d1b4a4eeb01a580f759"
-  },
-  {
-    "id": "drive-motion.glb",
-    "size": 264708,
-    "sha256": "6888f4caf2bcc864336ca5eb6d66f32617b28f945160df80d5a7813214751035"
   }
 ]

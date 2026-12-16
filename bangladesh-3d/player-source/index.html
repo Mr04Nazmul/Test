@@ -16,8 +16,30 @@
         for (const name of ['play','motion','drive']) {
           if (!params.has(name)) params.set(name, '')
         }
+        if (!params.has('transport') && !params.has('capture') && !params.has('walk')) {
+          params.set('transport','roadster')
+          params.set('villageSave','1')
+        }
         history.replaceState(null, '', route)
       }
+    </script>
+    <script>
+      function startupError(){
+        const screen=document.querySelector('#loading')
+        if(!screen)return
+        const retry=document.createElement('a')
+        const url=new URL(location.href)
+        url.searchParams.delete('hd')
+        url.searchParams.set('eco','1')
+        url.searchParams.set('retry',Date.now())
+        retry.href=url.href
+        retry.textContent='হালকা মোডে আবার খুলুন'
+        retry.style.color='#ffdf99'
+        screen.style.cssText='z-index:99999;pointer-events:auto;background:#092925;color:white;text-align:center'
+        screen.replaceChildren('গেম চালু করা যায়নি। ',retry)
+      }
+      window.addEventListener('error',e=>{if(e.error||e.target?.tagName==='SCRIPT')startupError()},true)
+      window.addEventListener('unhandledrejection',startupError)
     </script>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./style.css" />

@@ -1,7 +1,7 @@
 import {economy} from './efficiency.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
-const eco=params.has('eco')||transport
+const eco=params.has('eco')
 const hd=transport&&params.has('hd')
 import { portrait } from "./portrait.js";
 import { registry } from "./village.js";
@@ -52,12 +52,17 @@ const $ = (s) => document.querySelector(s),
   survey = location.search.includes("survey"),
   capture = survey || location.search.includes("capture");
 let renderer = new T.WebGLRenderer({
-  antialias: transport || !eco,
+  antialias: !eco,
   preserveDrawingBuffer: capture,
 });
 startTextures(renderer);
 const canvas = renderer.domElement;
 document.body.append(canvas);
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault()
+ if(!$('#loading')){const node=document.createElement('div');node.id='loading';document.body.append(node)}
+ window.startupError()
+})
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -205,7 +210,7 @@ Object.assign(places,{
 })
 const quality = ["Low", "Medium", "High", "Ultra", "Cinematic Maximum"],
   icons = [Sunset, Sun, Sunrise, CloudFog, CloudRain, Moon, CloudRain, Sun];
-let q = hd ? 1 : eco ? 0 : innerWidth < 700 ? 1 : 2,
+let q = eco ? 0 : hd ? 2 : matchMedia('(pointer:coarse)').matches || innerWidth < 700 ? 1 : 2,
   mode,
   transition,
   focus = new V(),
@@ -217,13 +222,18 @@ let q = hd ? 1 : eco ? 0 : innerWidth < 700 ? 1 : 2,
   flight = 0;
 function resize() {
   renderer.setPixelRatio(
-    transport ? Math.min(devicePixelRatio,hd?2.5:1.8,Math.sqrt((hd?2400000:1650000)/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
+    transport ? Math.min(devicePixelRatio,eco?1:hd?2.5:1.6,Math.sqrt((hd?2400000:1650000)/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
   );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
   cam.fov = cam.aspect < 1 ? 72 : 53;
   cam.updateProjectionMatrix();
 }
+try{const v=localStorage.getItem('amar.nature.quality');if(!eco&&v&&/^[0-4]$/.test(v))q=+v}catch{}
+window.terrainQuality={quality,get current(){return q},set(i){
+ if(!quality[i])return
+ q=i;ratio=1;resize();try{localStorage.setItem('amar.nature.quality',i)}catch{}
+}}
 window.onresize = resize;
 resize();
 const icon = (i, size = 19) =>
@@ -590,7 +600,7 @@ T.DefaultLoadingManager.onLoad = async () => {
   expand();
   if(playing){
     try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
-    catch(e){console.error(e);$("#loading").textContent="Player failed to load. Refresh to retry.";return}
+    catch(e){console.error(e);window.startupError();return}
   }else if (new URLSearchParams(location.search).has("character")) openPreview();
   if (capture)
     window.test = {

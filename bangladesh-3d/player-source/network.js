@@ -9,7 +9,21 @@ const load=(file,color=false)=>{
 const asphalt=new T.MeshStandardMaterial({map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
 const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
- const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xc5c8bc)
+ const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xc5ab91)
+ gravel.userData.preserve=true
+ gravel.onBeforeCompile=s=>{
+  s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
+  s.fragmentShader='varying float lateral;varying vec2 pathXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  vec3 stone=texture2D(map,pathXZ*.84).rgb;
+  float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
+  float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
+  if(edge>.972)discard;
+  float tread=abs(abs(lateral+.028*roughEdge)-.44);
+  float wet=(1.-smoothstep(.022,.165,tread))*(.42+.25*sin(dot(pathXZ,vec2(.42,.79))));
+  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.59*wet);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`)
+ }
+ 
  const mats={earth:gravel,asphalt,brick}
  const kerb=new T.CylinderGeometry(1,1,.12,24)
  const path=(pts,width,material,id,height)=>{
@@ -21,6 +35,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
     let d=width*(u-.5)
     return [x+dx*t+d*dz/len,height-.021*Math.abs(2*u-1),z+dz*t-d*dx/len,u*width/3,(v+t*len)/3,1]
    })
+   if(material==='earth')g.setAttribute('verge',new T.Float32BufferAttribute(Array.from({length:g.attributes.position.count},(_,k)=>(k%5)/2-1),1))
    v+=len
    let mesh=new T.Mesh(g,mats[material]);mesh.name='road';mesh.userData.siteID=id;mesh.receiveShadow=true;scene.add(mesh)
    if(i>1)put(kerb,mats[material],0xffffff,x,height-.076,z,width/2,1,width/2)

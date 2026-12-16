@@ -1,3 +1,5 @@
+import {clearance} from './nature.js'
+import grove from './grove.js'
 import * as T from "three";
 import layout from "./layout.json";
 import { pinna, plant } from "./nursery.js";
@@ -125,6 +127,91 @@ export function gardens(ctx, kit) {
       batches.push(o);
     }
   };
+  // Orchard details share the same placements and disappear beyond leaf detail range.
+  const produce = grid(14,12,(u,v)=>{
+    const a=u*2*PI,r=sin(v*PI)**.68*(1.12-.23*v)
+    return [r*cos(a)+.18*v*v,2*v-1,r*sin(a),u,v,.56+.44*v]
+  })
+  for(const [index,t] of grove.entries()){
+    if(t.group!=='orchard'&&!(t.group==='woodland'&&index%9===0&&t.height>8))continue
+    const first=scene.children.length
+    const y=ctx.height(t.x,t.z)
+    parent.makeRotationY(t.rotation).setPosition(t.x,y,t.z)
+    if(t.group==='orchard'){
+      const jack=index%3===1
+      for(let j=0;j<(jack?3:7);j++){
+        const a=j*2.4+index,h=t.height*(.32+.076*cos(j*8)),r=jack?.22:t.radius*(.28+.12*sin(a))
+        const x=r*cos(a),z=r*sin(a),size=jack?.131:.049
+        rail([0,h+.44,0],[x,h+.1,z],jack?.053:.033,0x624a2b,wood)
+        rail([x,h+.1,z],[x,h-.06,z],.014,0x65662a,plain)
+        put(produce,plain,jack?0x838331:j%2?0x9ea937:0xa4ad42,x,h-size*1.45,z,size,size*1.64,size*.87,.19,a,.17)
+        if(!jack)for(let f=0;f<6;f++)put(leaves,mat,0x48752a,x,h+.1,z,.069,.43,.28,-.12+f*.075,a+f,0)
+      }
+    }else{
+      for(let j=0;j<9;j++){
+        const x=1.48*cos(j*2.4),z=1.48*sin(j*2.4),h=t.height*.46+.47*sin(j)
+        rail([0,h-.65,0],[x,h,z],.092,0x715640,wood)
+        for(let k=0;k<4;k++){
+          const m=x+.09*k,n=z+.077*sin(k)
+          rail([m,h,n],[m+.08*sin(j),k===0?0:h*(.27+.19*sin(j+k)),n],k===0?.066:.021,0x715640,wood)
+        }
+      }
+    }
+    parent.identity()
+    finish(first,43)
+  }
+  for(let [x,z] of [[-62,-126],[219,67],[283,127],[-79,-425],[49,-407],[-53,-102],[200,140]]){
+    const start=scene.children.length,free=clearance(x,z)
+    for(let k=0;k<15;k++){
+      const a=k*2.4,u=x+1.25*cos(a),v=z+1.25*sin(a),h=5.3+1.6*cos(k*7)
+      if(!free(u,v)||bank(u,v)<5)continue
+      const y=ctx.height(u,v)
+      const pos=t=>[u+1.42*t*t*cos(a),y+h*t,v+1.42*t*t*sin(a)]
+      for(let i=0;i<12;i++){
+        rail(pos(i/12),pos((i+1)/12),.079-i*.003,i%2?0x838545:0x737b34,plain)
+        if(i>4)for(let j=0;j<5;j++)put(leaves,mat,j%2?0x6f962b:0x4a7028,...pos(i/12),.05,.56,.58,-.39+.18*j,a+j*.94+i,.3)
+      }
+    }
+    finish(start,70)
+  }
+  // Damp understory, grouped by cell for independent distance culling.
+  const under=new Map()
+  function patch(x,z,seed){
+    const k=Math.floor(x/28)+':'+Math.floor(z/28)
+    if(!under.has(k))under.set(k,[])
+    under.get(k).push([x,z,seed])
+  }
+  grove.forEach(({x,z},i)=>{if(i%3===1)patch(x,z,i)})
+  for(let [x,z,w,d] of layout.ponds)for(let i=0;i<32;i++)patch(x+(w+5)*cos(i*2.4),z+(d+5)*sin(i*2.4),i)
+  for(let z=-486;z<493;z+=7){
+    const x=266+41*sin((z-244)*.008)+22*sin(z*.016)+.19*Math.max(0,z-180)
+    for(let side of [-1,1])patch(x+side*(25+3*cos(.026*z)+1.5*sin(z*.064)),z,z+500)
+  }
+  for(let cluster of under.values()){
+    const start=scene.children.length
+    for(let [x,z,i] of cluster){
+      const free=clearance(x,z)
+      for(let j=0;j<4;j++){
+        let u=x+2.5*cos(j*2.4+i),v=z+1.91*sin(j*2.4+i)
+        if(Math.abs(u)>498||Math.abs(v)>498||!free(u,v)||bank(u,v)<1.25)continue
+        const h=ctx.height(u,v)
+        if(j===0)plant(put,time,'fern',u,h-.025,v,.52+.15*sin(i),i)
+        else spray(u,h-.02,v,.47+.22*cos(i*2+j),9)
+      }
+    }
+    finish(start,46)
+  }
+  for(let [x,z] of [[-56,-138],[-53,-105],[220,78],[218,109],[269,70],[266,88],[283,118],[-4,-189],[52,-126]]){
+    const first=scene.children.length,free=clearance(x,z)
+    if(free(x,z)&&bank(x,z)>5){
+      palm(x,z,8+1.2*cos(z))
+      for(let i=0;i<4;i++){
+        const u=x+2*cos(i*2.4),v=z+2*sin(i*2.4)
+        if(free(u,v)&&bank(u,v)>5)banana(u,v,i)
+      }
+    }
+    finish(first,145)
+  }
   for (let [i, b] of layout.buildings
     .filter((b) => b.type === "home")
     .entries()) {

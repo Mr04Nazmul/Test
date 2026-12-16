@@ -11,15 +11,17 @@ const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils
 const spawn=[-32,2.15,100]
 export const vehicle=new URLSearchParams(location.search).get('transport')
 export const cartMode=review&&['roadster','rickshaw','van','handcart'].includes(vehicle)
-export const key=cartMode?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
+const savedVillage=cartMode&&new URLSearchParams(location.search).has('villageSave')&&!new URLSearchParams(location.search).has('ghat')
+export const key=cartMode&&!savedVillage?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']
 export const label={hoe:'কোদাল',seed:'বীজ',can:'পানির ঝাঁঝরি',rice:'ভাত',water:'পানি',tea:'চা',fruit:'ফল',rod:'ছিপ',broom:'ঝাড়ু',crop:'ফসল',fish:'মাছ',phone:'ফোন',book:'বই'}
 export function state(){
  let data={}
  try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
- if(cartMode)data={}
+ if(!data||typeof data!=='object'||(cartMode&&!savedVillage))data={}
+ if(data.pos&&(!Array.isArray(data.pos)||data.pos.length!==3||!data.pos.every(Number.isFinite)||Math.abs(data.pos[0])>499.6||Math.abs(data.pos[2])>499.6||data.pos[1]<-4||data.pos[1]>40))delete data.pos
  const p=new V(...(data.pos||spawn))
- if(cartMode&&vehicle!=="handcart")p.z=97.11
+ if(cartMode&&!data.pos&&vehicle!=="handcart")p.z=97.11
  if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
@@ -53,7 +55,7 @@ export function controller(s,ph,bank){
  const cratePos=()=>new V().copy(body.translation())
  function tell(msg){s.message=msg;notice=s.t+2.1}
  function save(){
-  if(cartMode)return
+  if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   const out={pos:p.toArray(),crate:cratePos().toArray()}
   for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
