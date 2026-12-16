@@ -89,9 +89,9 @@ export async function physics(scene,p){
   const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle)
   return block?null:new V(pos.x,y,pos.z)
  }
- function onBoard(vehicle){
+ function onBoard(vehicle,z=-.11){
   mounted=vehicle;world.removeCollider(capsule,true);capsule=undefined
-  riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,-.11).setMass(0),vehicle)
+  riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,z).setMass(0),vehicle)
  }
  function offBoard(){
   world.removeCollider(riderHull,true);mounted=riderHull=null

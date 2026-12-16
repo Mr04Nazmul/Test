@@ -20,6 +20,7 @@ export function state(){
  if(cartMode)data={}
  const p=new V(...(data.pos||spawn))
  if(cartMode&&vehicle!=="handcart")p.z=97.11
+ if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
  yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},crate:[-30,2.48,101.52],
@@ -70,7 +71,7 @@ export function controller(s,ph,bank){
  const duration={door:.9,water:1.6,tea:1.8,rice:2.1,fruit:1.8,hoe:2.1,sow:1.7,waterCrop:2,harvest:2.6,fish:6,sweep:3,wash:2.6,phone:5,read:5,yawn:2.7,lie:1.2,wake:1.1,stand:.8,ground:.83,bed:1.05,chair:1.05,bench:1.05}
  const deny=msg=>{tell(msg);return false}
  function act(id){
-  if(s.pushing||s.riding)return false
+  if(s.boating||s.pushing||s.riding)return false
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
@@ -155,6 +156,7 @@ export function controller(s,ph,bank){
   if(s.hunger>96||s.thirst>96)s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
+  if(ph.boats?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.transport?.ride?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   const push=ph.transport?.tick(dt,input)
   if(s.riding){jump=false;v.setScalar(0);vy=0;return}
@@ -164,12 +166,19 @@ export function controller(s,ph,bank){
    if(s.vault){s.jumpStage='vault';s.stamina-=8;jump=false;v.setScalar(0);vy=0}
   }
   if(s.vault){crossRail(ph,s,dt);peak=p.y;return}
+  const margin=bank(p.x,p.z)
+  if(margin<0&&p.y<-.48&&!s.pushing){
+    const bottom=ph.floor(new V(p.x,0,p.z),.12,6)
+    s.depth=bottom?Math.max(0,-bottom.y):0
+    s.swim=s.depth>(s.swim?.91:1.08)&&p.y<-.72
+  }else s.swim=false
+  if(s.swim){jump=false;s.jumpStage=null;s.fall=0;peak=p.y}
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
   const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
-  const pace=(s.swim?1.18:s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
-  s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?-1:6),0,100)
+  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
+  s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?(n>.1?(input.run?-3:-.65):2):6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
@@ -182,6 +191,14 @@ export function controller(s,ph,bank){
   const rate=desired.lengthSq()<v.lengthSq()?cfg.deceleration:cfg.acceleration
   if(push)v.copy(push)
   else if(locked)v.setScalar(0)
+  else if(s.swim){
+    if(n>.08){
+      const d=Math.atan2(desired.x,desired.z)-s.angle
+      s.angle+=Math.atan2(sin(d),cos(d))*(1-Math.exp(-dt*5))
+    }
+    if(p.x>200&&margin<-4)desired.z+=.15
+    v.lerp(desired,1-Math.exp(-dt*3.25))
+  }
   else if(review)drive(s,v,desired,n,sprint,dt)
   else v.add(desired.sub(v).clampLength(0,dt*rate*(s.ground||s.swim?traction:cfg.airControl)))
   if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){
@@ -194,8 +211,8 @@ export function controller(s,ph,bank){
    s.jumpStage='air';s.jumpTime=0
   }
   if(s.jumpStage==='recover'&&s.jumpTime>=20/30)s.jumpStage=null
-  s.swim=bank(p.x,p.z)<-1.84&&p.y<-.49&&p.y>-4.1
-  vy=s.swim?clamp((-1.06-p.y)*4,-1.1,1.1):max(-cfg.maxFallSpeed,vy-dt*cfg.gravity)
+
+  vy=s.swim?clamp(vy+dt*((-1.01-p.y)*38-10*vy),-1.8,1.3):max(-cfg.maxFallSpeed,vy-dt*cfg.gravity)
   const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>cfg.walkSpeed+.4)
   peak=max(peak,p.y)
   s.verticalSpeed=vy
@@ -204,7 +221,7 @@ export function controller(s,ph,bank){
   if(landingJump){
    s.jumpStage='recover';s.jumpTime=0
   }
-  if(result.ground&&!s.ground&&vy<-2.1){
+  if(!s.swim&&result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
    const heightLimit=landingJump?tune.LandRollHeightFromJump:tune.LandRollHeight
    const hardFall=review
@@ -226,7 +243,7 @@ export function controller(s,ph,bank){
   if(s.ground||s.swim){
    s.phase=(s.phase+actual/s.stride)%(driveClips?2:1)
    let next=Math.floor(s.phase*2)
-   if(next!==step){
+   if(!s.swim&&next!==step){
     step=next;s.surface=ph.floor(p)?.type||'grass';a.play(s.surface);a.play('cloth')
    }
   }

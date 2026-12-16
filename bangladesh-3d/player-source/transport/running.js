@@ -2,10 +2,10 @@ import R from "@dimforge/rapier3d-compat";
 import { Vector3 as V, Quaternion } from "three";
 // Wheel coordinates and loaded radius measured from the GLBs, SI units.
 const spec = {
-  roadster: [18, 0.53, 0, 6.94, 0.24, 0.96],
-  rickshaw: [72, 1.28, 0.62, 5, 0.66, 1.42],
-  van: [62, 1.02, 0.62, 4.17, 0.66, 1.53],
-  handcart: [34, 0, 0.62, 1.38, 0.66, 1.16],
+  roadster: [18, 0.53, 0, 8.25, 0.24, 0.96],
+  rickshaw: [72, 1.28, 0.62, 6.2, 0.66, 1.42],
+  van: [62, 1.02, 0.62, 5.3, 0.66, 1.53],
+  handcart: [34, 0, 0.62, 1.76, 0.66, 1.16],
 };
 const surfaces = {
   asphalt: [0.85, 0.013],
@@ -189,8 +189,8 @@ export function running(
         (walking
           ? 98
           : cart
-            ? 102
-            : Math.min(163, 320 / Math.max(1, Math.abs(speed)))) *
+            ? 128
+            : Math.min(202, 450 / Math.max(1, Math.abs(speed)))) *
         motor *
         Math.max(0, 1 - (Math.abs(speed) / (walking ? 1.42 : top)) ** 4);
       const drive = w.name === "Front" ? 0 : push / (track ? 2 : 1);

@@ -166,3 +166,48 @@ Images fence0 to fence2 are engine frames on the other side of the same
 home gate, sampled at simulation ticks 15, 38 and 108. They do not
 demonstrate real-time frame pacing. Fingers and shoes can still intersect
 or separate from the boards.
+
+### River and pond trial
+
+Use ?play&transport=roadster&ghat for the jetty or omit ghat to start by the
+shops. The pedal vehicles and boats share the same scene. Touch portrait
+screens up to 900 CSS pixels wide show a rotation prompt and pause the game
+loop. No native orientation lock is required. Desktop remains resizable.
+
+Near the open end of a slow boat, tap নৌকায় উঠুন or press B. Push forward to
+row, apply lateral input while moving to turn, release to coast, tap থামুন
+or Space to brake. Release forward before restarting. Tap নামুন or B for
+a braking exit to nearby footing or clear deep water. Boarding and exit are
+assisted transfers using the moving deck reference. They do not have
+dedicated climbing capture or full limb contact. The simulation uses an
+approximate hull, six displaced-water samples, wave height, drag, roll,
+pitch, rider loading, rudder assistance, and paired impulses at submerged
+blade positions over a capture-timed pull. Oar shaft length adapts to the
+wrist and blade targets. The anchor is a drag brake and can drift.
+The original ten boats retain their meshes. They sleep at distance.
+The simplified hull does not model canopy contact or capsizing recovery.
+This is surface swimming, with no diving or underwater controls.
+
+Water motion sources use the CMU terms and attribution above. From
+https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871/data
+use 125/125_01.bvh (breaststroke) and 079/79_95.bvh (rowing). Generate
+125_01.json and 79_95.json with markers.mjs, then run
+blender -b -P retarget.py -- --water FOLDER. The output is water.glb.
+The captures are studio performances, not underwater sensor recordings.
+
+In transport/proof, speeds-before.txt and speeds-after.txt are the same
+run-test.mjs fixture. Column four is chassis height and column five is m/s
+after four seconds of power. The flat test fixture is not an FPS benchmark.
+
+Run python transport/water-test.py http://localhost:3000/ - roadster for
+orientation and jetty, steering and swim tests. Replace - with a writable
+path prefix for snapshots. Use shore-test.py for bank transitions (river
+and pond) and boarding-test.py for all ten hulls. These are manually
+stepped browser tests. Shore and fleet tests set initial positions.
+In boats.txt rows are hull number, net 3D displacement in metres after
+boarding and 105 propulsion steps, pilot/displacement check and release
+state. In water.txt rows are mode, feet, grounded, swimming, depth, head
+height, first boat position, velocity, quaternion and panel hidden flag.
+Shore tests precede the visual-only swimming pitch and ripple changes.
+The screenshots are engine samples, not continuous gameplay or physical
+phone measurements. This branch keeps the main public site unchanged.

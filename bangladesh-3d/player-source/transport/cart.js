@@ -93,7 +93,7 @@ async function unit(scene, s, ph, man, id, offset) {
     ? null
     : await riding(s, ph, man, cart, model, id, local, near, panel);
   function toggle() {
-    if (s.riding) return;
+    if (s.riding || s.boating) return;
     if (s.pushing) {
       stopping = true;
       return;
@@ -290,7 +290,7 @@ export async function manual(scene, s, ph, man, id) {
   let current = all[0],
     approach = 0;
   stream(current, false);
-  current = list[0].live;
+  current = list[0].live || all[0];
   let path = [];
   const distance = (u) =>
     u.slot ? new V().copy(u.cart.body.translation()).distanceTo(s.p) : Infinity;
@@ -302,6 +302,7 @@ export async function manual(scene, s, ph, man, id) {
     !s.swim &&
     s.ground &&
     !s.pushing &&
+    !s.boating &&
     !s.riding;
   function select() {
     if (approach || !available()) return;
@@ -342,7 +343,14 @@ export async function manual(scene, s, ph, man, id) {
     const speed = current.tick(dt, input);
     if (!approach) return speed;
     approach -= dt;
-    if (s.jumpStage || s.fall || s.action || s.swim || approach <= 0 || Math.hypot(input.x, input.y) > 0.2) {
+    if (
+      s.jumpStage ||
+      s.fall ||
+      s.action ||
+      s.swim ||
+      approach <= 0 ||
+      Math.hypot(input.x, input.y) > 0.2
+    ) {
       approach = 0;
       return speed;
     }
@@ -370,6 +378,10 @@ export async function manual(scene, s, ph, man, id) {
   return {
     all,
     list,
+    park(dt, input) {
+      stream(current, false);
+      for (const u of all) if (u.slot) u.tick(dt, input, true);
+    },
     tick,
     get cart() {
       return current.cart;

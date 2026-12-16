@@ -366,6 +366,7 @@ function boat(offset, cover) {
 
 export function life(){boat(-12,true);boat(-48,false);boat(153,true);ghat()}
 export function move(t) {
+  if(launches[0]?.group.userData.physics)return
   for (const {group,x,z,angle,speed} of launches){ const dist=2.1*sin(t*.24+z)*speed; group.position.set(x+dist*sin(angle),.05+.033*sin(t*1.9+z),z+dist*cos(angle)); group.rotation.set(.015*cos(t*2+x),angle+.013*sin(t),.023*sin(t*2+z)) }
   for (let { group, offset } of flotilla) {
     let z = offset + Math.sin(t * 0.023) * 8,
@@ -389,7 +390,7 @@ export function lamps(night) {
 }
 
 // Jetty and riparian plants follow the same bank profile as the terrain.
-const launches=[]
+export const launches=[]
 function ghat(){
  const bamboo=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,vertexColors:true})
  const frond=pinna()
@@ -419,7 +420,7 @@ function ghat(){
   }
  }
  // Coir ropes between the floating hull and the jetty.
- for(let side of [-1,1])rod(new V(240.32,1.01,88+side*1.14),new V(241.93,.64,88+side*3.76),.039,0xc8ab76,wood)
+ if(!new URLSearchParams(location.search).has("transport"))for(let side of [-1,1])rod(new V(240.32,1.01,88+side*1.14),new V(241.93,.64,88+side*3.76),.039,0xc8ab76,wood)
  flush()
  for(let [x,z,cover,angle,speed] of [[241.94,88,true,0,0],[245,115,true,.31,1.81],[259,128,false,-.5,-.83],[251,80,false,-.33,1.65],[255,66,true,.15,.65],[258,111,true,-.12,.3],[248,140,false,.4,.67]]){
   const group=flotilla[cover?0:1].group.clone(true)

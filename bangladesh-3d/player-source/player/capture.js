@@ -1,3 +1,4 @@
+import waterUrl from '../transport/water.glb?url'
 import railUrl from '../transport/ride.glb?url'
 import {driveClips,speeds} from './gait'
 import {profile as cfg} from './profile'
@@ -36,6 +37,14 @@ export async function capturedActor(root,model,bones,solve){
   for(let i=0;i<hips.values.length;i+=3)hips.values[i]=hips.values[i+2]=0
   const rail=mixer.clipAction(crossing).play()
   rail.paused=true
+  const water=(await loader.loadAsync(waterUrl)).animations
+  const [swim,row]=water.map(clip=>{
+    const tr=clip.tracks.find(k=>k.name==='Pelvis.position')
+    for(let i=0;i<tr.values.length;i+=3){tr.values[i]=tr.values[i+2]=0;if(clip.name==='Breaststroke')tr.values[i+1]=.918}
+    return mixer.clipAction(clip).play()
+  })
+  row.paused=true
+  let buoy=0
   const adapt=terrain(root,bones,solve)
   // Keep clip phase on the
   // Rapier distance clock, using the Main Player gait measurements.
@@ -52,7 +61,13 @@ export async function capturedActor(root,model,bones,solve){
     const vault=s.vault
     const lift=vault?T.MathUtils.smoothstep(vault.time,0,.18)*(1-T.MathUtils.smoothstep(vault.time,.98,1.34)):0
     rail.setEffectiveWeight(lift)
-    if(vault){
+    buoy=T.MathUtils.damp(buoy,s.swim?1:0,13,dt)
+    if(buoy<.001)buoy=0
+    const rowing=s.boating?s.rowWeight||0:0
+    swim.setEffectiveWeight(buoy);swim.timeScale=s.swim?.62+Math.min(.68,s.speed*.31):0
+    row.setEffectiveWeight(rowing*(1-buoy));row.time=(s.rowPhase||0)*row.getClip().duration
+    if(s.swim||s.boating){weight=0}
+    else if(vault){
       rail.time=Math.min(1.29,vault.time*.99)
       weight=1-lift
       jump.time=(11+19*T.MathUtils.smoothstep(vault.time,.05,1.38))/30
@@ -69,7 +84,7 @@ export async function capturedActor(root,model,bones,solve){
     }
     jump.setEffectiveWeight(weight)
     land.setEffectiveWeight(contact)
-    const base=Math.max(0,1-weight-contact-lift)
+    const base=Math.max(0,1-weight-contact-lift-buoy-rowing*(1-buoy))
     const gait=driveClips?
       Math.min(1,s.speed/.7)+T.MathUtils.clamp(T.MathUtils.inverseLerp(speeds[0],speeds[1],s.speed),0,1)
       :T.MathUtils.smoothstep(s.speed,0,cfg.walkSpeed)+Math.min(s.moveBlend??0,runWeight(s.speed))
@@ -94,21 +109,27 @@ export async function capturedActor(root,model,bones,solve){
     // the hips within that envelope while the feet pass over the top.
     if(vault)root.position.y-=.53*lift
     root.rotation.set(0,s.angle,0,"YXZ")
+    if(buoy){
+      // Pitch the captured swimmer around the hips to keep the kick submerged.
+      const pivot=bones.Pelvis.getWorldPosition(new T.Vector3())
+      root.rotateX(-.225*buoy)
+      root.position.add(pivot.sub(bones.Pelvis.getWorldPosition(new T.Vector3())))
+    }
     root.updateMatrixWorld(true)
     if(vault){
       const t=vault.time
-      const brace=T.MathUtils.smoothstep(t,0,.14)*(1-T.MathUtils.smoothstep(t,.43,.67))
+      const brace=T.MathUtils.smoothstep(t,0,.14)*(1-T.MathUtils.smoothstep(t,.52,.75))
       for(const [side,k] of [[1,'L'],[-1,'R']]){
         const ankle=bones['Foot'+k]
         const now=ankle.getWorldPosition(new T.Vector3())
-        const start=side>0?.12:.23,end=side>0?.78:.93
+        const start=side>0?.13:.28,end=side>0?.79:1.01
         const fold=T.MathUtils.smoothstep(t,start,start+.22)*(1-T.MathUtils.smoothstep(t,end,1.30))
-        const step=s.p.clone().add(new T.Vector3(.15*side,.10,side>0?.19:-.22).applyQuaternion(root.quaternion))
+        const step=s.p.clone().add(new T.Vector3(.15*side,.10,side>0?.31:-.23+.27*T.MathUtils.smoothstep(t,.75,1.07)).applyQuaternion(root.quaternion))
         const pole=new T.Vector3(side*.46,.5,1).applyQuaternion(root.quaternion)
         solve(bones['Thigh'+k],bones['Shin'+k],ankle,now.lerp(step,fold),pole)
         const target=vault.hand.clone().add(new T.Vector3(.20*side,0,0).applyQuaternion(root.quaternion))
         const hand=bones['Hand'+k]
-        solve(bones['Arm'+k],bones['Forearm'+k],hand,hand.getWorldPosition(new T.Vector3()).lerp(target,brace),new T.Vector3(side,-.4,-.3).applyQuaternion(root.quaternion))
+        solve(bones['Arm'+k],bones['Forearm'+k],hand,hand.getWorldPosition(new T.Vector3()).lerp(target,brace*(side>0?1-T.MathUtils.smoothstep(t,.4,.59):1)),new T.Vector3(side,-.4,-.3).applyQuaternion(root.quaternion))
       }
     }else if(floor)adapt(s,dt,floor)
   }

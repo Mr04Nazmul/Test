@@ -129,6 +129,7 @@ export function hud(s,c,canvas){
  }
  window.onkeyup=e=>keys[e.code]=false
  window.addEventListener('blur',reset)
+ matchMedia('(orientation: portrait)').addEventListener('change',reset)
  window.addEventListener('pointerdown',c.a.resume)
  window.addEventListener('keydown',c.a.resume)
  function read(){

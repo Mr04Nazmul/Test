@@ -110,3 +110,7 @@ body:not(.cart-active):not(.riding) .cart-panel{bottom:calc(41px + env(safe-area
 .cart-panel button{padding:9px 14px;font-size:14px}
 body.riding .cart-panel{bottom:15%;flex-direction:column}
 }
+body.afloat #game .controls,body.afloat .cart-panel:not(.marine){visibility:hidden}
+body.afloat .marine{right:max(12px,env(safe-area-inset-right));bottom:13%;transform:none;flex-direction:column}
+body.afloat .marine output{background:#102529cc;border-radius:14px;padding:4px 10px}
+body.swimming #game [data-k="jump"]{visibility:hidden}

@@ -6,7 +6,17 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 drive='--drive' in sys.argv
 cart='--cart' in sys.argv
 ride='--ride' in sys.argv
-if ride:
+water='--water' in sys.argv
+if water:
+ labels={'swim':'Breaststroke','row':'Row'}
+ source={}
+ for key,file,start,end in [('swim','125_01',461,504),('row','79_95',62,94)]:
+  take=json.load(open(os.path.join(sys.argv[-1],file+'.json')))
+  frames=[{k:V(v) for k,v in f.items()} for f in take[start:end+1]]
+  for j in range(5):
+   for k in frames[0]: frames[-5+j][k]=frames[-5+j][k].lerp(frames[0][k],(j+1)/5)
+  source[key]=frames
+elif ride:
  labels={'step':'StepOver','sit':'Saddle'}
  source={}
  for key,file,heading,cut in [('step','111_29',0,slice(36,76)),('sit','85_09',math.pi/2,slice(6,58))]:
@@ -108,13 +118,16 @@ def save(path,obj,blob):
  obj['buffers']=[dict(byteLength=len(blob))]
  h=json.dumps(obj,separators=(',',':')).encode();h+=b' '*(-len(h)%4)
  open(path,'wb').write(struct.pack('<4s4I',b'glTF',2,28+len(h)+len(blob),len(h),0x4e4f534a)+h+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
-if not cart and not ride:save('/tmp/full.glb',g,data)
+if not cart and not ride and not water:save('/tmp/full.glb',g,data)
 small=dict(asset={'version':'2.0'},animations=g['animations'],accessors=g['accessors'][av:],bufferViews=g['bufferViews'][bv:],nodes=[dict(name=n.get('name','')) for n in nodes],scenes=[dict(nodes=list(range(len(nodes))))],scene=0)
 for acc in small['accessors']:acc['bufferView']-=bv
 for view in small['bufferViews']:view['byteOffset']-=base
 for anim in small['animations']:
  for sampler in anim['samplers']:
   for key in ['input','output']:sampler[key]-=av
+if water:
+ save('transport/water.glb',small,data[base:])
+ sys.exit(0)
 if cart or ride:
  save('transport/ride.glb' if ride else 'transport/push.glb',small,data[base:])
  sys.exit(0)

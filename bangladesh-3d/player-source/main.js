@@ -517,6 +517,7 @@ function navigate(dt) {
   cam.updateProjectionMatrix();
 }
 let game;const playing=new URLSearchParams(location.search).has("play");
+const phonePortrait=matchMedia("(pointer:coarse) and (orientation:portrait) and (max-width: 900px)")
 let last = 0,
   frames = 0,
   sample = 0;
@@ -533,6 +534,7 @@ function sampleDisplay(ms){
  displayFrames=0;lastDisplay=ms
 }
 function draw(ms) {
+  if(phonePortrait.matches&&playing&&!capture){last=ms;lastDisplay=displayFrames=0;requestAnimationFrame(draw);return}
   if (pendingResize) { resize(); pendingResize = false; }
   let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
   last = ms;
