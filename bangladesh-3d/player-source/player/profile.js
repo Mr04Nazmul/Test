@@ -17,7 +17,7 @@ export const profile = {
   "fallRagdollDropHeight": 2.2,
   "fallRagdollImpactSpeed": 7.5,
   footSnapDistance: tune.GroundOffsetExtend,
-  "jumpVelocity": 4.6,
+  "jumpVelocity": 3.35,
   "maxFallSpeed": 20,
   "runCycle": {
     "strideLength": 0.955,

@@ -79,7 +79,10 @@ function put(
       size = new V(),
       q = new T.Quaternion();
     mat.decompose(pos, q, size);
-    solid.push({ pos, size, q, type: m === plank ? "wood" : "concrete" });
+    // The slim collision rails represent full visible bamboo and picket runs.
+    const fence=m===plank&&((w===5.64&&d===.05)||(w===.055&&d===16))
+    if(fence){size.y=w===5.64?1.25:1.19;pos.y=2+size.y/2}
+    solid.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
   }
   const key = m.id + "-" + g.id;
   if (!batches.has(key)) batches.set(key, { m, g, n: 0 });
@@ -496,6 +499,7 @@ function wheel(x, y, z, r) {
     box(iron, 0xbbbbba, x, y, z, r * 0.84, 0.018, 0.02, 0, 0, (j * PI) / 6);
 }
 function cycle(x, z, hood) {
+  if(['roadster','rickshaw','van'].includes(new URLSearchParams(location.search).get('transport')))return
   for (let k of [-1, 1]) wheel(x + k * 0.66, 0.41, z, 0.73);
   for (let [u, v, h] of [
     [-0.66, 0.41, 0.91],

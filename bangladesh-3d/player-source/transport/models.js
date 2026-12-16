@@ -5,10 +5,13 @@ const files = import.meta.glob("./*.glb", {
   import: "default",
   eager: true,
 });
+const cache = new Map();
 export async function loadModel(id) {
   const url = files["./" + id + ".glb"];
   if (!url) throw Error("Unknown vehicle");
-  const { scene } = await new GLTFLoader(new T.LoadingManager()).loadAsync(url);
+  if (!cache.has(id))
+    cache.set(id, new GLTFLoader(new T.LoadingManager()).loadAsync(url));
+  const scene = (await cache.get(id)).scene.clone(true);
   scene.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = o.receiveShadow = true;

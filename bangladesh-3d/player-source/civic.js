@@ -110,6 +110,7 @@ export function civic(
     [0.24, 0.5],
   ]);
   function cycle(x, z) {
+  if(['roadster','rickshaw','van'].includes(new URLSearchParams(location.search).get('transport')))return
     for (let d of [-0.59, 0.59]) {
       put(ring, plain, 0x26272a, x + d, 0.35, z, 1, 1, 1);
       for (let j = 0; j < 18; j++)

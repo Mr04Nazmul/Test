@@ -1,3 +1,4 @@
+import railUrl from '../transport/ride.glb?url'
 import {driveClips,speeds} from './gait'
 import {profile as cfg} from './profile'
 import * as T from 'three'
@@ -29,6 +30,12 @@ export async function capturedActor(root,model,bones,solve){
   })
   walk.paused=run.paused=jump.paused=true
   if(sprint)sprint.paused=true
+  const crossing=T.AnimationClip.findByName((await loader.loadAsync(railUrl)).animations,'StepOver')
+  // Rapier already advances the actor. Keep only the recorded vertical bob.
+  const hips=crossing.tracks.find(track=>track.name==='Pelvis.position')
+  for(let i=0;i<hips.values.length;i+=3)hips.values[i]=hips.values[i+2]=0
+  const rail=mixer.clipAction(crossing).play()
+  rail.paused=true
   const adapt=terrain(root,bones,solve)
   // Keep clip phase on the
   // Rapier distance clock, using the Main Player gait measurements.
@@ -37,12 +44,19 @@ export async function capturedActor(root,model,bones,solve){
   // Three skips unchanged tracks on paused actions. Restore the uncorrected
   // clip pose before mixing so terrain corrections cannot accumulate.
   const cleanPelvis=bones.Pelvis.position.clone()
-  const links=['ThighL','ShinL','FootL','ThighR','ShinR','FootR'].map(n=>[bones[n],bones[n].quaternion.clone()])
+  const links=['ArmL','ArmR','ForearmL','ForearmR','ThighL','ShinL','FootL','ThighR','ShinR','FootR'].map(n=>[bones[n],bones[n].quaternion.clone()])
   function update(s,dt,floor){
     const t=s.jumpTime||0,stage=s.jumpStage
     const airborne=stage==='air'||(!stage&&!s.ground)
     let weight=0,contact=0
-    if(stage==='prepare'){
+    const vault=s.vault
+    const lift=vault?T.MathUtils.smoothstep(vault.time,0,.18)*(1-T.MathUtils.smoothstep(vault.time,.98,1.34)):0
+    rail.setEffectiveWeight(lift)
+    if(vault){
+      rail.time=Math.min(1.29,vault.time*.99)
+      weight=1-lift
+      jump.time=(11+19*T.MathUtils.smoothstep(vault.time,.05,1.38))/30
+    }else if(stage==='prepare'){
       jump.time=(11/30)*Math.min(1,t/.24)
       weight=Math.min(1,t/.19)
     }else if(airborne){
@@ -55,7 +69,7 @@ export async function capturedActor(root,model,bones,solve){
     }
     jump.setEffectiveWeight(weight)
     land.setEffectiveWeight(contact)
-    const base=1-weight-contact
+    const base=Math.max(0,1-weight-contact-lift)
     const gait=driveClips?
       Math.min(1,s.speed/.7)+T.MathUtils.clamp(T.MathUtils.inverseLerp(speeds[0],speeds[1],s.speed),0,1)
       :T.MathUtils.smoothstep(s.speed,0,cfg.walkSpeed)+Math.min(s.moveBlend??0,runWeight(s.speed))
@@ -76,9 +90,27 @@ export async function capturedActor(root,model,bones,solve){
     cleanPelvis.copy(bones.Pelvis.position)
     for(const [link,rotation] of links)rotation.copy(link.quaternion)
     root.position.copy(s.p)
-    root.rotation.y=s.angle
+    // The controller clears the rail with its shortened capsule. Tuck
+    // the hips within that envelope while the feet pass over the top.
+    if(vault)root.position.y-=.53*lift
+    root.rotation.set(0,s.angle,0,"YXZ")
     root.updateMatrixWorld(true)
-    if(floor)adapt(s,dt,floor)
+    if(vault){
+      const t=vault.time
+      const brace=T.MathUtils.smoothstep(t,0,.14)*(1-T.MathUtils.smoothstep(t,.43,.67))
+      for(const [side,k] of [[1,'L'],[-1,'R']]){
+        const ankle=bones['Foot'+k]
+        const now=ankle.getWorldPosition(new T.Vector3())
+        const start=side>0?.12:.23,end=side>0?.78:.93
+        const fold=T.MathUtils.smoothstep(t,start,start+.22)*(1-T.MathUtils.smoothstep(t,end,1.30))
+        const step=s.p.clone().add(new T.Vector3(.15*side,.10,side>0?.19:-.22).applyQuaternion(root.quaternion))
+        const pole=new T.Vector3(side*.46,.5,1).applyQuaternion(root.quaternion)
+        solve(bones['Thigh'+k],bones['Shin'+k],ankle,now.lerp(step,fold),pole)
+        const target=vault.hand.clone().add(new T.Vector3(.20*side,0,0).applyQuaternion(root.quaternion))
+        const hand=bones['Hand'+k]
+        solve(bones['Arm'+k],bones['Forearm'+k],hand,hand.getWorldPosition(new T.Vector3()).lerp(target,brace),new T.Vector3(side,-.4,-.3).applyQuaternion(root.quaternion))
+      }
+    }else if(floor)adapt(s,dt,floor)
   }
   return {root,bones,update,mixer}
 }

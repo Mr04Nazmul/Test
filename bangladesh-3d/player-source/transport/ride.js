@@ -7,10 +7,10 @@ const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0);
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
+let clipPack;
 export async function riding(s, ph, man, cart, model, id, local, near, panel) {
-  const { animations } = await new GLTFLoader(new T.LoadingManager()).loadAsync(
-    rideURL,
-  );
+  clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
+  const animations = (await clipPack).animations.map((a) => a.clone());
   const mixer = new T.AnimationMixer(man.root);
   const actions = animations.map((clip) => {
     clip.tracks = clip.tracks.filter((t) => !t.name.endsWith(".position"));
@@ -85,8 +85,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
       () => (brake = false);
   window.addEventListener("blur", () => (brake = false));
   window.addEventListener("keydown", (e) => {
-    if (e.code === "KeyR" && !e.repeat) toggle();
-    if (e.code === "Space" && active()) brake = true;
+    if (e.code === "Space" && state === "ride") brake = true;
   });
   window.addEventListener("keyup", (e) => {
     if (e.code === "Space") brake = false;
@@ -109,6 +108,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
         blocked = true;
       } else {
         state = "dismount";
+        const dir = forward();
+        heading = Math.atan2(dir.x, dir.z);
         from
           .copy(stand)
           .sub(cart.body.translation())

@@ -2,7 +2,7 @@
 
 This development branch builds on village f212bd0. Open the village route with
 `?play&eco&transport=handcart`. Other test vehicles are `roadster`, `rickshaw`
-and `van`. These isolated sessions spawn one vehicle near the bazaar. They
+and `van`. The handcart is a separate push trial. The three pedal routes share a fleet and select the initial vehicle. They
 do not read or overwrite the village save. The standard player remains available
 without the transport parameter.
 
@@ -10,6 +10,41 @@ Stop by the grips and tap the Bengali grip button or G. Push forward on the
 joystick or hold W and steer with A/D. Release to brake. Tap again or press G
 to stop and release. The player pushes the handcart with both arms and walks
 alongside each of the other three vehicles.
+## Village parking, exit and fence controls
+
+Use ?play&transport=roadster. The closest pedal vehicle within 2.15 m
+supplies one labelled ride action (R). Approach uses the walking controller.
+If starting opposite the saddle it tries to go around the front wheel.
+Steering on foot cancels auto-approach. There is no general pathfinding
+around arbitrary obstacles. G remains available to push when aligned.
+After a stop the walking rig resets all root rotation axes before applying
+the pedestrian yaw. The final dismount faces the parked vehicle heading.
+
+Parking is calculated from street widths, plot access lines and building use
+in layout.json and parcels.json. The places are candidates, not a promise
+of a fixed visible count. Near the player, ground and clearance probes
+reject unsuitable entries. Five reusable instances per pedal type stream
+in at 20 m and out past 24 m. Their last poses are session-only. The
+three-wheel stand, repair shop and school use the fleet in pedal mode.
+The old static bicycle props are suppressed on those routes.
+
+Press jump facing a narrow wooden fence within 92 cm. The controller probes
+for the top, clear space and a landing. A shortened Rapier capsule follows
+a guided crossing, with gravity on descent. The existing CMU StepOver
+take is blended with the Jump clip and limb IK. This is assisted traversal,
+not dedicated parkour capture or a force-based hand grip. Wide obstacles,
+high walls, trees and non-wood surfaces are outside this feature.
+Ordinary jump launch speed is 3.35 m/s.
+
+Reproduce tests from player-source with python transport/NAME.py
+http://localhost:3000/ - roadster. Tests use Chromium, manual 60 Hz simulation
+and CSS button clicks. Test setup repositions the pedestrian between sites.
+fleet-test samples approach, steering, exit, root up vector and head height
+on the first four vehicles. parking-test tries mounting and exiting at rest
+at every candidate. rail-test samples a regular jump and a real home fence.
+The tests do not certify every driving route, visual quality or physical
+mobile performance.
+
 ## Seated riding
 
 Open ?play&transport=roadster (or rickshaw or van). Add &hd for fixed
@@ -117,3 +152,17 @@ The earlier portrait test (390x660 CSS pixels, DPR 1.5) used live touch
 and software rendering with concurrent tests. The counter sampled only
 0.1–0.2 FPS. The overlay was clear of the mount controls. This was before
 the final collider fix and inland reflection throttle. No phone benchmark.
+
+### Village run
+
+The stationary audit in proof/parking.txt was run on the roadster route
+before the front-wheel approach tolerance adjustment. All 157 site entries
+mounted and released (98 roadsters, 19 rickshaws, 40 vans). The test
+moves the character to each entry, not through the entire road network.
+The final fleet runs use offsets 1.1 and -1.43 as the optional fourth
+argument. The last array checks streamed availability at the remaining
+153 sites. proof/jump.txt records height and displacement in metres.
+Images fence0 to fence2 are engine frames on the other side of the same
+home gate, sampled at simulation ticks 15, 38 and 108. They do not
+demonstrate real-time frame pacing. Fingers and shoes can still intersect
+or separate from the boards.

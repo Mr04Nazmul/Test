@@ -1,3 +1,4 @@
+import {inspectRail,crossRail} from './vault'
 import {driveClips,stride} from './gait'
 import {driveMovement} from './drive-movement'
 import tune from './drive-tuning.json'
@@ -18,6 +19,7 @@ export function state(){
  try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
  if(cartMode)data={}
  const p=new V(...(data.pos||spawn))
+ if(cartMode&&vehicle!=="handcart")p.z=97.11
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
  yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},crate:[-30,2.48,101.52],
@@ -155,7 +157,13 @@ export function controller(s,ph,bank){
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
   if(ph.transport?.ride?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   const push=ph.transport?.tick(dt,input)
+  if(s.riding){jump=false;v.setScalar(0);vy=0;return}
   if(push)jump=false
+  if(jump&&review&&!locked&&s.ground&&!s.swim){
+   s.vault=inspectRail(ph,s)
+   if(s.vault){s.jumpStage='vault';s.stamina-=8;jump=false;v.setScalar(0);vy=0}
+  }
+  if(s.vault){crossRail(ph,s,dt);peak=p.y;return}
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
@@ -192,7 +200,7 @@ export function controller(s,ph,bank){
   peak=max(peak,p.y)
   s.verticalSpeed=vy
   if(s.swim)s.jumpStage=null
-  const landingJump=result.ground&&s.jumpStage==='air'
+  const landingJump=result.ground&&vy<=0&&s.jumpStage==='air'
   if(landingJump){
    s.jumpStage='recover';s.jumpTime=0
   }
@@ -206,7 +214,7 @@ export function controller(s,ph,bank){
   }
   if(result.ground)peak=p.y
   grace=result.ground?cfg.coyoteTime:max(0,grace-dt)
-  s.ground=result.ground;s.short=result.short
+  s.ground=result.ground&&vy<=0;s.short=result.short
   if(s.ground||vy>0&&result.d.y<vy*dt*.4)vy=0
   const travel=p.clone().sub(old);travel.y=0
   const actual=travel.length()

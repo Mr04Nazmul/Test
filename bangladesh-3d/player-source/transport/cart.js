@@ -1,3 +1,4 @@
+import { parking, streamParking } from "./parking";
 import { riding } from "./ride.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -7,7 +8,8 @@ import pushURL from "./push.glb?url";
 import { solve } from "../player/pose.js";
 const V = T.Vector3,
   Y = new V(0, 1, 0);
-export async function manual(scene, s, ph, man, id) {
+let pushPack;
+async function unit(scene, s, ph, man, id, offset) {
   const pushing = id === "handcart";
   const label = {
     roadster: "সাইকেল",
@@ -17,17 +19,17 @@ export async function manual(scene, s, ph, man, id) {
   }[id];
   const [model, pack] = await Promise.all([
     loadModel(id),
-    new GLTFLoader(new T.LoadingManager()).loadAsync(pushURL),
+    (pushPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(pushURL)),
   ]);
   scene.add(model);
   const cart = running(
     ph.world,
     id,
-    pushing ? [-30.16, 2.195, 100] : [-32.01, 2.195, 99.37],
+    pushing ? [-30.16, 2.195, 100] : [-32.01 + offset, -100, 99.37],
     Math.PI / 2,
     ph.surface,
   );
-  const clip = pack.animations[0];
+  const clip = pack.animations[0].clone();
   // Retain the player's measured gait below the waist. Blend captured pushing
   // through the torso and arms, then solve wrists to the moving handle tips.
   clip.tracks = clip.tracks.filter((t) =>
@@ -104,13 +106,11 @@ export async function manual(scene, s, ph, man, id) {
     }
   }
   button.onclick = toggle;
-  window.addEventListener("keydown", (e) => {
-    if (e.code === "KeyG" && !e.repeat) toggle();
-  });
-  function tick(dt, input) {
+
+  function tick(dt, input, standby = false) {
     const delta = target().sub(s.p);
     delta.y = 0;
-    if (!s.pushing) {
+    if (standby || !s.pushing) {
       if (parked >= 35 && cart.body.isSleeping()) return null;
       if (parked >= 35) parked = 0;
       const n = cart.step(dt, { brake: 1 });
@@ -249,6 +249,12 @@ export async function manual(scene, s, ph, man, id) {
     }
   }
   return {
+    id,
+    label,
+    target,
+    panel,
+    near,
+    button,
     ride,
     tick,
     paint,
@@ -261,6 +267,161 @@ export async function manual(scene, s, ph, man, id) {
     },
     get error() {
       return error;
+    },
+  };
+}
+
+// One shared selector. Keep the selected vehicle pinned until release.
+export async function manual(scene, s, ph, man, id) {
+  if (id === "handcart") {
+    const hand = await unit(scene, s, ph, man, id, 0);
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyG" && !e.repeat) hand.toggle();
+    });
+    return hand;
+  }
+  const list = parking(id);
+  const all = await Promise.all(
+    ["roadster", "rickshaw", "van"].flatMap((k) =>
+      Array.from({ length: 5 }, () => unit(scene, s, ph, man, k, 0)),
+    ),
+  );
+  const stream = streamParking(all, list, s, ph);
+  let current = all[0],
+    approach = 0;
+  stream(current, false);
+  current = list[0].live;
+  let path = [];
+  const distance = (u) =>
+    u.slot ? new V().copy(u.cart.body.translation()).distanceTo(s.p) : Infinity;
+  const available = () =>
+    !s.jumpStage &&
+    !s.action &&
+    !s.fall &&
+    !s.short &&
+    !s.swim &&
+    s.ground &&
+    !s.pushing &&
+    !s.riding;
+  function select() {
+    if (approach || !available()) return;
+    current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  }
+  function mount() {
+    if (s.riding) return current.ride.toggle();
+    if (approach) {
+      approach = 0;
+      return;
+    }
+    select();
+    if (!available() || distance(current) > 2.15) return;
+    if (current.ride.toggle()) return true;
+    // Reach the mounting side via the front wheel when starting opposite it.
+    const model = current.model;
+    const start = model.worldToLocal(s.p.clone());
+    path = [];
+    if (start.x > -0.19) {
+      if (start.z < 1.25) path.push(model.localToWorld(new V(0.78, 0, 1.44)));
+      path.push(model.localToWorld(new V(-0.69, 0, 1.44)));
+    } else if (start.z < -0.46) {
+      path.push(model.localToWorld(new V(-1.08, 0, -0.06)));
+    }
+    approach = 6;
+  }
+  for (const u of all) {
+    u.panel.hidden = true;
+    u.panel.querySelector(".mount").onclick = mount;
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.code === "KeyR") mount();
+    if (e.code === "KeyG" && current.slot && !approach) current.toggle();
+  });
+  function tick(dt, input) {
+    if (!current.slot) return null;
+    const speed = current.tick(dt, input);
+    if (!approach) return speed;
+    approach -= dt;
+    if (s.jumpStage || s.fall || s.action || s.swim || approach <= 0 || Math.hypot(input.x, input.y) > 0.2) {
+      approach = 0;
+      return speed;
+    }
+    const d = (path[0]?.clone() || current.target()).sub(s.p);
+    d.y = 0;
+    if (path.length && d.length() < 0.23) {
+      path.shift();
+      return new V();
+    }
+    if (!path.length && d.length() < 0.21) {
+      if (s.speed < 0.3 && current.ride.toggle()) approach = 0;
+      return new V();
+    }
+    s.angle += T.MathUtils.clamp(
+      Math.atan2(
+        Math.sin(Math.atan2(d.x, d.z) - s.angle),
+        Math.cos(Math.atan2(d.x, d.z) - s.angle),
+      ),
+      -5 * dt,
+      5 * dt,
+    );
+    return d.multiplyScalar(5).clampLength(0, 1.3);
+  }
+  let previous = current;
+  return {
+    all,
+    list,
+    tick,
+    get cart() {
+      return current.cart;
+    },
+    get model() {
+      return current.model;
+    },
+    get grip() {
+      return current.grip;
+    },
+    get error() {
+      return current.error;
+    },
+    toggle: () => current.toggle(),
+    ride: {
+      toggle: mount,
+      get metrics() {
+        return current.ride.metrics;
+      },
+      tick(dt, input) {
+        stream(current, s.pushing || s.riding || approach);
+        if (!current.slot) select();
+        if (!current.slot) {
+          for (const u of all) if (u.slot) u.tick(dt, input, true);
+          return false;
+        }
+        for (const u of all)
+          if (u.slot && u !== current) u.tick(dt, input, true);
+        return current.ride.tick(dt, input);
+      },
+    },
+    restore() {
+      previous.restore();
+    },
+    paint() {
+      select();
+      if (!current.slot) return;
+      for (const u of all)
+        if (u.slot && u !== current) {
+          u.panel.hidden = true;
+          u.cart.sync(u.model);
+        }
+      current.paint();
+      previous = current;
+      if (!s.riding && !s.pushing) {
+        current.panel.hidden =
+          !available() || (!approach && distance(current) > 2.15);
+        current.panel.querySelector(".mount").textContent = approach
+          ? "বাতিল"
+          : current.label + " চালান · R";
+        current.button.hidden = !!approach || !current.near();
+      }
     },
   };
 }

@@ -73,6 +73,7 @@ export async function start({scene,cam,canvas,bank}){
   ph.transport?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
+  if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
   const dir=new V(-Math.sin(yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(yaw)*Math.cos(s.pitch))
   const range=s.first?.005:s.zoom*(cam.aspect<1?1.28:1)
   const hit=ph.cast(focus,dir,range+.18)
