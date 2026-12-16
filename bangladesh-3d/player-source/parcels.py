@@ -92,4 +92,32 @@ for r in L['roads']:
    trees.append(dict(sample,x=x,z=z,id='belt-'+str(len(trees)),height=round(random.uniform(5.5,13),3),rotation=random.random()*6.28))
    occupied.add((x,z))
 print('Total new trees',len(trees))
+
+# Fill gaps in the shelter belts, following plot boundaries, never entry lanes.
+paths = [LineString(s['access']).buffer(2.3) for s in sites]
+excluded = unary_union([invalid,lots.buffer(1.5),*paths])
+prepare(excluded)
+occupied = {(t['x'],t['z']) for t in trees}
+occupied.update(tuple(moved.get(t['id'], (t['x'],t['z']))) for t in original)
+def plant(x,z,h):
+ x,z=round(x,2),round(z,2)
+ if excluded.intersects(Point(x,z)) or max(abs(x),abs(z))>483:return
+ if any((x-a)**2+(z-b)**2<17 for a,b in occupied):return
+ occupied.add((x,z))
+ sample=random.choice(original)
+ trees.append(dict(sample,x=x,z=z,id='shade-'+str(len(trees)),height=h,radius=round(h*.58,2),rotation=random.random()*6.28))
+for s in sites:
+ if s['kind'] not in ('home','shop'):continue
+ for i in range(9):
+  plant(*at(s,random.uniform(-10,10),-s['d']/2-random.uniform(2,16)),random.randint(7,14))
+for side in (-1,1):
+ for z in range(-350,351,3):
+  plant(river(z)+side*random.uniform(30,48),z,random.randint(7,15))
+for r in L['roads']:
+ line=LineString(r['points'])
+ for j in range(3,int(line.length)-1,6):
+  a,b=line.interpolate(j),line.interpolate(j+1)
+  gap=random.choice([-1,1])*(r['width']/2+random.uniform(2.8,7))
+  plant(a.x+gap*(b.y-a.y),a.y-gap*(b.x-a.x),random.randint(6,12))
+print('Including shelter belts',len(trees))
 json.dump(dict(sites=sites,moved=moved,trees=trees),open('parcels.json','w'),ensure_ascii=False)

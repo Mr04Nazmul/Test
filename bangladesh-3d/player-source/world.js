@@ -194,7 +194,7 @@ grass.onBeforeCompile = (s) => {
       )
       .replace(
         "#include <color_fragment>",
-        "vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.39+seed*1.08,1.04+.34*seed,.42),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);",
+        "vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.21+seed*.57,1.28+.48*seed,.37),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);",
       );
 };
 function terrain(x, z, size, n, depth = size) {
@@ -364,8 +364,9 @@ function boat(offset, cover) {
   flotilla.push({ group, offset });
 }
 
-export function life(){boat(-12,true);boat(-48,false);boat(153,true)}
+export function life(){boat(-12,true);boat(-48,false);boat(153,true);ghat()}
 export function move(t) {
+  for (const {group,x,z,angle,speed} of launches){ const dist=2.1*sin(t*.24+z)*speed; group.position.set(x+dist*sin(angle),.05+.033*sin(t*1.9+z),z+dist*cos(angle)); group.rotation.set(.015*cos(t*2+x),angle+.013*sin(t),.023*sin(t*2+z)) }
   for (let { group, offset } of flotilla) {
     let z = offset + Math.sin(t * 0.023) * 8,
       x = river(z) - width(z) + 6 + 0.8 * sin(z * 0.13);
@@ -385,4 +386,43 @@ export function move(t) {
 
 export function lamps(night) {
   dark.color.set(night ? 0xffaf54 : 0x1d1511);
+}
+
+// Jetty and riparian plants follow the same bank profile as the terrain.
+const launches=[]
+function ghat(){
+ const bamboo=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,vertexColors:true})
+ const frond=pinna()
+ const leaf=grid(3,6,(u,v)=>[(u-.5)*Math.sin(v*PI)**.67,v*.48-.78*v*v,v,u,v,.72+v*.4])
+ let state=514
+ const r=()=>((state=state*16807%2147483647)/2147483647)
+ parent.identity()
+ const lip=(z,s)=>river(z)+s*width(z)
+ for(let s of [-1,1]){
+  for(let z=24;z<184;z+=2.35+r()*4.5){
+   if(Math.abs(z-100)<6||s<0&&((z>78&&z<94)||(z>114&&z<137)))continue
+   const x=lip(z,s)+s*(5.4+r()*3),h=5+9*r(),tilt=-s*(.28+r()*1.4)
+   const pt=t=>new V(x+tilt*t*t,1.91+t*h,z+.33*t)
+   for(let j=0;j<9;j++)rod(pt(j/9),pt((j+1)/9),.34-j*.017,j%2?0xa7895c:0x8f815f,bark)
+   for(let j=0;j<17;j++)put(frond,bamboo,[0x629735,0x447315,0x759730][j%3],...pt(1),3.4,2.9,2.95,-.94+j*.09,j*2.4+z)
+   if(z<70||z>151)continue
+   for(let k=0;k<3;k++){
+    let x2=x+s*(1+r()*4),z2=z+r()*2.4,h2=1.6+r()*1.46
+    rod(new V(x2,1.93,z2),new V(x2,h2+2,z2),.22,0xb6a857,wood)
+    for(let j=0;j<11;j++)put(leaf,bamboo,j%2?0x65932b:0x598322,x2,2+h2,z2,.82,1.81,2,-1+j*.15,2.4*j+z)
+   }
+  }
+  for(let j=0;j<580;j++){
+   let z=52+r()*110,x=lip(z,s)+s*(.63+4.9*r()),y=height(x,z)
+   if(Math.abs(z-100)<4||s<0&&Math.abs(z-88)<2)continue
+   for(let k=0;k<5;k++)put(leaf,bamboo,k%2?0x89a42e:0x53822f,x,y-.06,z,.16,.75,.46+.6*r(),-1.3+.55*r(),k*1.25+j)
+  }
+ }
+ // Coir ropes between the floating hull and the jetty.
+ for(let side of [-1,1])rod(new V(240.32,1.01,88+side*1.14),new V(241.93,.64,88+side*3.76),.039,0xc8ab76,wood)
+ flush()
+ for(let [x,z,cover,angle,speed] of [[241.94,88,true,0,0],[245,115,true,.31,1.81],[259,128,false,-.5,-.83],[251,80,false,-.33,1.65],[255,66,true,.15,.65],[258,111,true,-.12,.3],[248,140,false,.4,.67]]){
+  const group=flotilla[cover?0:1].group.clone(true)
+  scene.add(group);launches.push({group,x,z,angle,speed})
+ }
 }

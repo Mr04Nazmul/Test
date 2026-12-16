@@ -194,6 +194,122 @@ function pump(x, z) {
   post(iron, 0x91b6c1, x, 0.39, z + 0.39, 0.36, 0.33);
   post(plain, 0x394c50, x, 0.56, z + 0.39, 0.31, 0.01);
 }
+// Chaala roof with two trapezoids and triangular ends. Reuse the same
+// textured mesh across plots. Ridge caps and timber fascia catch the sun.
+function hipGeometry() {
+  const positions = [],
+    uv = [];
+  const corners = [
+    [-0.5, 0, 0.5],
+    [0.5, 0, 0.5],
+    [0.5, 0, -0.5],
+    [-0.5, 0, -0.5],
+  ];
+  const ridge = [
+    [-0.24, 1, 0],
+    [0.24, 1, 0],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i],
+      b = corners[(i + 1) % 4],
+      r = ridge[i < 2 ? 1 : 0];
+    positions.push(...a, ...b, ...r);
+    uv.push(0, 0, 1, 0, i % 2 ? 0.5 : 0.74, 1);
+    if (i % 2 === 0) {
+      positions.push(...a, ...r, ...ridge[i ? 1 : 0]);
+      uv.push(0, 0, 0.74, 1, 0.26, 1);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+const hip = hipGeometry();
+function chaala(w, d, z, tin, n) {
+  const y = 3.15,
+    h = 1.45 + 0.16 * (n % 5);
+  put(hip, sheet, tin, 0, y, z, w, h, d);
+  box(iron, 0xd4c09e, 0, y + h, z, w * 0.49, 0.1, 0.17);
+  for (const a of [-1, 1]) {
+    box(plank, timber, (a * w) / 2, y - 0.07, z, 0.11, 0.18, d);
+    box(plank, white, 0, y - 0.065, z + (a * d) / 2, w, 0.15, 0.12);
+    for (const b of [-1, 1])
+      pole(
+        [(a * w) / 2, y, z + (b * d) / 2],
+        [a * 0.24 * w, y + h, z],
+        0.095,
+        0xb7b3a9,
+        iron,
+      );
+  }
+}
+function veranda(w, f, y, color, n) {
+  const old = range;
+  range = 1;
+  for (const side of [-1, 1]) {
+    const x = side * (w / 2 - 0.23),
+      front = f + 1.8;
+    // Braced posts, turned bases, grille and slatted shutters.
+    box(plank, white, x, y + 0.28, front, 0.21, 0.56, 0.21);
+    pole([x, y + 2, front], [x - side * 0.68, y + 2.62, front], 0.093, color);
+    const span = w / 2 - 1.69,
+      mid = side * (1.69 + span / 2);
+    box(plain, 0x192e30, mid, y + 1.56, f + 0.025, span * 0.74, 1.29, 0.049);
+    for (let j = -2; j <= 2; j++)
+      box(
+        iron,
+        0xaba58c,
+        mid + j * span * 0.128,
+        y + 1.56,
+        f + 0.074,
+        0.028,
+        1.32,
+        0.032,
+      );
+    for (let j = 0; j < 3; j++)
+      box(
+        plank,
+        color,
+        mid,
+        y + 1 + j * 0.56,
+        f + 0.09,
+        span * 0.8,
+        0.057,
+        0.06,
+      );
+    if (n % 3 !== 1) {
+      const len = Math.abs(x) - 1.04;
+      for (let j = 0; j < 2; j++)
+        box(
+          plank,
+          color,
+          side * (1.04 + len / 2),
+          y + 0.15 + j * 0.64,
+          front,
+          len,
+          0.095,
+          0.09,
+        );
+      for (let j = 0; j < 9; j++)
+        box(
+          plank,
+          j % 2 ? white : color,
+          side * (1.04 + (j * len) / 9),
+          y + 0.46,
+          front,
+          0.06,
+          0.65,
+          0.06,
+        );
+      block(plank, color, side * 1.04, y + 0.44, front, 0.1, 0.88, 0.11);
+    }
+  }
+  box(plank, color, 0, y + 2.57, f + 2.27, w + 0.7, 0.15, 0.12);
+  box(plank, white, 0, y + 2.48, f + 2.27, w + 0.7, 0.045, 0.125);
+  range = old;
+}
 function house(s, i) {
   const n = s.variant,
     k = n % 6,
@@ -208,7 +324,7 @@ function house(s, i) {
   const tin = [0xb34d30, 0x69949f, 0xd29661, 0x61766b, 0xc4bba8][n % 5];
   block(lime, 0xab947e, 0, 0, z + 1, w + 0.52, 0.27, d + 2.44);
   block(lime, 0x9c8a78, 0, 0.023, 3.27, 2.54, 0.12, 0.54);
-  box(soil, 0xd3ac75, 0, -0.015, 4.9, 10, 0.145, 5.6);
+  box(soil, 0xb6b4a0, 0, -0.015, 4.9, 10, 0.145, 5.6);
   const floors = k === 5 ? 2 : 1;
   for (let j = 0; j < floors; j++) {
     const y = 0.135 + j * 3.14;
@@ -247,6 +363,7 @@ function house(s, i) {
           );
       }
     }
+    veranda(w, f, y, color, n);
     block(m, wall, 0, y + 1.5, z - d / 2, w, 3, 0.17);
     block(m, wall, 0, y + 2.6, f, 1.4, 0.8, 0.17);
     block(plank, color, 0.65, y + 1.09, f - 0.58, 0.08, 2.18, 1.17);
@@ -255,7 +372,8 @@ function house(s, i) {
       block(lime, white, 0, y + 3.07, z + 0.91, w + 0.58, 0.14, d + 2.35);
     if (j) block(lime, color, 0, y + 0.45, f + 1.98, w, 0.88, 0.15);
   }
-  if (k < 4) roof(0, z, 3.16, w + 0.84, d + 0.89, tin);
+  if (k < 4 && n % 5 < 3) chaala(w + 1.33, d + 1.18, z, tin, n);
+  else if (k < 4) roof(0, z, 3.16, w + 0.84, d + 0.89, tin);
   else {
     post(plain, 0x28434a, -2, 3.14 * floors + 0.82, -3, 1.28, 1.37);
     for (let a of [-1, 1])
@@ -1034,6 +1152,93 @@ function landing() {
   }
 }
 
+// A single tuft mesh per instance instead of a draw call per blade.
+function tuft() {
+  const p = [],
+    c = [];
+  for (let i = 0; i < 36; i++) {
+    const a = i * 2.4,
+      r = 0.46 * Math.sqrt(i / 36),
+      x = cos(a) * r,
+      z = sin(a) * r;
+    const dx = 0.031 * sin(a),
+      dz = 0.031 * cos(a),
+      h = 0.55 + 0.29 * sin(19 * i);
+    p.push(x - dx, 0, z + dz, x + dx, 0, z - dz, x * 1.48 + 0.07, h, z * 1.48);
+    c.push(0.24, 0.33, 0.15, 0.39, 0.48, 0.24, 0.95, 1, 0.63);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const grassTuft = tuft();
+function doorstep(s, len) {
+  const old = range;
+  range = 1;
+  for (const a of [-1, 1]) {
+    for (let j = 0; j < 29; j++) {
+      const t = j / 29,
+        z = 5.1 + (len - 6.7) * t,
+        x = a * (1.24 + 0.22 * cos(j * 72 + s.variant));
+      if (z < 7.66 || Math.abs(z - 8.24) < 0.2) continue;
+      put(
+        grassTuft,
+        foliage,
+        j % 3 ? 0x88a737 : 0x749233,
+        x,
+        0.01,
+        z,
+        0.64,
+        0.25 + 0.14 * sin(j + s.variant),
+        0.53,
+        0,
+        j,
+      );
+    }
+    for (let j = 0; j < 19; j++) {
+      const x = a * (1.9 + j * 0.31),
+        z = 8.76 + 0.29 * cos(j * 17 + s.variant);
+      put(
+        grassTuft,
+        foliage,
+        j % 2 ? 0x929e42 : 0x598324,
+        x,
+        0.015,
+        z,
+        0.95,
+        0.46 + 0.25 * sin(j * 31),
+        0.79,
+        0,
+        j,
+      );
+    }
+    // Low broad-leaf understory inside the boundary, clear of the gate.
+    for (let j = 0; j < 4; j++) {
+      const x = a * (2.45 + j * 1.35),
+        z = 7.73;
+      if (s.variant % 4 === 0 && a > 0) continue;
+      for (let k = 0; k < 6; k++) {
+        const h = 0.58 + 0.28 * sin(k + j + s.variant);
+        put(
+          banana,
+          foliage,
+          k % 2 ? 0x629334 : 0x438033,
+          x,
+          0.08,
+          z,
+          h,
+          h,
+          h,
+          -1.06 + k * 0.09,
+          k * 2.4 + j,
+        );
+      }
+    }
+  }
+  range = old;
+}
 function verge(s) {
   const v = s.variant;
   range = 1;
@@ -1159,15 +1364,17 @@ export function districts(scene, materials) {
     basis.makeRotationY(s.a).setPosition(s.x, 2, s.z);
     if (s.kind === "home") {
       house(s, i);
+      range = 0;
       garden(s);
       verge(s);
     } else if (s.kind === "shop") shop(s, i++);
     else if (s.kind === "farm") farm(s, j++);
     else facility(s);
     const len = Math.hypot(s.access[1][0] - s.x, s.access[1][1] - s.z);
+    if (s.kind === "home") doorstep(s, len);
     block(
       soil,
-      0xd6b98a,
+      0xbbc3be,
       0,
       0.049,
       (len + s.d * 0.25) / 2,

@@ -25,3 +25,11 @@ The gallery includes those five release captures plus the live player and interm
 - access-test.py used the live Rapier scene with a scripted capsule path, resetting the capsule between fixtures. Initially 197/198 approaches passed. The slow shoulder on lane2 was excluded and the planner filled the quota elsewhere. On the final plan 198/198 crossed the entry threshold, and zero crossed the rear limit. This tests home and shop approaches, not every interior, roof, stair, side wall or civic site.
 - Village-kit.glb was imported into Blender 4.3.2 with 51 meshes. No new character asset was needed.
 - Production was not deployed. Use the separately served development build. Source and known feature gaps are in VILLAGE.md.
+
+## River and neighbourhood revision (base 6dc08b3)
+
+- Run `python parcels.py` with Shapely 2 and then `python parcel-audit.py`. Retained all sites, moved-tree positions and the previous 2,275 expansion trees. Added 1,754 shelter-belt trees. Total 5,574 records including original trees, excluding decorative palms.
+- Audit found 220 expansion lots, no overlaps, minimum lot gap 0.545 m. Home and shop entry corridors cleared the tree index. Chromium Rapier access-test.py against staged /green/ returned count 198, failures [], walls []. The later verge changes add decorative meshes with no colliders.
+- Inspected actual WebGL renders at 1050×590 with eco enabled. For repeatable views use ?village&eco&place=ছায়াঘেরা পথ, ?village&eco&place=বাড়ির চাল, ?village&eco&place=গাছঘেরা পাড়া and ?village&eco&place=নদীর সেতু&sky=Sunset. Moved the bridge camera clear of foliage. Render counters on the last pass were 105 calls / 694912 triangles for the hip roof, 215 / 762102 for the street, and 201 / 1277622 for the bridge. Capture timings are not gameplay FPS.
+- River boats are scenery, not controllable. No physical phone tests. Existing asset licences apply. New roof and grass geometry authored in districts.js.
+- Continuous Chromium run, 640×360 touch emulation, ?play&eco, Mesa llvmpipe software rendering. First frame 29.62 s, 10 frames over 20.03 s (0.50 FPS), JS heap 158 MB. This cloud renderer was too slow for smooth gameplay. Mobile hardware performance is unknown.

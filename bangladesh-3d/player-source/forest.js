@@ -81,7 +81,7 @@ export function streamForest(cam, q) {
       const d = Math.hypot(x - t.x, z - t.z, y - 5);
       if (
         (d < high ? 0 : d < mid ? 1 : d < 39 + q * 21 ? 2 : 3) !== level ||
-        d > Math.max((q ? 175 : 94) + q * 66, y * 3.5)
+        d > Math.max((q ? 215 : 162) + q * 66, y * 3.5)
       )
         continue;
       sphere.center.set(t.x, 2 + t.height * 0.5, t.z);

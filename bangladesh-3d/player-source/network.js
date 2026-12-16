@@ -9,7 +9,7 @@ const load=(file,color=false)=>{
 const asphalt=new T.MeshStandardMaterial({map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
 const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
- const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xefcd99)
+ const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xc5c8bc)
  const mats={earth:gravel,asphalt,brick}
  const kerb=new T.CylinderGeometry(1,1,.12,24)
  const path=(pts,width,material,id,height)=>{
