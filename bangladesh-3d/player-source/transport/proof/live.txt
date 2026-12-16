@@ -1,0 +1,5 @@
+First frame 26724.39999999851
+ঠেলাগাড়ি ধরুন · G
+Controls থামুন ও ছাড়ুন · G
+0.2 km/h · ↑ W ◀ A D ▶
+{"gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)", "start": 29428.10000000149, "initial": 2, "seconds": 55.45979999999702, "frames": 47, "heap": 162462871}

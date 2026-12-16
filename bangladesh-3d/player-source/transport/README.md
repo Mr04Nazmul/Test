@@ -68,3 +68,14 @@ Tyres use ray contacts and simplified compound colliders, with balance assist.
 Ballast is a fixture parameter, not inventory. Wet mud is a test surface.
 No boarding, riding, powered vehicles, additional carts, boat controls, new
 swimming, fare, cargo, ownership, vehicle sound or vehicle save system ships here.
+
+### Final handcart run (89cdf6f)
+
+Chromium 720×405 landscape touch emulation, Mesa llvmpipe software rendering.
+First frame at 26.72 seconds. 47 application frames in 55.46 seconds (0.85 FPS),
+162,462,871 bytes JS heap at the end. The continuous MediaRecorder WebM
+contains 38 decoded canvas frames at 486×273 before adaptive resizing. It
+omits HTML controls and is very choppy. The screenshot shows the HTML
+overlay while pushing. The script tapped grip, held the joystick, dragged
+the camera with a second pointer, cancelled touch and tapped release. It
+verified entering and leaving the grip state. This is not a mobile FPS result.
