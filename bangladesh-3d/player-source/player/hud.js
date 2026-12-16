@@ -1,3 +1,4 @@
+import plan from '../parcels.json'
 import {review} from './capture'
 import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
 import layout from '../layout.json'
@@ -17,7 +18,7 @@ function map(canvas,s,large,patch){
  for(let [a,b,c,d] of [...layout.fields,...layout.orchards]){ctx.fillStyle='#a7a348';ctx.fillRect(a,b,c-a,d-b)}
  ctx.fillStyle='#50899c';for(let [a,b,c,d] of layout.ponds){ctx.beginPath();ctx.ellipse(a,b,c,d,0,0,7);ctx.fill()}
  for(let road of layout.roads){ctx.strokeStyle='#d6bd88';ctx.lineWidth=max(road.width,2/scale);ctx.beginPath();for(let a of road.points)ctx.lineTo(...a);ctx.stroke()}
- for(let b of layout.buildings){ctx.fillStyle=b.type==='home'?'#764533':'#9e4c28';ctx.fillRect(b.x-4,b.z-3,8,6)}
+ for(let b of [...layout.buildings,...plan.sites]){ctx.fillStyle=(b.type||b.kind)==='home'?'#764533':'#9e4c28';ctx.fillRect(b.x-4,b.z-3,8,6)}
  ctx.restore();ctx.textAlign='center';ctx.textBaseline='middle'
  for(let [j,[n,a,b]] of [...layout.zones,['Farm',patch.x,patch.z]].entries()){
    ctx.font='bold '+(large?19:27)+'px sans-serif';ctx.fillStyle='#fff6df'

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>আমার গ্রাম · পরিবেশ পর্যালোচনা</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11261e;color:#f6f0dd;font:17px/1.55 system-ui,sans-serif}article{max-width:1150px;width:93%;margin:2em auto}h1{font:700 clamp(34px,7vw,70px)/1.25 Georgia,serif;margin:.2em 0}small{letter-spacing:.2em;color:#edc26d}p{max-width:760px;color:#c9d9c9}nav{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}a{color:#f8d27c;text-decoration:none}nav a{border:1px solid #b9ceac66;padding:.48em .9em;border-radius:6px}nav a:first-child{background:#f3c973;color:#12261b}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:24px}figure{margin:0}img,video{display:block;width:100%;border-radius:7px}figcaption{display:flex;justify-content:space-between;padding:.62em 0;border-bottom:1px solid #ccd8a933}video{max-width:670px}h2{margin-top:2em}a:hover{text-decoration:underline}
+</style>
+<article><small>AMAR GRAM · DEVELOPMENT</small><h1>আমার গ্রাম</h1>
+<p>নতুন পাড়া, হাট আর নদীর ঘাটের দৃশ্য। ছবিগুলো সরাসরি গেম থেকে নেওয়া। বড় করে দেখতে ছবিতে চাপ দিন। নির্দিষ্ট জায়গা ঘুরে দেখতে ‘ঘুরে দেখুন’ বেছে নিন।</p>
+<nav><a href="./?village">আকাশ থেকে দেখুন</a><a href="./?play">নাজমুলকে নিয়ে খেলুন</a><a href="./?play&eco">কম গ্রাফিক্স</a><a href="village-proof/VILLAGE-TESTS.md">পরীক্ষার ফল</a></nav>
+<section></section>
+<h2>চলার পরীক্ষা</h2>
+<p>ক্লাউডে সফটওয়্যার রেন্ডারিংয়ে ২০ সেকেন্ডে ১৮টি ফ্রেম এঁকেছে। ক্যানভাস রেকর্ডিংয়ে মাত্র ১০টি ফ্রেম ধরা পড়েছে। এটি ফোনের পারফরম্যান্সের মাপ নয়।</p>
+<video controls playsinline preload="metadata" src="village-proof/walk.webm"></video>
+</article>
+<script>
+for(const [id,title,place,sky='Daylight'] of [
+['sunset','বিকেলের আলো','Village aerial','Sunset'],['aerial','পুরো গ্রামের মানচিত্র','World'],['residential','উঠান ও বারান্দা','নতুন পাড়া'],['interior','ঘরের ভেতর','নতুন বাড়ি'],['bazaar','মাছের দোকান','বাজার'],['night','রাতের বাজার','বাজার','Night'],['farm','সরিষা ক্ষেত','সরিষা ক্ষেত'],['landing','নদীর ঘাট','ঘাট'],['mosque','মসজিদ','Mosque'],['school','বিদ্যালয়','Secondary school'],['river','নদীর বাঁক','River bend'],['grove','ফলবাগান','Fruit orchards'],['street','পাড়ার রাস্তা','নতুন পাড়া'],['najmul','নাজমুল',null]
+]){
+const src='village-proof/'+id+'.jpg'
+const url=place?(place==='World'?'./?village&place=Village%20aerial':'./?village&place='+encodeURIComponent(place)+'&sky='+sky):'./?play'
+document.querySelector('section').insertAdjacentHTML('beforeend','<figure><a href="'+src+'"><img loading="lazy" alt="'+title+'" src="'+src+'"></a><figcaption>'+title+'<a href="'+url+'">ঘুরে দেখুন ↗</a></figcaption></figure>')
+}
+</script></html>

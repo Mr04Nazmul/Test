@@ -1,3 +1,4 @@
+import {districts,streamDistricts} from './districts.js'
 import {civic} from "./civic.js";import {market,manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
@@ -113,7 +114,7 @@ function flush() {
         let e = item[0].elements,
           span = m === blade ? 16 : 44;
         let key =
-          instances.length > 120
+          instances.length > 120 || (instances.length > 3 && g.attributes.position.count > 160)
             ? Math.floor(e[12] / span) * 4096 + Math.floor(e[14] / span)
             : 0;
         if (!cells.has(key)) cells.set(key, []);
@@ -275,14 +276,17 @@ export function expand(){
   if(!o.isMesh)continue
   if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
   let b=o.isInstancedMesh?o.boundingSphere:o.geometry.boundingSphere
-  fixed.push({o,b})
+  const span=o.geometry.boundingSphere.radius
+  const trim=o.isInstancedMesh && span<.8 && o.geometry.attributes.position.count>100
+  fixed.push({o,b,trim})
  }
  gardens(ctx,kit)
+ districts(scene,{time,plain,soil,clay,weave,dark,straw})
  flush()
 }
-export function stream(cam,q){streamForest(cam,q);manageMarket(cam,q);updateKit(cam,kit,scene,flush);gardenVisibility(cam,q)
- const pos=cam.position,range=Math.max(pos.y*2.3,[165,210,300,360,440][q])
- for(let {o,b} of fixed)o.visible=pos.distanceTo(b.center)<b.radius+(o.userData.detail?32:range)
+export function stream(cam,q){streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);updateKit(cam,kit,scene,flush);gardenVisibility(cam,q)
+ const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
+ for(let {o,b,trim} of fixed)o.visible=pos.distanceTo(b.center)<b.radius+(o.userData.detail?32:trim?65+16*q:range)
 }
 export const flotilla = [];
 function boat(offset, cover) {

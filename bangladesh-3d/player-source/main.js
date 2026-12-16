@@ -1,3 +1,5 @@
+import {economy} from './efficiency.js'
+const eco=new URLSearchParams(location.search).has('eco')
 import { portrait } from "./portrait.js";
 import { registry } from "./village.js";
 import { renderPlan } from "./plan.js";
@@ -47,7 +49,7 @@ const $ = (s) => document.querySelector(s),
   survey = location.search.includes("survey"),
   capture = survey || location.search.includes("capture");
 let renderer = new T.WebGLRenderer({
-  antialias: true,
+  antialias: !eco,
   preserveDrawingBuffer: capture,
 });
 startTextures(renderer);
@@ -68,6 +70,7 @@ const cameras = {
   World: [[0, 1460, 0.001], [0, 0, 0], Globe],
 };
 import layout from "./layout.json";
+import extension from "./parcels.json";
 const places = Object.fromEntries(
   layout.zones.map(([n, x, z]) => [
     n,
@@ -179,9 +182,23 @@ Object.assign(places, {
   ],
   "Walk home": localView(homes[0], [0, 2, 5], [0, 1.5, -2]),
 });
+function plotView(kind,index,eye,target){
+  const lot=extension.sites.filter(p=>p.kind===kind)[index]
+  return localView({...lot,rotation:lot.a*180/Math.PI},eye,target)
+}
+Object.assign(places,{
+  "নতুন পাড়া":plotView("home",1,[3,3.2,13],[0,1.9,0]),
+  "বাজার":plotView("shop",2,[-4,2,8],[1,1.7,2]),
+  "নতুন বাড়ি":plotView("home",1,[0,1.6,.11],[1,1.2,-3.5]),
+  "সরিষা ক্ষেত":plotView("farm",2,[6,5,18],[0,0,0]),
+  "মাদ্রাসা":plotView("madrasa",0,[5,4,15],[0,2,0]),
+  "বাস স্টপ":plotView("bus",0,[7,3,11],[0,2,0]),
+  "রিকশা স্ট্যান্ড":plotView("stand",0,[4,3,9],[0,1,0]),
+  "ঘাট":[[219,6,82],[231,1,88]]
+})
 const quality = ["Low", "Medium", "High", "Ultra", "Cinematic Maximum"],
-  icons = [Sunset, Sun, Sunrise, CloudFog, CloudRain, Moon];
-let q = innerWidth < 700 ? 1 : 2,
+  icons = [Sunset, Sun, Sunrise, CloudFog, CloudRain, Moon, CloudRain, Sun];
+let q = eco ? 0 : innerWidth < 700 ? 1 : 2,
   mode,
   transition,
   focus = new V(),
@@ -369,7 +386,9 @@ function select(name, instant = false) {
   for (let b of $("nav").children)
     b.classList.toggle("active", b.title === mode);
 }
-select(survey ? "World" : "Home interior", true);
+const visit=new URLSearchParams(location.search)
+select(survey ? "World" : Object.hasOwn(places,visit.get("place")) ? visit.get("place") : visit.has("village") ? "Village aerial" : "Home interior", true)
+if(Object.hasOwn(climates,visit.get("sky")))climate(visit.get("sky"))
 function interrupt() {
   transition = null;
   if (mode === "Cinema") {
@@ -497,7 +516,7 @@ let last = 0,
 let pendingResize = false;
 function draw(ms) {
   if (pendingResize) { resize(); pendingResize = false; }
-  let dt = Math.min(0.15, (ms - last) * 0.001);
+  let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
   last = ms;
   time.value += dt;
   if(game)game.update(dt);else if (inspect.active) inspect.update(dt);
@@ -508,6 +527,7 @@ function draw(ms) {
     animate(time.value, cam);
     sunlight(cam, q);
     stream(cam, q);
+    if(eco)economy(scene)
     if (survey) renderPlan(renderer, scene);
     else renderer.render(scene, cam);
   }

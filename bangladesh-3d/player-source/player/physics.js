@@ -2,7 +2,7 @@ import {profile as cfg} from './profile'
 import layout from '../layout.json'
 import R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
-import vegetation from '../planting.json'
+import vegetation from '../grove.js'
 const V=T.Vector3, up=new V(0,1,0),down=new V(0,-1,0)
 export async function physics(scene,p){
  await R.init()
@@ -16,6 +16,7 @@ export async function physics(scene,p){
   index.get(k).push({pos,size,q,type})
  }
  const m=new T.Matrix4()
+ for(const {pos,size,q,type} of scene.userData.extensionSolids||[])add(pos,size,q,type)
  scene.updateMatrixWorld(true)
  for(let o of scene.children){
   if(o.name==='ground'||o.name==='road'){

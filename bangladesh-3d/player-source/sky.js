@@ -2,7 +2,7 @@ import layout from "./layout.json";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
-import { scene, time, V, lamps, flotilla, mud } from "./world.js";
+import { bank, scene, time, V, lamps, flotilla, mud } from "./world.js";
 let sun = new T.DirectionalLight(),
   fill = new T.HemisphereLight();
 scene.add(sun, fill, sun.target);
@@ -111,6 +111,7 @@ function underRoof(p) {
 }
 water.onBeforeRender = function (...args) {
   const p = args[2].position;
+  if(!water.visible)return;
   if (
     p.y < 180 &&
     !underRoof(p) &&
@@ -176,7 +177,24 @@ export const climates = {
   Rain: [0.4, 0xcfdfff, 0.55, 0x87949f, 0x48566b, 0.014, 0.29],
   Night: [0.26, 0x99bdff, 0.26, 0x243155, 0x05091c, 0.007, 0.036],
 };
-export let weather = "Daylight";
+climates.Cloudy=[.43,0xe1e6e6,1.56,0xaabac4,0x82909e,.009,.34]
+climates.Cycle=[...climates.Daylight]
+export let weather = new URLSearchParams(location.search).has("play") && !location.search.includes('capture') ? "Cycle":"Daylight";
+const stops=[[0,'Daylight'],[.24,'Daylight'],[.36,'Sunset'],[.48,'Night'],[.69,'Night'],[.8,'Sunrise'],[1,'Daylight']]
+const nextTint=new T.Color()
+function cycle(){
+ const t=Math.max(0,time.value/1200)%1, i=stops.findIndex(([f])=>f>t)
+ const [a,from]=stops[i-1],[b,to]=stops[i],f=T.MathUtils.smoothstep(t,a,b)
+ const A=climates[from],B=climates[to],v=climates.Cycle
+ for(let j of [0,2,5,6])v[j]=T.MathUtils.lerp(A[j],B[j],f)
+ for(let [col,j] of [[sun.color,1],[uniforms.haze.value,3],[uniforms.zenith.value,4]])col.set(A[j]).lerp(nextTint.set(B[j]),f)
+ uniforms.sunDir.value.set(.84*Math.cos(t*Math.PI*2),v[0],-.53*Math.sin(t*Math.PI*2)+.18).normalize()
+ uniforms.lightCol.value.copy(sun.color)
+ scene.fog.color.copy(uniforms.haze.value)
+ uniforms.power.value=fill.intensity=v[6]*2
+ scene.environmentIntensity=v[6]
+ lamps(v[6]<.18)
+}
 export function climate(name) {
   weather = name;
   lamps(name === "Night");
@@ -202,14 +220,16 @@ export function climate(name) {
 }
 climate(weather);
 export function sunlight(cam, q) {
+  if(weather==="Cycle")cycle()
   water.material.uniforms.mudBed.value = mud.map;
   let v = cam.position,
     high = v.y > 180;
   flotilla.forEach(({ group }, i) =>
     wakes[i].set(group.position.x, group.position.z, group.rotation.y),
   );
+  water.visible=true
   let rt = water.getRenderTarget(),
-    w = [256, 384, 640, 1024, 1536][q];
+    w = [128, 256, 480, 1024, 1536][q];
   if (rt.width !== w) rt.setSize(w, Math.floor(w * 0.625));
   sun.intensity =
     climates[weather][2] * (1 + 0.035 * Math.sin(time.value * 0.13));
@@ -223,7 +243,7 @@ export function sunlight(cam, q) {
     .addScaledVector(uniforms.sunDir.value, 148);
   sun.position.y += 23 + Math.min(110, v.y * 0.4);
   sun.castShadow = !high && q > 0;
-  let size = [512, 1024, 2048, 3072, 4096][q];
+  let size = [512, 768, 1536, 3072, 4096][q];
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
     sun.shadow.map?.dispose();

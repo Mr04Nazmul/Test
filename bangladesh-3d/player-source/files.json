@@ -848,5 +848,10 @@
     "id": "worn_mossy_plasterwall_rough.jpg",
     "size": 41197,
     "sha256": "ce10a4ac73bfa3311f9db416d2307fb32a126c9f9d393d1b4a4eeb01a580f759"
+  },
+  {
+    "id": "drive-motion.glb",
+    "size": 264708,
+    "sha256": "6888f4caf2bcc864336ca5eb6d66f32617b28f945160df80d5a7813214751035"
   }
 ]
