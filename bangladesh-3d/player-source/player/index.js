@@ -2,7 +2,7 @@ import {profile as cfg} from './profile'
 import * as T from 'three'
 import {actor} from './pose'
 import {physics} from './physics'
-import {state,controller} from './controller'
+import {state,controller,cartMode,vehicle} from './controller'
 import {hud} from './hud'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
@@ -63,11 +63,14 @@ export async function start({scene,cam,canvas,bank}){
  const [man,ph]=await Promise.all([actor(),physics(scene,s.p)])
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
+ if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  let d=s.zoom
  function update(dt,manual=false){
   if(!manual)ui.read()
   c.update(dt)
+  ph.transport?.restore()
   man.update(s,dt,ph.floor);display()
+  ph.transport?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   const dir=new V(-Math.sin(yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.cos(yaw)*Math.cos(s.pitch))

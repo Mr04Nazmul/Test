@@ -93,3 +93,8 @@
 #game .controls [data-k=run] svg{transform:rotate(25deg)}
 #game .mini canvas{background:#748343}
 #game .stats{font-variant-numeric:tabular-nums}
+.cart-panel{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:20%;z-index:50;text-align:center;color:white;font:600 14px system-ui;text-shadow:1px 1px 4px black}
+.cart-panel button{display:block;border:1px solid #ffda80;border-radius:40px;background:#132a23eb;color:#ffdb81;font:700 16px system-ui;padding:12px 18px;touch-action:manipulation}
+.cart-panel output{display:block;margin-top:6px}
+body.cart-active #game .controls{visibility:hidden}
+body:not(.cart-active) .cart-panel{bottom:calc(10px + env(safe-area-inset-bottom));right:50%;transform:translateX(50%)}

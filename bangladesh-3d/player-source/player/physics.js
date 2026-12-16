@@ -21,7 +21,7 @@ export async function physics(scene,p){
  for(let o of scene.children){
   if(o.name==='ground'||o.name==='road'){
    const g=o.geometry;g.computeBoundingBox()
-   tiles.push({g,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':o.userData.siteID==='trunk'?'concrete':'soil'})
+   tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':o.userData.siteID==='trunk'?'concrete':'soil'})
   }
   if(o.isInstancedMesh&&['BoxGeometry','CylinderGeometry'].includes(o.geometry.type)){
    for(let i=0;i<o.count;i++){
@@ -39,9 +39,11 @@ export async function physics(scene,p){
   const q=new T.Quaternion().setFromAxisAngle(up,b.rotation*Math.PI/180)
   add(new V(-1.68,2.615,-.96).applyQuaternion(q).add(new V(b.x,0,b.z)),new V(1.83,.7,3),q,'wood')
  }
+ const roadType=new Map()
+ const roadMaterials=new Map(layout.roads.map(r=>[r.id,r.material]))
  const material=new Map()
  const solid=(d,type)=>{let c=world.createCollider(d);material.set(c.handle,type);return c}
- const remove=c=>{material.delete(c.handle);world.removeCollider(c,true)}
+ const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
  let prior=''
  function region(force=false){
   const id=key(p.x,p.z)
@@ -56,6 +58,7 @@ export async function physics(scene,p){
   for(let t of tiles){
    let near=t.b.distanceToPoint(p)<32
    if(near&&!t.c)t.c=solid(R.ColliderDesc.trimesh(t.g.attributes.position.array,new Uint32Array(t.g.index.array)),t.type)
+   if(near&&t.c&&t.surface)roadType.set(t.c.handle,t.surface)
    if(!near&&t.c){remove(t.c);t.c=null}
   }
  }
@@ -114,7 +117,7 @@ export async function physics(scene,p){
   world.step()
   return {ground:control.computedGrounded(),short:h<cfg.height,d}
  }
- return {world,capsule,cast,floor,step,moving,place,crate(pos){
+ return {surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,capsule,cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b

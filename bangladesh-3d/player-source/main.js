@@ -577,6 +577,7 @@ T.DefaultLoadingManager.onLoad = async () => {
   }else if (new URLSearchParams(location.search).has("character")) openPreview();
   if (capture)
     window.test = {
+      load: async id=>(await import("./transport/models")).loadModel(id),
       game,inspect,
       openPreview,
       leavePreview,

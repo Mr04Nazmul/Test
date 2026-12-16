@@ -11,7 +11,7 @@ function aim(a,b,to){
  const parent=a.parent.getWorldQuaternion(new Q())
  a.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent))
 }
-function solve(a,b,c,target,pole){
+export function solve(a,b,c,target,pole){
  const A=a.getWorldPosition(new V()),B=b.getWorldPosition(new V()),C=c.getWorldPosition(new V())
  const l=B.distanceTo(A),r=C.distanceTo(B),D=target.clone().sub(A)
  const d=clamp(D.length(),abs(l-r)+.001,l+r-.0001)

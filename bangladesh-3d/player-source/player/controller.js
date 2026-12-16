@@ -8,12 +8,15 @@ import layout from '../layout.json'
 import {sound} from './audio'
 const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils.clamp
 const spawn=[-32,2.15,100]
-export const key=review?'amar.motion.1':'amar.player.1'
+export const vehicle=new URLSearchParams(location.search).get('transport')
+export const cartMode=review&&['roadster','rickshaw','van','handcart'].includes(vehicle)
+export const key=cartMode?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']
 export const label={hoe:'কোদাল',seed:'বীজ',can:'পানির ঝাঁঝরি',rice:'ভাত',water:'পানি',tea:'চা',fruit:'ফল',rod:'ছিপ',broom:'ঝাড়ু',crop:'ফসল',fish:'মাছ',phone:'ফোন',book:'বই'}
 export function state(){
  let data={}
  try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ if(cartMode)data={}
  const p=new V(...(data.pos||spawn))
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
@@ -47,6 +50,7 @@ export function controller(s,ph,bank){
  const cratePos=()=>new V().copy(body.translation())
  function tell(msg){s.message=msg;notice=s.t+2.1}
  function save(){
+  if(cartMode)return
   const out={pos:p.toArray(),crate:cratePos().toArray()}
   for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
@@ -64,6 +68,7 @@ export function controller(s,ph,bank){
  const duration={door:.9,water:1.6,tea:1.8,rice:2.1,fruit:1.8,hoe:2.1,sow:1.7,waterCrop:2,harvest:2.6,fish:6,sweep:3,wash:2.6,phone:5,read:5,yawn:2.7,lie:1.2,wake:1.1,stand:.8,ground:.83,bed:1.05,chair:1.05,bench:1.05}
  const deny=msg=>{tell(msg);return false}
  function act(id){
+  if(s.pushing)return false
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
@@ -148,10 +153,12 @@ export function controller(s,ph,bank){
   if(s.hunger>96||s.thirst>96)s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
+  const push=ph.transport?.tick(dt,input)
+  if(push)jump=false
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
-  const sprint=n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
-  const stickRun=input.analog&&(review?!s.winded:n>.91)
+  const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
+  const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
   const pace=(s.swim?1.18:s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?-1:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
@@ -164,7 +171,8 @@ export function controller(s,ph,bank){
   const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(n*pace)
   const traction=s.surface==='grass'?.85:s.surface==='wood'?.95:1
   const rate=desired.lengthSq()<v.lengthSq()?cfg.deceleration:cfg.acceleration
-  if(locked)v.setScalar(0)
+  if(push)v.copy(push)
+  else if(locked)v.setScalar(0)
   else if(review)drive(s,v,desired,n,sprint,dt)
   else v.add(desired.sub(v).clampLength(0,dt*rate*(s.ground||s.swim?traction:cfg.airControl)))
   if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){

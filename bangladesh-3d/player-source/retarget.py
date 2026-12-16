@@ -4,7 +4,12 @@ from math import atan2,radians
 import os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 drive='--drive' in sys.argv
-if drive:
+cart='--cart' in sys.argv
+if cart:
+ labels={'push':'Push'}
+ heading=Q(V((0,1,0)),-math.pi/2-.05)
+ source={'push':[{k:heading@V(v) for k,v in frame.items()} for frame in json.load(open(sys.argv[-1]))[164:261:2]]}
+elif drive:
  labels={k:k.title() for k in ['idle','walk','run','sprint']}
  source={k:[{j:V(v) for j,v in frame.items()} for frame in frames] for k,frames in json.load(open('/tmp/gta.json')).items()}
 else:
@@ -33,7 +38,7 @@ base=len(data); av=len(g['accessors']);bv=len(g['bufferViews'])
 clips=[(n,0,len(t)-1) for n,t in zip(labels.values(),takes)]
 for j,(name,a,b) in enumerate(clips):
  t=takes[j];o=Q()
- count=b-a;duration=(b-a)/30
+ count=b-a;duration=(b-a)/(15 if cart else 30)
  times=add([(duration*i/count,) for i in range(count+1)],'SCALAR')
  tracks={}
  def sample(i):
@@ -96,13 +101,16 @@ def save(path,obj,blob):
  obj['buffers']=[dict(byteLength=len(blob))]
  h=json.dumps(obj,separators=(',',':')).encode();h+=b' '*(-len(h)%4)
  open(path,'wb').write(struct.pack('<4s4I',b'glTF',2,28+len(h)+len(blob),len(h),0x4e4f534a)+h+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
-save('/tmp/full.glb',g,data)
+if not cart:save('/tmp/full.glb',g,data)
 small=dict(asset={'version':'2.0'},animations=g['animations'],accessors=g['accessors'][av:],bufferViews=g['bufferViews'][bv:],nodes=[dict(name=n.get('name','')) for n in nodes],scenes=[dict(nodes=list(range(len(nodes))))],scene=0)
 for acc in small['accessors']:acc['bufferView']-=bv
 for view in small['bufferViews']:view['byteOffset']-=base
 for anim in small['animations']:
  for sampler in anim['samplers']:
   for key in ['input','output']:sampler[key]-=av
+if cart:
+ save('transport/push.glb',small,data[base:])
+ sys.exit(0)
 save('public/drive-motion.glb' if drive else 'player/motion.glb',small,data[base:])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.render.fps=30
