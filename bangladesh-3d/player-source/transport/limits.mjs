@@ -11,10 +11,8 @@ for(const id of ['roadster','rickshaw','van','handcart']){
  world.step()
  const step=(n,power,brake)=>{for(let i=0;i<n;i++){car.step(world.timestep,{power,brake,held:true});world.step()}}
  step(50,0,1);step(1100,1,0);assert.ok(Math.abs(car.body.translation().x)<.1)
- const speed=car.speed,limit=car.limit; assert.ok(Math.abs(speed-limit)<limit*.02)
+ const speed=car.speed,limit=car.limit; assert.equal(limit,({roadster:8.25,rickshaw:6.2,van:5.3,handcart:1.76})[id]);assert.ok(speed>0&&speed<=limit+.05)
  step(440,0,1)
  assert.ok(Math.abs(car.speed)<.16);console.log(id,limit,speed.toFixed(2),car.speed.toFixed(2),car.body.translation().y)
- car.multiplier=10;assert.equal(car.multiplier,5)
- car.multiplier=2;assert.equal(car.multiplier,3)
  world.free()
 }

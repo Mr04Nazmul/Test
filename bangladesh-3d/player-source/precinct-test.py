@@ -17,6 +17,13 @@ with sync_playwright() as pw:
  }"""))
  print(p.evaluate("""()=>{
  const {s,ph}=test.game,h=ph.police
+ const visible=sel=>Array.from(document.querySelectorAll(sel)).filter(b=>b.getClientRects().length)
+ if(document.querySelector('.cart-panel input[type=range]'))throw Error('gear slider')
+ go(102,97.45)
+ if(visible('.station-actions button').length!==1)throw Error('wrong button count at gate')
+ document.querySelector('#game [data-k=map]').click()
+ if(document.querySelector('#game .panel').hidden||visible('.station-actions button,.cart-panel').length)throw Error('map obstruction')
+ document.querySelector('#game [data-k=close]').click()
  go(102,97.45);tap('ফটক খুলুন');run(50)
  const rows=[]
  for(const i of [0,1]){

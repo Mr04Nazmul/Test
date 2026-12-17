@@ -28,6 +28,7 @@ export async function police(scene,s,c,ph,man){
  const gateDistance=()=>dist(102,96)
  const ui=document.createElement('div')
  ui.style.cssText='position:fixed;z-index:49;left:50%;transform:translateX(-50%);top:13%;display:flex;justify-content:center;flex-wrap:wrap;gap:4px;max-width:66vw;width:max-content;pointer-events:none'
+ ui.className='station-actions'
  document.body.append(ui)
  const status=document.createElement('span')
  status.style.cssText='background:#122038e8;color:#ffe29d;padding:6px 12px;border-radius:20px;font:600 14px system-ui'

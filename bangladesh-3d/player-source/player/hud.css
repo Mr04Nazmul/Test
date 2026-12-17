@@ -114,3 +114,8 @@ body.afloat #game .controls,body.afloat .cart-panel:not(.marine){visibility:hidd
 body.afloat .marine{right:max(12px,env(safe-area-inset-right));bottom:13%;transform:none;flex-direction:column}
 body.afloat .marine output{background:#102529cc;border-radius:14px;padding:4px 10px}
 body.swimming #game [data-k="jump"]{visibility:hidden}
+
+/* The station toolbar is a sibling of #game. Global button styles override the UA hidden rule. */
+.station-actions > [hidden],
+body:has(#game .panel:not([hidden])) .station-actions,
+body:has(#game .panel:not([hidden])) .cart-panel {display:none!important}

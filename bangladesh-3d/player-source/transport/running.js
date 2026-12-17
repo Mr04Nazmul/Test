@@ -8,7 +8,6 @@ const spec = {
   van: [62, 1.02, 0.62, 5.3, 0.66, 1.53],
   handcart: [34, 0, 0.62, 1.76, 0.66, 1.16],
 };
-export const defaults = {roadster:4,rickshaw:3,handcart:3,van:4}
 const surfaces = {
   asphalt: [0.85, 0.013],
   concrete: [0.81, 0.017],
@@ -31,7 +30,6 @@ export function running(
   const [empty, rear, track, top, width, halfLength] = spec[id],
     cart = id === "handcart";
   const patrol=id==="patrol"
-  let multiplier=defaults[id]||1
   const wheels = track
     ? [
         [-track, -rear, "RearR"],
@@ -151,8 +149,8 @@ export function running(
       omega = new V().copy(body.angvel());
     speed = v.dot(axis);
     // Bound target lateral acceleration on fast turns.
-    const lock=cart?.53:Math.min(.53,Math.atan(4.1*(rear+.55)/Math.max(1,speed*speed)))
-    steer += clamp(clamp(turn, 1) * lock - steer, dt * 2.5);
+    const lock=!patrol?.53:Math.min(.53,Math.atan(4.1*(rear+.55)/Math.max(1,speed*speed)))
+    steer += clamp(clamp(turn, 1) * lock - steer, dt * (patrol ? 2.5 : 1.85));
     let contacts = 0;
     for (const w of axles) {
       const start = new V(w.x, 0.63, w.z).applyQuaternion(rot).add(p);
@@ -192,19 +190,30 @@ export function running(
         ) * supported;
       const [mu, roll] = surfaces[material(hit.collider)] || surfaces.soil;
       const traction = spring * mu * (wet ? 0.63 : 1);
-      const motor = cart || patrol ? clamp(power, 1) : Math.max(0, clamp(power, 1));
-      const limit=walking?1.42:top*multiplier
-      const grade=9.81*forward.y
-      const requested=Math.abs(motor)*limit
-      const accel=walking?1.1:cart?2.4:track?3.25:4.2
-      // Assisted rear drive and all-wheel braking share the tyre grip budget.
-      const demand=Math.min(accel,Math.max(0,(requested-Math.abs(speed))*2))
-      const drag=roll*spring+long*long*.018
-      const drive=motor && (patrol||w.name!=="Front") ?
-        Math.sign(motor)*mass*(demand+Math.max(0,grade)+roll*9.81)/(patrol?4:track?2:1):0
-      const governor=Math.max(0,Math.abs(speed)-limit)*6
-      const decel=Math.max(governor,clamp(brake,1)*8)
-      const resistance=clamp(long*16,1)*(drag+supported*Math.min(decel,Math.abs(long)/dt))
+      let drive, resistance;
+      if (patrol) {
+        const motor=clamp(power,1)
+        const demand=Math.min(3.25,Math.max(0,(Math.abs(motor)*top-Math.abs(speed))*2))
+        drive=Math.sign(motor)*mass*(demand+Math.max(0,9.81*forward.y)+roll*9.81)/4
+        const decel=Math.max(0,(Math.abs(speed)-top)*6,clamp(brake,1)*8)
+        resistance=clamp(long*16,1)*(roll*spring+long*long*.018+supported*Math.min(decel,Math.abs(long)/dt))
+      } else {
+        const motor = cart ? clamp(power, 1) : Math.max(0, clamp(power, 1));
+        const push =
+          (walking
+            ? 98
+            : cart
+              ? 128
+              : Math.min(202, 450 / Math.max(1, Math.abs(speed)))) *
+          motor *
+          Math.max(0, 1 - (Math.abs(speed) / (walking ? 1.42 : top)) ** 4);
+        drive = w.name === "Front" ? 0 : push / (track ? 2 : 1);
+        resistance =
+          clamp(long * 16, 1) *
+            (roll * spring +
+              clamp(brake, 1) * supported * 6 * Math.min(1, Math.abs(long) * 4)) +
+          long * Math.abs(long) * 0.18;
+      }
       const tyre = forward
         .multiplyScalar(drive - resistance)
         .addScaledVector(side, -velocity.dot(side) * supported * 15)
@@ -217,7 +226,7 @@ export function running(
       w.spin += (long * dt) / 0.35;
     }
     if (!cart && !walking && power > 0 && contacts)
-      crank += (Math.max(0, speed) * dt) / (0.35 * Math.max(2.07,Math.abs(speed)/3.7));
+      crank += (Math.max(0, speed) * dt) / (0.35 * 2.07);
     if (contacts && normal.y > 0.45) {
       const local = omega.applyQuaternion(rot.clone().invert());
       // Handle support and a bicycle balance assist. Trikes can roll freely.
@@ -270,9 +279,7 @@ export function running(
     load,
     step,
     sync,
-    get multiplier(){return multiplier},
-    set multiplier(x){if(Number.isFinite(x))multiplier=Math.min(5,Math.max(3,x))},
-    get limit(){return top*multiplier},
+    get limit(){return top},
     get steer(){return steer},
     get speed() {
       return speed;

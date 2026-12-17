@@ -97,7 +97,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     const power = slow || s.stamina < 2 ? 0 : Math.min(1, Math.max(0, input.y));
     if (power || input.x) blocked = false;
     const turn = pilot
-      ? -input.x
+      ? -input.x * Math.min(1, 3 / Math.max(1, Math.abs(cart.speed)))
       : 0;
     cart.step(dt, { power, turn, brake: slow ? 1 : 0 });
     ph.advanceRide();

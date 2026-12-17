@@ -10,7 +10,7 @@ for(const id of ['roadster','rickshaw','van','handcart','patrol']){
  if(!['handcart','patrol'].includes(id))v.load(65)
  w.step()
  let peak=0,end=0
- for(let t=0;t<2100;t++){
+ for(let t=0;t<8500;t++){
   v.step(1/60,{power:1,held:true});w.step()
   peak=Math.max(peak,v.speed)
   const p=v.body.translation()
