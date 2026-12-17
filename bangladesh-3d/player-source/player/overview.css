@@ -81,3 +81,10 @@ body.in-atlas .cart-panel {
   pointer-events: none;
   font-size: 13px;
 }
+#atlas #freeVillage {
+  position: absolute;
+  left: var(--edge);
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  border-color: #facb73;
+  gap: 7px;
+}

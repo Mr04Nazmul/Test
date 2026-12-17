@@ -21,6 +21,7 @@ export function overview(cam, s, ui) {
   panel.hidden = true;
   panel.innerHTML = `
  <button id="resumeVillage">${icon(Gamepad2)} খেলায় ফিরুন</button>
+ <button id="freeVillage">${icon(Map)} আগের মতো ঘুরুন</button>
  <div class="atlas-tools">
  <button id="fitVillage">${icon(Maximize2)} পুরো গ্রাম</button>
  <button id="findPlayer" aria-label="আমার অবস্থান">${icon(LocateFixed)}</button>
@@ -58,6 +59,7 @@ export function overview(cam, s, ui) {
       $("resumeVillage").focus({ preventScroll: true });
     } else open.focus({ preventScroll: true });
   }
+  $("freeVillage").onclick = () => location.assign(location.search.includes("eco") ? "?village&eco" : "?village");
   open.onclick = () => toggle(true);
   document.querySelector("#game .mini canvas").onclick = open.onclick;
   $("resumeVillage").onclick = () => toggle(false);

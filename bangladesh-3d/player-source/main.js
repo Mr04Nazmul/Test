@@ -250,6 +250,9 @@ function button(el, title, html, action, active = false) {
   return b;
 }
 const panel = $("aside");
+if (location.search.includes("village") && !new URLSearchParams(location.search).has("play") && !capture) {
+  button("header", "Play Amar Gram", "▶ খেলুন", () => location.assign(eco ? "?play&eco" : "?play")).id = "playVillage";
+}
 function close() {
   panel.hidden = true;
   document

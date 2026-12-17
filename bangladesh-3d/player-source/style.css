@@ -305,3 +305,15 @@ aside {
  .inspect{bottom:6px}
  #portrait .choices button{min-height:28px;padding:5px 10px}
 }
+#playVillage {
+  position:absolute;
+  top: max(74px, calc(env(safe-area-inset-top) + 64px));
+  left: max(14px, env(safe-area-inset-left));
+  pointer-events:auto;
+  background:#0b211fe8;
+  color:#ffdf92;
+  border:1px solid #facb73;
+  border-radius:26px;
+  height:44px;
+  padding:0 18px;
+}
