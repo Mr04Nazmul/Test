@@ -171,6 +171,6 @@ export function hud(s,c,canvas){
   $('.tasks span').textContent='('+(s.plot+1)+'/4)'
   s.slots.forEach((n,i)=>{const b=$('[data-k=slot'+i+']');b.classList.toggle('selected',s.slot===i);b.innerHTML='<small>'+(i+1)+'</small>'+icon(icons[n],36)+'<em>'+s.bag[n]+'</em>'})
  }
- return {read,paint,click}
+ return {read,paint,click,reset}
 }
 function Tclamp(n,a,b){return Math.max(a,Math.min(b,n))}

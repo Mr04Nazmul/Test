@@ -1,3 +1,4 @@
+import {overview} from "./overview"
 import {profile as cfg} from './profile'
 import * as T from 'three'
 import {actor} from './pose'
@@ -65,8 +66,10 @@ export async function start({scene,cam,canvas,bank}){
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
+ const orbit=overview(cam,s,ui)
  let d=s.zoom
  function update(dt,manual=false){
+  if(orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)
   ph.transport?.restore()
