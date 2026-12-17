@@ -1,3 +1,4 @@
+import {roadSections} from "./delta.js"
 import * as T from 'three'
 import layout from './layout.json'
 const load=(file,color=false)=>{
@@ -9,7 +10,7 @@ const load=(file,color=false)=>{
 const asphalt=new T.MeshStandardMaterial({map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
 const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
- const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xbec2b8)
+ const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xcfc9ae)
  gravel.userData.preserve=true
  gravel.onBeforeCompile=s=>{
   s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
@@ -21,7 +22,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   float tread=abs(abs(lateral+.014*roughEdge+.043*sin(dot(pathXZ,vec2(.28,.19))))-.44);
   float wet=(1.-smoothstep(.022,.165,tread))*(.42+.25*sin(dot(pathXZ,vec2(.42,.79))));
   diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.37*wet);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.124,.052),.43*(1.-smoothstep(.04,.34,abs(lateral)))*smoothstep(.15,.48,stone.g));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.124,.052),.65*(1.-smoothstep(.05,.37,abs(lateral)))*smoothstep(.15,.48,stone.g));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.45);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`)
  }
@@ -43,7 +44,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
    if(i>1)put(kerb,mats[material],0xffffff,x,height-.076,z,width/2,1,width/2)
   }
  }
- for(let [i,r] of layout.roads.entries())path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
+ for(let [i,r] of layout.roads.entries())if(!roadSections(scene,r,mats[r.material]))path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
  // Merge non-interactive path surfacing by spatial cell at export time.
  for(let b of layout.buildings)path(b.access,b.type==='home'?1.75:2.5,'earth',b.id,2.072)
  for(let b of layout.bridges){

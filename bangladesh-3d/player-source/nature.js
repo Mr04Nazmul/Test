@@ -1,3 +1,5 @@
+import alignments from "./alignments.json" with {type:"json"}
+import {grasses} from "./delta.js"
 import * as T from 'three'
 import plan from './parcels.json' with {type:'json'}
 import layout from './layout.json' with {type:'json'}
@@ -14,7 +16,7 @@ export function rise(x,z){
 }
 const ridges=[[-42,-444,65,73,15],[18,-483,61,80,18],[26,-407,61,50,8],[-229,-493,48,30,5],[469,-434,40,76,9]]
 const segments=[]
-for(const {points,width} of [...layout.roads,...layout.bridges,...layout.buildings.map(s=>({points:s.access,width:2})),...plan.sites.map(s=>({points:s.access,width:2}))]){
+for(const {points,width} of [...layout.roads.map(r=>({...r,points:alignments[r.id]||r.points})),...layout.bridges,...layout.buildings.map(s=>({points:s.access,width:2})),...plan.sites.map(s=>({points:s.access,width:2}))]){
  for(let i=1;i<points.length;i++){
   const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
   segments.push({x,z,dx,dz,r:width*.5,len:dx*dx+dz*dz||1})
@@ -83,12 +85,13 @@ export function meadow(scene,cam,q,time,height,bank){
   const lod=dist<range*.68?1:0,key=[i,j,lod,q].join('/')
   wanted.add(key)
   if(tiles.has(key))continue
-  const free=clearance(X,Z),groups=[[],[],[],[],[],[],[]]
+  const free=clearance(X,Z),groups=Array.from({length:10},()=>[])
   let seed=(i*73856093 ^ j*19349663)^173
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   for(let k=0;k<(lod?[310,545,870,1100,1330][q]:[50,88,138,176,208][q]);k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
    if(abs(u)>499.65||abs(v)>499.65||h<-.055||!free(u,v))continue
+   if(layout.fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d))continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
    let kind=d<3.65?1:rand()<.011?2:0
@@ -98,18 +101,19 @@ export function meadow(scene,cam,q,time,height,bank){
     if(botanical[type])kind=type+3
     if(kind===0&&botanical[3])kind=6
    }
+   if(grasses.Short&&lod&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
    const scale=.69+.74*rand()+.38*density
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand()])
   }
   let parts=[]
   groups.forEach((g,k)=>{
    if(!g.length)return
-   const o=new T.InstancedMesh(botanical[k-3]?.g||shapes[k],botanical[k-3]?.m||mat,g.length)
+   const o=new T.InstancedMesh([grasses.Short,grasses.Tall,grasses.Dry][k-7]||botanical[k-3]?.g||shapes[k],botanical[k-3]?.m||mat,g.length)
    o.name='Meadow '+key;o.receiveShadow=true;o.userData.preserve=true
    g.forEach(([u,h,v,r,a,c],idx)=>{
     tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,k>=3?color.setRGB(.72+c*.4,.89+c*.22,.65+c*.23):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
+    o.setColorAt(idx,k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.72+c*.4,.89+c*.22,.65+c*.23):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
    })
    parts.push(o);scene.add(o)
   })

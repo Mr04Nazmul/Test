@@ -1,3 +1,4 @@
+import {canopyModels} from "./delta.js"
 import {rise} from './nature.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -10,9 +11,10 @@ const groups = [],
   color = new T.Color();
 export function prepareForest(scene, clock) {
   horizonGrove(scene);
+  canopyModels(scene,clock,stock,groups)
   for (let asset of [...new Set(stock.map((t) => t.asset))]) {
     let trees = stock.filter((t) => t.asset === asset);
-    for (let level = 0; level <= 2; level++) {
+    for (let level = 1; level <= 2; level++) {
       let id = asset + "-" + level + ".glb";
       glb.load("./library/" + id, ({ scene: root }) => {
         root.updateMatrixWorld();
@@ -75,7 +77,7 @@ export function streamForest(cam, q) {
     mvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
   );
   const { x, y, z } = cam.position;
-  const high = [4, 7, 12, 23, 40][q],
+  const high = [7, 12, 18, 23, 28][q],
     mid = high * 2.15;
   for (let { trees, parts, level, metrics } of groups) {
     let n = 0;

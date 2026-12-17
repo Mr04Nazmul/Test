@@ -8,3 +8,4 @@ for(let {id} of JSON.parse(fs.readFileSync('files.json'))){
 
 fs.copyFileSync('../rural-kit.glb','public/rural-kit.glb')
 for (const id of ['tin-homestead','tin-homestead-far']) fs.copyFileSync('../'+id+'.glb','public/'+id+'.glb')
+for (const id of ['grove2.glb','delta-leaves.png','delta-spray.png','delta-blades.glb','lanes.glb']) fs.copyFileSync('../'+id,'public/'+id)

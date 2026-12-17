@@ -1,3 +1,4 @@
+import {grasses} from "./delta.js"
 import {pasture} from './player/habitat.js'
 import {clearance} from './nature.js'
 import grove from './grove.js'
@@ -35,7 +36,7 @@ export function gardens(ctx, kit) {
       "uniform float windTime;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n transformed.x+=.038*uv.y*sin(windTime*1.6+instanceMatrix[3].z+position.y*1.3);",
+        "#include <begin_vertex>\n transformed.x+=.036*uv.y*(sin(windTime*1.6+dot(instanceMatrix[3].xz,vec2(.31,.59))+position.y*1.3)+.34*cos(windTime*2.2+instanceMatrix[3].x));",
       );
   };
   const leaves = grid(4, 7, (u, v) => [
@@ -78,7 +79,7 @@ export function gardens(ctx, kit) {
     for (let i = 0; i < 21; i++) {
       let l = 2.25 + 0.29 * sin(i * 4.1);
       put(
-        pin,
+        grasses["Frond"+(i%2)]||pin,
         mat,
         i % 3 ? 0x527725 : 0x99a639,
         ...p(1),
@@ -107,7 +108,7 @@ export function gardens(ctx, kit) {
     rail([x, 1.96, z], [x + 0.17, h + 2, z], 0.216, 0x9eaa57, plank);
     for (let k = 0; k < 13; k++)
       put(
-        leaves,
+        grasses["Banana"+(k%2)]||leaves,
         mat,
         k % 3 ? 0x62952c : 0x87a333,
         x + 0.17,
@@ -361,6 +362,8 @@ export function gardens(ctx, kit) {
     v,
     0.53 + 0.63 * v,
   ]);
+  const wet=new T.MeshStandardMaterial({color:0x687364,roughness:.185,metalness:.25,normalMap:earth.normalMap,normalScale:new T.Vector2(.13,.13),side:T.DoubleSide})
+  const bed=grid(9,12,(u,v)=>[u-.5,.004*sin(7*u+5*v),v-.5,u*2,v*3,.91])
   for (let [i, [a, b, c, d]] of layout.fields.entries()) {
     const m = scene.children.length;
     for (let x = a; x < c; x += 11)
@@ -371,6 +374,15 @@ export function gardens(ctx, kit) {
     for (let x = a + 1; x < c - 0.8; x += 11)
       for (let z = b + 1; z < d - 1; z += 18) {
         if(pasture.some(([u,v])=>Math.abs(u-x-4.5)<.1&&Math.abs(v-z-8)<.1))continue;
+        const phase=(i*3+(x-a-1)/11+2*(z-b-1)/18)%7
+        const width=Math.min(c-x,10.45),depth=Math.min(d-z,17.45)
+        const flood=phase===1
+        const mud=phase===5
+        const ripe=phase===3||phase===6
+        const tone=[0x78903b,0x88ac57,0x839732,0xd4aa4b,0x90a640,0xa57a43,0xbda849][phase]
+        const baseCount=scene.children.length
+        put(bed,flood?wet:earth,flood?0xf0f3f1:tone,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
+        finish(baseCount,360)
         patches.push({
           x,
           z,
@@ -381,20 +393,11 @@ export function gardens(ctx, kit) {
                 const X = x + k * 0.46 + 0.042 * sin(j * 2),
                   Z = z + j * 0.48 + 0.06 * cos(k),
                   h = 0.84 + 0.15 * sin(X * 23 + Z);
-                for (let n = 0; n < 4; n++)
-                  put(
-                    reed,
-                    mat,
-                    [0x98ac38, 0xb3aa31, 0x759237, 0x719333][i],
-                    X,
-                    1.97,
-                    Z,
-                    h,
-                    h,
-                    h,
-                    n * 0.056,
-                    j + k + n * 2.39,
-                  );
+                const size=(mud?.16:flood?.38:ripe?1.11:.91)*h
+                const twist=j*2.36+k*.92
+                put(grasses.Dhan||reed,mat,tone,X,2.045,Z,1.14,size,1.14,0,twist)
+                if(ripe && grasses.Grain && (j+2*k)%4===0)
+                  put(grasses.Grain,mat,0xe4c673,X,2.045,Z,1.14,size,1.14,0,twist)
               }
             flush();
             return scene.children.slice(first);
