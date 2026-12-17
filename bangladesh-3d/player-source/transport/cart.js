@@ -89,6 +89,22 @@ async function unit(scene, s, ph, man, id, offset) {
       Math.abs(cart.speed) < 0.16
     );
   }
+  const tuning=document.createElement("input")
+  tuning.type="range";tuning.min=3;tuning.max=5;tuning.step=.25
+  const key="amar.gear."+id
+  cart.multiplier=Number(localStorage.getItem(key)||cart.multiplier)
+  tuning.value=cart.multiplier
+  tuning.setAttribute("aria-label",label+" গতি")
+  const ratio=document.createElement("span")
+  ratio.style.cssText="color:white;background:#13251e;padding:5px;border-radius:9px"
+  ratio.textContent=cart.multiplier+"×"
+  tuning.style.cssText="width:76px;accent-color:#ffce64"
+  tuning.oninput=()=>{
+    cart.multiplier=+tuning.value
+    localStorage.setItem(key,tuning.value)
+    ratio.textContent=tuning.value+"×"
+  }
+  panel.append(tuning,ratio)
   const ride = pushing
     ? null
     : await riding(s, ph, man, cart, model, id, local, near, panel);
@@ -153,7 +169,7 @@ async function unit(scene, s, ph, man, id, offset) {
     if (power) s.stamina = Math.max(0, s.stamina - dt * 7);
     phase = (phase + (Math.max(0, cart.speed) * dt) / 1.51) % 1;
     const u = new V().copy(cart.body.velocityAtPoint(target())).setY(0);
-    return delta.multiplyScalar(10).add(u).clampLength(0, 1.67);
+    return delta.multiplyScalar(10).add(u).clampLength(0, pushing ? cart.limit+.7 : 1.67);
   }
   function restore() {
     ride?.restore();
@@ -425,6 +441,11 @@ export async function manual(scene, s, ph, man, id) {
           u.cart.sync(u.model);
         }
       current.paint();
+      const dial=current.panel.querySelector('input[type=range]')
+      if(dial && +dial.value!==Number(localStorage.getItem('amar.gear.'+current.id)||dial.value)){
+        dial.value=localStorage.getItem('amar.gear.'+current.id)
+        dial.oninput()
+      }
       previous = current;
       if (!s.riding && !s.pushing) {
         current.panel.hidden =

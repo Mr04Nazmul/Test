@@ -69,24 +69,25 @@ export async function start({scene,cam,canvas,bank}){
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank)
+ ph.police=await (await import("./police")).police(scene,s,c,ph,man)
  let d=s.zoom
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)
   ph.transport?.restore()
-  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt)
+  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
   const pitch=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
   const dir=new V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
-  const range=s.first?.005:s.boating?7:s.zoom*(cam.aspect<1?1.28:1)
+  const range=s.first?.005:s.boating?7:ph.police.driving?7:s.zoom*(cam.aspect<1?1.28:1)
   const hit=ph.cast(focus,dir,range+.18)
   const limit=hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
   d=Math.min(limit,T.MathUtils.damp(d,range,9,dt))
-  man.root.visible=d>.47&&!s.first
+  man.root.visible=!ph.police.driving&&d>.47&&!s.first
   cam.position.copy(focus).addScaledVector(dir,d)
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))

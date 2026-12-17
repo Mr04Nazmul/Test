@@ -2,11 +2,13 @@ import R from "@dimforge/rapier3d-compat";
 import { Vector3 as V, Quaternion } from "three";
 // Wheel coordinates and loaded radius measured from the GLBs, SI units.
 const spec = {
+  patrol:[1540,1.34,.79,22,.92,2.31],
   roadster: [18, 0.53, 0, 8.25, 0.24, 0.96],
   rickshaw: [72, 1.28, 0.62, 6.2, 0.66, 1.42],
   van: [62, 1.02, 0.62, 5.3, 0.66, 1.53],
   handcart: [34, 0, 0.62, 1.76, 0.66, 1.16],
 };
+export const defaults = {roadster:4,rickshaw:3,handcart:3,van:4}
 const surfaces = {
   asphalt: [0.85, 0.013],
   concrete: [0.81, 0.017],
@@ -28,13 +30,16 @@ export function running(
 ) {
   const [empty, rear, track, top, width, halfLength] = spec[id],
     cart = id === "handcart";
+  const patrol=id==="patrol"
+  let multiplier=defaults[id]||1
   const wheels = track
     ? [
         [-track, -rear, "RearR"],
         [track, -rear, "RearL"],
       ]
     : [[0, -rear, "Rear"]];
-  if (!cart) wheels.push([0, 0.55, "Front"]);
+  if(patrol) wheels.push([-.79,1.34,"FrontR"],[.79,1.34,"FrontL"])
+  else if (!cart) wheels.push([0, 0.55, "Front"]);
   const axles = wheels.map(([x, z, name]) => ({
     x,
     z,
@@ -51,15 +56,16 @@ export function running(
       .setCcdEnabled(true)
       .setAngularDamping(1.1),
   );
-  const center = cart ? 0 : (0.55 - rear) * 0.5;
+  const center = cart || patrol ? 0 : (0.55 - rear) * 0.5;
   const shell = world.createCollider(
-    R.ColliderDesc.cuboid(cart ? width : 0.14, 0.175, halfLength * 0.83)
+    R.ColliderDesc.cuboid(cart||patrol ? width : 0.14, 0.175, halfLength * (patrol?1:.83))
       .setTranslation(0, cart ? 0.61 : 0.51, center)
       .setMass(empty)
       .setFriction(0.42),
     body,
   );
-  if (track && !cart)
+  if(patrol)world.createCollider(R.ColliderDesc.cuboid(.85,.58,1.19).setTranslation(0,1.22,-.24).setMass(0),body)
+  if (track && !cart && !patrol)
     world.createCollider(
       R.ColliderDesc.cuboid(0.65, 0.26, 0.51)
         .setTranslation(0, 0.55, -rear)
@@ -144,7 +150,9 @@ export function running(
     const v = new V().copy(body.linvel()),
       omega = new V().copy(body.angvel());
     speed = v.dot(axis);
-    steer += clamp(clamp(turn, 1) * 0.53 - steer, dt * 1.85);
+    // Bound target lateral acceleration on fast turns.
+    const lock=cart?.53:Math.min(.53,Math.atan(4.1*(rear+.55)/Math.max(1,speed*speed)))
+    steer += clamp(clamp(turn, 1) * lock - steer, dt * 2.5);
     let contacts = 0;
     for (const w of axles) {
       const start = new V(w.x, 0.63, w.z).applyQuaternion(rot).add(p);
@@ -163,17 +171,17 @@ export function running(
       contacts++;
       const n = new V().copy(hit.normal),
         a = start.addScaledVector(normal, -hit.timeOfImpact);
-      const velocity = new V().copy(body.velocityAtPoint(a));
+      const velocity = omega.clone().cross(a.clone().sub(new V().copy(body.worldCom()))).add(v);
       const forward = axis
         .clone()
-        .applyAxisAngle(normal, w.name === "Front" ? steer : 0)
+        .applyAxisAngle(normal, w.name.startsWith("Front") ? steer : 0)
         .projectOnPlane(n)
         .normalize();
       const side = n.clone().cross(forward),
         long = velocity.dot(forward);
       const supported =
         mass *
-        (cart ? 0.5 : w.name === "Front" ? 0.5 : 0.5 / (wheels.length - 1));
+        (patrol?.25:cart ? 0.5 : w.name === "Front" ? 0.5 : 0.5 / (wheels.length - 1));
       const spring =
         Math.max(
           0,
@@ -184,21 +192,19 @@ export function running(
         ) * supported;
       const [mu, roll] = surfaces[material(hit.collider)] || surfaces.soil;
       const traction = spring * mu * (wet ? 0.63 : 1);
-      const motor = cart ? clamp(power, 1) : Math.max(0, clamp(power, 1));
-      const push =
-        (walking
-          ? 98
-          : cart
-            ? 128
-            : Math.min(202, 450 / Math.max(1, Math.abs(speed)))) *
-        motor *
-        Math.max(0, 1 - (Math.abs(speed) / (walking ? 1.42 : top)) ** 4);
-      const drive = w.name === "Front" ? 0 : push / (track ? 2 : 1);
-      const resistance =
-        clamp(long * 16, 1) *
-          (roll * spring +
-            clamp(brake, 1) * supported * 6 * Math.min(1, Math.abs(long) * 4)) +
-        long * Math.abs(long) * 0.18;
+      const motor = cart || patrol ? clamp(power, 1) : Math.max(0, clamp(power, 1));
+      const limit=walking?1.42:top*multiplier
+      const grade=9.81*forward.y
+      const requested=Math.abs(motor)*limit
+      const accel=walking?1.1:cart?2.4:track?3.25:4.2
+      // Assisted rear drive and all-wheel braking share the tyre grip budget.
+      const demand=Math.min(accel,Math.max(0,(requested-Math.abs(speed))*2))
+      const drag=roll*spring+long*long*.018
+      const drive=motor && (patrol||w.name!=="Front") ?
+        Math.sign(motor)*mass*(demand+Math.max(0,grade)+roll*9.81)/(patrol?4:track?2:1):0
+      const governor=Math.max(0,Math.abs(speed)-limit)*6
+      const decel=Math.max(governor,clamp(brake,1)*8)
+      const resistance=clamp(long*16,1)*(drag+supported*Math.min(decel,Math.abs(long)/dt))
       const tyre = forward
         .multiplyScalar(drive - resistance)
         .addScaledVector(side, -velocity.dot(side) * supported * 15)
@@ -211,7 +217,7 @@ export function running(
       w.spin += (long * dt) / 0.35;
     }
     if (!cart && !walking && power > 0 && contacts)
-      crank += (Math.max(0, speed) * dt) / (0.35 * 2.07);
+      crank += (Math.max(0, speed) * dt) / (0.35 * Math.max(2.07,Math.abs(speed)/3.7));
     if (contacts && normal.y > 0.45) {
       const local = omega.applyQuaternion(rot.clone().invert());
       // Handle support and a bicycle balance assist. Trikes can roll freely.
@@ -264,6 +270,10 @@ export function running(
     load,
     step,
     sync,
+    get multiplier(){return multiplier},
+    set multiplier(x){if(Number.isFinite(x))multiplier=Math.min(5,Math.max(3,x))},
+    get limit(){return top*multiplier},
+    get steer(){return steer},
     get speed() {
       return speed;
     },

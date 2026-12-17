@@ -24,6 +24,7 @@ export function state(){
  const p=new V(...(data.pos||spawn))
  if(cartMode&&!data.pos&&vehicle!=="handcart")p.z=97.11
  if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)
+ if(new URLSearchParams(location.search).has("precinct")){p.set(102,2.2,99.6);data.yaw=Math.PI;data.angle=Math.PI}
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
  yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},crate:[-30,2.48,101.52],
@@ -160,6 +161,7 @@ export function controller(s,ph,bank){
   if(s.hunger>96||s.thirst>96)s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
+  if(ph.police?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.boats?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.transport?.ride?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   const push=ph.transport?.tick(dt,input)
