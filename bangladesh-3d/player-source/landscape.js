@@ -67,41 +67,21 @@ export function gardens(ctx, kit) {
       );
   }
   function palm(x, z, h) {
-    let p = (t) => [x + 0.42 * t * t, 1.97 + h * t, z + 0.11 * sin(t * 3)];
-    for (let i = 0; i < 19; i++)
-      rail(
-        p(i / 19),
-        p((i + 1) / 19),
-        0.196 + 0.19 * (1 - i / 19) ** 4,
-        i % 2 ? 0xd3bfa1 : 0xb7a07e,
-        wood,
-      );
-    for (let i = 0; i < 21; i++) {
-      let l = 2.25 + 0.29 * sin(i * 4.1);
-      put(
-        grasses["Frond"+(i%2)]||pin,
-        mat,
-        i % 3 ? 0x527725 : 0x99a639,
-        ...p(1),
-        l * 1.18,
-        l,
-        l,
-        -1.06 + i * 0.085,
-        i * 2.4 + x,
-      );
+    const seed=sin(x*13+z*7+h),date=seed<-.48,areca=seed>.42
+    const kind=date?'Date':areca?'Areca':'Coconut'
+    const radius=date?.235:areca?.088:.151
+    const lean=areca?.28:date?.46:1.16
+    const p=t=>[x+lean*seed*t*t,1.97+h*t,z+.24*sin(t*3+seed)*t]
+    for(let i=0;i<24;i++){
+      const t=i/24
+      rail(p(t),p((i+1)/24),radius*(1+.85*(1-t)**6+.05*sin(i*4)),areca&&i>20?0x749247:i%2?0xbfae94:0xab9577,wood)
     }
-    for (let i = 0; i < 6; i++)
-      put(
-        petal,
-        plain,
-        0x818d35,
-        x + 0.42 + cos(i) * 0.22,
-        h + 1.74,
-        z + 0.22 * sin(i),
-        0.118,
-        0.158,
-        0.11,
-      );
+    const n=date?29:areca?13:20
+    for(let i=0;i<n;i++){
+      const length=.9+.12*sin(i*4.1+h)
+      put(grasses[kind+(i%2)]||pin,mat,i%4?0x53752f:0x819945,...p(1),
+        length,length,length, -1.12+1.87*i/n, i*2.4+x,.14*sin(i))
+    }
   }
   function banana(x, z, j) {
     const h = 2.3 + 0.38 * sin(j);
@@ -165,13 +145,13 @@ export function gardens(ctx, kit) {
   for(let [x,z] of [[-62,-126],[219,67],[283,127],[-79,-425],[49,-407],[-53,-102],[200,140]]){
     const start=scene.children.length,free=clearance(x,z)
     for(let k=0;k<15;k++){
-      const a=k*2.4,u=x+1.25*cos(a),v=z+1.25*sin(a),h=5.3+1.6*cos(k*7)
+      const a=k*2.4,u=x+1.25*cos(a),v=z+1.25*sin(a),h=6.3+1.8*cos(k*7+x)+.9*sin(z)
       if(!free(u,v)||bank(u,v)<5)continue
       const y=ctx.height(u,v)
-      const pos=t=>[u+1.42*t*t*cos(a),y+h*t,v+1.42*t*t*sin(a)]
+      const pos=t=>[u+(1.6+.62*cos(x+k))*t*t*cos(a),y+h*t,v+(1.6+.62*cos(x+k))*t*t*sin(a)]
       for(let i=0;i<12;i++){
         rail(pos(i/12),pos((i+1)/12),.079-i*.003,i%2?0x838545:0x737b34,plain)
-        if(i>4)for(let j=0;j<5;j++)put(leaves,mat,j%2?0x6f962b:0x4a7028,...pos(i/12),.05,.56,.58,-.39+.18*j,a+j*.94+i,.3)
+        if(i>3)for(let j=0;j<7;j++)put(leaves,mat,j%2?0x6f962b:0x4a7028,...pos(i/12),.05,.56,.58,-.39+.18*j,a+j*.94+i+z,.3)
       }
     }
     finish(start,70)
@@ -362,26 +342,52 @@ export function gardens(ctx, kit) {
     v,
     0.53 + 0.63 * v,
   ]);
-  const wet=new T.MeshStandardMaterial({color:0x687364,roughness:.185,metalness:.25,normalMap:earth.normalMap,normalScale:new T.Vector2(.13,.13),side:T.DoubleSide})
+  const wet=new T.MeshStandardMaterial({color:0x475849,roughness:.43,metalness:0,normalMap:earth.normalMap,normalScale:new T.Vector2(.08,.08),side:T.DoubleSide})
+  wet.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=mix(diffuseColor.rgb*1.4,outgoingLight*vec3(.64,.85,.78),.24);
+      #include <opaque_fragment>`)
+  }
   const bed=grid(9,12,(u,v)=>[u-.5,.004*sin(7*u+5*v),v-.5,u*2,v*3,.91])
+  const berm=grid(8,32,(u,v)=>{
+    const edge=2*u-1,ripple=sin(23*v)+.43*cos(57*v)
+    return [edge*(.43+.04*ripple)+.061*sin(13*v),.155*(1-edge**2)+.018*ripple,v-.5,u*.36,5*v,.74+.21*cos(edge*PI)]
+  })
+  const turf=earth.clone()
+  turf.vertexColors=true
+  turf.emissive.set(0x3d4118)
+  berm.userData.bund=true
+  turf.displacementScale=.012
+  turf.displacementBias=0
   for (let [i, [a, b, c, d]] of layout.fields.entries()) {
     const m = scene.children.length;
     for (let x = a; x < c; x += 11)
-      box(earth, 0xb3a06e, x, 2.05, (b + d) / 2, 0.54, 0.24, d - b);
-    for (let z = b; z < d; z += 18)
-      box(earth, 0xc2b387, (a + c) / 2, 2.04, z, c - a, 0.19, 0.52);
+      for(let z=b;z<d;z+=18){
+        const len=Math.min(18,d-z),span=Math.min(11,c-x)
+        put(berm,turf,0xc6ce79,x,2.017,z+len/2,1,1,len)
+        put(berm,turf,0xc3c574,x+span/2,2.012,z,1,.96,span,0,PI/2)
+        if((x-a)%33===0)put(bed,wet,0xb5b99b,x+.53,2.068,z+len/2,.47,1,len-.75)
+        for(let j=0;j<len*1.5;j++){
+          const t=(j+.5)/1.5
+          put(grasses.Short||reed,mat,j%5?0x77983e:0xb2a557,x+.24*sin(7*j),2.116,z+t,1.5,.65+.28*cos(j),1.3,0,j*2.4)
+        }
+      }
     finish(m, 300);
+    for(const piece of scene.children.slice(m)){
+      if(piece.geometry===grasses.Short)piece.userData.garden=38
+    }
     for (let x = a + 1; x < c - 0.8; x += 11)
       for (let z = b + 1; z < d - 1; z += 18) {
         if(pasture.some(([u,v])=>Math.abs(u-x-4.5)<.1&&Math.abs(v-z-8)<.1))continue;
         const phase=(i*3+(x-a-1)/11+2*(z-b-1)/18)%7
         const width=Math.min(c-x,10.45),depth=Math.min(d-z,17.45)
+        const mustard=phase===2,garden=phase===4
         const flood=phase===1
         const mud=phase===5
         const ripe=phase===3||phase===6
         const tone=[0x78903b,0x88ac57,0x839732,0xd4aa4b,0x90a640,0xa57a43,0xbda849][phase]
         const baseCount=scene.children.length
-        put(bed,flood?wet:earth,flood?0xf0f3f1:tone,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
+        put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xd4b849:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
         finish(baseCount,360)
         patches.push({
           x,
@@ -393,10 +399,16 @@ export function gardens(ctx, kit) {
                 const X = x + k * 0.46 + 0.042 * sin(j * 2),
                   Z = z + j * 0.48 + 0.06 * cos(k),
                   h = 0.84 + 0.15 * sin(X * 23 + Z);
-                const size=(mud?.16:flood?.38:ripe?1.11:.91)*h
+                const size=(mud?.16:flood?.38:ripe?1.14:1.04)*h
                 const twist=j*2.36+k*.92
-                put(grasses.Dhan||reed,mat,tone,X,2.045,Z,1.14,size,1.14,0,twist)
-                if(ripe && grasses.Grain && (j+2*k)%4===0)
+                if(garden||mustard){
+                  put(grasses.Brassica||leaves,mat,garden?0x6b943e:0x809b32,X,2.05,Z,.89,h*1.3,.89,0,twist)
+                  if(mustard)put(grasses.Mustard,mat,0xffcf27,X,2.052,Z,1,h,1,0,twist)
+                  continue
+                }
+                const spread=flood?.82:1.56
+                put(grasses.Dhan||reed,mat,tone,X,2.045,Z,spread,size,spread,0,twist)
+                if(ripe && grasses.Grain && (j+2*k)%2===0)
                   put(grasses.Grain,mat,0xe4c673,X,2.045,Z,1.14,size,1.14,0,twist)
               }
             flush();

@@ -6,7 +6,7 @@ export const grasses = {},
   roads = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 if (typeof document !== "undefined") {
-  loader.load("./delta-blades.glb", ({ scene }) =>
+  for (const url of ["./delta-blades.glb","./floodplain.glb"]) loader.load(url, ({ scene }) =>
     scene.traverse((o) => {
       if (!o.isMesh) return;
       const g = (grasses[o.name] = o.geometry),

@@ -7,10 +7,10 @@ const load=(file,color=false)=>{
  if(color)t.colorSpace=T.SRGBColorSpace
  return t
 }
-const asphalt=new T.MeshStandardMaterial({map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
+const asphalt=new T.MeshStandardMaterial({color:0xa6b8b1,map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
 const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
- const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xcfc9ae)
+ const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xd4bd95)
  gravel.userData.preserve=true
  gravel.onBeforeCompile=s=>{
   s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
@@ -24,9 +24,27 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.37*wet);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.124,.052),.65*(1.-smoothstep(.05,.37,abs(lateral)))*smoothstep(.15,.48,stone.g));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.45);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`)
+  diffuseColor.rgb*=vec3(1.,1.07,.77);
+  float pool=(1.-smoothstep(.045,.13,tread))*smoothstep(.47,.59,wet+.14*stone.g);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.065,.038),pool*.85);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(roughnessFactor,.13,pool);`)
  }
  
+ for(const surface of [asphalt,brick]){
+  surface.onBeforeCompile=s=>{
+   s.vertexShader='attribute float verge; varying float edgePos; varying vec2 meters;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nedgePos=verge; meters=position.xz;')
+   s.fragmentShader='varying float edgePos; varying vec2 meters;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float grit=texture2D(map,meters*.72).r;
+    float lip=abs(edgePos)+.024*sin(meters.x*7.+meters.y*5.)+.09*grit;
+    if(lip>1.01) discard;
+    float damp=smoothstep(.68,.94,.5+.32*sin(meters.x*.95+meters.y*.31)+.2*cos(meters.y*1.8-meters.x)+grit*.31);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.299,.587,.114))),.65);
+    diffuseColor.rgb*=1.-.38*damp;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.145,.108,.069),smoothstep(.79,1.,lip)*.72);`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(roughnessFactor,.24,damp);`)
+  }
+ }
  const mats={earth:gravel,asphalt,brick}
  const kerb=new T.CylinderGeometry(1,1,.12,24)
  const path=(pts,width,material,id,height)=>{

@@ -196,6 +196,9 @@ function plotView(kind,index,eye,target){
   return localView({...lot,rotation:lot.a*180/Math.PI},eye,target)
 }
 Object.assign(places,{
+  "ধানের আল":[[101,3.28,392],[111,2.56,405]],
+  "মাঠের বাঁক":[[46,3.64,401],[60,2.55,374]],
+  "পুকুরপাড়":[[-49,3.8,-126],[-17,0,-129]],
   "ছায়াঘেরা পথ":plotView("home",3,[-2,2,12],[21,1.7,9]),
   "বাড়ির চাল":plotView("home",8,[3,5,14],[0,2,0]),
   "গাছঘেরা পাড়া":plotView("home",2,[-16,23,32],[0,1,-3]),

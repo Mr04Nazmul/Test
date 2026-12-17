@@ -1,0 +1,20 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>আমার গ্রাম • প্রকৃতি পর্যালোচনা</title>
+<style>
+body{background:#121e1b;color:#e5e8dc;font:17px/1.65 system-ui;margin:5vw auto;width:min(94%,1280px)}
+h1{font-size:clamp(28px,5vw,64px);margin:.1em 0}h2{margin:2em 0 .4em}a,small{color:#c2d995}nav{display:flex;gap:24px;flex-wrap:wrap}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px}img{width:100%;display:block;margin-top:5px}
+figure{margin:0}p{max-width:74ch;color:#c3ccc3}</style>
+<small>AMAR GRAM　/　PHASE 02　•　DEVELOPMENT</small>
+<h1>মাঠ, পথ ও পুকুরপাড়</h1>
+<p>একই ক্যামেরায় দিনের আলোয় তোলা গেমের ছবি। আগের দৃশ্য 8369880 সংস্করণের। ধানের সারি, গাছের পাতার ঘনত্ব ও দূরের জমিতে বাস্তব ছবির সঙ্গে এখনও পার্থক্য আছে। ছবি বড় করে দেখতে ট্যাপ করুন।</p>
+<nav><a href="./?play">খেলুন</a><a href="./?village&place=মাঠের বাঁক">রাস্তা</a><a href="./?village&place=ধানের আল">ধানক্ষেত</a><a href="./?village&place=পুকুরপাড়">পুকুর</a></nav>
+<main></main>
+<script>
+const card=(id,title)=>{const src='player-source/proof/'+id;return '<figure>'+title+'<a href="'+src+'"><img alt="'+title+'" src="'+src+'"></a></figure>'}
+for(const [id,title] of Object.entries({road:'মাটির রাস্তা',rice:'ধান ও সরিষা',pond:'পুকুরপাড়',verge:'পথের ধার',grass:'ঘাস',tree:'গাছ',aerial:'পুরো গ্রাম',entry:'প্লেয়ারসহ গেম'})){
+ const file=id+'.jpg'
+ document.querySelector('main').insertAdjacentHTML('beforeend','<h2>'+title+'</h2><section>'+(['road','rice','pond'].includes(id)?card('baseline/'+file,'আগে'):'')+card('final/'+file,'নতুন বিল্ড')+'</section>')
+}
+document.querySelector('main').insertAdjacentHTML('beforeend','<h2>Blender 4.3.2</h2><section>'+card('bund.png','আল ও ফসলের নমুনা • Cycles')+card('floodplain.jpg','পাতা ও গাছের মডেল • Cycles')+'</section>')
+</script></html>
