@@ -107,6 +107,12 @@ export function canopyModels(scene, time, stock, groups) {
     });
     mat.onBeforeCompile = (s) => {
       s.uniforms.gust = time;
+      // The blue channel carries coverage. Restore the original tint before shading.
+      s.vertexShader="varying float coverage;\n"+s.vertexShader.replace("#include <color_vertex>",`#include <color_vertex>
+        coverage=instanceColor.b;
+        vColor.b=color.b*.76;`)
+      s.fragmentShader="varying float coverage;\n"+s.fragmentShader.replace("#include <alphatest_fragment>",`#include <alphatest_fragment>
+        if(coverage<1. && coverage<fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;`)
       s.vertexShader =
         "uniform float gust;\n" +
         s.vertexShader.replace(
@@ -180,7 +186,14 @@ export function canopyModels(scene, time, stock, groups) {
         batch.name = "stand/Delta " + id + kind;
         batch.count = 0;
         batch.frustumCulled = false;
-        batch.castShadow = level<2; batch.receiveShadow=true;
+        // Only the persistent crown casts foliage shadows across detail bands.
+        batch.castShadow = kind==="Wood" || level===2
+        batch.receiveShadow=true
+        if(kind==="Leaf" && level===2){
+          batch.customDepthMaterial=new T.MeshDepthMaterial({
+            depthPacking:T.RGBADepthPacking,map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide
+          })
+        }
         batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
         scene.add(batch);
         parts.push({ batch, source: new T.Matrix4() });
@@ -190,6 +203,10 @@ export function canopyModels(scene, time, stock, groups) {
       if(!level)heights.get(id).height=bounds.max.y
       if(level===2){
         groups.push({trees,parts:[parts.pop()],level:-1,metrics:heights.get(id)})
+      }
+      if(level<2){
+        const detail=parts.pop()
+        groups.push({trees,parts:[detail],level,detail:true,metrics:heights.get(id)})
       }
       groups.push({
         trees,

@@ -79,29 +79,38 @@ export function meadow(scene,cam,q,time,height,bank){
   }
  }
  const {x,y,z}=cam.position,range=[12,18,24,30,36][q],wanted=new Set()
- if(y-height(x,z)<40)for(let i=Math.floor((x-range)/8);i<=Math.floor((x+range)/8);i++)for(let j=Math.floor((z-range)/8);j<=Math.floor((z+range)/8);j++){
-  const X=i*8+4,Z=j*8+4,dist=hypot(X-x,Z-z)
+ // Stable seeded prefixes. Thin individual instances instead of swapping a tile.
+ function densityAt(parts,d){
+  const t=T.MathUtils.smoothstep(d,range*.38,range+4)
+  for(const o of parts){
+   o.count=Math.round(o.instanceMatrix.count*(1-t))
+   o.visible=o.count>0
+  }
+ }
+ const altitude=Math.max(0,y-height(x,z)-2)
+ if(altitude<range+4)for(let i=Math.floor((x-range-4)/8);i<=Math.floor((x+range+4)/8);i++)for(let j=Math.floor((z-range-4)/8);j<=Math.floor((z+range+4)/8);j++){
+  const X=i*8+4,Z=j*8+4,dist=hypot(X-x,Z-z,altitude)
   if(dist>range+4||abs(X)>500||abs(Z)>500)continue
-  const lod=dist<range*.68?1:0,key=[i,j,lod,q].join('/')
+  const key=[i,j,q].join('/')
   wanted.add(key)
-  if(tiles.has(key))continue
+  if(tiles.has(key)){densityAt(tiles.get(key),dist);continue}
   const free=clearance(X,Z),groups=Array.from({length:10},()=>[])
   let seed=(i*73856093 ^ j*19349663)^173
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  for(let k=0;k<(lod?[310,545,870,1100,1330][q]:[50,88,138,176,208][q]);k++){
+  for(let k=0;k<[310,545,870,1100,1330][q];k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
    if(abs(u)>499.65||abs(v)>499.65||h<-.055||!free(u,v))continue
    if(layout.fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d))continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
    let kind=d<3.65?1:rand()<.011?2:0
-   if(lod&&q>0&&d>2){
+   if(q>0&&d>2){
     const pick=rand()
     const type=pick<.004&&q>1?2:pick<.016?1:pick<.21?0:-1
     if(botanical[type])kind=type+3
     if(kind===0&&botanical[3])kind=6
    }
-   if(grasses.Short&&lod&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
+   if(grasses.Short&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
    const scale=.69+.74*rand()+.38*density
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand()])
   }
@@ -117,6 +126,8 @@ export function meadow(scene,cam,q,time,height,bank){
    })
    parts.push(o);scene.add(o)
   })
+  for(const o of parts)o.computeBoundingSphere()
+  densityAt(parts,dist)
   tiles.set(key,parts)
  }
  for(const [key,parts] of tiles)if(!wanted.has(key)){
