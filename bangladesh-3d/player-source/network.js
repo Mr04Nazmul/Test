@@ -9,7 +9,7 @@ const load=(file,color=false)=>{
 const asphalt=new T.MeshStandardMaterial({map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
 const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
- const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xc5ab91)
+ const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xbec2b8)
  gravel.userData.preserve=true
  gravel.onBeforeCompile=s=>{
   s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
@@ -18,9 +18,11 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
   float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
   if(edge>.972)discard;
-  float tread=abs(abs(lateral+.028*roughEdge)-.44);
+  float tread=abs(abs(lateral+.014*roughEdge+.043*sin(dot(pathXZ,vec2(.28,.19))))-.44);
   float wet=(1.-smoothstep(.022,.165,tread))*(.42+.25*sin(dot(pathXZ,vec2(.42,.79))));
-  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.59*wet);
+  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.37*wet);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.124,.052),.43*(1.-smoothstep(.04,.34,abs(lateral)))*smoothstep(.15,.48,stone.g));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.45);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`)
  }
  

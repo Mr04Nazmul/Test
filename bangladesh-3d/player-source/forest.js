@@ -30,7 +30,8 @@ export function prepareForest(scene, clock) {
                 s.vertexShader.replace(
                   "#include <project_vertex>",
                   `#include <project_vertex>
-       float bendWave=sin(1.36*foliageTime+instanceMatrix[3].x+position.y*6.);
+       float localPhase=dot(instanceMatrix[3].xz,vec2(.13,.31));
+       float bendWave=.72*sin(1.36*foliageTime+localPhase+position.y*6.)+.38*sin(.74*foliageTime+localPhase*.49+position.x);
        mvPosition.xyz+=(viewMatrix*vec4(.034*bendWave,.012*bendWave,0.,0.)).xyz;
        gl_Position=projectionMatrix*mvPosition;`,
                 );

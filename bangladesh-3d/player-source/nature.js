@@ -139,5 +139,24 @@ export function woods(base){
   if(base.some(t=>(t.x-x)**2+(t.z-z)**2<29)||added.some(t=>(t.x-x)**2+(t.z-z)**2<27))continue
   added.push({id:'riparian-'+added.length,x,z,height:5.2+rand()*6,radius:4.5,asset:rand()<.57?'tree_small_02':'jacaranda_tree',rotation:rand()*6.28,group:'woodland'})
  }
+ // Plant broken stands rather than an evenly spaced ring. The same entries
+ // drive canopy occlusion, render LOD and the Rapier trunk colliders.
+ for(const [cx,cz,w,h] of layout.ponds){
+  for(let k=0;k<15;k++){
+   const heading=k*2.39996+cx*.71
+   if(sin(heading*3+cz)<-.58)continue
+   for(let j=0;j<6;j++){
+    const a=heading+(rand()-.5)*.45
+    const r=1+.067*sin(3*a)+.042*sin(7*a+cx)+(5.7+rand()*10)/min(w,h)
+    const x=cx+cos(a)*r*w,z=cz+sin(a)*r*h
+    if(abs(x)>488||abs(z)>488||layout.fields.some(([l,t,b,d])=>x>l&&x<b&&z>t&&z<d))continue
+    const small=j>1,height=small?1.9+rand()*3:6.4+rand()*5.6,radius=height*.59
+    const free=clearance(x,z)
+    if(!free(x,z)||!Array.from({length:8},(_,i)=>free(x+radius*cos(i*.7854),z+radius*sin(i*.7854))).every(Boolean))continue
+    if(base.some(t=>(t.x-x)**2+(t.z-z)**2<(radius+1.7)**2)||added.some(t=>(t.x-x)**2+(t.z-z)**2<(.56*(radius+t.radius))**2))continue
+    added.push({id:'bank-tree-'+added.length,x,z,height,radius,rotation:rand()*6.28,asset:small?'island_tree_03':rand()>.38?'tree_small_02':'jacaranda_tree',group:'woodland'})
+   }
+  }
+ }
  return base.concat(added)
 }
