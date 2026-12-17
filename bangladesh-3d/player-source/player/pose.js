@@ -1,3 +1,4 @@
+import {second,asset} from '../cast.js'
 import {review,capturedActor} from './capture'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -73,7 +74,7 @@ function facial(root){
  }
 }
 export async function actor(){
- const model=(await new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder).loadAsync('./Amar-lite.glb')).scene
+ const model=(await new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder).loadAsync(asset(true))).scene
  model.updateMatrixWorld(true)
  const bounds=new T.Box3().setFromObject(model,true),scale=1.7/(bounds.max.y-bounds.min.y)
  model.scale.multiplyScalar(scale);model.position.y=-bounds.min.y*scale

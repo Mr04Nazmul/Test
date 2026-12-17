@@ -146,70 +146,6 @@ export function civic(
   }
   function shop(b, i) {
     start(b);
-    // Street-facing sales ledge, separate timber crates and hanging stock.
-    if ([1, 5, 10, 11, 16].includes(i)) {
-      rail([-2.77, 2.18, 4.43], [-0.56, 2.18, 4.43], 0.048);
-      for (const x of [-2.77, -0.56])
-        rail([x, 2.18, 4.43], [x, 2.44, 4.43], 0.021);
-      for (let k = 0; k < 9; k++)
-        for (let row = 0; row < 4; row++) {
-          bag(
-            i + k,
-            -2.65 + 0.241 * k,
-            2.07 - row * 0.209,
-            4.43 + 0.01 * sin(k),
-            0.18,
-            0.21,
-          );
-        }
-    }
-    if ([2, 4, 5, 16].includes(i)) {
-      table(-1.36, 4.44, 3.04, 0.91, 0.59);
-      for (let n = 0; n < 3; n++) {
-        const X = -2.34 + n * 0.98;
-        for (let s of [-1, 1]) {
-          for (let l of [0, 1])
-            board(X, 0.68 + l * 0.116, 4.44 + s * 0.384, 0.94, 0.089, 0.029);
-          board(X + s * 0.45, 0.747, 4.44, 0.04, 0.22, 0.76);
-        }
-        if (i === 5 || i === 16) {
-          put(grain, straw, 0xeed5b3, X, 0.63, 4.44, 0.82, 0.84, 0.82);
-          put(
-            round,
-            plain,
-            n === 1 ? 0xcf8031 : 0xf4e4bd,
-            X,
-            1.21,
-            4.44,
-            0.245,
-            0.091,
-            0.247,
-          );
-        } else {
-          for (let m = 0; m < 44; m++) {
-            const r = Math.sqrt(m / 44),
-              a = m * 2.4;
-            put(
-              round,
-              plain,
-              [0xd34b22, 0x8a9b29, 0xeb9c27, 0x6c982b][(i + n) % 4],
-              X + 0.38 * r * cos(a),
-              0.97 - 0.18 * r * r + 0.023 * sin(m),
-              4.44 + 0.31 * r * sin(a),
-              0.066,
-              0.066 + 0.027 * sin(n),
-              0.069,
-              a,
-              a * 0.37,
-            );
-          }
-        }
-      }
-    }
-    if ([1, 10, 11].includes(i)) {
-      table(-1.3, 4.47, 2.88, 0.47, 0.48);
-      prop("stool", 0.66, 0.01, 4.55, 0.48);
-    }
     const floor = i % 3 === 0;
     box(moss, 0xdbd3bd, 0, 0.036, 0, 6.7, 0.32, 7.23);
     box(lime, 0xddc092, 0, 1.7, -3.32, 6.54, 3.11, 0.21);
@@ -246,103 +182,19 @@ export function civic(
       board(t, 1.34, -2.91, 0.078, 2.42, 0.56);
     table(-0.91, 2.38, 3.94, 0.89, 1.07);
     prop("stool", -1.66, 0.195, 1.31, 0.49);
-    if ([1, 10, 11].includes(i)) {
-      for (let k = 0; k < 7; k++) drink(-2.49 + k * 0.28, 1.11, 2.55, k);
-      prop("pot", 0.38, 1.11, 2.4, 0.41);
-      table(2.14, -0.94, 1.27, 1.6);
-      table(1.08, -0.94, 0.39, 1.44, 0.53);
-      table(2.86, -0.94, 0.3, 1.4, 0.53);
-    } else if ([2, 3, 4].includes(i)) {
-      for (let j = 0; j < 4; j++) {
-        let x = -2.43 + j * 0.96;
-        prop("basket", x, 1.115, 2.42, 0.193);
-        for (let k = 0; k < 14; k++) {
-          let a = k * 2.4,
-            R = 0.28 * Math.sqrt(k / 14),
-            X = x + R * cos(a),
-            Z = 2.42 + R * sin(a);
-          if (i === 3) {
-            put(
-              round,
-              iron,
-              0xabc2bc,
-              X,
-              1.32 + 0.018 * (k % 4),
-              Z,
-              0.19,
-              0.047,
-              0.056,
-              0,
-              0.3,
-            );
-          } else
-            put(
-              round,
-              plain,
-              [0x99a82c, 0xe3b532, 0xc65b30, 0x678f31][j],
-              X,
-              1.36 - 0.34 * R,
-              Z,
-              0.083,
-              0.095,
-              0.081,
-              0.23,
-              a,
-            );
-        }
+    if ([1,10,11].includes(i)){
+      table(2.14,-.94,1.27,1.6)
+      table(1.08,-.94,.39,1.44,.53)
+      table(2.86,-.94,.3,1.4,.53)
+    }
+    if(i===9) prop("stool",.12,.2,-1.52,.66)
+    if(!new URLSearchParams(location.search).has("play")){
+      for(let k=0;k<4;k++)for(let j=0;j<14;j++){
+       let x=j*.378-2.45,y=.598+.54*k
+       if([8,1,10,11].includes(i))drink(x,y,-2.85,j)
+       else bag(i+k+j,x,y+.216,-2.83,.314,.423)
       }
-      if (i === 4)
-        for (let j = 0; j < 4; j++)
-          prop("bananas", -2.2 + j * 0.41, 1.9, 3.2, 0.34);
-    } else if (i === 5 || i === 16) {
-      for (let k = 0; k < 4; k++) {
-        put(grain, straw, 0xe2c789, -2.52 + k * 0.84, 0.2, 3.21, 1, 1, 1);
-        put(
-          round,
-          plain,
-          k % 2 ? 0xd5af5a : 0xf1e9be,
-          -2.52 + k * 0.84,
-          0.803,
-          3.21,
-          0.271,
-          0.06,
-          0.27,
-        );
-      }
-    } else if (i === 12) {
-      cycle(-1, 4.81);
-      for (let j = 0; j < 6; j++)
-        put(ring, plain, 0x292522, j * 0.59 - 1.65, 1.83, -2.46, 1, 1, 1);
-    } else if (i === 9) {
-      box(iron, 0xc7d5d7, 0, 1.65, -2.56, 2, 0.95, 0.053);
-      prop("stool", 0.12, 0.2, -1.52, 0.66);
-    } else
-      for (let j = 0; j < 7; j++)
-        bag(i + j, -2.45 + 0.27 * j, 1.31, 2.64, 0.24, 0.4);
-    for (let k = 0; k < 4; k++)
-      for (let j = 0; j < 14; j++) {
-        let x = j * 0.378 - 2.45,
-          y = 0.598 + 0.54 * k;
-        if (i === 8 || i === 1 || i === 10 || i === 11) drink(x, y, -2.85, j);
-        else if ([6, 7, 15].includes(i))
-          for (let f = 0; f < 3; f++)
-            board(
-              x,
-              y + 0.052 + f * 0.11,
-              -2.92,
-              0.34,
-              0.099,
-              0.43,
-              [0x8d4447, 0x7ca295, 0xf5c460][f],
-            );
-        else if ([2, 3, 4, 5, 12].includes(i)) {
-          if (j % 5 === 0 && k % 2 === 0) prop("crate", x, y, -2.89, 0.36);
-        } else bag(i + k + j, x, y + 0.216, -2.83, 0.314, 0.423);
-      }
-    if ([1, 8, 11].includes(i))
-      for (let x = 0; x < 7; x++)
-        for (let k = 0; k < 4; k++)
-          bag(k + i + x, -2.64 + x * 0.237, 2.36 - k * 0.29, 3.38, 0.221, 0.28);
+    }
     if (i % 4 === 1) prop("crate", 2.56, 0.19, 2.97, 0.48);
     parent.identity();
   }

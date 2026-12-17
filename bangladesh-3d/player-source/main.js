@@ -1,3 +1,4 @@
+import {second,asset} from './cast.js'
 import {economy} from './efficiency.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
@@ -311,7 +312,9 @@ button(
       () => openPreview(),
       true,
     );
-    button("aside","Play Amar Gram","▶ Play Amar Gram",()=>location.assign("?play"));
+    button("aside","Character 2","Character 2 · Preview",()=>location.assign("?character&actor=2"));
+    button("aside","Play Character 2","Play · Character 2",()=>location.assign("?play&actor=2"));
+    button("aside","Play Amar Gram" ,"▶ Play Amar Gram",()=>location.assign("?play"));
     for (let place of Object.keys(places))
       button("aside", place, place, () => select(place));
   }),
@@ -604,7 +607,7 @@ T.DefaultLoadingManager.onLoad = async () => {
   if(playing){
     try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
     catch(e){console.error(e);window.startupError();return}
-  }else if (new URLSearchParams(location.search).has("character")) openPreview();
+  }else if (new URLSearchParams(location.search).has("character")) openPreview(second?"Front":"Face");
   if (capture)
     window.test = {
       load: async id=>(await import("./transport/models")).loadModel(id),

@@ -1,3 +1,4 @@
+import {second} from '../cast.js'
 import {inspectRail,crossRail} from './vault'
 import {driveClips,stride} from './gait'
 import {driveMovement} from './drive-movement'
@@ -12,7 +13,7 @@ const spawn=[-32,2.15,100]
 export const vehicle=new URLSearchParams(location.search).get('transport')
 export const cartMode=review&&['roadster','rickshaw','van','handcart'].includes(vehicle)
 const savedVillage=cartMode&&new URLSearchParams(location.search).has('villageSave')&&!new URLSearchParams(location.search).has('ghat')
-export const key=cartMode&&!savedVillage?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
+export const key=second?'amar.henley.2':cartMode&&!savedVillage?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']
 export const label={hoe:'কোদাল',seed:'বীজ',can:'পানির ঝাঁঝরি',rice:'ভাত',water:'পানি',tea:'চা',fruit:'ফল',rod:'ছিপ',broom:'ঝাড়ু',crop:'ফসল',fish:'মাছ',phone:'ফোন',book:'বই'}
 export function state(){
@@ -51,13 +52,13 @@ export function controller(s,ph,bank){
   targets.push({id:'door',pos:d.hinge.parent.position.clone().add(new V(0,0,3).applyQuaternion(d.hinge.parent.quaternion)),d})
  }
  const patch=new V(-27.1,2.05,104.45)
- point('sweep',new V(-28.9,2.14,99));point('plot',patch);point('shop',new V(-24,2.07,94.1))
+ point('sweep',new V(-28.9,2.14,99));point('plot',patch);point('shop',new V(-24,2.23,89))
  const cratePos=()=>new V().copy(body.translation())
  function tell(msg){s.message=msg;notice=s.t+2.1}
  function save(){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   const out={pos:p.toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }
@@ -74,6 +75,7 @@ export function controller(s,ph,bank){
  const deny=msg=>{tell(msg);return false}
  function act(id){
   if(s.boating||s.pushing||s.riding)return false
+  if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false

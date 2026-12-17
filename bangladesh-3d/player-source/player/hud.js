@@ -1,3 +1,4 @@
+import {second,asset} from '../cast.js'
 import plan from '../parcels.json'
 import {review} from './capture'
 import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
@@ -40,7 +41,8 @@ export function hud(s,c,canvas){
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
- if(review){root.querySelectorAll('.tasks,.rail,.bar,.controls button:not([data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings])').forEach(el=>el.style.display='none')}
+ if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
  function config(){
   const portrait=innerWidth<innerHeight
@@ -88,8 +90,12 @@ export function hud(s,c,canvas){
   if(t.id==='shop')return click('shop')
   c.act(({plot:c.plantIDs[s.plot],pump:'wash',box:'pickup',shore:'fish'})[t.id]||t.id)
  }
+ c.openShop=k=>c.life.menu(k,show)
  function click(k){
-  if(review&&!['camera','settings','save','left','exit','close','in','out','jump'].includes(k))return
+  if(k.startsWith('life:'))return c.openShop(k.slice(5))
+  if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
+  if(review&&k==='bag')return c.openShop('pack')
+  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map'].includes(k))return
   const item=s.slots[s.slot],near=c.nearby()
   if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3));return}
   if(k.startsWith('equip-')){s.slots[s.slot]=k.slice(6);panel.hidden=true;return}
@@ -112,7 +118,6 @@ export function hud(s,c,canvas){
    case 'map':show('আমার গ্রাম','<canvas width="600" height="600"></canvas><p>'+[...layout.zones,['Test plot']].map(([n],i)=>(i+1)+' '+n).join(' · ')+'</p>');map($('.panel canvas'),s,true,c.patch);break
    case 'character':show('চরিত্র · একজন',Object.keys({health:1,energy:1,stamina:1,hunger:1,thirst:1,hygiene:1,fatigue:1,mood:1,injury:1}).map(n=>'<label>'+n+' <meter max="100" value="'+s[n]+'"></meter> '+Math.round(s[n])+'</label>').join(''));break
    case 'resources':case 'bag':show('ব্যাগ · Slot '+(s.slot+1),items.map(n=>btn('equip-'+n,icons[n],label[n]+' × '+s.bag[n],18)).join('')+'<p>Select an item to equip it. Tap the highlighted slot to use.</p>');break
-   case 'balance':case 'shop':show('দোকান · ৳ '+s.money,near.some(t=>t.id==='shop')?list(['buy','sell']):'<p>মুদি দোকানের সামনে যান। দোকানদার ও অন্যান্য দোকান এখনও নেই।</p>');break
    case 'quest':show('কাজ · Preview','<p>বাজারের পাশে 🌱 চিহ্নিত জমিতে যান। হাত বোতামে মাটি খুঁড়ুন, বীজ বুনুন, পানি দিন ও ফসল তুলুন।</p><p>Next · '+tasks[s.plot]+'<br>Work steps · '+s.done+'</p><p>Story quests unavailable</p>');break
    case 'settings':show('Settings','<label>Graphics <select name="quality">'+window.terrainQuality.quality.map((n,i)=>'<option value="'+i+'" '+(window.terrainQuality.current===i?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+[['sensitivity',.3,2.4],['size',.73,1.15],['opacity',.45,1],['volume',0,1]].map(([n,l,h])=>'<label>'+n+'<input type="range" name="'+n+'" value="'+s[n]+'" min="'+l+'" max="'+h+'" step=".01"></label>').join('')+btn('left',null,s.left?'Right handed':'Left handed')+btn('save',null,'Save')+btn('exit',null,'Exit to viewer'));panel.oninput=e=>{if(e.target.name==='quality')window.terrainQuality.set(+e.target.value);if(e.target.type==='range'){s[e.target.name]=+e.target.value;config()}};break
    case 'left':s.left=!s.left;config();click('settings');break
@@ -151,7 +156,7 @@ export function hud(s,c,canvas){
   renderT=s.t
   const near=c.nearby()[0]
   const value=s.action?actions[s.action.id]+' · '+Math.floor(100*s.action.elapsed/s.action.duration)+'% ×':s.carry?'বাক্স নামান':near?({door:near.d?.open?'দরজা বন্ধ':'দরজা খুলুন',plot:tasks[s.plot],shop:'দোকান',box:'বাক্স তুলুন',pump:'হাত ধোয়া',shore:'মাছ ধরুন'})[near.id]||actions[near.id]:''
-  $('.feedback').textContent=review?s.message:s.message||value
+  $('.feedback').textContent=review?s.message||(c.life.near()?'E · '+c.life.near().name:''):s.message||value
   $('[data-k=interact]').classList.toggle('lit',!!value)
   $('[data-k=camera] small').textContent=s.first?'First Person':'Third Person'
   const heading=s.yaw*180/PI

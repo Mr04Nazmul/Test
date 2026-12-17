@@ -342,11 +342,6 @@ export function market({
   for (let i = -2; i <= 2; i++)
     box(plank, 0x80583c, i * 0.94, 1.49, -1.7, 0.081, 2.4, 0.11);
   counter(-0.81, 1.73, 2.26);
-  for (let j = 0; j < 3; j++)
-    box(wood, 0x937054, -1.03, 0.44 + j * 0.32, 2.48, 1.99, 0.066, 0.36);
-  for (let k of [-1, 1])
-    for (let x of [-1.94, -0.12])
-      box(plank, 0x784d36, x, 0.68, 2.48 + k * 0.15, 0.057, 0.91, 0.069);
   flush();
   const detailsStart = scene.children.length;
   const colors = [0xa81e11, 0xe2a729, 0x1d6544, 0xb0a27e];
@@ -403,7 +398,7 @@ export function market({
       }
     } else pack(i, x, y + 0.145, z, 0.201, 0.27, r(-0.21, 0.21));
   }
-  for (let j = 0; j < 6; j++)
+  if(!new URLSearchParams(location.search).has("play"))for (let j = 0; j < 6; j++)
     for (let i = 0; i < 15; i++) {
       let type = Math.floor(r(0, 24));
       if (i % 5 === 2 && j < 3)
@@ -426,51 +421,7 @@ export function market({
             Math.floor(r(0, 24)),
           );
     }
-  for (let i = 0; i < 8; i++) {
-    stock(-1.75 + i * 0.255, 1.081, 1.94, i * 3);
-    stock(-1.85 + i * 0.237, 1.113, 2.49, i * 3 + 3);
-  }
-  for (let i = 0; i < 20; i++) {
-    let x = -2.57 + i * 0.269;
-    if (i === 10 || i === 14 || i === 6) continue;
-    for (let j = 0; j < (i < 8 ? 2 + (i % 2) : 1 + (i % 2)); j++)
-      pack(
-        (i + 3) % 8,
-        x,
-        2.28 - j * 0.285,
-        2.45,
-        0.23,
-        r(0.28, 0.34),
-        r(-0.33, 0.33),
-      );
-  }
-  for (let k = 0; k < 4; k++) {
-    let x = 0.56 + k * 0.436;
-    put(sacks, straw, 0xefdcb1, x, 0.24, 0.67, 0.95, 1, 0.96);
-    put(
-      round,
-      plain,
-      [0xedd47b, 0xb25728, 0xf0e3bf, 0x987046][k],
-      x,
-      0.609,
-      0.67,
-      0.145,
-      0.055,
-      0.145,
-    );
-    obj("carton", 0.56 + k * 0.32, 0.234, -1.13, 0.32);
-  }
-  obj("stool", 0.2, 0.23, -0.32, 0.63);
-  obj("box", -1.58, 0.24, 0.61, 0.53);
-  obj("crate", 1.45, 0.22, 1.81, 0.49);
-  obj("broom", -2.35, 0.23, 2.54, 1.45, 0.5);
-  obj("basket", -0.54, 1.076, 1.48, 0.235);
-  obj("bananas", -0.54, 1.245, 1.48, 0.23);
-  obj("ginger", -0.1, 1.102, 2.46, 0.167);
-  obj("lime", -1.88, 1.38, 2.48, 0.095);
-  for (let k = 0; k < 3; k++)
-    obj("bananas", 1.41, 1.76 + k * 0.185, 2.22, 0.237, k * 0.9);
-  peg(1.41, 1.87, 2.22, 1, 0.016);
+  obj("stool", .2,.23,-.32,.63);
   // Timber seat, trestles and braces
   for (let k of [-1, 1]) {
     box(plank, 0x997552, -0.91, 0.51, 3.61 + 0.092 * k, 2.36, 0.079, 0.18);

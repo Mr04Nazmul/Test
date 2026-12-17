@@ -10,6 +10,16 @@
     "sha256": "da7fef5b5c30d64a13077b5876f836b5002a19d5c2367d7b84637e51f792106b"
   },
   {
+    "id": "Henley-lite.glb",
+    "size": 3488532,
+    "sha256": "374de536dfd1ba5bb8c0565f72dc3f19b2a362f96f7e935a01794906a00d0854"
+  },
+  {
+    "id": "Henley.glb",
+    "size": 5450772,
+    "sha256": "e8b363ba0ce3c35f7112df7b7238373612871eea5337a98c6ca465f0d6c80468"
+  },
+  {
     "id": "bamboo_wall_03_ao.jpg",
     "size": 55475,
     "sha256": "1bea133f067b023b6e5f55bc601a34df0227448572e17a961f8755d8bc42ff91"
@@ -208,6 +218,11 @@
     "id": "grass_bermuda_01.glb",
     "size": 82556,
     "sha256": "68e5a63ccec3959eb73dccf8e596a4d507b304800e7f57c35115939d741b8886"
+  },
+  {
+    "id": "henley-face.jpg",
+    "size": 106675,
+    "sha256": "a251a8757d68bc6d64f7175f992c5c6b010c00c37e37aecc13a610c991ecd1b9"
   },
   {
     "id": "leafy_grass_ao.jpg",

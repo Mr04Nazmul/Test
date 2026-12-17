@@ -1,3 +1,4 @@
+import {second,asset} from './cast.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -17,6 +18,7 @@ const views = {
   Grocery: [0, 1.03, 0, 5.86, -0.33, 0.073],
   Road: [0, 1.02, 0, 5.96, 0.08, 0.057],
 };
+if(second){views.Sneakers=views.Sandals;delete views.Sandals}
 export function portrait(scene, cam, home, clock, exit, resize) {
   const loader = new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(
     MeshoptDecoder,
@@ -24,7 +26,7 @@ export function portrait(scene, cam, home, clock, exit, resize) {
   const studio = new T.Scene(),
     stand = new T.Group(),
     focus = new V();
-  studio.background = new T.Color(0xd9cbb8);
+  studio.background = new T.Color(second?0xe9e9ef:0xd9cbb8);
   studio.add(new T.HemisphereLight(0xfff8f3, 0xffe0d3, 1.82));
   for (const [x, y, z, l] of [
     [3, 4, 5, 1.94],
@@ -64,6 +66,7 @@ export function portrait(scene, cam, home, clock, exit, resize) {
   ui.innerHTML =
     '<div class="identity"><small>AMAR GRAM</small><b>আমার গ্রাম</b></div><button class="return">× &nbsp; Exit preview</button><div class="inspect"><div class="choices"></div><div class="orbitHint">Drag to rotate &nbsp; · &nbsp; Pinch or scroll to zoom</div></div>';
   document.body.append(ui);
+  if(second)ui.querySelector('.identity b').textContent='চরিত্র ২'
   const choices = ui.querySelector(".choices"),
     hint = ui.querySelector(".orbitHint");
   for (let k in views) {
@@ -94,7 +97,7 @@ export function portrait(scene, cam, home, clock, exit, resize) {
     hint.textContent = "Loading character…";
     try {
       const { scene: root } = await loader.loadAsync(
-        lite ? "./Amar-lite.glb" : "./Amar.glb",
+        asset(lite),
       );
       if (!active || id !== request) {
         dispose(root);
