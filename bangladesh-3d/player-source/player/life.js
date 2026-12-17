@@ -1,3 +1,8 @@
+import { micro } from "./micro";
+import { orchard } from "./orchard";
+import { swimming } from "./waterfowl";
+import { herds } from "./herds";
+import parcels from "../parcels.json";
 import { inspectPack } from "./pantry";
 import * as T from "three";
 import { shops, product } from "./goods";
@@ -18,14 +23,21 @@ export function life(scene, cam, canvas, s, c, man, bank) {
   });
   const stalls = layout.buildings
     .filter((b) => b.id.startsWith("shop"))
-    .map((b, i) => {
+    .concat(parcels.sites.filter((b) => b.kind === "shop"))
+    .map((b, serial) => {
+      const branch = serial >= 17;
+      const i = branch
+        ? [1, 0, 3, 2, 4, 5, 8, 10, 9, 7, 13, 12, 16, 17][(serial - 17) % 14]
+        : serial;
       const g = new T.Group();
       g.position.set(b.x, 2, b.z);
-      g.rotation.y = (b.rotation * Math.PI) / 180;
+      g.rotation.y = branch ? b.a : (b.rotation * Math.PI) / 180;
       scene.add(g);
       const items = [];
       for (const [j, p] of shops[i].goods.entries()) {
-        const count = capacity(p.id),
+        const count = branch
+            ? 1 + Math.floor(60 / shops[i].goods.length)
+            : capacity(p.id),
           model = product(p);
         const units = model.children.map((mesh) => {
           const inst = new T.InstancedMesh(mesh.geometry, mesh.material, count);
@@ -44,7 +56,19 @@ export function life(scene, cam, canvas, s, c, man, bank) {
             angle = 0,
             scale = 1;
           const size = shops[i].goods.length;
-          if (i === 0) {
+          if (branch) {
+            if (k === 0) {
+              x = -0.77 + ((j + 0.5) / size - 0.5) * 3.8;
+              y = 1.185;
+              z = 1.25;
+            } else {
+              const n = (k - 1) * size + j;
+              x = -2.48 + (n % 15) * 0.35;
+              z = -4.3;
+              y = 0.56 + Math.floor(n / 15) * 0.59;
+            }
+            scale = p.type === "w" || p.type === "u" ? 0.74 : 0.94;
+          } else if (i === 0) {
             if (k === 0 && j < 10) {
               x = -1.81 + j * 0.221;
               y = 1.073;
@@ -79,7 +103,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
             z = -2.897;
             scale = p.type === "u" ? 0.78 : p.type === "r" ? 1.43 : 1.04;
           }
-          if (!i && k > 0) {
+          if (!branch && !i && k > 0) {
             scale *= 0.94 + 0.095 * Math.sin(j * 7 + k * 3);
             angle += 0.118 * Math.sin(k * 19 + j);
           }
@@ -92,7 +116,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
           );
         }
       }
-      return { ...shops[i], g, items, i };
+      return { ...shops[i], g, items, i, serial, branch };
     });
   function capacity(id) {
     return id < 10
@@ -106,42 +130,38 @@ export function life(scene, cam, canvas, s, c, man, bank) {
   const night = () =>
     weather === "Night" ||
     (weather === "Cycle" && time.value % 1200 > 525 && time.value % 1200 < 914);
-  const open = (b) => !night() || b.i === 8;
+
   const near = () =>
     stalls.find((b) => {
       if (
-        dist(b) > 5 ||
+        dist(b) > 6 ||
         Math.abs(s.p.y - 2.2) > 0.55 ||
         s.riding ||
         s.boating ||
         s.swim
       )
         return false;
-      const x = Math.abs(s.p.x - b.g.position.x),
-        z = (s.p.z - b.g.position.z) * (b.g.rotation.y ? -1 : 1);
+      const local = b.g.worldToLocal(s.p.clone()),
+        x = Math.abs(local.x),
+        z = local.z;
+      if (b.branch) return x < 2.86 && z > -4.68 && z < 2.62;
       return b.i
         ? x < 3.04 && z > -3.16 && z < 3.15
         : x < 2.56 && z > -2.1 && z < 1.84;
     });
-  function stock(id) {
-    let rec = (data.stock[id] ??= { n: capacity(id), at: Date.now() });
+  function stock(id, b) {
+    const max = b.branch ? 1 + Math.floor(60 / b.goods.length) : capacity(id);
+    const key = b.branch ? b.serial + "." + id : id;
+    let rec = (data.stock[key] ??= { n: max, at: Date.now() });
     const steps = Math.floor((Date.now() - rec.at) / 180000);
     if (steps > 0) {
-      rec.n = Math.min(capacity(id), rec.n + steps);
+      rec.n = Math.min(max, rec.n + steps);
       rec.at += steps * 180000;
     }
     return rec;
   }
-  let discount = null,
-    detail = null,
-    held = null,
-    active = null;
-  const price = (p) =>
-    Math.ceil(
-      p.price *
-        (1 + Math.min(6, capacity(p.id) - stock(p.id).n) * 0.045) *
-        (discount === p.id ? 0.9 : 1),
-    );
+  let detail = null,
+    held = null;
   const btn = (id, t) => '<button data-k="life:' + id + '">' + t + "</button>";
   function menu(key, show) {
     const b = near();
@@ -169,7 +189,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
       }
       c.save();
       return show(
-        "কেনাকাটার ব্যাগ",
+        "আমার ব্যাগ",
         btn("list", "বাজার") +
           (data.held != null ? btn("store", "হাত খালি করুন") : "") +
           "<p>" +
@@ -203,92 +223,37 @@ export function life(scene, cam, canvas, s, c, man, bank) {
             .join(""),
       );
     }
-    const bag = btn("pack", "আমার কেনাকাটা");
-    if (!b || !open(b))
+    const bag = btn("pack", "আমার ব্যাগ");
+    if (!b)
       return show(
-        "গ্রামের বাজার · ৳" + s.money,
+        "গ্রামের বাজার",
         bag +
-          "<p>" +
-          (b
-            ? "এখন বন্ধ। রাতে ফার্মেসি খোলা।"
-            : "দোকানের ভেতরে ঢুকে পণ্যে ট্যাপ করুন।") +
-          "</p>" +
+          "<p>দোকানের ভেতরে ঢুকে পণ্যে ট্যাপ করুন।</p>" +
           stalls
             .slice()
-            .sort((x, y) => dist(x) - dist(y))
+            .sort((a, b) => dist(a) - dist(b))
             .map((a) => a.name + " · " + Math.round(dist(a)) + " মি")
             .join("<br>"),
       );
-    if (op === "list") {
-      detail = null;
-      discount = null;
-    }
+    if (op === "list") detail = null;
     if (p && b.goods.includes(p)) {
       detail = p.id;
-      if (op === "ask")
-        message = "ভাই, " + p.label + " নেবেন? দাম " + price(p) + " টাকা।";
-      if (op === "deal") {
-        discount = data.rep >= 50 ? p.id : null;
-        message =
-          discount != null
-            ? "আচ্ছা, দশ শতাংশ কম রাখলাম।"
-            : "বাকিতে বা কমে দেব না।";
-      }
-      if (op === "argue") {
-        data.rep = Math.max(0, data.rep - 3);
-        discount = null;
-        message = "শান্ত হোন ভাই, ঝগড়া করে কী লাভ?";
-      }
-      if (["buy", "take", "force"].includes(op)) {
-        const rec = stock(p.id),
-          cost = price(p);
-        if (!rec.n) message = "শেষ হয়ে গেছে।";
-        else if (s.action || s.carry || s.speed > 0.4)
-          message = "আগে স্থির হয়ে দাঁড়ান।";
-        else if (op === "buy" && s.money < cost) message = "টাকা কম আছে।";
+      if (op === "take") {
+        const rec = stock(p.id, b);
+        if (!rec.n) message = "মজুত শেষ। কিছুক্ষণ পর আবার দেখুন।";
+        else if (s.carry || s.action || s.riding || s.pushing)
+          message = "আগে হাত খালি করুন।";
         else {
-          if (op === "buy") {
-            s.money -= cost;
-            message = "ধন্যবাদ। আবার আসবেন।";
-          } else {
-            let witnesses = [];
-            data.rep = Math.max(0, data.rep - (op === "force" ? 30 : 15));
-            data.reports.push({
-              shop: b.i,
-              id: p.id,
-              witnesses,
-              at: Date.now(),
-            });
-            data.fine += cost * (op === "force" ? 3 : 2);
-            message =
-              "এই! টাকা না দিয়ে নিচ্ছেন কেন? থানায় অভিযোগ করেছি। সাক্ষী " +
-              witnesses.join(", ");
-          }
           rec.n--;
           own[p.id] = (own[p.id] || 0) + 1;
           data.held = p.id;
-          discount = null;
+          message = p.label + " ব্যাগে রাখা হয়েছে। মোট " + own[p.id];
+          c.save();
         }
       }
-      c.save();
     }
-    if (op === "fine") {
-      const n = Math.min(data.fine, s.money);
-      data.fine -= n;
-      s.money -= n;
-      c.save();
-    }
-    if (detail !== null && !b.goods.some((g) => g.id === detail)) detail = null;
-    const a = b.goods.find((t) => t.id === detail);
-    let html =
-      bag +
-      btn("list", "পণ্যসমূহ") +
-      "<p>সুনাম " +
-      data.rep +
-      " · অভিযোগ " +
-      data.reports.length +
-      (data.fine ? btn("fine", "জরিমানা ৳" + data.fine) : "") +
-      "</p>";
+    const a = b.goods.find((g) => g.id === detail);
+    let html = bag + btn("list", "পণ্যসমূহ") + "<p>নিজে নিন · টাকা লাগবে না</p>";
     if (message) html += '<p style="color:#ffe2a1">' + message + "</p>";
     if (a && [0, 1, 2, 4, 5, 170, 171, 172, 173, 174].includes(a.id))
       html += '<div id="packView"></div>';
@@ -296,30 +261,15 @@ export function life(scene, cam, canvas, s, c, man, bank) {
       html +=
         "<b>" +
         a.label +
-        " · ৳" +
-        price(a) +
         " · মজুত " +
-        stock(a.id).n +
-        "</b><br>" +
-        [
-          ["deal", "কম রাখেন"],
-          ["buy", "কিনুন"],
-          ["argue", "তর্ক করুন"],
-          ["take", "না দিয়ে নিন"],
-          ["force", "জোর করে নিন"],
-        ]
-          .map(([k, t]) => btn(k + "-" + a.id, t))
-          .join("");
+        stock(a.id, b).n +
+        "</b> " +
+        (stock(a.id, b).n ? btn("take-" + a.id, "ব্যাগে নিন") : "শেষ");
     else
       html += b.goods
-        .map((a) =>
-          btn(
-            "ask-" + a.id,
-            a.label + " · ৳" + price(a) + " × " + stock(a.id).n,
-          ),
-        )
+        .map((a) => btn("ask-" + a.id, a.label + " × " + stock(a.id, b).n))
         .join("");
-    show(b.name + " · ৳" + s.money, html);
+    show(b.name, html);
     if (a) inspectPack(a.id, document.querySelector("#packView"));
   }
   let press;
@@ -348,16 +298,23 @@ export function life(scene, cam, canvas, s, c, man, bank) {
     while (hit && hit.parent !== b.g) hit = hit.parent;
     if (hit) c.openShop?.("ask-" + hit.userData.id);
   });
-  const wild = waterLife(scene, s, bank, night);
+  const meadow = micro(scene, s, night),
+    birds = orchard(scene, s, night);
+  const ducks = swimming(scene, s, night);
+  const herd = herds(scene, s, night);
+  const wild = waterLife(scene, s, bank, night, c, man);
   function update(dt) {
     wild(dt);
+    meadow(dt);
+    birds(dt);
+    ducks(dt);
+    herd.tick(dt, cam);
 
     for (let a of stalls) {
       a.g.visible = dist(a) < 18;
       if (a.g.visible)
         for (let item of a.items) {
-          const full = capacity(item.userData.id),
-            remaining = stock(item.userData.id).n;
+          const remaining = stock(item.userData.id, a).n;
           item.count = dist(a) < 7 ? remaining : Math.min(4, remaining);
         }
     }
@@ -373,5 +330,5 @@ export function life(scene, cam, canvas, s, c, man, bank) {
     }
     if (held) held.visible = !s.carry && !s.action && !s.riding && !s.boating;
   }
-  return { update, menu, near, stalls };
+  return { update, menu, near, stalls, herd };
 }

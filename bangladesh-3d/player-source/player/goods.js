@@ -19,6 +19,7 @@ export const shops = [
   "হার্ডওয়্যার কোদাল:250:u:hoe ঝাঁঝরি:175:k:can ঝাড়ু:70:u:broom",
   "স্টেশনারি খাতা:35:p:book পেনসিল:10:u",
   "কৃষি বীজ:12:p:seed সার:75:s ছিপ:150:u:rod",
+  "ফুচকা ফুচকা:40:r:e চটপটি:45:c:e",
 ].map((line, i) => {
   let [name, ...a] = line.split(" ");
   return {
@@ -30,7 +31,7 @@ export const shops = [
         price: +price,
         type,
         use,
-        id: i === 0 && j >= 10 ? 160 + j : i * 10 + j,
+        id: i === 17 ? 180 + j : i === 0 && j >= 10 ? 160 + j : i * 10 + j,
       };
     }),
   };
@@ -109,12 +110,22 @@ export function product(item) {
       p.setXYZ(
         j,
         x * 0.172,
-        0.062 * p.getY(j) * (1 + 0.48 * x),
+        ([0.059, 0.077, 0.091, 0.067][item.id - 30] || 0.062) *
+          p.getY(j) *
+          (1 + 0.48 * x),
         0.038 * p.getZ(j) * (1 + 0.46 * x),
       );
     }
     geo.computeVertexNormals();
-    const fish = add(geo, item.use ? 0xa66328 : 0xacc0ae, 0, 0, 0);
+    const fish = add(
+      geo,
+      item.use
+        ? 0xa66328
+        : [0x93a899, 0xc4c7b1, 0x718988, 0x707a46][item.id - 30] || 0xacc0ae,
+      0,
+      0,
+      0,
+    );
     fish.material.metalness = 0.32;
     for (let a of [-1, 1]) {
       round(0x242629, 0.014, 0.009, 0.009, 0.009, 0.121, a * 0.029);

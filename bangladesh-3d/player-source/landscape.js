@@ -1,3 +1,4 @@
+import {pasture} from './player/habitat.js'
 import {clearance} from './nature.js'
 import grove from './grove.js'
 import * as T from "three";
@@ -369,6 +370,7 @@ export function gardens(ctx, kit) {
     finish(m, 300);
     for (let x = a + 1; x < c - 0.8; x += 11)
       for (let z = b + 1; z < d - 1; z += 18) {
+        if(pasture.some(([u,v])=>Math.abs(u-x-4.5)<.1&&Math.abs(v-z-8)<.1))continue;
         patches.push({
           x,
           z,

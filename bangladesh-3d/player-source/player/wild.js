@@ -1,10 +1,11 @@
+import { angling } from "./angling";
 import * as T from "three";
 import { shops, product } from "./goods";
 import { weather } from "../sky";
 import { river } from "../world";
 import layout from "../layout.json";
 const { sin, cos } = Math;
-export function waterLife(scene, s, bank, night) {
+export function waterLife(scene, s, bank, night, c, man) {
   const fish = [],
     bugs = [],
     glow = new T.InstancedMesh(
@@ -51,6 +52,7 @@ export function waterLife(scene, s, bank, night) {
     scene.add(g);
     bugs.push(g);
   }
+  const fishing = angling(scene, s, c, bank, fish, man);
   return () => {
     let { x, z } = s.p,
       t = s.t,
@@ -78,7 +80,7 @@ export function waterLife(scene, s, bank, night) {
         b[2],
     )[0];
     for (const [i, o] of fish.entries()) {
-      o.visible = wet < 12;
+      o.visible = wet < 12 && !(s.t < o.userData.away);
       if (!o.visible) continue;
       let a = t * 0.043 + Math.floor(i / 6) * 1.58 + i * 0.008;
       let X = cx + w * 0.78 * cos(a) + sin(i * 3.7 + t * 0.48),
@@ -92,6 +94,7 @@ export function waterLife(scene, s, bank, night) {
       o.rotation.y =
         Math.atan2(-h * cos(a), -w * sin(a)) + 0.13 * sin(t * 11 + i);
     }
+    fishing.tick();
     bugs.forEach((o, i) => {
       o.visible = !dark && weather !== "Rain" && Math.abs(wet) < 12;
       if (!o.visible) return;

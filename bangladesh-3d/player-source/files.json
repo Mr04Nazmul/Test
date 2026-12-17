@@ -200,6 +200,131 @@
     "sha256": "6888f4caf2bcc864336ca5eb6d66f32617b28f945160df80d5a7813214751035"
   },
   {
+    "id": "fauna/CREDITS.txt",
+    "size": 516,
+    "sha256": "3c9aa6d2ca4f9a109e2658c6ed87a8d17bb83d0308e2c358c9737064879154e4"
+  },
+  {
+    "id": "fauna/art.txt",
+    "size": 1426,
+    "sha256": "ef98babd771c206032e005f3d440a1e610df409d9a9191f03e64deaa4abefbd9"
+  },
+  {
+    "id": "fauna/audio.txt",
+    "size": 836,
+    "sha256": "dabb2ee881522112ee70539aec179f3a639b8fc58e6a7ca06df2791fabd51537"
+  },
+  {
+    "id": "fauna/cattle.bin",
+    "size": 962412,
+    "sha256": "155047b8a6e407f5b343c79358ec95fcc6ddb2e71db42fb750239059ffb4fff9"
+  },
+  {
+    "id": "fauna/cattle.json",
+    "size": 54786,
+    "sha256": "a4af99d0a66bf07cdbc5607b459522117aff5e044d4859be8acab7ceb692cf2e"
+  },
+  {
+    "id": "fauna/cattle.webp",
+    "size": 46578,
+    "sha256": "a42d865d6a7f10c8e205f71724bea55f983634da562ea04a7fbb41b19a8c4887"
+  },
+  {
+    "id": "fauna/cattle_01.mp3",
+    "size": 17388,
+    "sha256": "db6f305a22b6f36ce27f5e5c6b7bfc7b4184d1f74ab711080918501efa1106bb"
+  },
+  {
+    "id": "fauna/chicken_10.mp3",
+    "size": 18642,
+    "sha256": "0a41e7b9e617e6691b5f268d6afd1d72207a7798af442f981bb0547bb16c340a"
+  },
+  {
+    "id": "fauna/cow.bin",
+    "size": 734172,
+    "sha256": "230f19c50cc86f8a1ab8a265eb3e1aabd7c4137d65ac035cfdb8054d765a744a"
+  },
+  {
+    "id": "fauna/cow.json",
+    "size": 45082,
+    "sha256": "042e42baaa11e38d5c5443708c102dfc1b107634ee7330c209567def9a97c7cd"
+  },
+  {
+    "id": "fauna/cow.webp",
+    "size": 44670,
+    "sha256": "db600400a00c263c732a07e1983f6ad6bae42acd1b4274141bbcc53433e5800f"
+  },
+  {
+    "id": "fauna/crow.bin",
+    "size": 240096,
+    "sha256": "ee0c9aac36c3de3388bbb31359c7f4d8c282610e6dea8be9a6886542287d0f6e"
+  },
+  {
+    "id": "fauna/crow.json",
+    "size": 31748,
+    "sha256": "bd76a5eea08c34e4996aad730f3a18acc42a7f2f7d246612a583cd7d3494a875"
+  },
+  {
+    "id": "fauna/crow.webp",
+    "size": 3150,
+    "sha256": "ad9ce1b949ae4bd4f21255b969923347f3702bfccbdb5f7a951f328f48c6962d"
+  },
+  {
+    "id": "fauna/day_tropical_10.mp3",
+    "size": 250818,
+    "sha256": "f7b31b0492548c4060da8e6926c948eb882308707a7d38c05de4246311864cca"
+  },
+  {
+    "id": "fauna/dog.bin",
+    "size": 953436,
+    "sha256": "e2b3daa27b52137b950e5563876e5bd9d1ac06bd468aa85c6c29a7e139e9ef6d"
+  },
+  {
+    "id": "fauna/dog.json",
+    "size": 50140,
+    "sha256": "fcce4e25351cf0f48f0e411f14246469a9d54464843fe2384c81b8fa15e87b67"
+  },
+  {
+    "id": "fauna/dog.webp",
+    "size": 27606,
+    "sha256": "ba482e5aab410fdd0a2a8dc8f8d6d6eea8350d9858338a62f7448702d7b98f01"
+  },
+  {
+    "id": "fauna/goat.bin",
+    "size": 356328,
+    "sha256": "2a43596ea63dcd73d31ea2f9491770c3de26f7a86ffa72e4604e475676abbf4b"
+  },
+  {
+    "id": "fauna/goat.json",
+    "size": 21097,
+    "sha256": "4257e305d0db1adac6b461c9554d22b21052411a647df024cb9f1635ae505e29"
+  },
+  {
+    "id": "fauna/goat.webp",
+    "size": 14180,
+    "sha256": "3f05b6a6edeef71fbb54fe613658a3e96d59a41cd96453460158a7cacba2fcf6"
+  },
+  {
+    "id": "fauna/hen.bin",
+    "size": 31320,
+    "sha256": "04881b4542f463b2bcf91ec09fc91429f2c2b334930692777f267c77301c0572"
+  },
+  {
+    "id": "fauna/hen.json",
+    "size": 7066,
+    "sha256": "855549f714f8b0e6dc3eb0efd5a097be6f950fc1c074c02b3688bd8c706d4919"
+  },
+  {
+    "id": "fauna/hen.webp",
+    "size": 2766,
+    "sha256": "906a637289ea8c54f887d21aa593177e40d752c41f4ae860eeef070bd5b65376"
+  },
+  {
+    "id": "fauna/sources",
+    "size": 1317,
+    "sha256": "1379f8a693b65e97fdd184f769930fb31e4859862be8b60062964dc7b05406ab"
+  },
+  {
     "id": "fern_02.glb",
     "size": 136812,
     "sha256": "b48502e0bc7df6b9833a2915b113fbbc6ebbb1c7a699822bbe9e8ae52f65b951"

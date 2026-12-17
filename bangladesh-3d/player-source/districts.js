@@ -523,6 +523,7 @@ function cycle(x, z, hood) {
   }
 }
 function shop(s, i) {
+  const selfServe=typeof location!=="undefined"&&new URLSearchParams(location.search).has("play")
   const k = i % shops.length,
     c = paint[i % 7];
   lamps.push(new V(0, 2.53, 2.01).applyMatrix4(basis));
@@ -565,7 +566,7 @@ function shop(s, i) {
   box(plank, white, -0.77, 1.14, 1.25, 4.1, 0.09, 0.92);
   for (let j = 0; j < 4; j++) {
     box(plank, timber, 0, 0.52 + j * 0.59, -4.33, 5.74, 0.08, 0.61);
-    for (let l = 0; l < 15; l++) {
+    if(!selfServe)    for (let l = 0; l < 15; l++) {
       const x = -2.48 + l * 0.35,
         h = 0.21 + ((j * 11 + l + i) % 5) * 0.056;
       if (k === 0 || k === 6 || k === 7)
@@ -603,7 +604,10 @@ function shop(s, i) {
         );
     }
   }
-  if ([0, 7, 13].includes(k)) {
+  if(selfServe){
+    if([0,7,13].includes(k))bench(-1.5,3.1,2.3)
+    if(k===8)box(iron,0xc3e4ed,2.82,1.59,-1,.08,1.64,2.44)
+  }else   if ([0, 7, 13].includes(k)) {
     bench(-1.5, 3.1, 2.3);
     put(ball, iron, 0x929994, -1, 1.41, 1.22, 0.51, 0.49, 0.51);
     put(ring, iron, ink, -1, 1.63, 1.22, 0.44, 0.44, 0.44);

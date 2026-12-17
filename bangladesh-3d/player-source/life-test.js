@@ -67,7 +67,7 @@ try {
       .locator('[data-k="' + k + '"]')
       .first()
       .tap({ timeout: 4000 });
-  for (let k of ["shop", "life:ask-6", "life:deal-6", "life:buy-6"]) {
+  for (let k of ["shop", "life:ask-6", "life:take-6"]) {
     await tap(k);
     console.log(k, await p.locator(".panel").innerText());
   }
@@ -78,9 +78,6 @@ try {
     "life:list",
     "life:ask-0",
     "life:take-0",
-    "life:force-0",
-    "life:argue-0",
-    "life:fine",
     "life:pack",
     "life:store",
     "life:hold-0",
@@ -132,9 +129,9 @@ try {
             box.copy(a.boundingBox).applyMatrix4(M);
             if (
               box.max.z > (b.i ? 3.6 : 2.1) ||
-              box.min.z < (b.i ? -3.25 : -2.22) ||
+              box.min.z < (b.branch ? -4.7 : b.i ? -3.25 : -2.22) ||
               Math.max(Math.abs(box.max.x), Math.abs(box.min.x)) >
-                (b.i ? 3.1 : 2.62)
+                (b.branch ? 2.89 : b.i ? 3.1 : 2.62)
             )
               throw Error(
                 "outside " +
@@ -146,12 +143,30 @@ try {
               );
           }
         }
-        s.p.z += b.i > 8 ? -5 : 5;
-        const before = s.money;
-        c.life.menu("buy-" + b.goods[0].id, () => {});
-        if (s.money !== before || c.life.near())
+        s.p.copy(b.g.localToWorld(s.p.set(0, 0.22, 4.9)));
+        const before = JSON.stringify([s.money, s.market.owned]);
+        c.life.menu("take-" + b.goods[0].id, () => {});
+        if (
+          JSON.stringify([s.money, s.market.owned]) !== before ||
+          c.life.near()
+        )
           throw Error("outside purchase");
-        results.push(b.i);
+        s.p.copy(b.g.position);
+        s.p.y = 2.23;
+        const id = b.goods[0].id,
+          prev = s.market.owned[id] || 0,
+          money = s.money,
+          rep = s.market.rep,
+          fine = s.market.fine;
+        c.life.menu("take-" + id, () => {});
+        if (
+          s.market.owned[id] !== prev + 1 ||
+          s.money !== money ||
+          s.market.rep !== rep ||
+          s.market.fine !== fine
+        )
+          throw Error("take failed " + b.serial);
+        results.push(b.serial);
       }
       return results;
     }),
