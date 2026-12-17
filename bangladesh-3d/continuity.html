@@ -1,0 +1,28 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>আমার গ্রাম • কাছে ও দূরে</title>
+<style>
+body{background:#111f1c;color:#edf1db;font:17px/1.65 system-ui;margin:5vw auto;width:min(93%,1330px)}
+h1{font-size:clamp(30px,5vw,62px);margin:.1em 0}h2{margin:1.6em 0 .3em}a,small{color:#c5db91}nav{display:flex;gap:20px;flex-wrap:wrap}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}img{width:100%;display:block;margin-top:5px}figure{margin:0}p{max-width:74ch;color:#c3ccc3}button{padding:8px 16px;border:1px solid #c5db91;background:transparent;color:inherit;font:inherit;border-radius:20px;cursor:pointer}button[aria-pressed=true]{background:#c5db91;color:#111f1c}#photo{max-width:850px} @media(max-width:650px){section{grid-template-columns:1fr}}
+</style>
+<small>AMAR GRAM　/　PHASE 02</small>
+<h1>কাছে ও দূরে একই গাছ</h1>
+<p>গেমের একই বটগাছকে পাঁচটি দূরত্ব থেকে দেখুন। দূরত্বগুলো মাটির সমতলে মাপা। ক্যামেরা পিছিয়ে গেলে সামনের ঘর, বেড়া ও পুকুরও ফ্রেমে আসে।</p>
+<nav><a href="./?play">খেলুন</a><a href="./?village&place=মাঠের বাঁক">রাস্তা</a><a href="./?village&place=ধানের আল">ধানক্ষেত</a><a href="./?village&place=পুকুরপাড়">পুকুর</a></nav>
+<h2>দূরত্ব বাছুন</h2>
+<div id="range"></div><img id="photo" alt="বটগাছের বর্তমান দৃশ্য">
+<main></main>
+<script>
+const path='player-source/proof/'
+for(const d of [8,12,23,50,70]){
+ const b=document.createElement('button')
+ b.textContent=d.toLocaleString('bn')+' মি'
+ b.onclick=()=>{document.querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',e===b));document.querySelector('#photo').src=path+'continuity/banyan'+d+'.jpg'}
+ document.querySelector('#range').append(b,' ')
+ if(d===12)b.click()
+}
+const card=(id,title)=>'<figure>'+title+'<a href="'+path+id+'.jpg"><img alt="'+title+'" src="'+path+id+'.jpg"></a></figure>'
+for(const [id,title] of Object.entries({banyan12:'বটগাছ • ১২ মিটার',banyan23:'বটগাছ • ২৩ মিটার',banyan50:'বটগাছ • ৫০ মিটার',road:'বাঁকানো রাস্তা',farm:'দূরের ফসল',rice:'ধানের আল',pond:'পুকুরপাড়',aerial:'পুরো গ্রাম'})){
+ const old=id.startsWith('banyan')||id==='farm'?'previous/':'final/'
+ document.querySelector('main').insertAdjacentHTML('beforeend','<h2>'+title+'</h2><section>'+card(old+id,'আগে • 4128da3')+card('continuity/'+id,'বর্তমান')+'</section>')
+}
+</script></html>

@@ -18,17 +18,19 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   vec3 stone=texture2D(map,pathXZ*.84).rgb;
   float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
   float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
-  if(edge>.972)discard;
+  edge=clamp(edge,0.,1.);
   float tread=abs(abs(lateral+.014*roughEdge+.043*sin(dot(pathXZ,vec2(.28,.19))))-.44);
   float wet=(1.-smoothstep(.022,.165,tread))*(.42+.25*sin(dot(pathXZ,vec2(.42,.79))));
-  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.37*wet);
+  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.24*wet);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.124,.052),.65*(1.-smoothstep(.05,.37,abs(lateral)))*smoothstep(.15,.48,stone.g));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.45);
-  diffuseColor.rgb*=vec3(1.,1.07,.77);
-  float pool=(1.-smoothstep(.045,.13,tread))*smoothstep(.47,.59,wet+.14*stone.g);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.065,.038),pool*.85);
+  diffuseColor.rgb*=vec3(1.,1.04,.71);
+  float silt=texture2D(map,pathXZ*.16+stone.rg*.13).r;
+  diffuseColor.rgb*=mix(.81,1.17,smoothstep(.08,.55,silt));
+  float pool=(1.-smoothstep(.01,.14,tread))*smoothstep(.63,.81,wet+.23*silt+.09*roughEdge);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.065,.038),pool*.54);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=mix(roughnessFactor,.13,pool);`)
+  roughnessFactor=mix(roughnessFactor,.34,pool);`)
  }
  
  for(const surface of [asphalt,brick]){
@@ -37,7 +39,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
    s.fragmentShader='varying float edgePos; varying vec2 meters;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     float grit=texture2D(map,meters*.72).r;
     float lip=abs(edgePos)+.024*sin(meters.x*7.+meters.y*5.)+.09*grit;
-    if(lip>1.01) discard;
+    lip=min(1.,lip);
     float damp=smoothstep(.68,.94,.5+.32*sin(meters.x*.95+meters.y*.31)+.2*cos(meters.y*1.8-meters.x)+grit*.31);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.299,.587,.114))),.65);
     diffuseColor.rgb*=1.-.38*damp;

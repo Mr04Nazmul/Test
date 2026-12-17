@@ -1,3 +1,4 @@
+import alignments from "../alignments.json" with {type:"json"}
 import {second,asset} from '../cast.js'
 import plan from '../parcels.json'
 import {review} from './capture'
@@ -18,7 +19,7 @@ function map(canvas,s,large,patch){
  ctx.save();ctx.translate(r,r);ctx.scale(scale,scale);ctx.translate(-x,-z)
  for(let [a,b,c,d] of [...layout.fields,...layout.orchards]){ctx.fillStyle='#a7a348';ctx.fillRect(a,b,c-a,d-b)}
  ctx.fillStyle='#50899c';for(let [a,b,c,d] of layout.ponds){ctx.beginPath();ctx.ellipse(a,b,c,d,0,0,7);ctx.fill()}
- for(let road of layout.roads){ctx.strokeStyle='#d6bd88';ctx.lineWidth=max(road.width,2/scale);ctx.beginPath();for(let a of road.points)ctx.lineTo(...a);ctx.stroke()}
+ for(let road of layout.roads){ctx.strokeStyle='#d6bd88';ctx.lineWidth=max(road.width,2/scale);ctx.beginPath();for(let a of (alignments[road.id]||road.points))ctx.lineTo(...a);ctx.stroke()}
  for(let b of [...layout.buildings,...plan.sites]){ctx.fillStyle=(b.type||b.kind)==='home'?'#764533':'#9e4c28';ctx.fillRect(b.x-4,b.z-3,8,6)}
  ctx.restore();ctx.textAlign='center';ctx.textBaseline='middle'
  for(let [j,[n,a,b]] of [...layout.zones,['Farm',patch.x,patch.z]].entries()){

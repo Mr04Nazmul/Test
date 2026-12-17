@@ -47,8 +47,13 @@ for idx,r in enumerate(L['roads']):
     for j,(p,(co,lock)) in enumerate(zip(sp.bezier_points,controls)):
         p.co=co;p.handle_left_type=p.handle_right_type='FREE'
         prev=controls[max(0,j-1)][0];nxt=controls[min(j+1,len(controls)-1)][0]
-        p.handle_left=co-(co-prev)/3 if lock else co-(nxt-prev)/6
-        p.handle_right=co+(nxt-co)/3 if lock else co+(nxt-prev)/6
+        # Continuous tangent through retained survey points, including short spans.
+        incoming=(co-prev).normalized();outgoing=(nxt-co).normalized()
+        direction=(incoming+outgoing).normalized()
+        if deck and any(min(a[0],b[0])-8<co.x<max(a[0],b[0])+8 for a,b in deck):
+            direction=Vector((1 if nxt.x>prev.x else -1,0,0))
+        p.handle_left=co-direction*(co-prev).length/3
+        p.handle_right=co+direction*(nxt-co).length/3
     line=[]
     for a,b in zip(sp.bezier_points,sp.bezier_points[1:]):
         line.extend(interpolate_bezier(a.co,a.handle_right,b.handle_left,b.co,6)[:-1])
@@ -61,10 +66,14 @@ for idx,r in enumerate(L['roads']):
         side=Vector((-tangent.y,tangent.x,0))
         for i in range(9):
             lateral=i/4-1
-            vertex=p+side*(w*lateral*.5)
-            vertex.z-=.024*lateral*lateral
+            shoulder=max(0,(abs(lateral)-.75)*4)
+            outward=.22 if r['material']=='earth' else .16
+            vertex=p+side*(w*lateral*.5+shoulder*outward*(1 if lateral>0 else -1))
+            vertex.z-=.017*lateral*lateral
+            # Sink both outer skirts below the lowest undulating ground.
+            if shoulder:vertex.z=1.925
             if r['material']=='earth':
-                vertex.z+=.009*sin(dist*1.12+lateral)*cos(dist*.39)-.015*(i in (2,6))
+                vertex.z+=.009*sin(dist*1.12+lateral)*cos(dist*.39)-.009*(i in (2,6))
             uv.append((i*w/24,dist/3))
             k=len(vertices);vertices.append(vertex)
             if i and j:faces.append((k-10,k-1,k,k-9))

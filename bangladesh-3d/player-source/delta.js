@@ -127,7 +127,32 @@ export function canopyModels(scene, time, stock, groups) {
     };
     return mat;
   });
-  loader.load("./grove2.glb", ({ scene: root }) => {
+  // Carry a persistent broadleaf layer at every distance. Reuse the actual
+  // leaf cutouts from the near trees, including their colour and transparency.
+  const crown=foliage[0].clone()
+  crown.onBeforeCompile=foliage[0].onBeforeCompile
+  crown.alphaTest=.25
+  const atlas=document.createElement("canvas")
+  atlas.width=atlas.height=512
+  const ctx=atlas.getContext('2d')
+  crown.map=new T.CanvasTexture(atlas)
+  crown.map.colorSpace=T.SRGBColorSpace
+  crown.map.anisotropy=2
+  new T.ImageLoader().load("./delta-leaves.png",image=>{
+    for(let i=0;i<66;i++){
+      const a=i*2.39996,r=173*Math.sqrt(i/66)
+      const h=102+35*Math.sin(i*43)
+      ctx.save()
+      ctx.translate(256+r*Math.cos(a),256+r*Math.sin(a))
+      ctx.rotate(a+Math.PI/2+.48*Math.sin(i*3))
+      ctx.drawImage(image,(i%5)*image.width/5,0,image.width/5,image.height*.49,-h*.23,-h*.64,h*.46,h)
+      ctx.restore()
+    }
+    crown.map.needsUpdate=true
+  })
+  const heights=new Map()
+  for(const [url,levels] of [["grove2.glb",[0]],["crowns.glb",[1,2]]])
+  loader.load("./"+url, ({ scene: root }) => {
     const selected = new Map();
     stock.forEach((t, i) => {
       const species =
@@ -144,26 +169,33 @@ export function canopyModels(scene, time, stock, groups) {
       if (!selected.has(key)) selected.set(key, []);
       selected.get(key).push(t);
     });
-    for (const [id, trees] of selected) {
+    for(const level of levels) for (const [id, trees] of selected) {
+      const prefix=level?'L'+level:'';
       const parts = [];
       for (const kind of ["Wood", "Leaf"]) {
-        const geom = root.getObjectByName(id + kind).geometry;
-        const m = kind === "Wood" ? wood : foliage[+id.startsWith("Neem")];
+        const geom = root.getObjectByName(prefix+id + kind).geometry;
+        const m = kind === "Wood" ? wood : level===2&&!id.startsWith("Neem") ? crown : foliage[+(level>0 || id.startsWith("Neem"))];
         const batch = new T.InstancedMesh(geom, m, trees.length);
+        if(level===2&&kind==="Leaf")geom.scale(1.055,1,1.055)
         batch.name = "stand/Delta " + id + kind;
         batch.count = 0;
         batch.frustumCulled = false;
-        batch.castShadow = batch.receiveShadow = true;
+        batch.castShadow = level<2; batch.receiveShadow=true;
         batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
         scene.add(batch);
         parts.push({ batch, source: new T.Matrix4() });
       }
       const bounds = parts[1].batch.geometry.boundingBox;
+      if(!heights.has(id))heights.set(id,{height:bounds.max.y,min:[0,0,0]})
+      if(!level)heights.get(id).height=bounds.max.y
+      if(level===2){
+        groups.push({trees,parts:[parts.pop()],level:-1,metrics:heights.get(id)})
+      }
       groups.push({
         trees,
         parts,
-        level: 0,
-        metrics: { height: bounds.max.y, min: [0, 0, 0] },
+        level,
+        metrics: heights.get(id),
         native: true,
       });
     }

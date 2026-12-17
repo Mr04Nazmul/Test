@@ -129,15 +129,6 @@ export function gardens(ctx, kit) {
         put(produce,plain,jack?0x838331:j%2?0x9ea937:0xa4ad42,x,h-size*1.45,z,size,size*1.64,size*.87,.19,a,.17)
         if(!jack)for(let f=0;f<6;f++)put(leaves,mat,0x48752a,x,h+.1,z,.069,.43,.28,-.12+f*.075,a+f,0)
       }
-    }else{
-      for(let j=0;j<9;j++){
-        const x=1.48*cos(j*2.4),z=1.48*sin(j*2.4),h=t.height*.46+.47*sin(j)
-        rail([0,h-.65,0],[x,h,z],.092,0x715640,wood)
-        for(let k=0;k<4;k++){
-          const m=x+.09*k,n=z+.077*sin(k)
-          rail([m,h,n],[m+.08*sin(j),k===0?0:h*(.27+.19*sin(j+k)),n],k===0?.066:.021,0x715640,wood)
-        }
-      }
     }
     parent.identity()
     finish(first,43)
@@ -349,6 +340,12 @@ export function gardens(ctx, kit) {
       #include <opaque_fragment>`)
   }
   const bed=grid(9,12,(u,v)=>[u-.5,.004*sin(7*u+5*v),v-.5,u*2,v*3,.91])
+  // A persistent lower canopy keeps the patch silhouette when blade batches sleep.
+  const crop=grid(24,36,(u,v,i,j)=>{
+    const rim=Math.min(1,i,j,24-i,36-j)
+    const fleck=sin(i*23.7+j*12.6)+.45*cos(i*4.9-j*13.5)
+    return [u-.5,rim*(.91+.09*fleck+.066*sin(v*12+u*6)),v-.5,u,v,.47+rim*(.44+.13*fleck)]
+  })
   const berm=grid(8,32,(u,v)=>{
     const edge=2*u-1,ripple=sin(23*v)+.43*cos(57*v)
     return [edge*(.43+.04*ripple)+.061*sin(13*v),.155*(1-edge**2)+.018*ripple,v-.5,u*.36,5*v,.74+.21*cos(edge*PI)]
@@ -372,7 +369,7 @@ export function gardens(ctx, kit) {
           put(grasses.Short||reed,mat,j%5?0x77983e:0xb2a557,x+.24*sin(7*j),2.116,z+t,1.5,.65+.28*cos(j),1.3,0,j*2.4)
         }
       }
-    finish(m, 300);
+    finish(m, 2400);
     for(const piece of scene.children.slice(m)){
       if(piece.geometry===grasses.Short)piece.userData.garden=38
     }
@@ -388,7 +385,11 @@ export function gardens(ctx, kit) {
         const tone=[0x78903b,0x88ac57,0x839732,0xd4aa4b,0x90a640,0xa57a43,0xbda849][phase]
         const baseCount=scene.children.length
         put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xd4b849:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
-        finish(baseCount,360)
+        if(!flood && !mud){
+          const mass=mustard?0xd3b12a:garden?0x618837:ripe?0xb69b39:0x6c9238
+          put(crop,mat,mass,x-.26+width*.46,2.05,z-.25+depth*.48,width*.92,garden?.19:mustard?.6:ripe?.69:.55,depth*.96)
+        }
+        finish(baseCount,2400)
         patches.push({
           x,
           z,
@@ -396,9 +397,9 @@ export function gardens(ctx, kit) {
             const first = scene.children.length;
             for (let k = 0; k < 21 && x + k * 0.46 < c - 0.5; k++)
               for (let j = 0; j < 35 && z + j * 0.48 < d - 0.4; j++) {
-                const X = x + k * 0.46 + 0.042 * sin(j * 2),
-                  Z = z + j * 0.48 + 0.06 * cos(k),
-                  h = 0.84 + 0.15 * sin(X * 23 + Z);
+                const X = x + k * 0.46 + 0.077 * sin(j * 2+k*4.74),
+                  Z = z + j * 0.48 + 0.081 * cos(k+j*8.2),
+                  h = 0.88 + 0.09 * sin(X * 23 + Z)+.09*cos(X*.76+Z*1.45);
                 const size=(mud?.16:flood?.38:ripe?1.14:1.04)*h
                 const twist=j*2.36+k*.92
                 if(garden||mustard){
