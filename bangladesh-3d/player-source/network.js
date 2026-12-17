@@ -1,3 +1,4 @@
+import {roadSections} from "./delta.js"
 import * as T from 'three'
 import layout from './layout.json'
 const load=(file,color=false)=>{
@@ -6,10 +7,10 @@ const load=(file,color=false)=>{
  if(color)t.colorSpace=T.SRGBColorSpace
  return t
 }
-const asphalt=new T.MeshStandardMaterial({map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
+const asphalt=new T.MeshStandardMaterial({color:0xa6b8b1,map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
 const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
- const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xc5ab91)
+ const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xd4bd95)
  gravel.userData.preserve=true
  gravel.onBeforeCompile=s=>{
   s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
@@ -17,13 +18,35 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   vec3 stone=texture2D(map,pathXZ*.84).rgb;
   float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
   float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
-  if(edge>.972)discard;
-  float tread=abs(abs(lateral+.028*roughEdge)-.44);
+  edge=clamp(edge,0.,1.);
+  float tread=abs(abs(lateral+.014*roughEdge+.043*sin(dot(pathXZ,vec2(.28,.19))))-.44);
   float wet=(1.-smoothstep(.022,.165,tread))*(.42+.25*sin(dot(pathXZ,vec2(.42,.79))));
-  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.59*wet);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`)
+  diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.24*wet);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.124,.052),.65*(1.-smoothstep(.05,.37,abs(lateral)))*smoothstep(.15,.48,stone.g));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.45);
+  diffuseColor.rgb*=vec3(1.,1.04,.71);
+  float silt=texture2D(map,pathXZ*.16+stone.rg*.13).r;
+  diffuseColor.rgb*=mix(.81,1.17,smoothstep(.08,.55,silt));
+  float pool=(1.-smoothstep(.01,.14,tread))*smoothstep(.63,.81,wet+.23*silt+.09*roughEdge);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.065,.038),pool*.54);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(roughnessFactor,.34,pool);`)
  }
  
+ for(const surface of [asphalt,brick]){
+  surface.onBeforeCompile=s=>{
+   s.vertexShader='attribute float verge; varying float edgePos; varying vec2 meters;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nedgePos=verge; meters=position.xz;')
+   s.fragmentShader='varying float edgePos; varying vec2 meters;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float grit=texture2D(map,meters*.72).r;
+    float lip=abs(edgePos)+.024*sin(meters.x*7.+meters.y*5.)+.09*grit;
+    lip=min(1.,lip);
+    float damp=smoothstep(.68,.94,.5+.32*sin(meters.x*.95+meters.y*.31)+.2*cos(meters.y*1.8-meters.x)+grit*.31);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.299,.587,.114))),.65);
+    diffuseColor.rgb*=1.-.38*damp;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.145,.108,.069),smoothstep(.79,1.,lip)*.72);`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(roughnessFactor,.24,damp);`)
+  }
+ }
  const mats={earth:gravel,asphalt,brick}
  const kerb=new T.CylinderGeometry(1,1,.12,24)
  const path=(pts,width,material,id,height)=>{
@@ -41,7 +64,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
    if(i>1)put(kerb,mats[material],0xffffff,x,height-.076,z,width/2,1,width/2)
   }
  }
- for(let [i,r] of layout.roads.entries())path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
+ for(let [i,r] of layout.roads.entries())if(!roadSections(scene,r,mats[r.material]))path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
  // Merge non-interactive path surfacing by spatial cell at export time.
  for(let b of layout.buildings)path(b.access,b.type==='home'?1.75:2.5,'earth',b.id,2.072)
  for(let b of layout.bridges){

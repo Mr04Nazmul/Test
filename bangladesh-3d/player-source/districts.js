@@ -1,3 +1,7 @@
+import {clearance} from "./nature.js"
+import {kit,worn,gamcha,yard,homestead} from './rural.js'
+let cloth,packed
+const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8)
 import * as T from "three";
 import plan from "./parcels.json";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
@@ -41,6 +45,7 @@ const cube = new T.BoxGeometry(),
   ball = new T.SphereGeometry(0.5, 10, 7),
   ring = new T.TorusGeometry(0.43, 0.06, 6, 20),
   plane = new T.PlaneGeometry();
+const tinBounds=new V(6.08,.044,2.74);
 const up = new V(0, 1, 0),
   temp = new T.Object3D(),
   basis = new T.Matrix4(),
@@ -84,6 +89,7 @@ function put(
     if(fence){size.y=w===5.64?1.25:1.19;pos.y=2+size.y/2}
     solid.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
   }
+  if (!g) return; // Collision-only legacy footprint for the Blender shell.
   const key = m.id + "-" + g.id;
   if (!batches.has(key)) batches.set(key, { m, g, n: 0 });
   const b = batches.get(key);
@@ -296,7 +302,7 @@ function veranda(w, f, y, color, n) {
           0.09,
         );
       for (let j = 0; j < 9; j++)
-        box(
+        put(kit.Baluster||cube,
           plank,
           j % 2 ? white : color,
           side * (1.04 + (j * len) / 9),
@@ -318,30 +324,34 @@ function house(s, i) {
     k = n % 6,
     side = n % 2 ? 1 : -1;
   const color = paint[n % paint.length],
-    m = [sheet, clay, weave, brick, lime, lime][k];
+    m = [sheet, clay, weave, wallBrick, plaster, plaster][k];
   const wall = [0xc3d3d6, 0xd59962, 0xe1bd87, 0xfbc699, 0xffe9b6, 0xa6dcc2][k];
   const w = 7.4 + (n % 13) * 0.13,
     z = -2.4,
     d = 6.2,
     f = z + d / 2;
+  const shell=k===0&&homestead(w);
+  function enclosure(mat,c,x,y,z,w,h,d){
+    put(shell?null:cube,mat,c,x,y,z,w,h,d,0,0,0,true)
+  }
   const tin = [0xb34d30, 0x69949f, 0xd29661, 0x61766b, 0xc4bba8][n % 5];
   block(lime, 0xab947e, 0, 0, z + 1, w + 0.52, 0.27, d + 2.44);
   block(lime, 0x9c8a78, 0, 0.023, 3.27, 2.54, 0.12, 0.54);
-  box(soil, 0xb6b4a0, 0, -0.015, 4.9, 10, 0.145, 5.6);
+  box(packed, 0xd3cebd, 0, -0.015, 4.9, 10, 0.145, 5.6);
   const floors = k === 5 ? 2 : 1;
   for (let j = 0; j < floors; j++) {
     const y = 0.135 + j * 3.14;
     for (const a of [-1, 1]) {
-      block(m, wall, (a * w) / 2, y + 1.5, z, 0.16, 3, d);
-      block(m, wall, a * 1.19, y + 1.5, f, 1, 3, 0.16);
+      enclosure(m, wall, (a * w) / 2, y + 1.5, z, 0.16, 3, d);
+      enclosure(m, wall, a * 1.19, y + 1.5, f, 1, 3, 0.16);
       const span = w / 2 - 1.69,
         mid = a * (1.69 + span / 2);
-      block(m, wall, mid, y + 0.44, f, span, 0.88, 0.16);
-      block(m, wall, mid, y + 2.62, f, span, 0.76, 0.16);
+      enclosure(m, wall, mid, y + 0.44, f, span, 0.88, 0.16);
+      enclosure(m, wall, mid, y + 2.62, f, span, 0.76, 0.16);
       box(plank, color, mid, y + 1.56, f - 0.11, span, 1.36, 0.07);
       box(plank, white, mid, y + 0.88, f + 0.04, span + 0.12, 0.1, 0.32);
       for (let b of [-1, 1]) {
-        box(
+        put(kit.Shutter||cube,
           plank,
           color,
           mid + b * span * 0.43,
@@ -358,24 +368,33 @@ function house(s, i) {
             plank,
             color,
             a * (w / 2 - 0.23),
-            y + 1.42,
+            y + 1.337,
             f + 1.8,
             0.13,
-            2.84,
+            2.674,
             0.13,
           );
       }
     }
     veranda(w, f, y, color, n);
-    block(m, wall, 0, y + 1.5, z - d / 2, w, 3, 0.17);
-    block(m, wall, 0, y + 2.6, f, 1.4, 0.8, 0.17);
+    enclosure(m, wall, 0, y + 1.5, z - d / 2, w, 3, 0.17);
+    enclosure(m, wall, 0, y + 2.6, f, 1.4, 0.8, 0.17);
     block(plank, color, 0.65, y + 1.09, f - 0.58, 0.08, 2.18, 1.17);
-    box(sheet, tin, 0, y + 2.81, f + 1.07, w + 0.7, 0.11, 2.45, 0.16);
+    if(kit.Galvanized)put(kit.Galvanized,sheet,0xb4afa1,0,y+2.81,f+1.07,(w+.7)/6.08,1,2.45/2.74,.16)
+    else box(sheet, tin, 0, y + 2.81, f + 1.07, w + 0.7, 0.11, 2.45, 0.16);
     if (j || floors === 2 || k === 4)
       block(lime, white, 0, y + 3.07, z + 0.91, w + 0.58, 0.14, d + 2.35);
-    if (j) block(lime, color, 0, y + 0.45, f + 1.98, w, 0.88, 0.15);
+    if (j) {
+      block(plaster,0xead9b4,0,y+.45,f+1.98,w,.88,.15)
+      box(plank,color,0,y+.92,f+1.98,w+.13,.08,.24)
+      for(let h=-3;h<=3;h++)box(plaster,white,h*w/7,y+.45,f+2.065,.13,.89,.09)
+    }
   }
-  if (k < 4 && n % 5 < 3) chaala(w + 1.33, d + 1.18, z, tin, n);
+  if(shell){
+    put(shell.Cladding,sheet,[0xe6efec,0xbaccc6,0xb4cad1][Math.floor(n/6)%3],0,0,0,1,1,1)
+    put(shell.Seam,sheet,tin,0,0,0,1,1,1)
+    put(shell.Joinery,plank,0xe1ba8c,0,0,0,1,1,1)
+  } else if (k < 4 && n % 5 < 3) chaala(w + 1.33, d + 1.18, z, tin, n);
   else if (k < 4) roof(0, z, 3.16, w + 0.84, d + 0.89, tin);
   else {
     post(plain, 0x28434a, -2, 3.14 * floors + 0.82, -3, 1.28, 1.37);
@@ -398,6 +417,8 @@ function house(s, i) {
     block(lime, white, w / 2 + 0.82, 3.18, 1.79, 1.56, 0.18, 1.84);
   }
   range = 1;
+  if(kit.Kolshi)for(let j=0;j<2;j++)
+    put(kit.Kolshi,plank,0xefaa78,-w/2+.67+j*.36,.136,2.12,1-j*.22,1-j*.22,1-j*.22)
   const bx = side * 2.04;
   block(plank, timber, bx, 0.39, -3.67, 1.83, 0.5, 2.42);
   box(plain, color, bx, 0.68, -3.67, 1.86, 0.12, 2.45);
@@ -472,17 +493,8 @@ function house(s, i) {
   for (let a of [2, 5.4]) post(plank, timber, a, 1, 4.44, 0.08, 2.1);
   pole([2, 1.93, 4.44], [5.4, 1.93, 4.44], 0.022, ink);
   for (let j = 0; j < 3; j++)
-    box(
-      plain,
-      paint[(n + j) % 7],
-      2.55 + j * 1.05,
-      1.46,
-      4.44,
-      0.91,
-      0.98,
-      0.038,
-      0.05 * j,
-    );
+    put(cloth.g,cloth.m,[0xb89c88,0x536b70,0xc7b99e,0x974c3e][(j+n)%4],
+        2.55+j*1.05,1.946,4.44,.83+.07*j,.73+.14*((n+j)%3),1)
   // Separate wash hut, with an opening toward the yard.
   const hx = -5.94;
   for (const a of [-1, 1])
@@ -530,10 +542,11 @@ function shop(s, i) {
   box(dark, white, 0, 2.55, 2.15, 1.84, 0.047, 0.12);
 
   block(lime, 0xa29c8e, 0, 0.013, -1, 6, 0.25, 7.7);
-  block(brick, 0xfcd5ab, 0, 1.71, -4.79, 6, 3.36, 0.16);
+  block(wallBrick, 0xfcd5ab, 0, 1.71, -4.79, 6, 3.36, 0.16);
   for (const a of [-1, 1]) {
-    block(lime, white, a * 2.96, 1.7, -1.63, 0.15, 3.4, 6.5);
-    block(iron, c, a * 2.85, 1.28, 3.4, 0.09, 2.58, 0.09);
+    block(plaster, white, a * 2.96, 1.7, -1.63, 0.15, 3.4, 6.5);
+    if(kit.Bansh)put(kit.Bansh,plank,0xe2c694,a*2.85,1.255,3.4,.099,2.51,.099,0,0,0,true)
+    else block(iron, c, a * 2.85, 1.28, 3.4, 0.09, 2.51, 0.09);
   }
   box(
     sheet,
@@ -547,7 +560,12 @@ function shop(s, i) {
     -0.06,
   );
   sign(shops[k], 0, 3.26, 2.35, 5.86, 1.04);
-  for (let j = 0; j < 10; j++) {
+  if(kit.Galvanized){
+    put(kit.Galvanized,sheet,[0xb6b9ad,0x999e99,0xc2a289][i%3],0,2.71,2.64,1,1,1,.236)
+    pole([-3,2.45,3.44],[3,2.45,3.44],.105,0xd4b27a)
+    for(let j=-4;j<=4;j++)pole([j*.71,2.94,1.34],[j*.71,2.32,3.94],.073,0xc19e74)
+    for(const a of [-1,1])pole([a*2.85,1.92,3.4],[a*2.28,2.45,3.4],.08,0xe2b57a)
+  } else   for (let j = 0; j < 10; j++) {
     box(
       plain,
       j % 2 ? c : white,
@@ -1356,6 +1374,7 @@ function utilities() {
 
 export function districts(scene, materials) {
   ({ plain, soil, clay, weave, dark, straw } = materials);
+  packed=yard(soil);cloth=gamcha(materials.time);
   solid = scene.userData.extensionSolids = [];
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = materials.time;
@@ -1394,8 +1413,8 @@ export function districts(scene, materials) {
     const len = Math.hypot(s.access[1][0] - s.x, s.access[1][1] - s.z);
     if (s.kind === "home") doorstep(s, len);
     block(
-      soil,
-      0xbbc3be,
+      packed,
+      0xd6d1c0,
       0,
       0.049,
       (len + s.d * 0.25) / 2,
@@ -1405,11 +1424,25 @@ export function districts(scene, materials) {
     );
   }
   utilities();
+  pondPalms(materials);
   const group = new T.Group();
   group.name = "New neighbourhoods";
+  if(kit.Areca){
+    const fronds=batches.get(foliage.id+"-"+palm.id);
+    if(fronds)batches.set(foliage.id+"-"+kit.Areca.id,{g:kit.Areca,m:foliage,n:fronds.n});
+  }
   scene.add(group);
+  for(const b of [...batches.values()]){
+    const g=b.g.userData.distant
+    if(g){
+      b.far={g,m:b.m,n:b.n}
+      batches.set(b.m.id+'-'+g.id,b.far)
+    }
+  }
   for (const b of batches.values()) {
-    const o = (b.o = new T.InstancedMesh(b.g, b.m, b.n));
+    const extra=b.g===cube ? [kit.Shutter,kit.Galvanized].reduce((sum,g)=>sum+(batches.get(b.m.id+"-"+g?.id)?.n||0),0):0
+    const o = (b.o = new T.InstancedMesh(b.g, b.m, b.n+extra));
+    o.userData.preserve=!!b.m.userData.preserve || b.m===cloth.m;
     o.frustumCulled = false;
     o.castShadow = b.g !== plane;
     o.receiveShadow = true;
@@ -1444,11 +1477,14 @@ export function streamDistricts(cam, q) {
     const d = cell.sphere.distanceToPoint(cam.position);
     if (d > radius || (d > 40 && !frustum.intersectsSphere(cell.sphere)))
       continue;
-    for (let l = 0; l < (d < 34 + q * 9 ? 2 : 1); l++) {
+    const near=d < 34 + q * 9
+    for (let l = 0; l < (near ? 2 : 1); l++) {
       for (const [b, items] of cell.ranges[l]) {
-        const o = b.o;
+        // Reduce the distant draw to the same bounding volume as the joinery.
+        const proxy=!near && (b.g===kit.Shutter||b.g===kit.Galvanized)
+        const o = b.far && !near ? b.far.o : b.g===palm && near && kit.Areca ? batches.get(b.m.id+"-"+kit.Areca.id).o : proxy ? batches.get(b.m.id+"-"+cube.id).o : b.o;
         for (const [m, c] of items) {
-          o.setMatrixAt(o.count, m);
+          o.setMatrixAt(o.count, proxy && b.g===kit.Galvanized ? basis.copy(m).scale(tinBounds) : m);
           o.setColorAt(o.count++, c);
         }
       }
@@ -1463,4 +1499,36 @@ export function streamDistricts(cam, q) {
       attr.needsUpdate = true;
     }
   }
+}
+// Slender areca groups above the high-water line. Protect paths, gardens and farm lots.
+function pondPalms({ponds,bank,height,trees,bark}) {
+  let seed = 4319
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const stems = []
+  for(const [cx,cz,w,h] of ponds) for(let i=0;i<49;i++) {
+    const a=i*2.39996,
+      r=1+.067*sin(3*a)+.042*sin(7*a+cx)+(5.5+rnd()*4)/Math.min(w,h),
+      x=cx+cos(a)*w*r,z=cz+sin(a)*h*r,y=height(x,z)
+    if(sin(a*4+cx)<-.35 || bank(x,z)<5 || y<1.88 || Math.abs(x)>492 || Math.abs(z)>492) continue
+    const free=clearance(x,z)
+    if(!free(x,z)||!Array.from({length:8},(_,k)=>free(x+2*cos(k*PI/4),z+2*sin(k*PI/4))).every(Boolean))continue
+    if(trees.some(t=>Math.hypot(x-t.x,z-t.z)<3.8)||stems.some(t=>Math.hypot(x-t.x,z-t.z)<3.2))continue
+    stems.push({x,z})
+    const H=6+rnd()*9,lean=.2+.6*rnd()
+    current={ranges:[new Map(),new Map()],sphere:new T.Sphere(new V(x,y+H/2,z),H/2+3)}
+    cells.push(current)
+    basis.makeRotationY(a).setPosition(x,y-.13,z)
+    range=0
+    const pt=t=>[-lean*t*t,H*t,0]
+    for(let j=0;j<7;j++)pole(pt(j/7),pt((j+1)/7),.22-.013*j,j===6?0x899451:0xbaa686,bark)
+    solid.push({pos:new V(x,y+1.38,z),size:new V(.22,2.82,.22),q:new T.Quaternion(),type:'wood'})
+    for(let j=0;j<13;j++){
+      let size=2.04+.88*rnd()
+      put(palm,foliage,[0x4b7035,0x657c39,0x748b49][j%3],...pt(1),size,size,size,-1.04+.107*j+.15*rnd(),2.4*j+a)
+    }
+    range=1
+    for(let j=1;j<31;j++)put(tube,bark,0x958878,...pt(j/36),.23-j*.0025,.023,.23-j*.0025)
+  }
+  basis.identity()
+  range=0
 }

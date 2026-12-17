@@ -160,10 +160,10 @@ for(int i=0;i<3;i++){
 float swell=sin(4.8*flow.y+1.6*flow.x+2.7*fb(flow*.67)+clock*.4);
 slope=slope*.78+vec2(.16,.33)*swell+vec2(.04,.12)*sin(11.*flow.y+3.*sin(flow.x*.84)+clock*2.6);
 slope+=wake*.22;
-vec3 normal=normalize(vec3(slope.x*.061,1.,slope.y*.109));
+vec3 normal=normalize(vec3(slope.x*.037,1.,slope.y*.068));
 float incidence=clamp(dot(d,normal),0.,1.);
 float fres=.021+.979*pow(1.-incidence,5.);
-vec2 coords=proj.xy/proj.w+slope*vec2(.009,.024);
+vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005);
 vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
 float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
 float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
@@ -179,12 +179,13 @@ vec3 ray=refract(-d,normal,.7504);
 float path=min(6.,depth/max(.16,-ray.y));
 vec3 bottom=texture2D(mudBed,(wp.xz+ray.xz*path)*.4).rgb*vec3(1.25,1.05,.85);
 vec3 turbidity=exp(-vec3(1.28,.85,1.04)*path);
-vec3 body=mix(vec3(.016,.137,.107),bottom,turbidity)*power;
-vec3 c=mix(body,ref,.14+.46*fres)+power*.065*abs(wake);
+vec3 body=mix(vec3(.037,.065,.034),bottom,turbidity)*power;
+vec3 c=mix(body,ref,.17+.64*fres)+power*.065*abs(wake);
 c=mix(c,vec3(.042,.104,.104)*power*(.87+.23*fb(wp.xz*.012)),smoothstep(120.,179.,cameraPosition.y));
 float spec=max(dot(reflect(-d,normal),sunDir),0.);
+c=mix(c,vec3(.072,.119,.032)*power,.43*(1.-smoothstep(.09,.58,depth))*smoothstep(.33,.71,fb(wp.xz*2.4)));
 c+=lightCol*power*(pow(spec,2300.)*6.+pow(spec,120.)*.15);
-c=mix(c,haze,1.-exp(-pow(min(dist,5000.)*min(.007,.35/max(cameraPosition.y,1.)),2.)));
+c=mix(c,haze,1.-exp(-pow(min(dist,5000.)*min(.005,.35/max(cameraPosition.y,1.)),2.)));
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -194,7 +195,7 @@ sky.name = "atmosphere";
 scene.add(water);
 export const climates = {
   Sunset: [0.076, 0xffc479, 6.2, 0xc49180, 0x424d86, 0.007, 0.35],
-  Daylight: [0.78, 0xffe4b4, 4.1, 0xb8dcf4, 0x267ae0, 0.006, 0.38],
+  Daylight: [0.78, 0xfff1d8, 3.1, 0xd4deda, 0x6190bc, 0.007, 0.54],
   Sunrise: [0.085, 0xffad77, 3, 0xffd4bc, 0x779cc5, 0.011, 0.41],
   Fog: [0.28, 0xffddb4, 1.4, 0xd2d3c8, 0x97a6aa, 0.026, 0.42],
   Rain: [0.4, 0xcfdfff, 0.55, 0x87949f, 0x48566b, 0.014, 0.29],
@@ -225,7 +226,7 @@ export function climate(name) {
   sun.color.set(c);
   sun.intensity = l;
   fill.color.set(0xc1d8ff);
-  fill.groundColor.set(0xbf8865);
+  fill.groundColor.set(0xbda98a);
   fill.intensity = b * 2;
   scene.environmentIntensity = b;
   uniforms.sunDir.value

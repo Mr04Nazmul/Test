@@ -58,7 +58,49 @@ export function banks(scene,height,bank,river,time){
   })
   mesh.computeBoundingSphere();cells.set(id,mesh);scene.add(mesh)
  }
+ pondLeaves(scene,bank,time)
 }
 export function showBanks(p,q){
  for(const o of cells.values())o.visible=o.boundingSphere.distanceToPoint(p)<[44,70,94,118,148][q]
+}
+
+// Notched, cupped leaves in shallow colonies. Keep the channels open.
+function pondLeaves(scene,bank,time){
+ const geo=new T.BufferGeometry(),pos=[0,0,0],idx=[],col=[.34,.39,.09]
+ for(let j=0;j<=18;j++){
+  const a=.24+5.8*j/18
+  pos.push(cos(a),.09+.053*sin(5*a),sin(a))
+  col.push(.13+.03*cos(a),.24+.08*sin(a),.045)
+  if(j)idx.push(0,j+1,j)
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
+ geo.setIndex(idx);geo.computeVertexNormals()
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.47,side:T.DoubleSide})
+ mat.onBeforeCompile=s=>{
+  s.uniforms.clock=time
+  s.vertexShader='uniform float clock;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  transformed.y+=.035*sin(clock*1.5+dot(instanceMatrix[3].xz,vec2(.84,.65))); `)
+ }
+ let seed=871
+ const r=()=> (seed=seed*16807%2147483647)/2147483647
+ const tmp=new T.Object3D()
+ for(const [x,z,w,h] of layout.ponds){
+  const list=[]
+  for(let i=0;i<36;i++){
+   const a=i*2.39996,d=1+.067*sin(3*a)+.042*sin(7*a+x)-(1+4*r())/Math.min(w,h)
+   for(let j=0;j<42;j++){
+    const u=x+w*cos(a)*d+(r()-r())*4,v=z+h*sin(a)*d+(r()-r())*3
+    if(bank(u,v)>-.43)continue
+    tmp.position.set(u,.013+r()*.009,v)
+    const size=.045+r()**2*.126
+    tmp.scale.set(size, size, size*.91);tmp.rotation.y=r()*6.28;tmp.updateMatrix()
+    list.push(tmp.matrix.clone())
+   }
+  }
+  const o=new T.InstancedMesh(geo,mat,list.length)
+  list.forEach((m,i)=>{o.setMatrixAt(i,m);o.setColorAt(i,new T.Color(.56+.63*r(),.65+.4*r(),.68))})
+  o.receiveShadow=true;o.userData.preserve=true;o.computeBoundingSphere()
+  scene.add(o);cells.set('pads'+x,o)
+ }
 }

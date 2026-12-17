@@ -20,7 +20,17 @@ export async function physics(scene,p){
  for(const {pos,size,q,type} of scene.userData.extensionSolids||[])add(pos,size,q,type)
  scene.updateMatrixWorld(true)
  for(let o of scene.children){
-  if(o.name==='ground'||o.name==='road'){
+  if(o.isInstancedMesh && o.geometry.userData.bund){
+   // Split long earthen ridges across the streamer's twelve-metre cells.
+   for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,m)
+    const q=new T.Quaternion(),scale=new V()
+    m.decompose(new V(),q,scale)
+    for(const z of [-.375,-.125,.125,.375])
+      add(new V(0,.05,z).applyMatrix4(m),new V(.59,.16,scale.z/4),q,'soil')
+   }
+  }
+  if(o.name==='ground' ||o.name==='road'){
    const g=o.geometry;g.computeBoundingBox()
    tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':o.userData.siteID==='trunk'?'concrete':'soil'})
   }

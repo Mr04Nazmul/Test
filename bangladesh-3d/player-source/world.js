@@ -1,3 +1,4 @@
+import trees from "./grove.js"
 import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
 import {rise,meadow} from './nature.js'
@@ -204,7 +205,7 @@ grass.onBeforeCompile = (s) => {
       )
       .replace(
         "#include <color_fragment>",
-        "vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.137+seed*.17,.70+.26*seed,.119),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*.001+.5).r;float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.92*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);",
+        "vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*.001+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.8,.78,.51),.32*soilPatch);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);",
       );
 };
 function terrain(x, z, size, n, depth = size) {
@@ -291,7 +292,7 @@ export function expand(){
   fixed.push({o,b,trim})
  }
  banks(scene,height,bank,river,time);gardens(ctx,kit)
- districts(scene,{time,plain,soil,clay,weave,dark,straw})
+ districts(scene,{ponds:layout.ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  flush()
 }
 export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);updateKit(cam,kit,scene,flush);gardenVisibility(cam,q)
@@ -299,7 +300,8 @@ export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,
  for(const tile of fixed){
   const {o,b,trim}=tile
   const distance=pos.distanceTo(b.center)-b.radius
-  o.visible=distance<(o.userData.detail?32:trim?65+16*q:range)
+  const continuous=o.name==="ground" || o.name==="road"
+  o.visible=distance<(continuous?Math.max(300,range):o.userData.detail?32:trim?65+16*q:range)
   // Keep collision arrays on CPU. Release GPU buffers outside a hysteresis band.
   if(o.name==='ground'){
    if(o.visible)tile.resident=true
