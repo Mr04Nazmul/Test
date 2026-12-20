@@ -147,7 +147,7 @@ export function civic(
   function shop(b, i) {
     start(b);
     const floor = i % 3 === 0;
-    box(moss, 0xdbd3bd, 0, 0.036, 0, 6.7, 0.32, 7.23);
+    box(lime, [8,9,13].includes(i)?0xe9e5d8:0xbda78e, 0, 0.036, 0, 6.7, 0.32, 7.23);
     box(lime, 0xddc092, 0, 1.7, -3.32, 6.54, 3.11, 0.21);
     for (let s of [-1, 1]) {
       box(i % 2 ? brick : lime, 0xe1c397, 3.16 * s, 1.7, -0.33, 0.19, 3.11, 6);

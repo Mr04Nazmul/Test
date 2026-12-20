@@ -1,3 +1,4 @@
+import { dressCounter } from "./counter";
 import { micro } from "./micro";
 import { orchard } from "./orchard";
 import { swimming } from "./waterfowl";
@@ -33,6 +34,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
       g.position.set(b.x, 2, b.z);
       g.rotation.y = branch ? b.a : (b.rotation * Math.PI) / 180;
       scene.add(g);
+      dressCounter(g, i, shops[i].goods, branch);
       const items = [];
       for (const [j, p] of shops[i].goods.entries()) {
         const count = branch
@@ -49,6 +51,12 @@ export function life(scene, cam, canvas, s, c, man, bank) {
           items.push(inst);
           return inst;
         });
+        // Fit the actual product footprint, including protruding handles and fins.
+        const fish = p.type === "f";
+        if (fish) model.rotation.x = -Math.PI / 2;
+        const bounds = new T.Box3().setFromObject(model, true);
+        const extent = bounds.getSize(new T.Vector3());
+        const center = bounds.getCenter(new T.Vector3());
         for (let k = 0; k < count; k++) {
           let x,
             y,
@@ -107,9 +115,37 @@ export function life(scene, cam, canvas, s, c, man, bank) {
             scale *= 0.94 + 0.095 * Math.sin(j * 7 + k * 3);
             angle += 0.118 * Math.sin(k * 19 + j);
           }
-          model.position.set(x, y + (p.type === "f" ? 0.044 : 0), z);
+          if (branch || i !== 0) {
+            const display = k < (branch ? 1 : 3);
+            const width = display
+              ? (branch ? 3.8 : 3.67) / size
+              : branch
+                ? 0.35
+                : 0.457;
+            const depth = display ? (branch ? 0.81 : 0.28) : 0.51;
+            const height = display ? 0.68 : branch ? 0.55 : 0.5;
+            const limit = Math.min(
+              (width * 0.95) / extent.x,
+              depth / extent.z,
+              height / extent.y,
+            );
+            scale = Math.min(
+              limit,
+              display && ["r", "a", "c"].includes(p.type) ? 1.36 : scale,
+            );
+            if (p.type === "r" && i < 5) {
+              const phase = (j + 1) * 31 + k * 2.71 + serial;
+              scale *= 0.93 + 0.065 * Math.cos(phase);
+              angle = 0.26 * Math.sin(phase);
+              x += 0.16 * (width - extent.x * scale) * Math.sin(phase);
+            }
+            x -= center.x * scale;
+            z -= center.z * scale;
+            if (!branch && !display) y += 0.001;
+          }
+          model.position.set(x, y - bounds.min.y * scale, z);
           model.scale.setScalar(scale);
-          model.rotation.set(p.type === "f" ? -1.52 : 0, angle, 0);
+          model.rotation.set(fish ? -Math.PI / 2 : 0, angle, 0);
           model.updateMatrixWorld(true);
           units.forEach((u, l) =>
             u.setMatrixAt(k, model.children[l].matrixWorld),
@@ -155,7 +191,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
     let rec = (data.stock[key] ??= { n: max, at: Date.now() });
     const steps = Math.floor((Date.now() - rec.at) / 180000);
     if (steps > 0) {
-      rec.n = Math.min(max, rec.n + steps);
+      if (rec.n < max) rec.n = Math.min(max, rec.n + steps);
       rec.at += steps * 180000;
     }
     return rec;
@@ -314,8 +350,11 @@ export function life(scene, cam, canvas, s, c, man, bank) {
       a.g.visible = dist(a) < 18;
       if (a.g.visible)
         for (let item of a.items) {
-          const remaining = stock(item.userData.id, a).n;
-          item.count = dist(a) < 7 ? remaining : Math.min(4, remaining);
+          const remaining = Math.min(
+            item.instanceMatrix.count,
+            stock(item.userData.id, a).n,
+          );
+          item.count = dist(a) < 12 ? remaining : Math.min(4, remaining);
         }
     }
     if ((held?.userData.id ?? null) !== data.held) {

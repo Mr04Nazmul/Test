@@ -1,3 +1,4 @@
+import {household} from "./household.js";
 import {clearance} from "./nature.js"
 import {kit,worn,gamcha,yard,homestead} from './rural.js'
 let cloth,packed
@@ -464,8 +465,9 @@ function house(s, i) {
   for (let a of [-1, 1])
     box(plain, red, 0, 0.164, -2 + a * 1.08, 1.82, 0.01, 0.063);
   block(plank, 0x745234, -bx, 0.61, -4.93, 2, 0.95, 0.62);
-  post(iron, ink, -bx, 1.23, -4.93, 0.52, 0.32);
-  post(iron, 0xb6bcac, -bx, 1.4, -4.93, 0.59, 0.05);
+  household({box,put,plain,plank,iron},-bx,1.085,-4.93,n);
+  post(iron, ink, -bx, 1.245, -4.93, 0.52, 0.32);
+  post(iron, 0xb6bcac, -bx, 1.43, -4.93, 0.59, 0.05);
   block(weave, white, -side * 1.5, 1.52, -3.46, 0.08, 2.8, 3.99);
   bench(-2.13, 1.56, 1.85);
   pump(-5.67, 3.65 + (n % 4) * 0.45);

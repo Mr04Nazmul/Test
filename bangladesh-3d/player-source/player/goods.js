@@ -3,21 +3,21 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 export const shops = [
   "মুদি চাল:65:s ডাল:110:s সয়াবিন-১লিঃ:165:b লবণ:35:p বিস্কুট-লাল:95:j:e পাউরুটি:45:o:e পানি:20:b:d সাবান:45:p:h চানাচুর:18:p:e চা-পাতা:75:p সয়াবিন-৫০০মিলি:85:b সয়াবিন-২লিঃ:320:b বিস্কুট-সবুজ:75:j:e বিস্কুট-নীল:120:j:e গোল-পাউরুটি:25:o:e",
-  "চায়ের-দোকান চা:10:c:d দুধ:30:b:d চিনি:45:s কেটলি:340:k কাপ:40:c বিস্কুট:12:p:e সিঙ্গাড়া:10:r:e",
-  "সবজি আলু:35:r পেঁয়াজ:60:r টমেটো:40:r:e বেগুন:45:r শসা:35:r:e",
+  "চায়ের-দোকান চা:10:c:d দুধ:30:b:d চিনি:45:s কেটলি:340:k কাপ:40:c বিস্কুট:12:p:e সিঙ্গাড়া:10:r:e নিমকি:8:r:e",
+  "সবজি আলু:35:r পেঁয়াজ:60:r টমেটো:40:r:e বেগুন:45:r শসা:35:r:e গাজর:45:r:e মরিচ:15:r",
   "মাছ রুই:260:f কাতলা:310:f তেলাপিয়া:160:f কই:220:f",
-  "ফল কলা:10:a:e আম:60:r:e পেয়ারা:25:r:e লেবু:8:r:e",
+  "ফল কলা:10:a:e আম:60:r:e পেয়ারা:25:r:e লেবু:8:r:e পেঁপে:40:r:e",
   "চালের-আড়ত মিনিকেট:80:s আতপ:65:s নাজিরশাইল:90:s",
   "পোশাক শার্ট:380:t লুঙ্গি:240:t প্যান্ট:450:t স্যান্ডেল:200:l",
   "দর্জি সুতা:15:c কাপড়:170:t",
-  "ফার্মেসি ব্যান্ডেজ:25:p:m তুলা:20:p মাস্ক:10:p",
-  "সেলুন শ্যাম্পু:50:b:h সাবান:40:p:h",
+  "ফার্মেসি ব্যান্ডেজ:25:p:m তুলা:20:p মাস্ক:10:p ওআরএস:8:p থার্মোমিটার:120:p",
+  "সেলুন শ্যাম্পু:50:b:h সাবান:40:p:h চিরুনি:25:p",
   "ভাতের-হোটেল ভাত:25:c:e তরকারি:45:c:e মাছভাজা:65:f:e ডাল:15:c:e",
-  "মিষ্টি রসগোল্লা:20:r:e লাড্ডু:15:r:e",
+  "মিষ্টি রসগোল্লা:20:r:e লাড্ডু:15:r:e চমচম:20:r:e",
   "সাইকেল চাকা:300:w বেল:60:c",
-  "মোবাইল চার্জার:220:p ব্যাটারি:180:p",
-  "হার্ডওয়্যার কোদাল:250:u:hoe ঝাঁঝরি:175:k:can ঝাড়ু:70:u:broom",
-  "স্টেশনারি খাতা:35:p:book পেনসিল:10:u",
+  "মোবাইল চার্জার:220:p ব্যাটারি:180:p ফোন:4500:p",
+  "হার্ডওয়্যার কোদাল:250:u:hoe ঝাঁঝরি:175:k:can ঝাড়ু:70:u:broom হাতুড়ি:170:u",
+  "স্টেশনারি খাতা:35:p:book পেনসিল:10:u কলম:15:u",
   "কৃষি বীজ:12:p:seed সার:75:s ছিপ:150:u:rod",
   "ফুচকা ফুচকা:40:r:e চটপটি:45:c:e",
 ].map((line, i) => {
@@ -102,7 +102,164 @@ export function product(item) {
     add(new RoundedBoxGeometry(w, h, d, 3, 0.012), c, x, y, z);
   const ring = (r, c, y) =>
     add(new T.TorusGeometry(r, r * 0.14, 8, 36), c, 0, y, 0);
-  if (kind === "f") {
+  const id = item.id;
+  if (id === 70) {
+    // Thread spool, not the tea cup.
+    lathe(
+      [
+        [0, 0],
+        [0.05, 0],
+        [0.05, 0.012],
+        [0.04, 0.012],
+        [0.04, 0.124],
+        [0.05, 0.124],
+        [0.05, 0.136],
+        [0, 0.136],
+      ],
+      0xb88a50,
+    );
+    lathe(
+      Array.from({ length: 31 }, (_, i) => [
+        0.045 + 0.002 * (i % 2),
+        0.013 + i * 0.0036,
+      ]),
+      0xb2223d,
+    );
+  } else if (id === 121) {
+    lathe(
+      [
+        [0, 0],
+        [0.05, 0],
+        [0.05, 0.02],
+        [0.043, 0.041],
+        [0.022, 0.053],
+        [0, 0.054],
+      ],
+      0xe2c16b,
+    );
+    pad(0.062, 0.012, 0.023, 0x2d2926, 0.044, 0.016, 0);
+  } else if (id === 132 || id === 131 || id === 130) {
+    const phone = id === 132;
+    pad(
+      phone ? 0.11 : 0.081,
+      phone ? 0.202 : 0.105,
+      0.026,
+      0x23272a,
+      0,
+      phone ? 0.102 : 0.053,
+      0,
+    );
+    if (phone) {
+      pad(0.098, 0.177, 0.005, 0x2b7187, 0, 0.105, 0.014);
+      round(0x0d181b, 0.185, 0.005, 0.005, 0.002, 0, 0.016);
+    } else
+      for (let side of [-1, 1])
+        pad(
+          0.008,
+          id === 130 ? 0.029 : 0.006,
+          0.009,
+          0xc7a568,
+          side * 0.019,
+          id === 130 ? 0.12 : 0.108,
+          0,
+        );
+  } else if (id === 92) {
+    pad(0.219, 0.031, 0.013, 0x482e23, 0, 0.081, 0);
+    for (let i = 0; i < 18; i++)
+      pad(0.006, 0.074, 0.009, 0x482e23, -0.102 + i * 0.01, 0.038, 0);
+  } else if (id === 84) {
+    pad(0.038, 0.164, 0.017, 0xf5f2db, 0, 0.115, 0);
+    pad(0.024, 0.04, 0.005, 0x487476, 0, 0.132, 0.009);
+    pad(0.011, 0.048, 0.009, 0x91958f, 0, 0.024, 0);
+  } else if (id === 150) {
+    pad(0.201, 0.034, 0.25, 0xf7eddb, 0, 0.02, 0);
+    for (let y of [0.003, 0.038]) pad(0.21, 0.006, 0.26, 0x286278, 0, y, 0);
+    pad(0.02, 0.04, 0.26, 0xd0aa67, -0.098, 0.02, 0);
+  } else if (id === 151 || id === 152) {
+    add(
+      new T.CylinderGeometry(0.009, 0.009, 0.18, 8),
+      id === 151 ? 0xe9a931 : 0x2254a3,
+      0,
+      0.09,
+      0,
+    );
+    add(
+      new T.CylinderGeometry(0.001, 0.009, 0.032, 8),
+      id === 151 ? 0xd7b084 : 0x333644,
+      0,
+      0.196,
+      0,
+    );
+  } else if (id === 143) {
+    pad(0.027, 0.297, 0.033, 0x865232, 0, 0.15, 0);
+    pad(0.164, 0.057, 0.052, 0x47474a, 0, 0.278, 0);
+  } else if ([23, 24, 25, 26, 44].includes(id)) {
+    const [c, r, h] = {
+      23: [0x59254e, 0.054, 0.19],
+      24: [0x487638, 0.039, 0.207],
+      25: [0xe48027, 0.036, 0.198],
+      26: [0x37692a, 0.016, 0.118],
+      44: [0xaeb535, 0.084, 0.207],
+    }[id];
+    const taper = id === 25 || id === 26;
+    const m = lathe(
+      [
+        [0, 0],
+        [r * 0.35, 0],
+        [r * (taper ? 0.44 : 0.92), h * 0.23],
+        [r, h * (taper ? 0.84 : 0.48)],
+        [r * 0.63, h * 0.94],
+        [0, h],
+      ],
+      c,
+    );
+    if (id === 26) {
+      const pos = m.geometry.attributes.position;
+      for (let j = 0; j < pos.count; j++)
+        pos.setX(j, pos.getX(j) + 0.025 * (pos.getY(j) / h) ** 2);
+      m.geometry.computeVertexNormals();
+    }
+    round(0x476123, h, 0.015, 0.018, 0.014, id === 26 ? 0.025 : 0);
+  } else if (id === 16 || id === 17) {
+    const puff = add(
+      new T.ConeGeometry(0.083, id === 16 ? 0.125 : 0.053, 3),
+      0xcf8835,
+      0,
+      id === 16 ? 0.0625 : 0.0265,
+      0,
+    );
+    puff.rotation.y = 0.55;
+  } else if (id === 100 || id === 101 || id === 103 || id === 181) {
+    lathe(
+      [
+        [0, 0],
+        [0.074, 0],
+        [0.127, 0.056],
+        [0.117, 0.063],
+        [0.076, 0.019],
+        [0, 0.019],
+      ],
+      0xf6e7c9,
+    );
+    round(
+      id === 100 ? 0xf7f3db : id === 103 ? 0xe39e35 : 0xb85d23,
+      0.05,
+      0.107,
+      id === 100 ? 0.05 : 0.014,
+      0.107,
+    );
+    if (id === 101 || id === 181)
+      for (let i = 0; i < 5; i++)
+        round(
+          i % 2 ? 0xe0973a : 0x794222,
+          0.067,
+          0.027,
+          0.017,
+          0.023,
+          0.057 * Math.cos(i * 1.26),
+          0.057 * Math.sin(i * 1.26),
+        );
+  } else if (kind === "f") {
     const geo = new T.SphereGeometry(1, 32, 18),
       p = geo.attributes.position;
     for (let j = 0; j < p.count; j++) {
@@ -146,15 +303,61 @@ export function product(item) {
         পাউরুটি: 0xca823e,
         সিঙ্গাড়া: 0xd49338,
       }[item.label] || color;
-    round(c, 0.067, 0.074, item.label === "বেগুন" ? 0.136 : 0.07, 0.066);
-    if (item.id < 50)
-      round(
-        0x477224,
-        item.label === "বেগুন" ? 0.202 : 0.137,
-        0.026,
-        0.009,
-        0.021,
-      );
+    if (id === 112) c = 0xb26534;
+    if (id === 111) c = 0xe39320;
+    const fruit = round(
+      c,
+      0.066,
+      id === 112 ? 0.107 : id === 20 ? 0.087 : 0.071,
+      0.066,
+      0.065,
+    );
+    if (id < 50) {
+      const geo = fruit.geometry,
+        pos = geo.attributes.position,
+        shades = [];
+      for (let j = 0; j < pos.count; j++) {
+        const x = pos.getX(j),
+          y = pos.getY(j),
+          z = pos.getZ(j);
+        const scallop = Math.cos(Math.atan2(x, z) * 6);
+        const ripple = Math.sin(9 * x + 4 * z) * Math.sin(6 * z - 5 * y);
+        const width =
+          id === 21
+            ? 1 - 0.29 * y
+            : id === 22
+              ? 1 + 0.064 * scallop
+              : id === 41
+                ? 1 - 0.16 * y
+                : 1 + 0.055 * ripple;
+        pos.setXYZ(
+          j,
+          x * width + (id === 41 ? 0.23 * y : 0),
+          y * (id === 20 ? 0.83 : id === 22 ? 0.85 : 1),
+          z * width,
+        );
+        const shade = 0.87 + 0.12 * y + 0.06 * ripple;
+        shades.push(shade, shade * (1 + 0.09 * y), shade * 0.95);
+      }
+      geo.setAttribute("color", new T.Float32BufferAttribute(shades, 3));
+      geo.computeVertexNormals();
+      fruit.material.vertexColors = true;
+      if (id === 22)
+        for (let k = 0; k < 5; k++) {
+          const a = (k * 2 * Math.PI) / 5;
+          round(
+            0x486f24,
+            0.12,
+            0.009,
+            0.006,
+            0.028,
+            0.019 * Math.sin(a),
+            0.019 * Math.cos(a),
+          ).rotation.y = a;
+        }
+    }
+    if ([22, 41, 42, 43].includes(item.id))
+      round(0x477224, id === 22 ? 0.129 : 0.137, 0.026, 0.009, 0.021);
   } else if (kind === "a") {
     for (let n = -1; n <= 1; n++)
       add(
@@ -297,15 +500,44 @@ export function product(item) {
     if (item.use === "broom")
       add(new T.CylinderGeometry(0.023, 0.084, 0.23, 20), 0xc49449, 0, 0.12, 0);
   } else if (kind === "t") {
-    for (let i = 0; i < 3; i++)
-      pad(0.236, 0.046, 0.172, colors[i + 1], 0, 0.025 + 0.046 * i, 0);
+    const cloth = pad(
+      0.225,
+      0.046,
+      0.184,
+      id === 60 ? 0x385744 : id === 62 ? 0x293247 : 0x235398,
+      0,
+      0.024,
+      0,
+    );
+    fabric(cloth);
+    if (id === 60) {
+      for (let side of [-1, 1])
+        pad(
+          0.067,
+          0.016,
+          0.037,
+          0x557764,
+          side * 0.032,
+          0.055,
+          -0.049,
+        ).rotation.y = side * 0.49;
+      pad(0.013, 0.005, 0.116, 0x6c866b, 0, 0.05, 0.031);
+    } else if (id === 61) {
+      for (let j = -3; j <= 3; j++) {
+        pad(0.009, 0.003, 0.181, 0xe1ebee, 0.03 * j, 0.048, 0);
+        pad(0.22, 0.003, 0.007, 0xeeeeea, 0, 0.049, 0.024 * j);
+      }
+    } else if (id === 62) pad(0.224, 0.007, 0.037, 0x121921, 0, 0.05, -0.059);
+    else
+      for (let i = 1; i < 3; i++)
+        pad(0.236, 0.046, 0.172, colors[i + 1], 0, 0.025 + 0.046 * i, 0);
   } else if (kind === "l") {
     round(0x433b39, 0.02, 0.07, 0.02, 0.13);
     round(0x925644, 0.042, 0.07, 0.034, 0.037, 0, 0.034);
   } else pad(0.151, 0.213, 0.078, color, 0, 0.107, 0);
   if (
     ["s", "p", "b", "j", "o"].includes(kind) &&
-    ![8, 9, 15].includes(item.id)
+    ![8, 9, 15, 84, 92, 130, 131, 132, 150].includes(item.id)
   ) {
     let a = document.createElement("canvas");
     a.width = 256;
@@ -313,12 +545,12 @@ export function product(item) {
     let ctx = a.getContext("2d");
     ctx.fillStyle = "#fff1cd";
     ctx.fillRect(0, 0, 256, 128);
-    ctx.fillStyle = "#99342a";
+    ctx.fillStyle = id >= 80 && id < 90 ? "#106a64" : "#99342a";
     ctx.fillRect(0, 0, 256, 36);
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
     ctx.font = "bold 24px sans-serif";
-    ctx.fillText("AMAR GRAM", 128, 27);
+    ctx.fillText(id >= 80 && id < 90 ? "স্বাস্থ্যসেবা" : "রূপনগর", 128, 27);
     ctx.fillStyle = "#234433";
     ctx.font = "bold 42px sans-serif";
     ctx.fillText(item.label, 128, 94, 238);

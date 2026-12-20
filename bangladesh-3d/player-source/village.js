@@ -1,6 +1,7 @@
+import {household} from "./household.js";
 import * as T from "three";
 import layout from "./layout.json";
-import { brick, lime, sheet, plank, earth, packets, moss } from "./market.js";
+import { iron, brick, lime, sheet, plank, earth, packets, moss } from "./market.js";
 import { plant } from "./nursery.js";
 const { sin, cos, PI } = Math,
   V = T.Vector3;
@@ -143,8 +144,21 @@ export function makeKit({
       board(-2.51 + i * 0.12, 1.05, -2.53, 0.07, 0.79, 0.062);
     board(-1.68, 1.46, -2.53, 1.93, 0.11, 0.12);
 
+    const seed=Math.abs(Math.round(x*13+z*7));
+    // Two inset cabinet doors with pulls against the solid section of wall.
+    board(1.91,.736,-2.465,1.8,.932,.62,0x865332);
+    board(1.91,1.23,-2.465,1.9,.056,.68);
+    for (const side of [-1,1]){
+      const dx=1.91+.44*side;
+      board(dx,.738,-2.139,.854,.822,.038,0xbe8954);
+      board(dx,.738,-2.113,.716,.673,.018,0x855032);
+      box(plain,0xe9bd6d,1.91+.103*side,.78,-2.07,.034,.15,.07);
+    }
+    household({box,put,plain,plank,iron},1.91,1.258,-2.48,seed);
+    for(let k=0;k<3;k++)
+      box(weave[(seed+k)%2],k===1?0xffedcd:0xb6cba7,-1.97,.997+.066*k,.24,.99,.066,.48,0,.024*k);
     prop("basket", 0.07, 0.27, -2.23, 0.38);
-    prop("bucket", 1.23, 0.27, -2.26, 0.41);
+    prop("bucket", 0.66, 0.27, -2.26, 0.41);
     box(weave[1], 0xeac995, 0.47, 0.284, -0.33, 1.73, 0.023, 2.75);
     board(-1.68, 0.69, -0.96, 1.87, 0.2, 3.12);
     box(weave[0], 0xfff4df, -1.68, 0.87, -0.96, 1.8, 0.19, 3);

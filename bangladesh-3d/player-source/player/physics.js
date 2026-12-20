@@ -48,6 +48,7 @@ export async function physics(scene,p){
  for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
  for(const b of layout.buildings)if(b.type==='home'){
   const q=new T.Quaternion().setFromAxisAngle(up,b.rotation*Math.PI/180)
+  add(new V(1.91,2.764,-2.465).applyQuaternion(q).add(new V(b.x,0,b.z)),new V(1.9,.988,.68),q,'wood')
   add(new V(-1.68,2.615,-.96).applyQuaternion(q).add(new V(b.x,0,b.z)),new V(1.83,.7,3),q,'wood')
  }
  const roadType=new Map()
