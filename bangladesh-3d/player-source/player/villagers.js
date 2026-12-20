@@ -56,7 +56,7 @@ export function villagers(scene,ph,s,tell){
   let loading=0,clock=0
   function distance(a){if(a.chasing&&a.model)return a.model.position.distanceTo(s.p);return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
   function clear(a){
-    a.fall?.dispose();a.fall=null;a.recoilImpact=null
+    a.fall?.dispose();a.fall=null;a.groundReaction=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
     a.mixer.stopAllAction()
@@ -135,6 +135,20 @@ export function villagers(scene,ph,s,tell){
       const p=a.body.translation()
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       a.mixer.update(dt)
+      const reaction=a.groundReaction
+      if(reaction&&s.t<reaction.end){
+        // Upper-body correction after the locomotion mixer. The existing
+        // grounded legs keep their stance instead of inheriting a hopping clip.
+        const t=(s.t-reaction.start)/(reaction.end-reaction.start)
+        const w=Math.sin(Math.PI*Math.max(0,t))*Math.exp(-.65*t)
+        const sn=Math.sin(a.model.rotation.y),cs=Math.cos(a.model.rotation.y)
+        const front=reaction.x*sn+reaction.z*cs,side=reaction.x*cs-reaction.z*sn
+        for(const [name,gain] of [['Spine',.14],['Spine1',.12],['Head',.05]]){
+          const b=a.model.getObjectByName('mixamorig'+name)
+          b?.rotateX(front*gain*w)
+          b?.rotateZ(-side*gain*w)
+        }
+      }else if(reaction)a.groundReaction=null
     }
   }
   const last=s.p.clone()
@@ -142,12 +156,7 @@ export function villagers(scene,ph,s,tell){
     const rate=s.p.distanceTo(last)<1?1/dt:0
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
     for(const a of residents)if(a.model){
-      if(a.fall){a.recoilImpact=null;a.fall.tick(dt);continue}
-      if(a.recoilImpact&&s.t>=a.recoilImpact.at){
-        const hit=a.recoilImpact;a.recoilImpact=null
-        impact(a,world,hit.velocity,hit.zone)
-        if(a.fall)continue
-      }
+      if(a.fall){a.fall.tick(dt);continue}
       const p=a.body.translation(),m=a.model
       const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
       const speedIn=Math.hypot(s.motionX,s.motionZ)
@@ -171,10 +180,11 @@ export function villagers(scene,ph,s,tell){
       const dist=Math.hypot(dx,dz)
       if(!free&&dist<.17){a.toward=!a.toward;a.pause=2+a.i%4}
       const greet=!free&&((near&&!a.patrol)||a.wave>0)
+      const recoiling=a.recoilUntil>s.t
       const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
-      m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)
-      const move=!greet&&a.pause<=0&&Math.abs(turn)<.25
+      if(!recoiling)m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)
+      const move=!recoiling&&!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
       a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
       const d=a.control.computedMovement()
@@ -183,7 +193,7 @@ export function villagers(scene,ph,s,tell){
       a.blocked=move&&speed<.35?a.blocked+dt:0
       if(a.blocked>.45){a.toward=!a.toward;a.pause=1.8;a.blocked=0}
       a.body.setNextKinematicTranslation({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z})
-      const action=a.recoilUntil>s.t&&a.actions.Stumble?'Stumble':a.wave>0?'Wave':speed>1.8?'Run':speed>.35?'Walk':'Idle'
+      const action=recoiling&&!a.groundReaction&&a.actions.Stumble?'Stumble':a.wave>0?'Wave':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
         a.actions[a.action].fadeOut(.21)
         a.actions[action].reset().fadeIn(.21).play()

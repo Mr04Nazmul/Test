@@ -56,13 +56,17 @@ export function combat(s,c,ph,people,man){
   const dir=best.model.position.clone().sub(s.p).setY(0).normalize()
   const rear=dir.dot(new V(0,0,1).applyQuaternion(best.model.quaternion))>0
   const force=impactSpeed(swing.clip,s.speed,player.mass,best.cfg.mass,rear)
-  const heavy=force>3||(!swing.push&&best.hurt>s.t)
-  if(heavy&&swing.captured){
-   best.recoilImpact={at:s.t+.09,velocity:dir.clone().multiplyScalar(force).setY(.22),zone}
-  }else if(heavy)impact(best,ph.world,dir.clone().multiplyScalar(force).setY(.26),zone)
+  const repeated=!swing.push&&best.hurt>s.t
+  const heavy=force>3||repeated
+  if(heavy&&!swing.captured)impact(best,ph.world,dir.clone().multiplyScalar(force).setY(.26),zone)
   if(!best.fall){
-   best.vx+=dir.x*force;best.vz+=dir.z*force;best.pause=.28
-   best.recoilUntil=s.t+.46;best.wave=0
+   // The captured comparison stays under the walking controller on contact.
+   // No upward impulse or dynamic handoff on an ordinary standing hit.
+   const recoil=swing.captured?Math.min(1.35,force*.36):force
+   best.vx+=dir.x*recoil;best.vz+=dir.z*recoil
+   best.pause=swing.captured?.43:.28
+   best.recoilUntil=s.t+(swing.captured?.59:.46);best.wave=0
+   if(swing.captured)best.groundReaction={start:s.t,end:best.recoilUntil,x:dir.x,z:dir.z}
   }
   c.tell(best.fall?'আঘাত লেগেছে':'ধাক্কা লেগেছে')
   best.hurt=s.t+4
