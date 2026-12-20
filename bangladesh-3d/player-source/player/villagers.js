@@ -1,3 +1,4 @@
+import {impact} from "./impact"
 import {prepare,steer,velocity} from './crowd'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
@@ -55,6 +56,7 @@ export function villagers(scene,ph,s,tell){
   let loading=0,clock=0
   function distance(a){return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
   function clear(a){
+    a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
     a.mixer.stopAllAction()
@@ -128,6 +130,7 @@ export function villagers(scene,ph,s,tell){
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
+      if(a.fall){a.fall.pose();continue}
       const p=a.body.translation()
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       a.mixer.update(dt)
@@ -138,8 +141,14 @@ export function villagers(scene,ph,s,tell){
     const rate=s.p.distanceTo(last)<1?1/dt:0
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
     for(const a of residents)if(a.model){
+      if(a.fall){a.fall.tick(dt);continue}
       const p=a.body.translation(),m=a.model
       const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
+      const speedIn=Math.hypot(s.motionX,s.motionZ)
+      if(!a.coolImpact&&range<1.05&&Math.abs(p.y-s.p.y-a.h/2)<.9&&speedIn>4.3&&((p.x-s.p.x)*s.motionX+(p.z-s.p.z)*s.motionZ)>range*speedIn*.65){
+        impact(a,world,new T.Vector3(s.motionX,0,s.motionZ).clampLength(0,4))
+        if(a.fall)continue
+      }
       a.pause-=dt
       a.cooldown-=dt
       a.wave-=dt

@@ -6,7 +6,7 @@ export function police(s,c,ph,people){
   let unit,asked=false
   const distance=a=>Math.hypot(s.p.x-a.x,s.p.z-a.z)
   function visible(a,r){
-    if(!a?.model)return false
+    if(!a?.model||a.fall)return false
     const eye=s.p.clone()
     eye.y+=1.4
     const ray=a.model.position.clone().sub(eye)

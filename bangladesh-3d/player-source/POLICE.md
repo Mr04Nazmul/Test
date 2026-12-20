@@ -44,3 +44,22 @@ These are kinematic capsules, without articulated ragdolls. The outpost zone
 still arrests immediately. Elsewhere a witnessing officer runs to within
 1.25 m and needs a clear line of sight to make an arrest. A chase times
 out after 25 simulation seconds or when the officer is streamed out.
+
+## Impact response
+The Three.js skeleton follows 14 temporary Rapier dynamic bodies during
+a hard hit. The farmer profile supplies nominal limb masses (normalized
+per character), capsule radii, elbow and knee flexion limits, damping and
+the 0.7 s recovery blend. Hands follow the forearms. The neck follows the
+upper torso. Shoulders and hips use unrestricted spherical joints.
+The upright capsule is disabled until a recovery point on a terrain mesh
+is clear. This is a physics fall followed by a pose blend, without a
+motion-captured get-up. Body contacts between ragdolls are filtered out.
+
+Run test_impact.py to inject a 7.2 m/s approach at a fixed simulation
+step and measure the drop in the rendered rig's root and recovery.
+Run CHASE=1 QUICK=1 python test_police.py for the chase branch.
+These tests use Chromium software rendering. They do not measure device FPS.
+
+Drive archive inspection found GTA metadata filenames in common.rpf
+(including dispatch.meta, pedperception.meta and naturalmotion).
+No Rockstar code or game data is bundled or required by this implementation.
