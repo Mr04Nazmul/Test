@@ -56,7 +56,7 @@ export function villagers(scene,ph,s,tell){
   let loading=0,clock=0
   function distance(a){if(a.chasing&&a.model)return a.model.position.distanceTo(s.p);return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
   function clear(a){
-    a.fall?.dispose();a.fall=null
+    a.fall?.dispose();a.fall=null;a.recoilImpact=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
     a.mixer.stopAllAction()
@@ -142,7 +142,12 @@ export function villagers(scene,ph,s,tell){
     const rate=s.p.distanceTo(last)<1?1/dt:0
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
     for(const a of residents)if(a.model){
-      if(a.fall){a.fall.tick(dt);continue}
+      if(a.fall){a.recoilImpact=null;a.fall.tick(dt);continue}
+      if(a.recoilImpact&&s.t>=a.recoilImpact.at){
+        const hit=a.recoilImpact;a.recoilImpact=null
+        impact(a,world,hit.velocity,hit.zone)
+        if(a.fall)continue
+      }
       const p=a.body.translation(),m=a.model
       const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
       const speedIn=Math.hypot(s.motionX,s.motionZ)

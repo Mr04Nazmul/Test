@@ -185,7 +185,8 @@ export function controller(s,ph,bank){
     s.swim=s.depth>(s.swim?.91:1.08)&&p.y<-.72
   }else s.swim=false
   if(s.swim){jump=false;s.jumpStage=null;s.fall=0;peak=p.y}
-  const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
+  const planted=api?.combat?.moveScale===0
+  const x=locked||planted?0:input.x,y=locked||planted?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
   const fightPace=api?.combat?.moveScale??1
   const sprint=fightPace===1&&!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
@@ -193,7 +194,7 @@ export function controller(s,ph,bank){
   const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)*fightPace
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?(n>.1?(input.run?-3:-.65):2):6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
-  if(!review&&!task&&!s.fall){
+  if(!review&&!task&&!s.fall&&!planted){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
    s.angle+=delta*(1-Math.exp(-dt*cfg.turnSpeed))
   }
@@ -203,7 +204,7 @@ export function controller(s,ph,bank){
   const traction=s.surface==='grass'?.85:s.surface==='wood'?.95:1
   const rate=desired.lengthSq()<v.lengthSq()?cfg.deceleration:cfg.acceleration
   if(push)v.copy(push)
-  else if(locked)v.setScalar(0)
+  else if(locked||planted)v.setScalar(0)
   else if(s.swim){
     if(n>.08){
       const d=Math.atan2(desired.x,desired.z)-s.angle

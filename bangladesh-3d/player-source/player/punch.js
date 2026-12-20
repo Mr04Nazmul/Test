@@ -3,8 +3,10 @@ import {solve} from './pose'
 import {impact} from './impact'
 import {profile as player} from './profile'
 import {brawlClip,brawlPose,strikeSamples,impactSpeed} from './brawlMotion.js'
+import {makeCapturedPose,capturedRight} from './capturedBrawl.js'
 const Y=new V(0,1,0)
 export function combat(s,c,ph,people,man){
+ const useCapture=new URLSearchParams(location.search).has('mocapStrike')
  const B=man.bones
  const bones={Hips:B.Pelvis,Spine:B.Spine,Spine1:B.Chest,Spine2:B.UpperChest,Neck:B.Neck||B.Head.parent,Head:B.Head}
  for(const side of ['Left','Right'])for(const [key,name] of Object.entries({Arm:'Arm',ForeArm:'Forearm',Hand:'Hand',UpLeg:'Thigh',Leg:'Shin',Foot:'Foot',ToeBase:'Toe'}))
@@ -13,10 +15,11 @@ export function combat(s,c,ph,people,man){
  let next=0,side=1,swing,blocking=false
  function allowed(){return s.ground&&!s.down&&!s.custody&&!s.riding&&!s.boating&&!s.pushing&&!s.action&&!s.carry&&!s.swim&&!s.seat&&!s.jumpStage&&!s.short}
  function start(push=false){
-  const clip=brawlClip(push)
+  const captured=useCapture&&!push
+  const clip=captured?capturedRight:brawlClip(push)
   if(!allowed()||blocking||s.t<next||s.stamina<clip.stamina)return
   side=-side;s.stamina-=clip.stamina;next=s.t+clip.cooldown
-  swing={at:s.t,push,clip,last:0,side};s.striking=true
+  swing={at:s.t,push,clip,last:0,side,captured,heading:s.angle};s.striking=true
  }
  function fall(dir){
   if(!allowed()||!ph.capsule||s.t<(actor.until||0))return
@@ -54,7 +57,9 @@ export function combat(s,c,ph,people,man){
   const rear=dir.dot(new V(0,0,1).applyQuaternion(best.model.quaternion))>0
   const force=impactSpeed(swing.clip,s.speed,player.mass,best.cfg.mass,rear)
   const heavy=force>3||(!swing.push&&best.hurt>s.t)
-  if(heavy)impact(best,ph.world,dir.clone().multiplyScalar(force).setY(.26),zone)
+  if(heavy&&swing.captured){
+   best.recoilImpact={at:s.t+.09,velocity:dir.clone().multiplyScalar(force).setY(.22),zone}
+  }else if(heavy)impact(best,ph.world,dir.clone().multiplyScalar(force).setY(.26),zone)
   if(!best.fall){
    best.vx+=dir.x*force;best.vz+=dir.z*force;best.pause=.28
    best.recoilUntil=s.t+.46;best.wave=0
@@ -90,6 +95,21 @@ export function combat(s,c,ph,people,man){
   }
   const {clip,at,side,push}=swing
   const t=Math.max(0,(s.t-at)/clip.duration)
+  if(swing.captured){
+   const {heading}=swing,k=side>0?'L':'R'
+   const captured=makeCapturedPose(man,s,heading,side)
+   const aim=new V(Math.sin(heading),0,Math.cos(heading))
+   let previous
+   if(!swing.hit)for(const phase of strikeSamples(clip,swing.last,t)){
+    const point=captured.apply(phase)[k]
+    if(previous)contact(previous,point,aim)
+    previous=point
+    if(swing.hit)break
+   }
+   if(t>=1){captured.restore();swing=null;s.striking=false}
+   else{captured.apply(t);swing.last=t}
+   return
+  }
   const stable=[B.Spine,B.Chest,B.ArmL,B.ForearmL,B.ArmR,B.ForearmR].map(b=>[b,b.quaternion.clone()])
   function sample(phase,previous,detect){
    for(const [b,q] of stable)b.quaternion.copy(q)
@@ -153,5 +173,5 @@ export function combat(s,c,ph,people,man){
   guard.hidden=shove.hidden=punch.hidden=!allowed()
   give.hidden=!s.police.level||!allowed()
   bar.firstChild.textContent=c.police.status()
- },get blocking(){return blocking},get moveScale(){return swing?(swing.push?.6:.67):blocking?.62:1}}
+ },get blocking(){return blocking},get moveScale(){return swing?(swing.captured?0:swing.push?.6:.67):blocking?.62:1}}
 }
