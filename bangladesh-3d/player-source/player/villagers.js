@@ -54,7 +54,7 @@ export function villagers(scene,ph,s,tell){
     residents.splice(residents.indexOf(a),1)
   }
   let loading=0,clock=0
-  function distance(a){return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
+  function distance(a){if(a.chasing&&a.model)return a.model.position.distanceTo(s.p);return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
   function clear(a){
     a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
@@ -147,7 +147,7 @@ export function villagers(scene,ph,s,tell){
       const speedIn=Math.hypot(s.motionX,s.motionZ)
       if(!a.coolImpact&&range<1.05&&Math.abs(p.y-s.p.y-a.h/2)<.9&&speedIn>4.3&&((p.x-s.p.x)*s.motionX+(p.z-s.p.z)*s.motionZ)>range*speedIn*.65){
         impact(a,world,new T.Vector3(s.motionX,0,s.motionZ).clampLength(0,4))
-        if(a.fall)continue
+        if(a.fall){if(s.riding)ph.report?.(a);continue}
       }
       a.pause-=dt
       a.cooldown-=dt

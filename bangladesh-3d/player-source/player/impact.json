@@ -14,6 +14,8 @@
     "upperarm": 1.8
   },
   "colliderHalfExtents": {
+    "neck": [0.052, 0.061, 0.052],
+    "spine1": [0.126, 0.095, 0.093],
     "calf": [
       0.06,
       0.19,

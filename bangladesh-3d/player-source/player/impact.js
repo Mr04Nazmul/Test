@@ -4,16 +4,16 @@ import profile from './impact.json'
 
 // Each rigid body starts in world axes so both sides of a hinge share its axis.
 const segments=[
-  ['Hips','Spine','pelvis'],['Spine','Spine2','spine',0],
-  ['Spine2','Neck','chest',1],['Head','HeadTop_End','head',2]
+  ['Hips','Spine','pelvis'],['Spine','Spine1','spine',0],['Spine1','Spine2','spine1',1],
+  ['Spine2','Neck','chest',2],['Neck','Head','neck',3],['Head',null,'head',4]
 ]
 for(const side of ['Left','Right']){
   const i=segments.length
-  segments.push([side+'Arm',side+'ForeArm','upperarm',2],
+  segments.push([side+'Arm',side+'ForeArm','upperarm',3],
     [side+'ForeArm',side+'Hand','lowerarm',i,'elbow'],
     [side+'UpLeg',side+'Leg','thigh',0],
     [side+'Leg',side+'Foot','calf',i+2,'knee'],
-    [side+'Foot',side+'ToeBase','foot',i+3])
+    [side+'Foot',side+'ToeBase','foot',i+3],[side+'Hand',null,'hand',i+1])
 }
 const total=segments.reduce((n,[,,part])=>n+profile.boneMassesKg[part],0)
 const up=new V(0,1,0)
@@ -21,14 +21,14 @@ export function impact(a,world,direction){
   if(a.fall)return
   const model=a.model
   model.updateMatrixWorld(true)
-  const bones=segments.map(([start,end])=>[start,end].map(n=>model.getObjectByName('mixamorig'+n)))
+  const bones=segments.map(([start,end])=>[start,end].map(n=>!n?true:a.bones?a.bones[n]:model.getObjectByName('mixamorig'+n)))
   if(bones.some(pair=>pair.some(b=>!b)))return
   const parts=[]
   const origin=model.position.clone()
   const axis=new V(-1,0,0).applyQuaternion(model.quaternion)
   for(const [i,[,,part,parent,hinge]] of segments.entries()){
     const [bone,tip]=bones[i]
-    const start=bone.getWorldPosition(new V()),end=tip.getWorldPosition(new V())
+    const start=bone.getWorldPosition(new V()),end=tip===true?start.clone().addScaledVector(start.clone().sub(parts[parent].center).normalize(),part==='head'?.2:.11):tip.getWorldPosition(new V())
     const center=start.clone().lerp(end,.5)
     const length=start.distanceTo(end)
     const radius=Math.min(profile.colliderHalfExtents[part][0],length*.48)
@@ -45,10 +45,13 @@ export function impact(a,world,direction){
       const l=start.clone().sub(base.center),r=start.clone().sub(center)
       const data=hinge?R.JointData.revolute(l,r,axis):R.JointData.spherical(l,r)
       const joint=world.createImpulseJoint(data,base.body,body,true)
-      if(hinge)joint.setLimits(0,profile[hinge]*Math.PI/180)
+      if(hinge){
+        joint.setLimits(0,profile[hinge]*Math.PI/180)
+        joint.configureMotorPosition(.12,9,1.7)
+      }
     }
     body.setLinvel(direction.clone().multiplyScalar(part==='chest'?1.2:part==='head'?1:.55),true)
-    parts.push({body,center,bone,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
+    parts.push({parent,hinge,part,body,center,bone,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
   }
   a.body.setEnabled(false)
   a.wave=0;a.vx=a.vz=a.vy=0
@@ -67,7 +70,20 @@ export function impact(a,world,direction){
   }
   function tick(dt){
     time+=dt
-    if(time<1.65)return
+    if(time<1.65){
+      for(const p of parts){
+        if(p.parent==null||p.hinge)continue
+        const base=parts[p.parent].body
+        const q=new Q().copy(base.rotation()).multiply(new Q().copy(p.body.rotation()).invert())
+        const rate=new V().copy(base.angvel()).sub(p.body.angvel())
+        const strength=(p.part==='neck'||p.part==='head'?1.6:.8)*Math.max(.18,1-time)
+        const torque=new V(q.x,q.y,q.z).multiplyScalar(10*Math.sign(q.w)).addScaledVector(rate,.45)
+          .multiplyScalar(dt*strength*p.body.mass()*.018).clampLength(0,.035)
+        p.body.applyTorqueImpulse(torque,true)
+        base.applyTorqueImpulse(torque.negate(),true)
+      }
+      return
+    }
     if(!target){
       pose()
       const hip=parts[0].body.translation()
@@ -85,10 +101,11 @@ export function impact(a,world,direction){
       origin.copy(model.position)
       for(const p of parts)p.start=p.bone.quaternion.clone()
       for(const p of parts)world.removeRigidBody(p.body)
-      a.mixer.stopAllAction();a.actions.Idle.reset().play();a.action='Idle'
+      if(a.player)a.player.p.copy(target)
+      else {a.mixer.stopAllAction();a.actions.Idle.reset().play();a.action='Idle'
       for(const p of parts)p.rest=p.bone.quaternion.clone()
       a.mixer.update(0)
-      for(const p of parts)p.rest=p.bone.quaternion.clone()
+      for(const p of parts)p.rest=p.bone.quaternion.clone()}
     }
     blend=Math.min(1,blend+dt/profile.recoverBlendSec)
     const f=blend*blend*(3-2*blend)

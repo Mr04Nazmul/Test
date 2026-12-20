@@ -74,6 +74,7 @@ export function controller(s,ph,bank){
  const duration={door:.9,water:1.6,tea:1.8,rice:2.1,fruit:1.8,hoe:2.1,sow:1.7,waterCrop:2,harvest:2.6,fish:6,sweep:3,wash:2.6,phone:5,read:5,yawn:2.7,lie:1.2,wake:1.1,stand:.8,ground:.83,bed:1.05,chair:1.05,bench:1.05}
  const deny=msg=>{tell(msg);return false}
  function act(id){
+  if(s.down||s.custody||s.striking)return false
   if(s.boating||s.pushing||s.riding)return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
   if(review&&id!=='jump')return false
@@ -137,8 +138,14 @@ export function controller(s,ph,bank){
  }
  function tick(dt){
   s.t+=dt;saveT+=dt
+  if(s.t>notice)s.message=""
+  if(s.down||s.custody){
+   jump=false;v.setScalar(0);vy=0;peak=p.y;s.speed=0
+   if(s.down)ph.advanceRide()
+   else ph.escort(dt,input)
+   return
+  }
   if(saveT>4){saveT=0;save()}
-  if(s.t>notice)s.message=''
   s.land=max(0,s.land-dt*4);s.fall=max(0,s.fall-dt)
   let task=s.action
   if(task){

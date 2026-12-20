@@ -309,6 +309,7 @@ export async function manual(scene, s, ph, man, id) {
     current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
   function mount() {
+    if(s.down||s.custody||s.striking)return
     if (s.riding) return current.ride.toggle();
     if (approach) {
       approach = 0;

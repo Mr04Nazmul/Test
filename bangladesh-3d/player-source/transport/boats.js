@@ -171,6 +171,7 @@ export function boats(scene, ph, s, man) {
     }
   }
   function toggle() {
+    if(s.down||s.custody||s.striking)return
     if (mode === "free") {
       boat = nearby();
       if (!boat) return;

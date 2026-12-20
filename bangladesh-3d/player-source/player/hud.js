@@ -30,6 +30,7 @@ function map(canvas,s,large,patch){
 export function hud(s,c,canvas){
  document.body.classList.add('playing')
  const root=document.createElement('div');root.id='game';document.body.append(root)
+ root.style.setProperty('--portrait','url("'+new URL('./player-face.jpg',document.baseURI).href+'")')
  root.innerHTML=`<div class="status glass"><div class="avatar"></div><b>AMAR GRAM</b><small>আমার গ্রাম</small><strong>Lv. ${s.level}</strong><div>${icon(Heart,19)}<span><i></i><em></em></span></div><div>${icon(Zap,19)}<span><i></i><em></em></span></div></div>
  <div class="heading glass"><div></div></div>
  <div class="coins">${btn('balance',Coins,'<b></b>')}${btn('resources',Sprout,'<b></b>')}${btn('police',Smartphone,'পুলিশ',18)}${btn('settings',Settings)}</div>
@@ -93,6 +94,7 @@ export function hud(s,c,canvas){
  c.openShop=k=>c.life.menu(k,show)
  c.policePanel=()=>{if(panel.hidden)click('police')}
  function click(k){
+  if((s.down||s.custody)&&!["close","camera","settings"].includes(k))return
   if(k.startsWith('police'))return c.police.menu(k,show)
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')

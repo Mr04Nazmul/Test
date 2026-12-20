@@ -46,18 +46,21 @@ export async function physics(scene,p){
  const solid=(d,type)=>{let c=world.createCollider(d);material.set(c.handle,type);return c}
  const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
  let prior=''
+ let patrol
  function region(force=false){
   const id=key(p.x,p.z)
-  if(!force&&prior===id)return
-  prior=id
+  const q=patrol?.translation(),other=q?key(q.x,q.z):id
+  const pair=id+':'+other
+  if(!force&&prior===pair)return
+  prior=pair
   const keys=new Set()
-  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
-   let k=id+i*10000+j;keys.add(k)
+  for(const center of new Set([id,other]))for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+   let k=center+i*10000+j;keys.add(k)
    if(!active.has(k))active.set(k,(index.get(k)||[]).map(({pos:v,size:s,q,type})=>solid(R.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2).setTranslation(v.x,v.y,v.z).setRotation(q),type)))
   }
   for(let [k,cs] of active)if(!keys.has(k)){cs.forEach(remove);active.delete(k)}
   for(let t of tiles){
-   let near=t.b.distanceToPoint(p)<32
+   let near=t.b.distanceToPoint(p)<32||(q&&t.b.distanceToPoint(q)<32)
    if(near&&!t.c)t.c=solid(R.ColliderDesc.trimesh(t.g.attributes.position.array,new Uint32Array(t.g.index.array)),t.type)
    if(near&&t.c&&t.surface)roadType.set(t.c.handle,t.surface)
    if(!near&&t.c){remove(t.c);t.c=null}
@@ -139,7 +142,7 @@ export async function physics(scene,p){
   world.step()
   return {ground:control.computedGrounded(),short:h<cfg.height,d}
  }
- return {beforeStep(fn){before=fn},footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ return {track(body){patrol=body;region(true)},beforeStep(fn){before=fn},footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b

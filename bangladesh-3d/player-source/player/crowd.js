@@ -21,7 +21,7 @@ export function steer(a,actors,p,s,dt,dx,dz,approach){
     a.fear=Math.max(a.fear,s.riding?1.25:.63)
     a.escapeX=x/r-z/r*.8;a.escapeZ=z/r+x/r*.8
   }
-  if(a.chasing){dx=-x;dz=-z}
+  if(a.chasing){dx=(a.goal?.x??s.p.x)-p.x;dz=(a.goal?.z??s.p.z)-p.z}
   else if(a.fear){dx=a.escapeX;dz=a.escapeZ}
   const free=a.chasing||a.fear>0
   if(free){a.wave=0;a.pause=0}

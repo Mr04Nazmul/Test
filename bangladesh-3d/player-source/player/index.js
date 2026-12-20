@@ -1,3 +1,5 @@
+import {combat} from './punch'
+import {dispatch} from './dispatch'
 import {police} from './police'
 import {life} from './life'
 import {villagers} from './villagers'
@@ -71,18 +73,20 @@ export async function start({scene,cam,canvas,bank}){
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
  const people=villagers(scene,ph,s,c.tell)
- c.police=police(s,c,ph,people)
- ph.beforeStep(people.tick)
+ const van=await dispatch(scene,s,ph)
+ c.police=police(s,c,ph,people,van)
+ c.combat=combat(s,c,ph,people,man)
+ ph.beforeStep(dt=>{van.tick(dt);people.tick(dt);c.combat.tick(dt)})
  c.life=life(scene,cam,canvas,s,c,man,bank)
  let d=s.zoom
  function update(dt,manual=false){
-  if(orbit(dt))return
+  if(!s.custody&&orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)
   people.update(dt)
   c.police.update()
   ph.transport?.restore()
-  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt)
+  if(!s.down)man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);c.combat.pose();display();c.life.update(dt)
   ph.transport?.paint();ph.boats?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
