@@ -113,7 +113,7 @@ async function unit(scene, s, ph, man, id, offset) {
     if (standby || !s.pushing) {
       if (parked >= 35 && cart.body.isSleeping()) return null;
       if (parked >= 35) parked = 0;
-      const n = cart.step(dt, { brake: 1 });
+      const n = cart.step(dt, { brake: 1, wet: s.wetRoad });
       if (n === cart.axles.length && Math.abs(cart.speed) < 0.08) parked++;
       else parked = 0;
       if (parked >= 35) cart.body.sleep();
@@ -138,12 +138,13 @@ async function unit(scene, s, ph, man, id, offset) {
     else if (aligned || grip > 0.1) grip = Math.min(1, grip + dt * 2);
     if (!grip && releasing) {
       s.pushing = false;
-      cart.step(dt, { brake: 1 });
+      cart.step(dt, { brake: 1, wet: s.wetRoad });
       return new V();
     }
     const active = grip === 1 && !stopping && delta.length() < 0.24;
     const power = active ? T.MathUtils.clamp(input.y, 0, 1) : 0;
     cart.step(dt, {
+      wet: s.wetRoad,
       walking: !pushing,
       held: grip > 0.32,
       power,

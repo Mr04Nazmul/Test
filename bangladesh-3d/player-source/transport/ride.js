@@ -99,7 +99,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     const turn = pilot
       ? -input.x * Math.min(1, 3 / Math.max(1, Math.abs(cart.speed)))
       : 0;
-    cart.step(dt, { power, turn, brake: slow ? 1 : 0 });
+    cart.step(dt, { power, turn, brake: slow ? 1 : 0, wet: s.wetRoad });
     ph.advanceRide();
     if (state === "braking" && atRest()) {
       const stand = exit();

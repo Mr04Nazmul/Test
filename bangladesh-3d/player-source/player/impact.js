@@ -17,7 +17,7 @@ for(const side of ['Left','Right']){
 }
 const total=segments.reduce((n,[,,part])=>n+profile.boneMassesKg[part],0)
 const up=new V(0,1,0)
-export function impact(a,world,direction){
+export function impact(a,world,direction,contactHeight){
   if(a.fall)return
   const model=a.model
   model.updateMatrixWorld(true)
@@ -50,7 +50,10 @@ export function impact(a,world,direction){
         joint.configureMotorPosition(.12,9,1.7)
       }
     }
-    body.setLinvel(direction.clone().multiplyScalar(part==='chest'?1.2:part==='head'?1:.55),true)
+    const emphasis=Number.isFinite(contactHeight)
+      ?.64+.52*Math.exp(-Math.pow((center.y-origin.y-contactHeight*a.h)/.31,2))
+      :part==='chest'?1.2:part==='head'?1:.55
+    body.setLinvel(direction.clone().multiplyScalar(emphasis),true)
     parts.push({parent,hinge,part,body,center,bone,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
   }
   a.body.setEnabled(false)

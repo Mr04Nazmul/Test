@@ -30,6 +30,7 @@ export function state(){
  ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,voice:0,message:'',action:null,expression:null}
 }
 export function controller(s,ph,bank){
+ let api
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
  let grace=0,peak=p.y
  let vy=0,crouched=false,jump=false,acc=0,notice=0,saveT=0,step=0,breath=0,turn=0
@@ -186,9 +187,10 @@ export function controller(s,ph,bank){
   if(s.swim){jump=false;s.jumpStage=null;s.fall=0;peak=p.y}
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
-  const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
-  const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
-  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
+  const fightPace=api?.combat?.moveScale??1
+  const sprint=fightPace===1&&!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
+  const stickRun=fightPace===1&&!push&&input.analog&&(review?!s.winded:n>.91)
+  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)*fightPace
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?(n>.1?(input.run?-3:-.65):2):6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
@@ -259,5 +261,5 @@ export function controller(s,ph,bank){
    }
   }
  }
- return {a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){acc+=min(.2,dt);while(acc>=cfg.dt){tick(cfg.dt);acc-=cfg.dt}}}
+ return api={a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){acc+=min(.2,dt);while(acc>=cfg.dt){tick(cfg.dt);acc-=cfg.dt}}}
 }

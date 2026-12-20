@@ -64,7 +64,7 @@ function props(scene,man,s,c){
   portion.scale.y=.4*(1-(s.action?.id==='rice'?s.action.elapsed/s.action.duration:0))
  }
 }
-export async function start({scene,cam,canvas,bank}){
+export async function start({scene,cam,canvas,bank,wetRoad=()=>false}){
  const s=state()
  const [man,ph]=await Promise.all([actor(),physics(scene,s.p)])
  scene.add(man.root)
@@ -80,6 +80,7 @@ export async function start({scene,cam,canvas,bank}){
  c.life=life(scene,cam,canvas,s,c,man,bank)
  let d=s.zoom
  function update(dt,manual=false){
+  s.wetRoad=wetRoad()
   if(!s.custody&&orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)

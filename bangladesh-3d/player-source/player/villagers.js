@@ -96,12 +96,13 @@ export function villagers(scene,ph,s,tell){
       })
       const mixer=new T.AnimationMixer(model)
       const actions={}
-      for(const key of ['Idle','Walk','Run','Wave']){
+      for(const key of ['Idle','Walk','Run','Wave','Stumble']){
         const clip=T.AnimationClip.findByName(file.animations,key)
-        if(!clip)throw Error('Missing '+key)
+        if(!clip){if(key==='Stumble')continue;throw Error('Missing '+key)}
         actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):(key==='Walk'||key==='Run')?relaxedWalk(clip):clip)
       }
       actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
+      actions.Stumble?.setLoop(T.LoopOnce,1)
       actions.Idle.play().time=a.i*.31
       mixer.update(0)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
@@ -177,7 +178,7 @@ export function villagers(scene,ph,s,tell){
       a.blocked=move&&speed<.35?a.blocked+dt:0
       if(a.blocked>.45){a.toward=!a.toward;a.pause=1.8;a.blocked=0}
       a.body.setNextKinematicTranslation({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z})
-      const action=a.wave>0?'Wave':speed>1.8?'Run':speed>.35?'Walk':'Idle'
+      const action=a.recoilUntil>s.t&&a.actions.Stumble?'Stumble':a.wave>0?'Wave':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
         a.actions[a.action].fadeOut(.21)
         a.actions[action].reset().fadeIn(.21).play()

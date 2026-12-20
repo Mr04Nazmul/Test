@@ -605,7 +605,7 @@ T.DefaultLoadingManager.onLoad = async () => {
   life();
   expand();
   if(playing){
-    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
+    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank,wetRoad:()=>weather==="Rain"})}
     catch(e){console.error(e);window.startupError();return}
   }else if (new URLSearchParams(location.search).has("character")) openPreview(second?"Front":"Face");
   if (capture)

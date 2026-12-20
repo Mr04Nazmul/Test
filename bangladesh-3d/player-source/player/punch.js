@@ -1,19 +1,22 @@
 import {Vector3 as V,Line3} from 'three'
 import {solve} from './pose'
 import {impact} from './impact'
+import {profile as player} from './profile'
+import {brawlClip,brawlPose,strikeSamples,impactSpeed} from './brawlMotion.js'
 const Y=new V(0,1,0)
 export function combat(s,c,ph,people,man){
  const B=man.bones
  const bones={Hips:B.Pelvis,Spine:B.Spine,Spine1:B.Chest,Spine2:B.UpperChest,Neck:B.Neck||B.Head.parent,Head:B.Head}
  for(const side of ['Left','Right'])for(const [key,name] of Object.entries({Arm:'Arm',ForeArm:'Forearm',Hand:'Hand',UpLeg:'Thigh',Leg:'Shin',Foot:'Foot',ToeBase:'Toe'}))
   bones[side+key]=B[name+side[0]]
- const actor={player:s,bones,model:man.root,h:1.7,cfg:{mass:68,skinWidth:.015}}
+ const actor={player:s,bones,model:man.root,h:player.height,cfg:player}
  let next=0,side=1,swing,blocking=false
  function allowed(){return s.ground&&!s.down&&!s.custody&&!s.riding&&!s.boating&&!s.pushing&&!s.action&&!s.carry&&!s.swim&&!s.seat&&!s.jumpStage&&!s.short}
  function start(push=false){
-  if(!allowed()||blocking||s.t<next||s.stamina<12)return
-  side=-side;s.stamina-=12;next=s.t+.64
-  swing={at:s.t,push};s.striking=true
+  const clip=brawlClip(push)
+  if(!allowed()||blocking||s.t<next||s.stamina<clip.stamina)return
+  side=-side;s.stamina-=clip.stamina;next=s.t+clip.cooldown
+  swing={at:s.t,push,clip,last:0,side};s.striking=true
  }
  function fall(dir){
   if(!allowed()||!ph.capsule||s.t<(actor.until||0))return
@@ -29,35 +32,40 @@ export function combat(s,c,ph,people,man){
  }
  function contact(from,to,forward){
   const segment=new Line3(from,to)
-  let best,dist=Infinity
+  let best,first=Infinity,zone
   for(const a of people.residents){
    if(!a.model||a.fall)continue
    const delta=a.model.position.clone().sub(s.p),d=delta.length()
-   if(d>1.23||d>=dist||delta.dot(forward)<d*.54)continue
+   if(d>1.26||delta.dot(forward)<d*.55)continue
    for(const [height,radius] of [[.72,.305],[.82,.29],[.93,.21]]){
     const center=a.model.position.clone().addScaledVector(Y,a.h*height)
-    if(segment.closestPointToPoint(center,true,new V()).distanceTo(center)>radius)continue
+    const t=segment.closestPointToPointParameter(center,true)
+    const distance=segment.at(t,new V()).distanceTo(center)
+    if(distance>radius||t+distance*.05>=first)continue
     const eye=s.p.clone().addScaledVector(Y,1.35),ray=center.sub(eye)
     const hit=ph.cast(eye,ray.clone().normalize(),ray.length())
     if(hit&&hit.collider.handle!==a.collider.handle)continue
-    best=a;dist=d;break
+    best=a;first=t+distance*.05;zone=height
    }
   }
   if(!best)return
   swing.hit=true
   const dir=best.model.position.clone().sub(s.p).setY(0).normalize()
   const rear=dir.dot(new V(0,0,1).applyQuaternion(best.model.quaternion))>0
-  const force=(swing.push?1.65:3.55)*(rear?1.2:1)*68/best.cfg.mass+s.speed*.33
-  if(force>3||best.hurt>s.t)impact(best,ph.world,dir.clone().multiplyScalar(force).setY(.42))
-  else {best.vx+=dir.x*force;best.vz+=dir.z*force;best.pause=.45}
+  const force=impactSpeed(swing.clip,s.speed,player.mass,best.cfg.mass,rear)
+  const heavy=force>3||(!swing.push&&best.hurt>s.t)
+  if(heavy)impact(best,ph.world,dir.clone().multiplyScalar(force).setY(.26),zone)
+  if(!best.fall){
+   best.vx+=dir.x*force;best.vz+=dir.z*force;best.pause=.28
+   best.recoilUntil=s.t+.46;best.wave=0
+  }
+  c.tell(best.fall?'আঘাত লেগেছে':'ধাক্কা লেগেছে')
   best.hurt=s.t+4
   c.police.report(best.police?'officer':'assault',best)
  }
  function pose(){
   if(!allowed()){swing=null;blocking=false;s.striking=false}
   if(actor.fall){actor.fall.pose();return}
-  const t=swing?(s.t-swing.at)/.48:0
-  if(t>=1){swing=null;s.striking=false}
   if(!swing&&!blocking&&!s.custody)return
   if(['ride','board','exit'].includes(s.custody)){
    const van=c.police.van
@@ -72,17 +80,52 @@ export function combat(s,c,ph,people,man){
    }
   }
   const forward=new V(Math.sin(s.angle),0,Math.cos(s.angle))
-  for(const sign of [-1,1]){
-   if(swing&&!swing.push&&sign!==side)continue
-   const k=sign>0?'L':'R',arm=B['Arm'+k],hand=B['Hand'+k]
-   const reach=swing?Math.sin(Math.PI*t)**2:0
-   const target=new V(sign*(s.custody?.09:.13),s.custody?1:1.44,s.custody?-.24:.23+.56*reach).applyAxisAngle(Y,s.angle).add(s.p)
-   solve(arm,B['Forearm'+k],hand,target,new V(sign,-1,-.3).applyAxisAngle(Y,s.angle))
-   if(swing){
-    const fist=hand.getWorldPosition(new V()).addScaledVector(forward,.09)
-    if(!swing.hit&&t>.24&&t<.72)contact(swing[k]||fist,fist,forward)
-    swing[k]=fist
+  if(!swing){
+   for(const sign of [-1,1]){
+    const k=sign>0?'L':'R'
+    const target=new V(sign*(s.custody?.09:.18),s.custody?1:1.46,s.custody?-.24:.28).applyAxisAngle(Y,s.angle).add(s.p)
+    solve(B['Arm'+k],B['Forearm'+k],B['Hand'+k],target,new V(sign,-1,-.3).applyAxisAngle(Y,s.angle))
    }
+   return
+  }
+  const {clip,at,side,push}=swing
+  const t=Math.max(0,(s.t-at)/clip.duration)
+  const stable=[B.Spine,B.Chest,B.ArmL,B.ForearmL,B.ArmR,B.ForearmR].map(b=>[b,b.quaternion.clone()])
+  function sample(phase,previous,detect){
+   for(const [b,q] of stable)b.quaternion.copy(q)
+   const {pull,reach,twist}=brawlPose(clip,phase)
+   B.Spine.rotateY(push?0:side*twist*.38)
+   B.Chest.rotateY(push?0:side*twist*.62)
+   B.Chest.rotateX(reach*.12-pull*.06)
+   const hits={}
+   for(const sign of [-1,1]){
+    const k=sign>0?'L':'R',active=push||sign===side
+    const x=sign*(active?(push?.18:.16)+.085*pull-.035*reach:.20)
+    const y=active?1.43+.036*reach-.069*pull:1.46
+    const z=active?.29-.25*pull+(push?.41:.54)*reach:.23
+    const target=new V(x,y,z).applyAxisAngle(Y,s.angle).add(s.p)
+    const hand=B['Hand'+k]
+    solve(B['Arm'+k],B['Forearm'+k],hand,target,new V(sign,-1,-.3).applyAxisAngle(Y,s.angle))
+    if(active&&detect&&!swing.hit){
+     const fist=hand.getWorldPosition(new V()).addScaledVector(forward,.07)
+     if(previous?.[k])contact(previous[k],fist,forward)
+     hits[k]=fist
+    }
+   }
+   return hits
+  }
+  if(!swing.hit){
+   let previous
+   for(const phase of strikeSamples(clip,swing.last,t)){
+    previous=sample(phase,previous,true)
+    if(swing.hit)break
+   }
+  }
+  if(t>=1){
+   for(const [b,q] of stable)b.quaternion.copy(q)
+   swing=null;s.striking=false
+  }else{
+   sample(t,null,false);swing.last=t
   }
  }
  const bar=document.createElement('div')
@@ -95,7 +138,8 @@ export function combat(s,c,ph,people,man){
   b.onpointerdown=e=>{e.stopPropagation();b.setPointerCapture(e.pointerId);fn()}
   return b
  }
- const punch=button('ঘুষি',()=>start()),guard=button('ব্লক',()=>blocking=allowed()&&!swing),give=button('আত্মসমর্পণ',()=>c.police.give())
+ const punch=button('ঘুষি',()=>start()),shove=button('ধাক্কা',()=>start(true))
+ const guard=button('ব্লক',()=>blocking=allowed()&&!swing),give=button('আত্মসমর্পণ',()=>c.police.give())
  guard.onlostpointercapture=()=>blocking=false
  window.addEventListener('keydown',e=>{
   if(e.repeat)return
@@ -106,8 +150,8 @@ export function combat(s,c,ph,people,man){
  window.addEventListener('blur',()=>blocking=false)
  return {tick,fall,start,pose(){
   pose()
-  guard.hidden=punch.hidden=!allowed()
+  guard.hidden=shove.hidden=punch.hidden=!allowed()
   give.hidden=!s.police.level||!allowed()
   bar.firstChild.textContent=c.police.status()
- },get blocking(){return blocking}}
+ },get blocking(){return blocking},get moveScale(){return swing?(swing.push?.6:.67):blocking?.62:1}}
 }

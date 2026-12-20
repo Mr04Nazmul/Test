@@ -82,7 +82,7 @@ export async function dispatch(scene,s,ph){
     power=brake?0:sign*speed/car.limit
    }
   }
-  braking=!!brake;car.step(dt,{turn,power,brake})
+  braking=!!brake;car.step(dt,{turn,power,brake,wet:s.wetRoad})
  }
  function paint(dt,open){
   g.position.copy(car.body.translation());g.quaternion.copy(car.body.rotation())
