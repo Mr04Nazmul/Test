@@ -112,7 +112,11 @@ export function life(scene, cam, canvas, s, c, man, bank, ph) {
             const n=(k-(branch?1:3))*size+j
             x=(n%2===0?-1:1)*(1.12+Math.floor(n/2)%8*.219)
             y=(branch?.56:.591)+Math.floor(n/16)*(branch?.59:.54)
-            scale=.76
+            angle=.13*Math.sin(n*4)
+            z+=.054*Math.cos(n*2)
+            scale=.65+.22*Math.abs(Math.sin(.3*n))
+            const tint=[0xffffff,0xf8cbad,0xc8e6de,0xdfe2a3,0xb2d1e7][Math.floor((k+serial)/3)%5]
+            for(const u of units)u.setColorAt(k,new T.Color(tint))
           }
           model.position.set(x, y + (p.type === "f" ? 0.044 : 0), z);
           model.scale.setScalar(scale);

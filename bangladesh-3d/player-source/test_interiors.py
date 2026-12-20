@@ -1,4 +1,4 @@
-"""Run against the local Vite build with python test_interiors.py."""
+"""Set AFTER=after for the fitted build. Set SHOPS=9 for the salon alone."""
 from playwright.sync_api import sync_playwright
 import os,base64,json,pathlib
 out=pathlib.Path(os.getenv("OUTPUT","/dev/shm"))

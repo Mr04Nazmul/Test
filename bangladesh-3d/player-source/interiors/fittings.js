@@ -88,12 +88,55 @@ function lettering(text) {
   }
   return cardCache.get(text).clone();
 }
+const floors = new Map();
+function finishFloor(group, branch, floor, trade) {
+  const key = trade + ":" + branch;
+  if (!floors.has(key)) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const ctx = c.getContext("2d"),
+      tint = trade === 9 ? ["#b9b7a1", "#7e908b"] : ["#cec6b0", "#bab5a6"];
+    ctx.fillStyle = "#5a5549";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        ctx.fillStyle = tint[(i + j) % 2];
+        ctx.fillRect(i * 128 + 1, j * 128 + 1, 126, 126);
+      }
+    for (let i = 1; i < 14000; i++) {
+      ctx.fillStyle = i % 3 ? "rgba(42,31,22,.11)" : "rgba(250,246,217,.27)";
+      ctx.fillRect((i * 113.61) % 512, (i * i * 13.471) % 512, (i % 4) + 1, 2);
+    }
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    const w = branch ? 5.76 : 6.1,
+      d = branch ? 6.3 : 5.86;
+    map.repeat.set(w / 1.48, d / 1.48);
+    const tile = new T.Mesh(
+      new T.PlaneGeometry(w, d),
+      new T.MeshStandardMaterial({
+        map,
+        bumpMap: map,
+        bumpScale: 0.004,
+        roughness: 0.71,
+      }),
+    );
+    tile.receiveShadow = true;
+    tile.rotation.x = -Math.PI / 2;
+    tile.position.set(0, floor + 0.002, branch ? -1.54 : -0.27);
+    floors.set(key, tile);
+  }
+  group.add(floors.get(key).clone());
+}
+
 function furnish(b) {
   const group = new T.Group(),
     walls = [],
     objects = [];
   b.g.add(group);
   const floor = b.branch ? 0.138 : b.i === 0 ? 0.229 : 0.196;
+  if ([6, 8, 9, 11].includes(b.i)) finishFloor(group, b.branch, floor, b.i);
   const z = b.branch ? -2.33 : b.i === 0 ? -0.47 : -1.47;
   const x = b.i === 0 && !b.branch ? -0.62 : -1.49;
   function place(o, name, X, Y, Z, yaw = 0) {
@@ -333,8 +376,8 @@ export function workshops(stalls, ph, s) {
       if (b.mirrorAnchor && d < 5.5) {
         if (!mirror)
           mirror = new Reflector(new T.PlaneGeometry(1.628, 1.019), {
-            textureWidth: 384,
-            textureHeight: 256,
+            textureWidth: 512,
+            textureHeight: 320,
             multisample: 0,
             clipBias: 0.003,
             color: 0xbabdc0,
