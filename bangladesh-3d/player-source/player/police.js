@@ -26,7 +26,7 @@ export function police(s,c,ph,people,van){
     if(s.custody||!crimes[type])return
     const old=state.level||0
     state.level=Math.min(5,Math.max(crimes[type],old?old+1:0))
-    state.point={x:s.p.x,z:s.p.z};state.seen=Date.now()
+    state.point={x:s.p.x,z:s.p.z};state.search=0
     if(!old)van.send(state.point)
     for(const a of people.residents){
       if(!a.model||a.police||a.fall||!visible(a,8+a.i%6))continue
@@ -72,12 +72,13 @@ export function police(s,c,ph,people,van){
       for(const a of people.residents){
         if(!a.police||!a.model||a.fall)continue
         if(visible(a,23)){
-          state.point={x:s.p.x,z:s.p.z};state.seen=Date.now()
+          state.point={x:s.p.x,z:s.p.z};state.search=0
           if(visible(a,1.18)&&arrestable()){capture(a);return}
         }
         a.chasing=true;a.goal=state.point
       }
-      if(Date.now()-state.seen>60000+state.level*30000){
+      state.search=(state.search||0)+dt
+      if(state.search>60+state.level*30){
         state.level=0
         for(const a of people.residents)a.chasing=false
         if(backup)people.dismiss(backup)

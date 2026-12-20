@@ -90,6 +90,7 @@ export function meadow(scene,cam,q,time,height,bank){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   for(let k=0;k<(lod?[310,545,870,1100,1330][q]:[50,88,138,176,208][q]);k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
+   if(u>94.3&&u<109.7&&v>78&&v<96.25)continue
    if(abs(u)>499.65||abs(v)>499.65||h<-.055||!free(u,v))continue
    if(layout.fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d))continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)

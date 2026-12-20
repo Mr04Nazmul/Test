@@ -1,10 +1,37 @@
+import R from '@dimforge/rapier3d-compat'
+// A local detour is only computed when the character controller stalls.
+function detour(ph,start,dest){
+ const queue=[{x:start.x,z:start.z}],seen=new Set(),shape=new R.Capsule(.48,.3)
+ const rotation={x:0,y:0,z:0,w:1},point=new V()
+ const dist=n=>Math.hypot(n.x-dest.x,n.z-dest.z)
+ for(let i=0;i<500&&queue.length;i++){
+  queue.sort((a,b)=>b.cost-a.cost)
+  const n=queue.pop()
+  if(dist(n)<.45){
+   const result=[]
+   for(let a=n;a.parent;a=a.parent)result.unshift(a)
+   return result
+  }
+  for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]]){
+   const x=n.x+dx*.45,z=n.z+dz*.45,key=Math.round(x/.45)+':'+Math.round(z/.45)
+   if(seen.has(key))continue
+   seen.add(key)
+   point.set(x,start.y+.95,z)
+   if(ph.world.intersectionWithShape(point,rotation,shape,R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,ph.capsule,ph.capsule.parent()))continue
+   const node={x,z,parent:n,length:(n.length||0)+.45}
+   node.cost=node.length+dist(node)*1.25
+   queue.push(node)
+  }
+ }
+ return []
+}
 import {Vector3 as V} from 'three'
-const hall=[[102,96],[102,87],[102,84.8],[106.27,84.8],[106.27,82]]
+const hall=[[102,98.3],[102,96],[102,87],[102,84.8],[106.27,84.8],[106.27,82]]
 const sentences=[0,30,60,90,150,240]
 export function custody(s,c,ph,van){
  const state=s.police
- let time=0,index=0,entry,side=-1
- const stage=(name)=>{s.custody=name;time=0;index=0}
+ let path=[],stall=0,time=0,index=0,entry,side=-1
+ const stage=(name)=>{path=[];stall=0;s.custody=name;time=0;index=0}
  if(state.until){
   stage('cell')
   s.p.set(106.27,2.17,82);ph.place()
@@ -22,9 +49,14 @@ export function custody(s,c,ph,van){
    s.phase+=s.speed*dt*4.5
   }
   const walk=(x,z)=>{
+   const dest={x,z}
+   while(path.length&&Math.hypot(path[0].x-s.p.x,path[0].z-s.p.z)<.13)path.shift()
+   if(path.length)({x,z}=path[0])
    const a=x-s.p.x,b=z-s.p.z,d=Math.hypot(a,b)
-   if(d<.18){move();return true}
+   if(!path.length&&d<.18){move();return true}
    move(1.65*a/d,1.65*b/d)
+   stall=s.speed<.44?stall+dt:0
+   if(stall>.45){path=detour(ph,s.p,dest);stall=0}
   }
   const door=van.at(side*1.54,.04,-.58),seat=van.at(side*.36,.26,-.56)
   switch(s.custody){
