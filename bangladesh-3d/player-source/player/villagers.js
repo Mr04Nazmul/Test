@@ -1,3 +1,4 @@
+import {prepare,steer,velocity} from './crowd'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
@@ -76,6 +77,7 @@ export function villagers(scene,ph,s,tell){
     }
   }
   async function load(a){
+    prepare(a)
     a.loading=true
     loading++
     let model
@@ -92,20 +94,20 @@ export function villagers(scene,ph,s,tell){
       })
       const mixer=new T.AnimationMixer(model)
       const actions={}
-      for(const key of ['Idle','Walk','Wave']){
+      for(const key of ['Idle','Walk','Run','Wave']){
         const clip=T.AnimationClip.findByName(file.animations,key)
         if(!clip)throw Error('Missing '+key)
-        actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):key==='Walk'?relaxedWalk(clip):clip)
+        actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):(key==='Walk'||key==='Run')?relaxedWalk(clip):clip)
       }
       actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
       actions.Idle.play().time=a.i*.31
       mixer.update(0)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
-      const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-.26,.26),body)
-      const control=world.createCharacterController(.015)
-      control.enableSnapToGround(.24)
-      control.enableAutostep(.19,.22,false)
-      control.setMaxSlopeClimbAngle(.67)
+      const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
+      const control=world.createCharacterController(a.cfg.skinWidth)
+      control.enableSnapToGround(a.cfg.footSnapDistance)
+      control.enableAutostep(a.cfg.stepHeight,a.cfg.stepMinWidth,false)
+      control.setMaxSlopeClimbAngle(a.cfg.slopeLimitDeg*Math.PI/180)
       Object.assign(a,{model,mixer,actions,body,collider,control,action:'Idle',toward:true,
         pause:1+a.i*.23,wave:0,cooldown:0,blocked:0,offset:pos.z-a.z})
       model.position.set(pos.x,pos.y-a.h/2,pos.z)
@@ -127,11 +129,14 @@ export function villagers(scene,ph,s,tell){
     }
     for(const a of residents)if(a.model){
       const p=a.body.translation()
-      a.model.position.set(p.x,p.y-a.h/2-.015,p.z)
+      a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       a.mixer.update(dt)
     }
   }
+  const last=s.p.clone()
   function tick(dt){
+    const rate=s.p.distanceTo(last)<1?1/dt:0
+    s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
     for(const a of residents)if(a.model){
       const p=a.body.translation(),m=a.model
       const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
@@ -147,27 +152,29 @@ export function villagers(scene,ph,s,tell){
           tell(a.name+' · '+a.role)
         }
       }
-      const dx=(a.toward?a.bx:a.x)-p.x,dz=(a.toward?a.bz:a.z)+a.offset-p.z
+      const {dx,dz,free}=steer(a,residents,p,s,dt,(a.toward?a.bx:a.x)-p.x,(a.toward?a.bz:a.z)+a.offset-p.z,near)
       const dist=Math.hypot(dx,dz)
-      if(dist<.12){a.toward=!a.toward;a.pause=2+a.i%4}
-      const greet=(near&&!a.patrol)||a.wave>0
+      if(!free&&dist<.17){a.toward=!a.toward;a.pause=2+a.i%4}
+      const greet=!free&&((near&&!a.patrol)||a.wave>0)
       const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
-      m.rotation.y+=T.MathUtils.clamp(turn,-3*dt,3*dt)
+      m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)
       const move=!greet&&a.pause<=0&&Math.abs(turn)<.25
-      const k=move?dt*1.22/Math.max(.12,dist):0
-      a.control.computeColliderMovement(a.collider,{x:k*dx,y:-.025,z:k*dz},R.QueryFilterFlags.EXCLUDE_SENSORS)
+      const delta=velocity(a,dt,dx,dz,move,free)
+      a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
       const d=a.control.computedMovement()
-      const speed=move?Math.hypot(d.x,d.z)/dt:0
+      if(a.control.computedGrounded())a.vy=0
+      const speed=Math.hypot(d.x,d.z)/dt
       a.blocked=move&&speed<.35?a.blocked+dt:0
       if(a.blocked>.45){a.toward=!a.toward;a.pause=1.8;a.blocked=0}
-      a.body.setNextKinematicTranslation({x:p.x+(move?d.x:0),y:p.y+d.y,z:p.z+(move?d.z:0)})
-      const action=a.wave>0?'Wave':speed>.35?'Walk':'Idle'
+      a.body.setNextKinematicTranslation({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z})
+      const action=a.wave>0?'Wave':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
         a.actions[a.action].fadeOut(.21)
         a.actions[action].reset().fadeIn(.21).play()
         a.action=action
       }
+      if(action==='Run')a.actions.Run.timeScale=speed/a.cfg.runSpeed
       if(action==='Walk')a.actions.Walk.timeScale=speed/1.22
     }
   }

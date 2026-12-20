@@ -27,5 +27,5 @@ export function standingArms(model,index){
 
 export function relaxedWalk(clip){
   // Keep the palm in line with the forearm throughout the swing.
-  return new T.AnimationClip('Walk',clip.duration,clip.tracks.filter(t=>!/(Left|Right)Hand/.test(t.name)))
+  return new T.AnimationClip(clip.name,clip.duration,clip.tracks.filter(t=>!/(Left|Right)Hand/.test(t.name)))
 }

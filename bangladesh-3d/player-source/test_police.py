@@ -10,6 +10,7 @@ with sync_playwright() as pw:
     p.goto(os.getenv('BASE','http://localhost:3000/')+'?play&motion&drive&transport=roadster&villageSave&capture&logic')
     p.wait_for_function('window.test?.game',timeout=120000)
     p.evaluate('''()=>{window.g=test.game;window.people=g.people.residents;g.update(.05,true)}''')
+    p.evaluate('flag=>{window.checkChase=flag}',bool(os.getenv('CHASE')))
     print('ready')
     def photo(name):
         uri=p.evaluate('''()=>{test.draw(performance.now());return test.renderer.domElement.toDataURL("image/jpeg",.93)}''')
@@ -57,7 +58,16 @@ with sync_playwright() as pw:
     print(p.evaluate("""()=>{
       tap('Report');tap('Pay');advance(10)
       if(g.s.money!==cash-100||!people[12].patrol)throw Error('fee')
-      const end=g.s.police.call.until;Date.now=()=>end
+      if(window.checkChase){
+        const officer=people[12]
+        if(g.c.police.theft(()=>{})||!officer.chasing)throw Error('witness')
+        const states=new Set()
+        for(let i=0;i<100&&g.s.police.call;i++){advance(1);states.add(officer.action)}
+        if(!states.has('Run')||g.s.police.arrests!==2)throw Error('pursuit '+[...states])
+
+      }else{
+        const end=g.s.police.call.until;Date.now=()=>end
+      }
       advance(2)
       return [g.s.money,people.length,g.s.police]
     }"""))

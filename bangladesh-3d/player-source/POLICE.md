@@ -21,3 +21,26 @@ zone or within sight of police. Arrest transfers the player to the post.
 
 Run test_villagers.py and test_police.py against the built site at localhost:3000.
 QUICK=1 skips image capture. Tests simulate clock boundaries in the browser.
+
+## Movement data
+The following project-provided Drive JSON profiles supplied the numerical
+body and controller fields in player/motionProfiles.json, in index order.
+0. farmer_physics.json
+1. fish_seller_physics.json
+2. vegetable_seller_physics.json
+3. tea_stall_owner_physics.json
+4. grocery_shopkeeper_physics.json
+5. bus_helper_physics.json
+6. bus_driver_physics.json
+7. cng_driver_physics.json
+8. battery_rickshaw_driver_physics.json
+9. main_player_physics.json
+
+Profiles are reused by occupation or approximate build. Officers use profile 9
+with a pursuit speed multiplier of 1.55. Capsule height follows the actual
+villager asset. Steering, impact response and pursuit are original Rapier
+controller logic. The mass term scales the horizontal impact response.
+These are kinematic capsules, without articulated ragdolls. The outpost zone
+still arrests immediately. Elsewhere a witnessing officer runs to within
+1.25 m and needs a clear line of sight to make an arrest. A chase times
+out after 25 simulation seconds or when the officer is streamed out.

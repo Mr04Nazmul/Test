@@ -18,7 +18,20 @@ export function police(s,c,ph,people){
     if(unit)people.dismiss(unit)
     unit=null;asked=false;state.call=null;c.save()
   }
+  let pursuit
   function update(){
+    if(pursuit){
+      if(!pursuit.model||s.t>pursuit.deadline){
+        pursuit.chasing=false;pursuit=null
+        c.tell('পুলিশ আপনাকে হারিয়ে ফেলেছে।')
+      }else{
+        if(!s.riding&&!s.boating&&!s.swim&&s.ground&&!s.action&&!s.seat&&visible(pursuit,1.25)){
+          pursuit.chasing=false;pursuit=null
+          arrest();c.tell('পুলিশ ধরে বাজার ফাঁড়িতে নিয়ে এসেছে।')
+        }
+        return
+      }
+    }
     const job=state.call,now=Date.now()
     if(!job||now<job.due)return
     if(job.until&&now>=job.until)return close()
@@ -33,14 +46,29 @@ export function police(s,c,ph,people){
     if(!s.ground||s.swim||s.boating||s.riding||s.action||s.seat){
       show('বাজার','আগে মাটিতে দাঁড়ান।');return false
     }
-    if(distance(station)>9&&!visible(station,12)&&!visible(unit,12))return true
+    if(pursuit)return false
+    if(distance(station)>9){
+      const witness=[station,unit].find(a=>visible(a,12))
+      if(!witness)return true
+      if(!visible(witness,1.25)){
+        pursuit=witness
+        witness.chasing=true;witness.deadline=s.t+25
+        c.tell('পুলিশ · থামুন!')
+        show('পুলিশ','চুরির চেষ্টা দেখেছে। পুলিশ ধাওয়া করছে!')
+        return false
+      }
+    }
+    arrest()
+    show('বাজার পুলিশ ফাঁড়ি','চুরির চেষ্টায় আপনাকে ধরে ফাঁড়িতে আনা হয়েছে।')
+    return false
+  }
+  function arrest(){
     s.p.set(-19,2.18,102)
     s.speed=0
     ph.place()
     state.arrests=(state.arrests||0)+1
     close()
-    show('বাজার পুলিশ ফাঁড়ি','চুরির চেষ্টায় আপনাকে ধরে ফাঁড়িতে আনা হয়েছে। পণ্য জব্দ হয়েছে।')
-    return false
+
   }
   function menu(k,show){
     const now=Date.now()
