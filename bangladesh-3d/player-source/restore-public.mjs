@@ -11,3 +11,6 @@ for (const id of ['tin-homestead','tin-homestead-far']) fs.copyFileSync('../'+id
 for (const id of ['grove2.glb','delta-leaves.png','delta-spray.png','delta-blades.glb','lanes.glb']) fs.copyFileSync('../'+id,'public/'+id)
 fs.copyFileSync('../floodplain.glb','public/floodplain.glb')
 fs.copyFileSync('../crowns.glb','public/crowns.glb')
+
+// Keep authored NPC assets in the repository's stable npc path, not ignored generated public/.
+if (fs.existsSync('../npc')) fs.cpSync('../npc', 'public/npc', {recursive:true});

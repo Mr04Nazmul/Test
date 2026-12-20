@@ -133,5 +133,5 @@ export async function police(scene,s,c,ph,man){
   status.textContent=drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h':''
   status.hidden=!status.textContent
  }
- return {tick,paint,cars,get driving(){return !!drive}}
+ return {tick,paint,cars,openForOfficer(){open=true},get driving(){return !!drive}}
 }

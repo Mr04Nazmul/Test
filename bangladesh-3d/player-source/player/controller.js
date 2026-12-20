@@ -75,7 +75,7 @@ export function controller(s,ph,bank){
  const duration={door:.9,water:1.6,tea:1.8,rice:2.1,fruit:1.8,hoe:2.1,sow:1.7,waterCrop:2,harvest:2.6,fish:6,sweep:3,wash:2.6,phone:5,read:5,yawn:2.7,lie:1.2,wake:1.1,stand:.8,ground:.83,bed:1.05,chair:1.05,bench:1.05}
  const deny=msg=>{tell(msg);return false}
  function act(id){
-  if(s.boating||s.pushing||s.riding)return false
+  if(s.policeEscortControl||s.boating||s.pushing||s.riding)return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
   if(review&&id!=='jump')return false
   if(id==='cancel'){
@@ -167,7 +167,7 @@ export function controller(s,ph,bank){
   const push=ph.transport?.tick(dt,input)
   if(s.riding){jump=false;v.setScalar(0);vy=0;return}
   if(push)jump=false
-  if(jump&&review&&!locked&&s.ground&&!s.swim){
+  if(jump&&!s.policeEscortControl&&review&&!locked&&s.ground&&!s.swim){
    s.vault=inspectRail(ph,s)
    if(s.vault){s.jumpStage='vault';s.stamina-=8;jump=false;v.setScalar(0);vy=0}
   }
@@ -179,15 +179,18 @@ export function controller(s,ph,bank){
     s.swim=s.depth>(s.swim?.91:1.08)&&p.y<-.72
   }else s.swim=false
   if(s.swim){jump=false;s.jumpStage=null;s.fall=0;peak=p.y}
-  const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
+  const escort=s.policeEscortControl,edx=escort?escort.x-p.x:0,edz=escort?escort.z-p.z:0
+  const x=locked?0:escort?T.MathUtils.clamp(edx*cos(s.yaw)+edz*sin(s.yaw),-.72,.72):input.x
+  const y=locked?0:escort?T.MathUtils.clamp(edx*sin(s.yaw)-edz*cos(s.yaw),-.72,.72):input.y
+  const n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
-  const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
-  const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
+  const sprint=!escort&&!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
+  const stickRun=!escort&&!push&&input.analog&&(review?!s.winded:n>.91)
   const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?(n>.1?(input.run?-3:-.65):2):6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
-   const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
+   const dest=escort&&Math.hypot(edx,edz)>.07?Math.atan2(edx,edz):PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
    s.angle+=delta*(1-Math.exp(-dt*cfg.turnSpeed))
   }
   s.lookYaw=Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
@@ -207,7 +210,7 @@ export function controller(s,ph,bank){
   }
   else if(review)drive(s,v,desired,n,sprint,dt)
   else v.add(desired.sub(v).clampLength(0,dt*rate*(s.ground||s.swim?traction:cfg.airControl)))
-  if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){
+  if(jump&&!escort&&!locked&&!s.swim&&(s.ground||grace>0)){
    s.jumpStage='prepare';s.jumpTime=s.ground&&review?0:.24
   }
   jump=false

@@ -1,4 +1,6 @@
 import {life} from './life'
+import {createResidents} from './residents.js'
+import {installPoliceGameplay} from './police-game.js'
 import {overview} from "./overview"
 import {profile as cfg} from './profile'
 import * as T from 'three'
@@ -70,11 +72,14 @@ export async function start({scene,cam,canvas,bank}){
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
+ const residents=createResidents({scene,s,ph})
+ const policeGameplay=installPoliceGameplay({scene,s,c,ph,residents})
  let d=s.zoom
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)
+  if(!document.hidden){policeGameplay.update(dt);residents.update(dt)}
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
@@ -97,5 +102,5 @@ export async function start({scene,cam,canvas,bank}){
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
- return {update,s,man,c,ph,ui}
+ return {update,s,man,c,ph,ui,residents,policeGameplay}
 }
