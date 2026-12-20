@@ -32,7 +32,7 @@ export function hud(s,c,canvas){
  const root=document.createElement('div');root.id='game';document.body.append(root)
  root.innerHTML=`<div class="status glass"><div class="avatar"></div><b>AMAR GRAM</b><small>আমার গ্রাম</small><strong>Lv. ${s.level}</strong><div>${icon(Heart,19)}<span><i></i><em></em></span></div><div>${icon(Zap,19)}<span><i></i><em></em></span></div></div>
  <div class="heading glass"><div></div></div>
- <div class="coins">${btn('balance',Coins,'<b></b>')}${btn('resources',Sprout,'<b></b>')}${btn('settings',Settings)}</div>
+ <div class="coins">${btn('balance',Coins,'<b></b>')}${btn('resources',Sprout,'<b></b>')}${btn('police',Smartphone,'পুলিশ',18)}${btn('settings',Settings)}</div>
  <div class="mini"><canvas width="300" height="300"></canvas>${btn('in',Plus)}${btn('out',Minus)}</div>
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
@@ -42,7 +42,7 @@ export function hud(s,c,canvas){
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings],[data-k=police],[data-k=balance])').forEach(el=>el.style.display='none')}
  let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
  function config(){
   const portrait=innerWidth<innerHeight
@@ -91,7 +91,9 @@ export function hud(s,c,canvas){
   c.act(({plot:c.plantIDs[s.plot],pump:'wash',box:'pickup',shore:'fish'})[t.id]||t.id)
  }
  c.openShop=k=>c.life.menu(k,show)
+ c.policePanel=()=>{if(panel.hidden)click('police')}
  function click(k){
+  if(k.startsWith('police'))return c.police.menu(k,show)
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')

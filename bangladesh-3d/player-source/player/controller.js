@@ -58,7 +58,7 @@ export function controller(s,ph,bank){
  function save(){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   const out={pos:p.toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money market police level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }

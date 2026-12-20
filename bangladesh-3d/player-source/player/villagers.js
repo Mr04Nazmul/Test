@@ -39,6 +39,17 @@ export function villagers(scene,ph,s,tell){
   const residents=routes.map(([id,name,role,h,x,z,bx,bz],i)=>({
     id,name,role,h,x,z,bx,bz,i,retry:0,progress:0
   }))
+  function officer(id,x,z,bx,bz,face){
+    const a={id,name:'পুলিশ',role:id==='station'?'বাজার ফাঁড়ি':'টহল',h:1.674,x,z,bx,bz,
+      i:11+face,retry:0,police:true,face}
+    residents.push(a)
+    return a
+  }
+  function dismiss(a){
+    a.removed=true
+    if(a.model)clear(a)
+    residents.splice(residents.indexOf(a),1)
+  }
   let loading=0,clock=0
   function distance(a){return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
   function clear(a){
@@ -68,13 +79,14 @@ export function villagers(scene,ph,s,tell){
     loading++
     let model
     try{
-      const file=await loader.loadAsync('./villagers/'+a.id+'-NPC.glb')
+      const file=await loader.loadAsync('./villagers/'+(a.police?'police.glb':a.id+'-NPC.glb'))
       model=file.scene
-      if(distance(a)>24){release(model);return}
+      if(a.removed||distance(a)>24){release(model);return}
       const pos=spot(a)
       if(!pos){release(model);a.retry=clock+1;return}
       model.name=a.id
       model.traverse(o=>{
+        if(a.face&&o.morphTargetInfluences?.length>=a.face)o.morphTargetInfluences[a.face-1]=1
         if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}
       })
       const mixer=new T.AnimationMixer(model)
@@ -82,7 +94,15 @@ export function villagers(scene,ph,s,tell){
       for(const key of ['Idle','Walk','Wave']){
         const clip=T.AnimationClip.findByName(file.animations,key)
         if(!clip)throw Error('Missing '+key)
-        actions[key]=mixer.clipAction(clip)
+        if(key==='Idle'){
+          // Keep upright rest spine and feet, sample relaxed arm swing near mid-stride.
+          const walk=T.AnimationClip.findByName(file.animations,'Walk')
+          const tracks=walk.tracks.filter(t=>/Arm|Hand|Shoulder/.test(t.name)).map(t=>{
+            const value=t.createInterpolant().evaluate(walk.duration*(.22+.02*(a.i%4)))
+            return new t.constructor(t.name,[0],value.slice())
+          })
+          actions.Idle=mixer.clipAction(new T.AnimationClip('Stand',2,tracks))
+        }else actions[key]=mixer.clipAction(clip)
       }
       actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
       actions.Idle.play().time=a.i*.31
@@ -129,15 +149,15 @@ export function villagers(scene,ph,s,tell){
       if(near&&a.cooldown<=0&&!s.action&&!s.message){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
-          a.wave=a.actions.Wave.getClip().duration
-          a.cooldown=32
+          if(!a.police&&a.i%3===0&&!a.greeted)a.wave=a.actions.Wave.getClip().duration
+          a.greeted=true;a.cooldown=32
           tell(a.name+' · '+a.role)
         }
       }
       const dx=(a.toward?a.bx:a.x)-p.x,dz=(a.toward?a.bz:a.z)+a.offset-p.z
       const dist=Math.hypot(dx,dz)
       if(dist<.12){a.toward=!a.toward;a.pause=2+a.i%4}
-      const greet=near||a.wave>0
+      const greet=(near&&!a.patrol)||a.wave>0
       const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       m.rotation.y+=T.MathUtils.clamp(turn,-3*dt,3*dt)
@@ -158,5 +178,5 @@ export function villagers(scene,ph,s,tell){
       if(action==='Walk')a.actions.Walk.timeScale=speed/1.22
     }
   }
-  return {update,tick,residents}
+  return {update,tick,residents,officer,dismiss}
 }

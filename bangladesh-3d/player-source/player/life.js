@@ -238,12 +238,13 @@ export function life(scene, cam, canvas, s, c, man, bank) {
     if (op === "list") detail = null;
     if (p && b.goods.includes(p)) {
       detail = p.id;
-      if (op === "take") {
+      if (op === "take" || op === "steal") {
         const rec = stock(p.id, b);
         if (!rec.n) message = "মজুত শেষ। কিছুক্ষণ পর আবার দেখুন।";
         else if (s.carry || s.action || s.riding || s.pushing)
           message = "আগে হাত খালি করুন।";
         else {
+          if(op==="steal" && !c.police.theft(show))return;
           rec.n--;
           own[p.id] = (own[p.id] || 0) + 1;
           data.held = p.id;
@@ -264,7 +265,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
         " · মজুত " +
         stock(a.id, b).n +
         "</b> " +
-        (stock(a.id, b).n ? btn("take-" + a.id, "ব্যাগে নিন") : "শেষ");
+        (stock(a.id, b).n ? btn("take-" + a.id, "ব্যাগে নিন") + btn("steal-"+a.id,"চুরি করুন") : "শেষ");
     else
       html += b.goods
         .map((a) => btn("ask-" + a.id, a.label + " × " + stock(a.id, b).n))

@@ -1,3 +1,4 @@
+import {police} from './police'
 import {life} from './life'
 import {villagers} from './villagers'
 import {overview} from "./overview"
@@ -70,6 +71,7 @@ export async function start({scene,cam,canvas,bank}){
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
  const people=villagers(scene,ph,s,c.tell)
+ c.police=police(s,c,ph,people)
  ph.beforeStep(people.tick)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  let d=s.zoom
@@ -78,6 +80,7 @@ export async function start({scene,cam,canvas,bank}){
   if(!manual)ui.read()
   c.update(dt)
   people.update(dt)
+  c.police.update()
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt)
   ph.transport?.paint();ph.boats?.paint()
