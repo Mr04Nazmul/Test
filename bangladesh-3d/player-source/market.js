@@ -421,7 +421,7 @@ export function market({
             Math.floor(r(0, 24)),
           );
     }
-  obj("stool", .2,.23,-.32,.63);
+  obj("stool", .72,.23,-1.16,.63);
   // Timber seat, trestles and braces
   for (let k of [-1, 1]) {
     box(plank, 0x997552, -0.91, 0.51, 3.61 + 0.092 * k, 2.36, 0.079, 0.18);

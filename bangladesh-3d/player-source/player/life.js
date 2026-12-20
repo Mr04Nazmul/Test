@@ -1,3 +1,4 @@
+import {workshops} from '../interiors/fittings'
 import { micro } from "./micro";
 import { orchard } from "./orchard";
 import { swimming } from "./waterfowl";
@@ -12,7 +13,7 @@ import { time } from "../world";
 import { weather } from "../sky";
 const all = shops.flatMap((b) => b.goods),
   get = (id) => all.find((p) => p.id === id);
-export function life(scene, cam, canvas, s, c, man, bank) {
+export function life(scene, cam, canvas, s, c, man, bank, ph) {
   const data = (s.market ??= {
     stock: {},
     owned: {},
@@ -106,6 +107,12 @@ export function life(scene, cam, canvas, s, c, man, bank) {
           if (!branch && !i && k > 0) {
             scale *= 0.94 + 0.095 * Math.sin(j * 7 + k * 3);
             angle += 0.118 * Math.sin(k * 19 + j);
+          }
+          if(i===9&&z<0){
+            const n=(k-(branch?1:3))*size+j
+            x=(n%2===0?-1:1)*(1.12+Math.floor(n/2)%8*.219)
+            y=(branch?.56:.591)+Math.floor(n/16)*(branch?.59:.54)
+            scale=.76
           }
           model.position.set(x, y + (p.type === "f" ? 0.044 : 0), z);
           model.scale.setScalar(scale);
@@ -304,7 +311,9 @@ export function life(scene, cam, canvas, s, c, man, bank) {
   const ducks = swimming(scene, s, night);
   const herd = herds(scene, s, night);
   const wild = waterLife(scene, s, bank, night, c, man);
+  const furnish=workshops(stalls,ph,s)
   function update(dt) {
+    furnish()
     wild(dt);
     meadow(dt);
     birds(dt);

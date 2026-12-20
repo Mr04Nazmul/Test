@@ -583,7 +583,9 @@ function shop(s, i) {
   block(plank, timber, -0.77, 0.62, 1.25, 3.95, 0.96, 0.83);
   box(plank, white, -0.77, 1.14, 1.25, 4.1, 0.09, 0.92);
   for (let j = 0; j < 4; j++) {
-    box(plank, timber, 0, 0.52 + j * 0.59, -4.33, 5.74, 0.08, 0.61);
+    if(k===8&&selfServe){
+      for(const side of [-1,1])box(plank,timber,side*1.925,.52+j*.59,-4.33,1.85,.08,.61)
+    }else box(plank, timber, 0, 0.52 + j * 0.59, -4.33, 5.74, 0.08, 0.61);
     if(!selfServe)    for (let l = 0; l < 15; l++) {
       const x = -2.48 + l * 0.35,
         h = 0.21 + ((j * 11 + l + i) % 5) * 0.056;
@@ -624,7 +626,7 @@ function shop(s, i) {
   }
   if(selfServe){
     if([0,7,13].includes(k))bench(-1.5,3.1,2.3)
-    if(k===8)box(iron,0xc3e4ed,2.82,1.59,-1,.08,1.64,2.44)
+
   }else   if ([0, 7, 13].includes(k)) {
     bench(-1.5, 3.1, 2.3);
     put(ball, iron, 0x929994, -1, 1.41, 1.22, 0.51, 0.49, 0.51);

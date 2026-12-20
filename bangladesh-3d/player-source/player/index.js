@@ -77,7 +77,7 @@ export async function start({scene,cam,canvas,bank,wetRoad=()=>false}){
  c.police=police(s,c,ph,people,van)
  c.combat=combat(s,c,ph,people,man)
  ph.beforeStep(dt=>{van.tick(dt);people.tick(dt);c.combat.tick(dt)})
- c.life=life(scene,cam,canvas,s,c,man,bank)
+ c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  let d=s.zoom
  function update(dt,manual=false){
   s.wetRoad=wetRoad()

@@ -177,7 +177,9 @@ export function civic(
     box(plank, 0x884d31, 0, 2.92, 3.97, 5.06, 1, 0.15);
     sign(i, 0, 2.92, 4.06, 4.93);
     for (let j = 0; j < 4; j++)
-      board(0, 0.55 + 0.54 * j, -2.94, 5.93, 0.081, 0.57);
+      if(i===9&&new URLSearchParams(location.search).has('play')){
+        for(const side of [-1,1])board(side*1.93,.55+.54*j,-2.94,1.85,.081,.57)
+      }else board(0, 0.55 + 0.54 * j, -2.94, 5.93, 0.081, 0.57);
     for (let t of [-2.82, -0.97, 0.97, 2.82])
       board(t, 1.34, -2.91, 0.078, 2.42, 0.56);
     table(-0.91, 2.38, 3.94, 0.89, 1.07);
@@ -187,7 +189,7 @@ export function civic(
       table(1.08,-.94,.39,1.44,.53)
       table(2.86,-.94,.3,1.4,.53)
     }
-    if(i===9) prop("stool",.12,.2,-1.52,.66)
+    if(i===9&&!new URLSearchParams(location.search).has("play")) prop("stool",.12,.2,-1.52,.66)
     if(!new URLSearchParams(location.search).has("play")){
       for(let k=0;k<4;k++)for(let j=0;j<14;j++){
        let x=j*.378-2.45,y=.598+.54*k

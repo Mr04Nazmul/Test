@@ -135,6 +135,18 @@ export function product(item) {
         0.33;
     }
     round(0x627560, 0.051, 0.063, 0.027, 0.006, -0.03);
+  } else if (item.id===23||item.id===24) {
+    const violet=item.id===23
+    const path=new T.CatmullRomCurve3([new T.Vector3(-.12,.048,0),new T.Vector3(-.04,.041,.012),new T.Vector3(.06,.042,.009),new T.Vector3(.122,.059,0)])
+    const geo=new T.TubeGeometry(path,18,.039,14)
+    const pos=geo.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const t=Math.floor(i/15)/18,v=path.getPointAt(t),f=Math.sin(Math.PI*t)**.36*(violet?1.54-1.21*t:.72)
+      pos.setXYZ(i,pos.getX(i),.04+(pos.getY(i)-v.y)*f+(violet?.005:-.01),v.z+(pos.getZ(i)-v.z)*f)
+    }
+    geo.computeVertexNormals()
+    add(geo,violet?0x53234f:0x579237,0,0,0)
+    round(0x476528,.044,.022,.012,.014,.105)
   } else if (kind === "r") {
     let c =
       {
