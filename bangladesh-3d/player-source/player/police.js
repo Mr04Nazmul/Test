@@ -1,5 +1,6 @@
-import {custody} from './custody'
+import {custody} from './custody.js'
 const wait=600000, fee=100
+const searchDuration=level=>60+level*30
 const button=(action,label)=>'<button data-k="police'+action+'">'+label+'</button>'
 export function police(s,c,ph,people,van){
   const state=s.police??={number:0}
@@ -21,12 +22,20 @@ export function police(s,c,ph,people,van){
   }
   const jail=custody(s,c,ph,van)
   const crimes={theft:1,vehicleTheft:2,damage:1,dangerousDriving:1,pedestrian:2,assault:2,resist:3,officer:4,escape:5}
-  let backup,last=0
+  let backup,last=s.t
+  // Search expires only during active play, unlike calls and jail sentences.
+  // Old saves may only have a wall-clock timestamp; give them a new budget.
+  if(state.level&&!Number.isFinite(state.searchLeft))state.searchLeft=searchDuration(state.level)
+  delete state.seen
+  function sight(){
+    state.point={x:s.p.x,z:s.p.z}
+    state.searchLeft=searchDuration(state.level)
+  }
   function report(type,target){
     if(s.custody||!crimes[type])return
     const old=state.level||0
     state.level=Math.min(5,Math.max(crimes[type],old?old+1:0))
-    state.point={x:s.p.x,z:s.p.z};state.seen=Date.now()
+    sight()
     if(!old)van.send(state.point)
     for(const a of people.residents){
       if(!a.model||a.police||a.fall||!visible(a,8+a.i%6))continue
@@ -69,16 +78,18 @@ export function police(s,c,ph,people,van){
         const q=van.at(-1.65,0,.45)
         backup=people.officer('backup',q.x,q.z,pos.x,pos.z,3)
       }
+      let spotted=false
       for(const a of people.residents){
         if(!a.police||!a.model||a.fall)continue
         if(visible(a,23)){
-          state.point={x:s.p.x,z:s.p.z};state.seen=Date.now()
+          spotted=true; sight()
           if(visible(a,1.18)&&arrestable()){capture(a);return}
         }
         a.chasing=true;a.goal=state.point
       }
-      if(Date.now()-state.seen>60000+state.level*30000){
-        state.level=0
+      if(!spotted)state.searchLeft=Math.max(0,state.searchLeft-Math.max(0,dt))
+      if(state.searchLeft===0){
+        state.level=0;delete state.searchLeft
         for(const a of people.residents)a.chasing=false
         if(backup)people.dismiss(backup)
         backup=null;c.tell('পুলিশ আপনাকে হারিয়ে ফেলেছে।');c.save()

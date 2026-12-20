@@ -1,3 +1,4 @@
+import {precinctOrigin,precinctSlabs} from './precinctFootprint.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -35,7 +36,8 @@ export function sign(g,text,x,y,z,w,h,angle=0){
  mesh(g,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),x,y,z).rotation.y=angle
 }
 export function station(scene,world){
- const g=new T.Group();scene.add(g);g.position.set(102,2,87)
+ const {x:ox,y:oy,z:oz}=precinctOrigin
+ const g=new T.Group();scene.add(g);g.position.set(ox,oy,oz)
  const yard=paint(0xb39c82).clone()
  yard.map=new T.TextureLoader().load('./market/brickc.jpg')
  yard.map.colorSpace=T.SRGBColorSpace
@@ -45,10 +47,25 @@ export function station(scene,world){
  plaster.map.wrapS=T.RepeatWrapping;plaster.map.repeat.set(3,1)
  const wall=(x,z,w,d,h=3.25,m=plaster,y=h/2)=>{
   box(g,m,x,y,z,w,h,d)
-  world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(102+x,2+y,87+z))
+  world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(ox+x,oy+y,oz+z))
  }
- wall(0,4,15,10.1,.082,yard,.015)
- wall(0,-4.5,14,7,.13,0xbab6a5,.06)
+ precinctSlabs.forEach(({x,z,w,d,h,y},i)=>wall(x,z,w,d,h,i?0xbab6a5:yard,y))
+ // Low mesh-and-collider ramps overlap each slab lip. This lets the
+ // kinematic player climb both thresholds without repositioning.
+ const ramp=(m,inner,outer,top,bottom)=>{
+  const length=outer-inner, angle=Math.atan2(top-bottom,length), thick=.12
+  const z=(inner+outer)/2, y=(top+bottom)/2-thick*Math.cos(angle)/2
+  const o=box(g,m,0,y,z,3.2,thick,Math.hypot(length,top-bottom))
+  o.rotation.x=angle
+  world.createCollider(R.ColliderDesc.cuboid(1.6,thick/2,Math.hypot(length,top-bottom)/2)
+   .setTranslation(ox,oy+y,oz+z).setRotation(o.quaternion))
+ }
+ // The plateau starts outside the slab edge by more than the capsule radius.
+ // Otherwise the capsule contacts the vertical slab face before reaching the crest.
+ wall(0,8.98,3.2,.70,.12,yard,.015)
+ ramp(yard,9.33,10.42,.075,-.075)
+ wall(0,-1.03,3.2,.64,.12,0xbab6a5,.085)
+ ramp(0xbab6a5,-.71,.17,.145,.043)
  wall(0,-7.9,14,.2);wall(0,-4.5,14,7.8,.22,cream,3.3)
  for(const side of [-1,1]){
   wall(side*6.9,-4.5,.2,7);wall(side*2.85,-5.6,.15,4.5)

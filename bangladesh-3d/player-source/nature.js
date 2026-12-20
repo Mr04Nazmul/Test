@@ -1,3 +1,4 @@
+import {onPrecinctPaving} from './player/precinctFootprint.js'
 import alignments from "./alignments.json" with {type:"json"}
 import {grasses} from "./delta.js"
 import * as T from 'three'
@@ -27,6 +28,7 @@ export function clearance(x,z){
  const near=segments.filter(t=>abs(t.x+t.dx*.5-x)<abs(t.dx)*.5+12&&abs(t.z+t.dz*.5-z)<abs(t.dz)*.5+12)
  const sites=lots.filter(t=>hypot(t.x-x,t.z-z)<8+hypot(t.w,t.d)/2)
  return (u,v)=>{
+  if(onPrecinctPaving(u,v))return false
   if(u>226.45&&u<234&&v>86.42&&v<88.9 || u>226.48&&u<229.1&&v>=88.9&&v<100)return false
   for(const t of sites){
    const a=u-t.x,b=v-t.z

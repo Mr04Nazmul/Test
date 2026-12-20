@@ -12,3 +12,9 @@ Run BASE=http://127.0.0.1:8790/ python test_response.py with Playwright and syst
 
 ## Limits
 This is a development build. The 18-link fall solver adds relative angular feedback and elbow/knee motors, not full standing active balance. Crime categories are configurable in police.js; some only have API entry points. Vehicle uses road samples and Rapier contact forces; reverse travel, junctions, blocked routes, boarding, officer seat animations and navigation in confined spaces need further work. Station is not a Blender building. Driver and backup coordination, pedestrian schedules, fully animated restraint, and device benchmarks remain incomplete.
+
+## Precinct regression checks
+- `node test_precinct_unit.mjs`: checks paved footprint boundaries, migration of old pursuit saves, and independent pursuit and phone-call clocks.
+- `test_precinct_regression.py`: checks the built game after a wall-clock jump, renders the cell to inspect meadow instances, restores a jail save, and verifies release.
+- `test_response.py`: asserts all custody stages on the market route, including boarding, ride, intake, confinement, and release. Run the Python tests against the built site with `BASE`; set `CHROMIUM` to override the browser executable.
+- The gates and changes in floor height are traversed with the existing character collider. The new SUV remains an authoring asset; the tested custody route uses the existing patrol vehicle. These tests use stepped Chromium simulation, not physical-phone tests or frame-rate measurements.

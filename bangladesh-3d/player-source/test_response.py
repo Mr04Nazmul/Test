@@ -1,11 +1,12 @@
-"""Run against the local Vite build with python test_villagers.py."""
+"""Assert the market-to-cell-and-release route in the built game."""
 from playwright.sync_api import sync_playwright
 import os,base64,json,pathlib
 out=pathlib.Path(os.getenv("OUTPUT","/dev/shm"))
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])
     p=browser.new_page(viewport={'width':832,'height':468},has_touch=True,is_mobile=True)
-    p.on('pageerror',lambda e:print('ERROR',e))
+    errors=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:print(m.text[:280]) if m.type=='error' or 'Villager' in m.text or 'PropertyBinding' in m.text else None)
     p.goto(os.getenv('BASE','http://localhost:3000/')+'?play&motion&drive&transport=roadster&villageSave&capture&logic')
     p.wait_for_function('window.test?.game',timeout=120000)
@@ -19,7 +20,7 @@ with sync_playwright() as pw:
     print('first',p.evaluate('people.filter(a=>a.model).map(a=>a.id)'))
     def run(js):
         print(p.evaluate('()=>{'+js+'}'))
-    run("""window.adv=n=>{while(n--)g.update(.05,true)};window.s=g.s;window.a=people[0];window.van=g.c.police.van;adv(20)
+    run("""window.adv=n=>{while(n--)g.update(.05,true)};window.testPhases=new Set();window.s=g.s;window.a=people[0];window.van=g.c.police.van;adv(20)
     let before=Date.now();g.c.police.menu('policeCall',()=>{});let delay=s.police.call.due-before;
     if(delay<600000)throw Error('dispatch too early')
     return [delay, s.police.call]""")
@@ -29,6 +30,17 @@ with sync_playwright() as pw:
     p.keyboard.press('h')
     run("""adv(7);if(!a.fall||s.police.level!==2)throw Error('assault');return [s.striking,s.police,!!a.fall,s.stamina,van.car.body.translation()]""")
     run("""adv(66);return ['recovery',!!a.fall,s.custody]""")
-    for i in range(14):
-        run("""adv(80);return [s.custody,van.parked,s.p.toArray(),van.car.body.translation(),people.filter(b=>b.police&&b.model).map(b=>b.model.position.toArray())]""")
-    run("""if(s.custody==='cell'){s.police.until=Date.now()-1;adv(290)}return [s.custody,s.p.toArray()]""")
+    visited=set()
+    for i in range(24):
+        phase,pos=p.evaluate("""()=>{for(let i=0;i<80;i++){adv(1);testPhases.add(s.custody)}
+          return [s.custody,s.p.toArray()]}""")
+        print('custody',phase,pos)
+        if phase=='cell':
+            visited=set(p.evaluate('Array.from(testPhases)'))
+            break
+    assert {"restrain","escort","board","ride","exit","intake","cell"} <= visited, (phase,pos,visited)
+    released=p.evaluate("""()=>{s.police.until=Date.now()-1;adv(320)
+      return [s.custody,s.police.until??null,s.p.toArray()]}""")
+    assert released[0] is None and released[1] is None and released[2][2]>95, released
+    assert not errors, errors
+    print('released',released)
