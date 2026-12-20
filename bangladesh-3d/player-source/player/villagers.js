@@ -1,3 +1,4 @@
+import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -94,15 +95,7 @@ export function villagers(scene,ph,s,tell){
       for(const key of ['Idle','Walk','Wave']){
         const clip=T.AnimationClip.findByName(file.animations,key)
         if(!clip)throw Error('Missing '+key)
-        if(key==='Idle'){
-          // Keep upright rest spine and feet, sample relaxed arm swing near mid-stride.
-          const walk=T.AnimationClip.findByName(file.animations,'Walk')
-          const tracks=walk.tracks.filter(t=>/Arm|Hand|Shoulder/.test(t.name)).map(t=>{
-            const value=t.createInterpolant().evaluate(walk.duration*(.22+.02*(a.i%4)))
-            return new t.constructor(t.name,[0],value.slice())
-          })
-          actions.Idle=mixer.clipAction(new T.AnimationClip('Stand',2,tracks))
-        }else actions[key]=mixer.clipAction(clip)
+        actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):key==='Walk'?relaxedWalk(clip):clip)
       }
       actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
       actions.Idle.play().time=a.i*.31
