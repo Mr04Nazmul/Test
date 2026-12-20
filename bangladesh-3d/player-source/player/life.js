@@ -53,6 +53,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
         });
         // Fit the actual product footprint, including protruding handles and fins.
         const fish = p.type === "f";
+        const laid = [23, 24, 25, 26].includes(p.id);
         if (fish) model.rotation.x = -Math.PI / 2;
         const bounds = new T.Box3().setFromObject(model, true);
         const extent = bounds.getSize(new T.Vector3());
@@ -115,6 +116,26 @@ export function life(scene, cam, canvas, s, c, man, bank) {
             scale *= 0.94 + 0.095 * Math.sin(j * 7 + k * 3);
             angle += 0.118 * Math.sin(k * 19 + j);
           }
+          // Rotate stalk to tip along the counter, then seat the lowest vertex.
+          if (laid) {
+            const phase = serial * 13 + j * 31 + k * 2.71;
+            const tilt =
+              p.id === 25
+                ? 0.15
+                : p.id === 26
+                  ? 0.085
+                  : p.id === 23
+                    ? -0.073
+                    : 0;
+            angle = 0.29 * Math.sin(phase) + ((k + j) % 2) * Math.PI;
+            model.scale.setScalar(1);
+            model.position.set(0, 0, 0);
+            model.rotation.set(0, angle, Math.PI / 2 - tilt, "YXZ");
+            bounds.setFromObject(model, true);
+            bounds.getSize(extent);
+            bounds.getCenter(center);
+            if (!branch && k < 3) z += 0.014 * Math.cos(phase);
+          }
           if (branch || i !== 0) {
             const display = k < (branch ? 1 : 3);
             const width = display
@@ -136,7 +157,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
             if (p.type === "r" && i < 5) {
               const phase = (j + 1) * 31 + k * 2.71 + serial;
               scale *= 0.93 + 0.065 * Math.cos(phase);
-              angle = 0.26 * Math.sin(phase);
+              if (!laid) angle = 0.26 * Math.sin(phase);
               x += 0.16 * (width - extent.x * scale) * Math.sin(phase);
             }
             x -= center.x * scale;
@@ -145,7 +166,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
           }
           model.position.set(x, y - bounds.min.y * scale, z);
           model.scale.setScalar(scale);
-          model.rotation.set(fish ? -Math.PI / 2 : 0, angle, 0);
+          if (!laid) model.rotation.set(fish ? -Math.PI / 2 : 0, angle, 0);
           model.updateMatrixWorld(true);
           units.forEach((u, l) =>
             u.setMatrixAt(k, model.children[l].matrixWorld),
