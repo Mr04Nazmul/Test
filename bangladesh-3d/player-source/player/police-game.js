@@ -2,7 +2,7 @@ import * as T from 'three'
 import {createPoliceSystem,MIN_POLICE_CALL_SECONDS} from './police-system.mjs'
 
 const V=T.Vector3
-const stationPosition={x:102,z:85.3}
+const stationPosition={x:102,z:87.3}
 const gate={x:102,z:96}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const point=(x,z)=>({x,z})
@@ -137,10 +137,10 @@ export function installPoliceGameplay({scene,s,c,ph,residents}){
    if(a===b)return target
    const inner=point(gate.x,gate.z-1.0),outer=point(gate.x,gate.z+1.2)
    if(a){
-     if(p.z>=95.30&&Math.abs(p.x-gate.x)<1.45)return outer
+     if(p.z>=94.55&&Math.abs(p.x-gate.x)<1.45)return outer
      return inner
    }
-   if(p.z<=97.18&&p.z>=95.12&&Math.abs(p.x-gate.x)<1.45)return inner
+   if(p.z<=97.58&&p.z>=95.12&&Math.abs(p.x-gate.x)<1.45)return inner
    return outer
  }
  function stepStationGate(a,b){
@@ -169,13 +169,14 @@ export function installPoliceGameplay({scene,s,c,ph,residents}){
      }
      const follow=e.type==='escort'&&e.suspectId==='player'
      const gap=follow?dist(officer.position,s.p):0
-     const target=follow&&gap>2.7?officer.position:track(officer.position,e.target)
+     const ahead=follow&&dist(officer.position,e.target)<dist(s.p,e.target)
+     const target=follow&&ahead&&gap>2.7?officer.position:track(officer.position,e.target)
      stepStationGate(officer.position,target)
      const old=officerGoals.get(e.officerId)
      if(!old||dist(old,target)>.2){residents.setOfficerGoal(e.officerId,target);officerGoals.set(e.officerId,target)}
      residents.setOfficerAttention(e.officerId,e.type==='investigate'&&dist(officer.position,e.target)<2?attention(e.target,officer):null)
      if(follow){
-       if(dist(s.p,e.target)>.85&&(gap<3.8||dist(s.p,e.target)>dist(officer.position,e.target)))escortGoal=track(s.p,e.target)
+       if(dist(s.p,e.target)>.85&&(gap<3.8||ahead))escortGoal=track(s.p,e.target)
        if(escortGoal)stepStationGate(s.p,escortGoal)
      }
    }
