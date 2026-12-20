@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+fs.cpSync('../villagers','public/villagers',{recursive:true})
 import path from 'node:path'
 for(let {id} of JSON.parse(fs.readFileSync('files.json'))){
  const dst=path.join('public',id)

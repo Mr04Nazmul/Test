@@ -1,4 +1,5 @@
 import {life} from './life'
+import {villagers} from './villagers'
 import {overview} from "./overview"
 import {profile as cfg} from './profile'
 import * as T from 'three'
@@ -68,12 +69,15 @@ export async function start({scene,cam,canvas,bank}){
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
+ const people=villagers(scene,ph,s,c.tell)
+ ph.beforeStep(people.tick)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  let d=s.zoom
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)
+  people.update(dt)
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt)
   ph.transport?.paint();ph.boats?.paint()
@@ -96,5 +100,5 @@ export async function start({scene,cam,canvas,bank}){
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
- return {update,s,man,c,ph,ui}
+ return {update,s,man,c,ph,ui,people}
 }

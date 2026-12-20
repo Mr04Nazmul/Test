@@ -1,0 +1,162 @@
+import * as T from 'three'
+import R from '@dimforge/rapier3d-compat'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+
+// Filename, display name, occupation, rest height, footpath endpoints (metres).
+export const routes = [
+  ['11-Kamal','কামাল মিয়া','বাজার',1.674, -28.2,98.55,-22,98.55],
+  ['01-Rahim','রহিম','চাষি',1.722, 98,392,105,392],
+  ['02-Karim','করিম','দোকানি',1.687, -24,94.6,-21.3,94.6],
+  ['03-Babul','বাবুল','রিকশাচালক',1.655, 5,105,10,105],
+  ['04-Harun','হারুন','দিনমজুর',1.625, 193,95,201,95],
+  ['05-Nahid','নাহিদ','ছাত্র',1.704, 367,83,368,88],
+  ['06-Kabir','কবির','স্কুলশিক্ষক',1.705, 105,-218,105,-212],
+  ['07-Selim','সেলিম','জেলে',1.701, 222,86,226,86],
+  ['08-Anis','আনিস','হাটের বিক্রেতা',1.643, -4.5,94.5,-1.2,94.5],
+  ['09-Jalal','জালাল','গ্রামবাসী',1.599, -16,105,-11,105],
+  ['10-Rafiq','রফিক','মিস্ত্রি',1.726, 39,105,44,105]
+]
+
+function release(model) {
+  const resources = new Set()
+  model.traverse(o=>{
+    if(!o.isMesh)return
+    resources.add(o.geometry)
+    if(o.skeleton)resources.add(o.skeleton)
+    for(const m of [o.material].flat()){
+      resources.add(m)
+      for(const tex of Object.values(m))if(tex?.isTexture)resources.add(tex)
+    }
+  })
+  model.removeFromParent()
+  for(const r of resources)r.dispose()
+}
+
+export function villagers(scene,ph,s,tell){
+  const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
+  const world=ph.world
+  const residents=routes.map(([id,name,role,h,x,z,bx,bz],i)=>({
+    id,name,role,h,x,z,bx,bz,i,retry:0,progress:0
+  }))
+  let loading=0,clock=0
+  function distance(a){return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
+  function clear(a){
+    world.removeCharacterController(a.control)
+    world.removeRigidBody(a.body)
+    a.mixer.stopAllAction()
+    a.mixer.uncacheRoot(a.model)
+    release(a.model)
+    a.model=null
+  }
+  function spot(a){
+    // Terrain and road trimeshes are streamed by the same player physics world.
+    for(const offset of [0,.6,-.6,1.2,-1.2,2,-2,3,-3,4,-4]){
+      const z=a.z+offset
+      const hit=world.castRay(new R.Ray({x:a.x,y:4,z},{x:0,y:-1,z:0}),4,true,
+        undefined,undefined,undefined,undefined,c=>c.shapeType()===R.ShapeType.TriMesh)
+      if(!hit)continue
+      const y=4-hit.timeOfImpact
+      if(y<.4||Math.hypot(s.p.x-a.x,s.p.z-z)<.9)continue
+      const center={x:a.x,y:y+a.h/2+.04,z}
+      if(!world.intersectionWithShape(center,{x:0,y:0,z:0,w:1},new R.Capsule(a.h/2-.27,.27)))
+        return center
+    }
+  }
+  async function load(a){
+    a.loading=true
+    loading++
+    let model
+    try{
+      const file=await loader.loadAsync('./villagers/'+a.id+'-NPC.glb')
+      model=file.scene
+      if(distance(a)>24){release(model);return}
+      const pos=spot(a)
+      if(!pos){release(model);a.retry=clock+1;return}
+      model.name=a.id
+      model.traverse(o=>{
+        if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}
+      })
+      const mixer=new T.AnimationMixer(model)
+      const actions={}
+      for(const key of ['Idle','Walk','Wave']){
+        const clip=T.AnimationClip.findByName(file.animations,key)
+        if(!clip)throw Error('Missing '+key)
+        actions[key]=mixer.clipAction(clip)
+      }
+      actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
+      actions.Idle.play().time=a.i*.31
+      mixer.update(0)
+      const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
+      const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-.26,.26),body)
+      const control=world.createCharacterController(.015)
+      control.enableSnapToGround(.24)
+      control.enableAutostep(.19,.22,false)
+      control.setMaxSlopeClimbAngle(.67)
+      Object.assign(a,{model,mixer,actions,body,collider,control,action:'Idle',toward:true,
+        pause:1+a.i*.23,wave:0,cooldown:0,blocked:0,offset:pos.z-a.z})
+      model.position.set(pos.x,pos.y-a.h/2,pos.z)
+      model.rotation.y=Math.atan2(s.p.x-pos.x,s.p.z-pos.z)
+      scene.add(model)
+    }catch(e){
+      if(model)release(model)
+      a.retry=clock+20
+      console.warn('Villager unavailable',a.id,e)
+    }finally{loading--;a.loading=false}
+  }
+  function update(dt){
+    clock+=dt
+    for(const a of residents)if(a.model&&distance(a)>27)clear(a)
+    if(loading<2){
+      const next=residents.filter(a=>!a.model&&!a.loading&&clock>=a.retry&&distance(a)<20)
+        .sort((a,b)=>distance(a)-distance(b))[0]
+      if(next)load(next)
+    }
+    for(const a of residents)if(a.model){
+      const p=a.body.translation()
+      a.model.position.set(p.x,p.y-a.h/2-.015,p.z)
+      a.mixer.update(dt)
+    }
+  }
+  function tick(dt){
+    for(const a of residents)if(a.model){
+      const p=a.body.translation(),m=a.model
+      const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
+      a.pause-=dt
+      a.cooldown-=dt
+      a.wave-=dt
+      const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
+      if(near&&a.cooldown<=0&&!s.action&&!s.message){
+        const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
+        if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
+          a.wave=a.actions.Wave.getClip().duration
+          a.cooldown=32
+          tell(a.name+' · '+a.role)
+        }
+      }
+      const dx=(a.toward?a.bx:a.x)-p.x,dz=(a.toward?a.bz:a.z)+a.offset-p.z
+      const dist=Math.hypot(dx,dz)
+      if(dist<.12){a.toward=!a.toward;a.pause=2+a.i%4}
+      const greet=near||a.wave>0
+      const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
+      const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
+      m.rotation.y+=T.MathUtils.clamp(turn,-3*dt,3*dt)
+      const move=!greet&&a.pause<=0&&Math.abs(turn)<.25
+      const k=move?dt*1.22/Math.max(.12,dist):0
+      a.control.computeColliderMovement(a.collider,{x:k*dx,y:-.025,z:k*dz},R.QueryFilterFlags.EXCLUDE_SENSORS)
+      const d=a.control.computedMovement()
+      const speed=move?Math.hypot(d.x,d.z)/dt:0
+      a.blocked=move&&speed<.35?a.blocked+dt:0
+      if(a.blocked>.45){a.toward=!a.toward;a.pause=1.8;a.blocked=0}
+      a.body.setNextKinematicTranslation({x:p.x+(move?d.x:0),y:p.y+d.y,z:p.z+(move?d.z:0)})
+      const action=a.wave>0?'Wave':speed>.35?'Walk':'Idle'
+      if(action!==a.action){
+        a.actions[a.action].fadeOut(.21)
+        a.actions[action].reset().fadeIn(.21).play()
+        a.action=action
+      }
+      if(action==='Walk')a.actions.Walk.timeScale=speed/1.22
+    }
+  }
+  return {update,tick,residents}
+}

@@ -98,7 +98,8 @@ export async function physics(scene,p){
   world.removeCollider(riderHull,true);mounted=riderHull=null
   body.setTranslation(new V(p.x,p.y+h/2,p.z),true);capsule=world.createCollider(R.ColliderDesc.capsule(h/2-radius,radius),body)
  }
- function advanceRide(){region();doors();world.step()}
+ let before=()=>{}
+ function advanceRide(){region();doors();before(dt);world.step()}
  function cast(origin,dir,length){
   return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,mounted||body)
  }
@@ -134,10 +135,11 @@ export async function physics(scene,p){
   let d=control.computedMovement()
   p.add(d);p.x=T.MathUtils.clamp(p.x,-499.6,499.6);p.z=T.MathUtils.clamp(p.z,-499.6,499.6)
   body.setNextKinematicTranslation(new V(p.x,p.y+h/2,p.z))
+  before(dt)
   world.step()
   return {ground:control.computedGrounded(),short:h<cfg.height,d}
  }
- return {footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ return {beforeStep(fn){before=fn},footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b
