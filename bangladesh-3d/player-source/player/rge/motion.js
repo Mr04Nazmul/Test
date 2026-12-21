@@ -46,12 +46,12 @@ export function soleMarkers(model,legs){
 }
 
 // Correct ground contact only. An airborne foot keeps its animated arc.
-export function plant(world,leg,forward,dt,grounded,walk){
+export function plant(world,leg,forward,dt,grounded,walk,support=0){
   const {thigh,knee,foot}=leg
   const a=pos(thigh),b=pos(knee),c=pos(foot),q=rot(foot)
   const sole=leg.markers.reduce((y,p)=>Math.min(y,p.clone().applyMatrix4(foot.matrixWorld).y),Infinity)
   const hit=grounded&&world.castRayAndGetNormal(new R.Ray({x:c.x,y:sole+.32,z:c.z},{x:0,y:-1,z:0}),.65,true,R.QueryFilterFlags.ONLY_FIXED)
-  if(!hit){leg.offset=0;return}
+  if(!hit){leg.offset=0;leg.pin=null;return}
   const gap=hit.timeOfImpact-.32
   const contact=1-T.MathUtils.smoothstep(gap,.012,.033)
   // Streamed village stairs have no global forward axis. Sample the next
@@ -71,9 +71,18 @@ export function plant(world,leg,forward,dt,grounded,walk){
   // Soften the last part of the forward swing before heel strike.
   const reach=c.clone().sub(a).dot(forward)
   const soften=walk*(1-contact)*T.MathUtils.smoothstep(reach,.15,.36)
-  if(Math.abs(leg.offset)<.0002&&contact===0&&!soften)return
+  // Keep the supporting ankle in world space until toe-off. Release it on
+  // a pivot or a sudden change of height rather than stretching the leg.
+  if(!support||gap>.055||leg.pin?.distanceToSquared(c)>.0225)leg.pin=null
+  else if(!leg.pin)leg.pin=c.clone()
+  if(!leg.pin&&Math.abs(leg.offset)<.0002&&contact===0&&!soften)return
   const end=c.clone()
   end.addScaledVector(forward,-.021*soften)
+  if(leg.pin){
+    const lock=support*(1-T.MathUtils.smoothstep(gap,.02,.055))
+    end.x+=lock*(leg.pin.x-end.x)
+    end.z+=lock*(leg.pin.z-end.z)
+  }
   end.y+=leg.offset-.005*soften
   solveLeg(leg,end,forward)
   setWorld(foot,quat().slerp(quat().setFromUnitVectors(new T.Vector3(0,1,0),vec().copy(hit.normal)),contact).multiply(q))
@@ -245,9 +254,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const modified=[...new Set(Object.values(bones))]
   const rest=modified.map(b=>b.quaternion.clone())
   const still=quietIdle(),gesture=gestures(bones,model)
-  let settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
+  let bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
   return {actor,model,group,bones,animation,rag,legs,cloth,wind,
     enable(active){
+      bank=turnRate=0
+      for(const leg of legs)leg.pin=null
       rag.enable(active)
     },
     push:rag.push,
@@ -263,7 +274,12 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       model.position.y=baseY-.015-.012*animation.weights[1]
       const {x,z}=actor.axes
       const yaw=Math.atan2(x,z)-model.rotation.y
-      if(x||z)model.rotation.y+=clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-8*dt,8*dt)
+      const error=x||z?Math.atan2(Math.sin(yaw),Math.cos(yaw)):0
+      const turn=clamp(error*(1-Math.exp(-14*dt)),-8*dt,8*dt)
+      model.rotation.y+=turn
+      turnRate=T.MathUtils.damp(turnRate,turn/dt,12,dt)
+      const lateral=actor.grounded?clamp(turnRate*actor.speed*.012,-.19,.19):0
+      bank=T.MathUtils.damp(bank,lateral,10,dt)
       t+=dt
       if(actor.grounded&&!wasGrounded&&t>.2)rate+=1.6
       wasGrounded=actor.grounded
@@ -271,11 +287,16 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       rate+=dt*(130*(target-lean)-17*rate)
       lean+=dt*rate
       bones.Spine.rotateX(lean+.009*(1-animation.weights[0])*Math.sin(t*3))
+      bones.Spine.rotateZ(-bank)
+      bones.Spine2.rotateY(clamp(turnRate*.022,-.12,.12))
+      bones.Head.rotateZ(bank*.72)
+      bones.Head.rotateY(clamp(error*.28,-.39,.39))
       bones.Head.rotateX(-lean*.6)
       if(climb<.05&&speed-actor.speed>1.6&&actor.grounded)rag.push(new T.Vector3(0,0,-6).applyQuaternion(model.quaternion))
       speed=actor.speed
       const forward=new T.Vector3(0,0,1).applyQuaternion(model.quaternion)
-      for(const leg of legs)plant(physics.world,leg,forward,dt,actor.grounded,animation.weights[1]+animation.weights[2])
+      legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
+        animation.weights[1]+animation.weights[2],animation.support(i)))
       if(stairs){
         const p=group.position
         const end=stairs.front+stairs.count*stairs.depth

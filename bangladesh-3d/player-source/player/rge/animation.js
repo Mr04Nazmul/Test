@@ -13,19 +13,32 @@ export function createAnimation(model,clips,character){
   let state='Idle',phase=0
   return {
     get state(){return state},
+    // Measured support intervals in the Blue clips, mirrored half a cycle apart.
+    support(side){
+      if(!character.grounded||character.speed<.09)return 0
+      const u=(phase+side*.5)%1
+      const run=actions[2].weight
+      const start=.28+.04*run,end=.76-.29*run
+      return MathUtils.smoothstep(u,start,start+.045)*(1-MathUtils.smoothstep(u,end-.075,end))
+    },
     get weights(){return actions.map(a=>a.weight)},
     fixedUpdate(dt,minSpeed=0){
       const s=Math.max(minSpeed,character.speed)
       const next=!character.grounded?'Jump':s>2?'Run':s>.12?'Walk':'Idle'
       if(next==='Jump'&&state!==next)jump.reset().play()
       state=next
-      const moving=MathUtils.smoothstep(s,.03,1.3),run=MathUtils.smoothstep(s,1.3,3.8)
+      const moving=MathUtils.smoothstep(s,.035,.91),run=MathUtils.smoothstep(s,1.38,3.55)
       const target=state==='Jump'?[0,0,0,1]:[1-moving,moving-run,run,0]
-      phase=(phase+dt*((1-run)*Math.min(1,s/1.3)/actions[1].getClip().duration+run/actions[2].getClip().duration))%1
-      actions.forEach((a,i)=>{
-        if(i===1||i===2){a.paused=true;a.time=phase*a.getClip().duration}
-        a.setEffectiveWeight(MathUtils.damp(a.weight,target[i],18,dt))
-      })
+      actions.forEach((a,i)=>a.setEffectiveWeight(MathUtils.damp(a.weight,target[i],18,dt)))
+      // Advance by horizontal travel. Blending with idle shortens the stride.
+      const stride=1.38*actions[1].weight+2.62*actions[2].weight
+      if(character.grounded&&s>.035){
+        phase=(phase+dt*Math.min(1.85,s/Math.max(.68,stride)))%1
+      }
+      for(const action of actions.slice(1,3)){
+        action.paused=true
+        action.time=phase*action.getClip().duration
+      }
       mixer.update(dt)
     },
     dispose(){mixer.stopAllAction();mixer.uncacheRoot(model)}
