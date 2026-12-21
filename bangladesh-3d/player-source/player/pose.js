@@ -3,7 +3,7 @@ import {review,capturedActor} from './capture'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {attachDrivePlayer} from './drive-player.js'
+import {attachRgePlayer} from './rge-player.js'
 const V=T.Vector3,Q=T.Quaternion, Y=new V(0,1,0), X=new V(1,0,0)
 const {sin,cos,PI,abs,sqrt,max,min}=Math,clamp=T.MathUtils.clamp
 // Rotate one link in world space. Recompute local quaternion relative to its parent.
@@ -88,19 +88,7 @@ export async function actor(){
  })
  const morph=review?null:facial(root)
  let syncAppearance
- if(!second){
-  try{
-   const [{scene:skin},{animations}]=await Promise.all([
-    loader.loadAsync('./characters/player.glb'),
-    loader.loadAsync('./characters/player-motion.glb').catch(error=>{
-     console.warn('Native player locomotion unavailable',error)
-     return {animations:[]}
-    })
-   ])
-   skin.name='Drive Main Player'
-   syncAppearance=attachDrivePlayer(root,bones,skin,animations,solve)
-  }catch(error){console.warn('New player skin unavailable',error)}
- }
+ if(!second)syncAppearance=await attachRgePlayer(loader,root,bones,solve)
  if(review)return {...await capturedActor(root,model,bones,solve),syncAppearance}
  const B=(n,s)=>bones[n.replace('.','')+s],P=bones.Pelvis,origin=P.position.clone()
  let crouch=0,sit=0,lie=0,move=0,lower=0,swim=0
