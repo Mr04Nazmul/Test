@@ -1,0 +1,316 @@
+import {stairPose} from './stairs.js'
+import {armVolume} from './volume.js'
+import {gestures} from './gestures.js'
+import {quietIdle} from './quiet.js'
+import {styleBlue} from './breeze.js'
+import * as T from 'three'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {R} from './physics.js'
+import {createAnimation} from './animation.js'
+import {createCharacter} from './character.js'
+const vec=()=>new T.Vector3(), quat=()=>new T.Quaternion()
+const pos=b=>b.getWorldPosition(vec()),rot=b=>b.getWorldQuaternion(quat())
+const clamp=T.MathUtils.clamp
+function setWorld(b,q){b.quaternion.copy(rot(b.parent).invert().multiply(q))}
+function aim(b,child,target){
+  const p=pos(b)
+  const delta=quat().setFromUnitVectors(pos(child).sub(p).normalize(),target.clone().sub(p).normalize())
+  setWorld(b,delta.multiply(rot(b)))
+}
+
+// Calibrate the sole on the standing mesh. Keep heel and toe samples in
+// ankle-local space so that the contact height follows the foot roll.
+export function soleMarkers(model,legs){
+  const points=legs.map(()=>[]),ankles=legs.map(l=>pos(l.foot))
+  const v=vec()
+  model.updateMatrixWorld(true)
+  model.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return
+    for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+      mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld)
+      const side=v.distanceToSquared(ankles[0])<v.distanceToSquared(ankles[1])?0:1
+      if(v.y<ankles[side].y-.035)points[side].push(v.clone())
+    }
+  })
+  legs.forEach((leg,i)=>{
+    const low=points[i].reduce((y,p)=>Math.min(y,p.y),Infinity)
+    const bins=new Map()
+    for(const p of points[i]){
+      if(p.y>low+.025)continue
+      const key=Math.round(p.z*40)
+      if(!bins.has(key)||bins.get(key).y>p.y)bins.set(key,p)
+    }
+    leg.markers=[...bins.values()].map(p=>leg.foot.worldToLocal(p))
+    if(!leg.markers.length)leg.markers=[leg.foot.worldToLocal(ankles[i].clone().add(new T.Vector3(0,-.09,0)))]
+  })
+}
+
+// Correct ground contact only. An airborne foot keeps its animated arc.
+export function plant(world,leg,forward,dt,grounded,walk){
+  const {thigh,knee,foot}=leg
+  const a=pos(thigh),b=pos(knee),c=pos(foot),q=rot(foot)
+  const sole=leg.markers.reduce((y,p)=>Math.min(y,p.clone().applyMatrix4(foot.matrixWorld).y),Infinity)
+  const hit=grounded&&world.castRayAndGetNormal(new R.Ray({x:c.x,y:sole+.32,z:c.z},{x:0,y:-1,z:0}),.65,true,R.QueryFilterFlags.ONLY_FIXED)
+  if(!hit){leg.offset=0;return}
+  const gap=hit.timeOfImpact-.32
+  const contact=1-T.MathUtils.smoothstep(gap,.012,.033)
+  // Streamed village stairs have no global forward axis. Sample the next
+  // tread in the direction of travel and lift the swinging toe before contact.
+  let clearance=0
+  if(walk>.1&&contact<.95){
+    const ahead=c.clone().addScaledVector(forward,.16)
+    ahead.y=sole+.32
+    const step=world.castRay(new R.Ray(ahead,{x:0,y:-1,z:0}),.58,true,R.QueryFilterFlags.ONLY_FIXED)
+    if(step){
+      const rise=hit.timeOfImpact-step.timeOfImpact
+      if(rise>.055&&rise<.26)clearance=clamp(.35-step.timeOfImpact,0,.2)*walk*(1-contact)
+    }
+  }
+  const correction=clamp(.002-gap,-.025,.22)*contact+clearance
+  leg.offset=T.MathUtils.damp(leg.offset,correction,45,dt)
+  // Soften the last part of the forward swing before heel strike.
+  const reach=c.clone().sub(a).dot(forward)
+  const soften=walk*(1-contact)*T.MathUtils.smoothstep(reach,.15,.36)
+  if(Math.abs(leg.offset)<.0002&&contact===0&&!soften)return
+  const end=c.clone()
+  end.addScaledVector(forward,-.021*soften)
+  end.y+=leg.offset-.005*soften
+  solveLeg(leg,end,forward)
+  setWorld(foot,quat().slerp(quat().setFromUnitVectors(new T.Vector3(0,1,0),vec().copy(hit.normal)),contact).multiply(q))
+}
+
+function solveLeg({thigh,knee,foot},end,forward){
+  const a=pos(thigh),b=pos(knee),c=pos(foot)
+  const axis=end.clone().sub(a),l=a.distanceTo(b),m=b.distanceTo(c)
+  const d=clamp(axis.length(),Math.abs(l-m)+.001,l+m-.002)
+  axis.normalize()
+  const along=(l*l+d*d-m*m)/(2*d)
+  const pole=b.clone().sub(a).projectOnPlane(axis)
+  if(pole.length()<.015||pole.dot(forward)<0)pole.copy(forward).projectOnPlane(axis)
+  const bend=a.clone().addScaledVector(axis,along).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,l*l-along*along)))
+  aim(thigh,knee,bend);aim(knee,foot,end)
+}
+
+// Slow changes of support with brief glances separated by quiet intervals.
+function idlePose(model,bones,legs,forward,t,w,pose){
+  const shift=w*pose.shift,look=w*pose.look
+  const breath=w*Math.sin(1.56*t+.24*Math.sin(.73*t))
+  bones.Spine.rotateZ(-.025*shift)
+  bones.Spine1?.rotateX(-.008*breath)
+  bones.Spine2?.rotateY(.17*look)
+  bones.Neck?.rotateY(.24*look)
+  bones.Head.rotateY(.59*look)
+  bones.Head.rotateZ(.021*shift)
+  bones.Head.rotateX(.008*breath+.12*Math.abs(look))
+  for(const [side,sign] of [['Left',1],['Right',-1]]){
+    bones[side+'Shoulder']?.rotateZ(sign*.008*breath)
+    bones[side+'Arm'].rotateX(.010*shift*sign)
+    bones[side+'ForeArm'].rotateX(.009*breath)
+  }
+  if(!shift)return
+  // Preserve the terrain-corrected ankle transforms while moving the pelvis.
+  const pins=legs.map(({foot})=>[pos(foot),rot(foot)])
+  model.position.addScaledVector(vec().set(forward.z,0,-forward.x),.024*shift)
+  model.position.y-=.005*shift*shift
+  legs.forEach((leg,i)=>{
+    solveLeg(leg,pins[i][0],forward)
+    setWorld(leg.foot,pins[i][1])
+  })
+}
+
+// Shoulder, neck and elbow links rotate about anchors in each parent's local frame.
+function puppet(world,bones){
+  const root=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(...pos(bones.Spine).toArray()))
+  const parts=new Map()
+  for(const [name,parent,radius,mass] of [
+    ['Spine',null,.125,12],['Head','Spine',.09,4],
+    ...['Left','Right'].flatMap(s=>[[s+'Arm','Spine',.065,2],[s+'ForeArm',s+'Arm',.05,1.4]])
+  ]){
+    const bone=bones[name],p=pos(bone),q=rot(bone)
+    const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...p.toArray()).setRotation(q).setGravityScale(.18).setAngularDamping(.8))
+    const length=name==='Spine'?.30:name==='Head'?.11:.225
+    world.createCollider(R.ColliderDesc.capsule(length/2,radius).setTranslation(0,length/2,0).setMass(mass).setCollisionGroups(0x00020008),body)
+    const base=parts.get(parent)?.body||root
+    const pivot=p.sub(base.translation()).applyQuaternion(quat().copy(base.rotation()).invert())
+    world.createImpulseJoint(R.JointData.spherical(pivot,vec()),base,body,true)
+    parts.set(name,{bone,body})
+  }
+  let shock=0
+  return {
+    enable(active){
+      root.setEnabled(active)
+      root.setTranslation(pos(bones.Spine),true)
+      for(const {body,bone} of parts.values()){
+        body.setEnabled(active)
+        if(active){
+          body.setTranslation(pos(bone),true)
+          body.setRotation(rot(bone),true)
+          body.setLinvel(vec(),true)
+          body.setAngvel(vec(),true)
+        }
+      }
+      shock=0
+    },
+    get shock(){return shock},
+    push(force,name='Spine'){
+      const part=parts.get(name)
+      if(!part)throw Error('Unknown body link '+name)
+      const point=vec().copy(part.body.translation()).add(new T.Vector3(0,.24,0))
+      part.body.applyImpulseAtPoint(vec().copy(force).clampLength(0,16),point,true)
+      shock=1
+    },
+    update(dt){
+      root.setNextKinematicTranslation(pos(bones.Spine))
+      shock*=Math.exp(-3*dt)
+      const targets=[...parts.values()].map(({bone})=>rot(bone))
+      let i=0
+      for(const {body,bone} of parts.values()){
+        const goal=targets[i++],actual=quat().copy(body.rotation())
+        const error=goal.clone().multiply(actual.clone().invert())
+        const velocity=vec().copy(body.angvel())
+        // Damped angular spring tracking animation, softer immediately after impact.
+        const torque=new T.Vector3(error.x,error.y,error.z).multiplyScalar((error.w<0?-1:1)*(900-550*shock))
+        velocity.addScaledVector(torque,dt).multiplyScalar(Math.exp(-32*dt)).clampLength(0,15)
+        body.setAngvel(velocity,true)
+        setWorld(bone,goal.slerp(actual,.16+.63*shock))
+      }
+    },
+    dispose(){for(const {body} of parts.values())world.removeRigidBody(body);world.removeRigidBody(root)}
+  }
+}
+
+// Circumferential spring chain. Skin weights anchor neck, arms and waistband.
+function shirt(model){
+  const gust=vec(), n=16,x=new Float32Array(n),v=new Float32Array(n),materials=[]
+  model.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh||Array.isArray(mesh.material))return
+    mesh.material=mesh.material.clone()
+    materials.push(mesh.material)
+    const ids=mesh.skeleton.bones.map((b,i)=>/Spine/.test(b.name)?i:-1).filter(i=>i>=0)
+    if(!ids.length)return
+    const blue=[33490,148092].includes(mesh.geometry.attributes.position.count)
+    const preserve=blue?armVolume(mesh):null
+    mesh.material.customProgramCacheKey=()=>JSON.stringify([blue,ids])
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.ripples={value:x}
+      if(blue){
+        shader.vertexShader='uniform float ripples[16];\n'+shader.vertexShader
+        styleBlue(shader,gust)
+        return preserve(shader)
+      }
+      const mask=ids.map(i=>'dot(skinWeight,1.0-step(vec4(0.5),abs(skinIndex-vec4('+i+'.0))))').join('+')
+      shader.vertexShader='uniform float ripples[16];\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float weight=smoothstep(.18,.85,${mask});
+        float u=(atan(position.x,position.z)+3.141593)*2.546479;
+        int j=int(floor(u))%16;
+        transformed+=normal*weight*mix(ripples[j],ripples[(j+1)%16],fract(u));
+      `)
+    }
+  })
+  let t=0
+  return {x,update(dt,speed,wind){
+    t+=dt
+    const flow=clamp(wind+.12*speed,-1.4,1.4)
+    const pulse=.67+.29*Math.sin(t*3.4)+.18*Math.sin(t*7.3)
+    gust.set(.034*flow*pulse,.008*flow*pulse,t)
+    for(let j=0;j<n;j++){
+      const drive=(wind+.55*speed)*Math.sin(t*7+j*.785)+.45*flow*Math.sin(13*t-j*1.18)
+      const neighbors=x[(j+1)%n]+x[(j+n-1)%n]-2*x[j]
+      v[j]+=dt*(drive+110*neighbors-220*x[j]-10*v[j])
+    }
+    for(let j=0;j<n;j++)x[j]=clamp(x[j]+v[j]*dt,-.012,.018)
+  },dispose(){materials.forEach(m=>m.dispose())}}
+}
+
+export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},wind=.55,boneMap={},character=null}={}){
+  const model=clone(template),group=new T.Group(),bones={}
+  model.traverse(b=>{if(b.isBone)bones[b.name.replace(/^mixamorig[:_]?/,'')]=b})
+  for(const [key,value] of Object.entries(boneMap))bones[key]=model.getObjectByName(value)
+  const sides=['Left','Right']
+  for(const k of ['Spine','Head',...sides.flatMap(s=>['Arm','ForeArm','UpLeg','Leg','Foot'].map(n=>s+n))])
+    if(!bones[k])throw Error('Missing humanoid bone '+k)
+  group.add(model);scene.add(group)
+  const actor=character||createCharacter(physics,group,{feet,mass:60})
+  group.position.copy(actor.body.translation())
+  const animation=createAnimation(model,clips,actor)
+  animation.fixedUpdate(0)
+  const legs=sides.map(s=>({thigh:bones[s+'UpLeg'],knee:bones[s+'Leg'],foot:bones[s+'Foot'],offset:0}))
+  soleMarkers(model,legs)
+  const stairs=physics.stairs
+  const flats=legs.map(l=>({q:rot(l.foot),height:-Math.min(...l.markers.map(m=>m.clone().applyQuaternion(rot(l.foot)).y))}))
+  const neutral=sides.map(side=>bones[side+"Arm"].quaternion.clone())
+  const origin=model.position.clone(),baseY=origin.y
+  const rag=puppet(physics.world,bones),cloth=shirt(model)
+  const modified=[...new Set(Object.values(bones))]
+  const rest=modified.map(b=>b.quaternion.clone())
+  const still=quietIdle(),gesture=gestures(bones,model)
+  let settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
+  return {actor,model,group,bones,animation,rag,legs,cloth,wind,
+    enable(active){
+      rag.enable(active)
+    },
+    push:rag.push,
+    fixedUpdate(dt){
+      modified.forEach((b,i)=>b.quaternion.copy(rest[i]))
+      const here=actor.body.translation()
+      const approach=stairs&&Math.abs(here.x)<stairs.halfWidth-.18&&here.z>stairs.front-.72&&here.z<stairs.front+stairs.count*stairs.depth+.2&&actor.axes.z>.95
+      if(!character)actor.fixedUpdate(dt,approach?1.04:Infinity)
+      group.position.copy(actor.body.translation())
+      animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : 0)
+      modified.forEach((b,i)=>rest[i].copy(b.quaternion))
+      model.position.copy(origin)
+      model.position.y=baseY-.015-.012*animation.weights[1]
+      const {x,z}=actor.axes
+      const yaw=Math.atan2(x,z)-model.rotation.y
+      if(x||z)model.rotation.y+=clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-8*dt,8*dt)
+      t+=dt
+      if(actor.grounded&&!wasGrounded&&t>.2)rate+=1.6
+      wasGrounded=actor.grounded
+      const target=actor.speed*.025+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14
+      rate+=dt*(130*(target-lean)-17*rate)
+      lean+=dt*rate
+      bones.Spine.rotateX(lean+.009*(1-animation.weights[0])*Math.sin(t*3))
+      bones.Head.rotateX(-lean*.6)
+      if(climb<.05&&speed-actor.speed>1.6&&actor.grounded)rag.push(new T.Vector3(0,0,-6).applyQuaternion(model.quaternion))
+      speed=actor.speed
+      const forward=new T.Vector3(0,0,1).applyQuaternion(model.quaternion)
+      for(const leg of legs)plant(physics.world,leg,forward,dt,actor.grounded,animation.weights[1]+animation.weights[2])
+      if(stairs){
+        const p=group.position
+        const end=stairs.front+stairs.count*stairs.depth
+        const active=actor.grounded&&forward.z>.95&&Math.abs(p.x)<stairs.halfWidth-.18
+        const amount=active?T.MathUtils.smoothstep(p.z,stairs.front-1,stairs.front-.52)*(1-T.MathUtils.smoothstep(p.z,end-.23,end+.3)):0
+        climb=T.MathUtils.damp(climb,amount,22,dt)
+        if(climb>.001){
+          settle=T.MathUtils.damp(settle,!approach&&actor.speed<.05?1:0,12,dt)
+          const step=stairPose(stairs,p,settle)
+          const swing=Math.cos(step.phase*Math.PI)*.24*(1-settle)
+          sides.forEach((s,i)=>{
+            const arm=bones[s+'Arm']
+            arm.quaternion.slerp(neutral[i],climb)
+            setWorld(arm,quat().setFromAxisAngle(new T.Vector3(forward.z,0,-forward.x),climb*swing*(i?-1:1)).multiply(rot(arm)))
+          })
+          const hip=pos(legs[0].thigh).lerp(pos(legs[1].thigh),.5)
+          model.position.y+=(step.pelvis+.83-hip.y)*climb
+          bones.Spine.rotateX(.095*climb*(1-settle))
+          legs.forEach((leg,i)=>{
+            const goal=step.feet[i]
+            const q=rot(leg.foot).slerp(flats[i].q,climb)
+            const endPoint=pos(leg.foot).lerp(new T.Vector3(p.x+(i?-.099:.099),goal.y+flats[i].height+.003,goal.z),climb)
+            solveLeg(leg,endPoint,new T.Vector3(0,0,1))
+            setWorld(leg.foot,q)
+          })
+        }
+      }
+      const idle=animation.weights[0]*(1-rag.shock)
+      const pose=still(dt,actor.grounded&&animation.state==="Idle"&&rag.shock<.1,idle)
+      if(actor.grounded&&idle>.001&&climb<.01)idlePose(model,bones,legs,forward,t+Math.abs(feet.x*2+feet.z),idle,pose)
+      rag.update(dt);gesture(dt,actor.grounded&&animation.state==='Idle'&&rag.shock<.1,idle);cloth.update(dt,speed,this.wind)
+    },
+    dispose(){
+      rag.dispose();cloth.dispose();animation.dispose();if(!character)actor.dispose();scene.remove(group)
+      model.traverse(m=>{if(m.isSkinnedMesh)m.skeleton.dispose()})
+    }
+  }
+}

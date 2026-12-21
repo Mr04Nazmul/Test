@@ -1,50 +1,73 @@
+import {strikePose} from './contact.js'
+import {impact} from './impact.js'
+import {Vector3} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
-import {Engine} from './rge/core.js'
 import {prepareHumanoid} from './rge/prepare.js'
-import {createAnimation} from './rge/animation.js'
+import {spawnHumanoid} from './rge/motion.js'
 import {attachDrivePlayer} from './drive-player.js'
 
-export async function attachRgePlayer(loader,root,bones,solve){
+export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
   const mobile='./characters/rge-mobile.glb'
   const {scene:skin,animations}=await (hd
     ? loader.loadAsync('./characters/rge-blue.glb').catch(()=>loader.loadAsync(mobile))
     : loader.loadAsync(mobile))
   skin.name='RGE Blue'
-  // Keep the mixer independent of IK writes during village interactions.
-  const sample=clone(skin)
-  prepareHumanoid(sample,animations)
-  const body={speed:0,grounded:true}
-  const engine=new Engine()
-  const motion=createAnimation(sample,animations,body)
-  engine.register('locomotion',{fixedUpdate:dt=>motion.fixedUpdate(dt)})
-  motion.fixedUpdate(0)
-  const nodes=[],pairs=[]
-  sample.traverse(node=>nodes.push(node))
-  let index=0
-  skin.traverse(node=>{
-    const pose=nodes[index++]
-    if(node!==skin)pairs.push([node,pose])
+  const template=clone(skin)
+  prepareHumanoid(template,animations)
+  const human=spawnHumanoid(ph.runtime,scene,template,animations,{
+    feet:s.p.clone(),character:ph.actor
+  })
+  human.model.traverse(m=>{
+    if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}
   })
   const interact=attachDrivePlayer(root,bones,skin,[],solve)
-  const base=skin.position.y
-  return (s,dt)=>{
-    if(s.short||s.riding||s.pushing||s.boating||s.swim||s.seat||s.action||s.carry||s.sleep||s.fall){
-      skin.position.y=base
-      interact(s,dt)
-      return
+  const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015}}
+  let enabled=true
+  ph.recover=dt=>{
+    if(!player.fall)return false
+    ph.beforeStep?.(dt)
+    ph.runtime.fixedUpdate(dt)
+    player.fall.tick(dt)
+    player.fall?.pose()
+    s.p.copy(human.group.position)
+    s.p.y-=.85
+    if(!player.fall){
+      s.fall=0;s.speed=0;s.ground=true;s.jumpStage=null
+      ph.actor.reset(ph.capsule,true)
+      human.enable(true)
     }
-    body.speed=s.speed
-    body.grounded=!!s.ground
-    engine.advance(dt)
-    skin.scale.copy(sample.scale)
-    // RGE uses capsule center, the village root is at sole height.
-    skin.position.y=sample.position.y+.85-.015-.012*motion.weights[1]
-    for(const [bone,pose] of pairs){
-      bone.position.copy(pose.position)
-      bone.scale.copy(pose.scale)
-      bone.quaternion.copy(pose.quaternion)
-    }
-    skin.updateMatrixWorld(true)
+    return true
   }
+  const special=()=>s.short||s.riding||s.pushing||s.boating||s.swim||s.seat||
+    s.action||s.carry||s.sleep||s.fall||s.vault||ph.police?.driving
+  ph.updateHuman=dt=>{
+    if(player.fall)return
+    if(s.fall>0&&enabled&&!s.swim&&!s.riding){
+      human.group.position.copy(ph.actor.body.translation())
+      human.enable(false)
+      player.collider=ph.capsule
+      impact(player,ph.world,new Vector3(Math.sin(s.angle),-.65,Math.cos(s.angle)).multiplyScalar(Math.min(4,1+s.speed)))
+      if(player.fall)return
+      human.enable(true)
+    }
+    const active=!special()
+    if(enabled!==active){
+      enabled=active
+      human.group.position.copy(ph.actor.body.translation())
+      human.model.rotation.y=s.angle
+      human.group.updateMatrixWorld(true)
+      human.enable(enabled)
+    }
+    if(!enabled)return
+    human.fixedUpdate(dt)
+    strikePose(human,s,solve)
+    s.angle=human.model.rotation.y
+  }
+  human.model.rotation.y=s.angle
+  return {rge:human,syncAppearance(state,dt){
+    skin.visible=!player.fall&&!!special()
+    human.group.visible=root.visible&&!skin.visible
+    if(skin.visible)interact(state,dt)
+  }}
 }

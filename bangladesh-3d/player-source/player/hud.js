@@ -38,12 +38,12 @@ export function hud(s,c,canvas){
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
- <div class="controls">${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
+ <div class="controls">${btn('shove',null,'ধাক্কা')}${btn('punch',null,'ঘুষি')}${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
  function config(){
   const portrait=innerWidth<innerHeight
@@ -96,7 +96,7 @@ export function hud(s,c,canvas){
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
-  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map'].includes(k))return
+  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map','shove','punch'].includes(k))return
   const item=s.slots[s.slot],near=c.nearby()
   if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3));return}
   if(k.startsWith('equip-')){s.slots[s.slot]=k.slice(6);panel.hidden=true;return}
@@ -105,7 +105,7 @@ export function hud(s,c,canvas){
    case 'camera':s.first=!s.first;break
    case 'close':panel.hidden=true;break
    case 'in':case 'out':s.mapScale=Tclamp(s.mapScale*(k==='in'?1.5:1/1.5),.25,6);break
-   case 'jump':case 'crouch':c.act(k);break
+   case 'punch':case 'shove':case 'jump':case 'crouch':c.act(k);break
    case 'prev':case 'next':s.slot=(s.slot+(k==='next'?1:4))%5;break
    case 'interact':interact();break
    case 'use':{
@@ -130,7 +130,7 @@ export function hud(s,c,canvas){
  window.onkeydown=e=>{
   keys[e.code]=true
   if(e.repeat)return
-  const k=({KeyE:'interact',KeyC:'crouch',KeyV:'camera',KeyB:'bag',KeyM:'map',KeyT:'talk',KeyF:'sit',Space:'jump',Escape:'close',KeyQ:'use'})[e.code]
+  const k=({KeyJ:'shove',KeyP:'punch',KeyE:'interact',KeyC:'crouch',KeyV:'camera',KeyB:'bag',KeyM:'map',KeyT:'talk',KeyF:'sit',Space:'jump',Escape:'close',KeyQ:'use'})[e.code]
   if(k)click(k);if(/^Digit[1-5]$/.test(e.code))s.slot=+e.code.at(-1)-1
  }
  window.onkeyup=e=>keys[e.code]=false
@@ -147,6 +147,8 @@ export function hud(s,c,canvas){
  const vehicleStats=new URLSearchParams(location.search).has("transport")
  let frameStart=0,frames=0
  function paint(){
+  const nearby=c.canStrike()
+  for(const kind of ['shove','punch'])$('[data-k='+kind+']').hidden=!nearby
   const now=performance.now();if(!frameStart)frameStart=now;else frames++
   if(now-frameStart>650&&!vehicleStats){
    const ms=(now-frameStart)/frames

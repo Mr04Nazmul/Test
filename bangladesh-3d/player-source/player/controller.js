@@ -1,7 +1,8 @@
 import {second} from '../cast.js'
 import {inspectRail,crossRail} from './vault'
 import {driveClips,stride} from './gait'
-import {driveMovement} from './drive-movement'
+import {swimStep} from './water-motion.js'
+import {Engine} from './rge/core.js'
 import tune from './drive-tuning.json'
 import {profile as cfg} from './profile'
 import {review,runWeight} from './capture'
@@ -33,8 +34,8 @@ export function state(){
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
  let grace=0,peak=p.y
- let vy=0,crouched=false,jump=false,acc=0,notice=0,saveT=0,step=0,breath=0,turn=0
- const drive=driveMovement()
+ let vy=0,crouched=false,jump=false,notice=0,saveT=0,step=0,breath=0,turn=0
+ const clock=new Engine({hz:1/cfg.dt,maxSteps:12})
  const body=ph.crate(s.crate)
  const local=(b,x,y,z)=>new V(x,y,z).applyAxisAngle(Y,b.rotation*PI/180).add(new V(b.x,0,b.z))
  const targets=[]
@@ -77,6 +78,7 @@ export function controller(s,ph,bank){
  function act(id){
   if(s.boating||s.pushing||s.riding)return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
+  if(id==='punch'||id==='shove')return ph.strike?.(id)??false
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
@@ -138,6 +140,7 @@ export function controller(s,ph,bank){
  }
  function tick(dt){
   s.t+=dt;saveT+=dt
+  if(ph.recover?.(dt)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(saveT>4){saveT=0;save()}
   if(s.t>notice)s.message=''
   s.land=max(0,s.land-dt*4);s.fall=max(0,s.fall-dt)
@@ -154,7 +157,7 @@ export function controller(s,ph,bank){
    if(task.id==='stand')p.lerpVectors(task.start,new V(...s.before),e)
    if(u>=1)complete(task)
   }
-  const locked=s.seat||task||s.fall>0
+  const locked=s.seat||task||s.fall>0||s.strike
   s.hunger=min(100,s.hunger+dt*.014);s.thirst=min(100,s.thirst+dt*.021)
   s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat?-.6:.009),0,100)
   s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat?.47:-.004),0,100)
@@ -183,7 +186,7 @@ export function controller(s,ph,bank){
   if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
   const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
-  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?cfg.runSpeed:cfg.walkSpeed)*(s.energy<12?.62:1)*(1-s.injury*.004)
+  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?3.8:1.3)*(s.energy<12?.62:1)*(1-s.injury*.004)
   s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?(n>.1?(input.run?-3:-.65):2):6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
@@ -193,8 +196,7 @@ export function controller(s,ph,bank){
   s.lookYaw=Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
   facing.set(sin(s.angle),0,cos(s.angle))
   const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(n*pace)
-  const traction=s.surface==='grass'?.85:s.surface==='wood'?.95:1
-  const rate=desired.lengthSq()<v.lengthSq()?cfg.deceleration:cfg.acceleration
+  const intent=push||s.swim?null:{x:desired.x/pace,z:desired.z/pace,limit:pace,run:sprint||stickRun,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked)v.setScalar(0)
   else if(s.swim){
@@ -202,24 +204,23 @@ export function controller(s,ph,bank){
       const d=Math.atan2(desired.x,desired.z)-s.angle
       s.angle+=Math.atan2(sin(d),cos(d))*(1-Math.exp(-dt*5))
     }
-    if(p.x>200&&margin<-4)desired.z+=.15
-    v.lerp(desired,1-Math.exp(-dt*3.25))
+    vy=swimStep(s,dt,n,v,desired,vy)
   }
-  else if(review)drive(s,v,desired,n,sprint,dt)
-  else v.add(desired.sub(v).clampLength(0,dt*rate*(s.ground||s.swim?traction:cfg.airControl)))
+  else v.copy(desired)
   if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){
-   s.jumpStage='prepare';s.jumpTime=s.ground&&review?0:.24
+   s.jumpStage='prepare';s.jumpTime=.24
   }
   jump=false
   if(s.jumpStage)s.jumpTime+=dt
   if(s.jumpStage==='prepare'&&(s.jumpTime>=.24||!s.ground)){
-   vy=cfg.jumpVelocity;s.stamina-=8;s.ground=false;grace=0;a.play('jump')
+   intent.jump=true;s.stamina-=8;s.ground=false;grace=0;a.play('jump')
    s.jumpStage='air';s.jumpTime=0
   }
   if(s.jumpStage==='recover'&&s.jumpTime>=20/30)s.jumpStage=null
 
-  vy=s.swim?clamp(vy+dt*((-1.01-p.y)*38-10*vy),-1.8,1.3):max(-cfg.maxFallSpeed,vy-dt*cfg.gravity)
-  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>cfg.walkSpeed+.4)
+  if(!s.swim&&!intent)vy=max(-cfg.maxFallSpeed,vy-dt*cfg.gravity)
+  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>cfg.walkSpeed+.4,intent)
+  if(intent)vy=result.vertical
   peak=max(peak,p.y)
   s.verticalSpeed=vy
   if(s.swim)s.jumpStage=null
@@ -254,5 +255,7 @@ export function controller(s,ph,bank){
    }
   }
  }
- return {a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){acc+=min(.2,dt);while(acc>=cfg.dt){tick(cfg.dt);acc-=cfg.dt}}}
+ clock.register("village",{fixedUpdate:tick})
+ clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
+ return {canStrike:()=>ph.contactAvailable?.(),a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
 }

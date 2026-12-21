@@ -74,7 +74,7 @@ function facial(root){
   wind.value=t
  }
 }
-export async function actor(){
+export async function actor(scene,ph,state){
  const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
  const model=(await loader.loadAsync(asset(true))).scene
  model.updateMatrixWorld(true)
@@ -87,9 +87,9 @@ export async function actor(){
   if(o.isBone){bones[o.name]=o;last[o.name]=o.quaternion.clone();rest[o.name]=o.quaternion.clone()}
  })
  const morph=review?null:facial(root)
- let syncAppearance
- if(!second)syncAppearance=await attachRgePlayer(loader,root,bones,solve)
- if(review)return {...await capturedActor(root,model,bones,solve),syncAppearance}
+ let appearance
+ if(!second)appearance=await attachRgePlayer(loader,root,bones,solve,scene,ph,state)
+ if(review)return {...await capturedActor(root,model,bones,solve),...appearance}
  const B=(n,s)=>bones[n.replace('.','')+s],P=bones.Pelvis,origin=P.position.clone()
  let crouch=0,sit=0,lie=0,move=0,lower=0,swim=0
  function update(s,dt,floor){
@@ -158,5 +158,5 @@ export async function actor(){
   for(let n in rest)bones[n].quaternion.copy(last[n].slerp(bones[n].quaternion,alpha))
   root.position.copy(s.p);root.rotation.y=s.angle;root.updateMatrixWorld(true);morph(s,dt)
  }
- return {root,bones,update,syncAppearance}
+ return {root,bones,update,...appearance}
 }

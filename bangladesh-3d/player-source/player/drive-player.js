@@ -123,6 +123,44 @@ export function attachDrivePlayer(root, driver, skin, clips, solve) {
         wrist.hand.quaternion.slerp(wrist.idle,idleWeight)
       }
     }
+    // Solve contacts on the visible skeleton. The animation rig has different
+    // arm and leg lengths, so matching its joint directions misses the grips.
+    if(state.riding||state.boating||state.pushing||state.carry){
+      for(const [side,sign] of [['Left',1],['Right',-1]]){
+        for(const digit of ['Index','Middle','Ring','Pinky','Thumb']){
+          for(let i=1;i<=3;i++){
+            const finger=target[side+'Hand'+digit+i]
+            if(finger)finger.rotateZ(-sign*(digit==='Thumb'?.32:i===2?1.12:.79))
+          }
+        }
+      }
+    }
+    if(state.riding||state.boating||state.swim||state.pushing||state.carry){
+      for(const [side,k,sign] of [['Left','L',1],['Right','R',-1]]){
+        for(const [a,b,c,end,pole] of [
+          ['Arm','ForeArm','Hand','Hand',new Vector3(sign,-.8,-.42)],
+          ['UpLeg','Leg','Foot','Foot',new Vector3(.31*sign,.25,1)]
+        ]){
+          const tip=target[side+c]
+          tip.getWorldQuaternion(footRotation)
+          if(a==='Arm'&&target[side+'Shoulder']){
+            const shoulder=target[side+'Shoulder'],arm=target[side+a]
+            const goal=driver[end+k].getWorldPosition(new Vector3())
+            const start=arm.getWorldPosition(new Vector3()),mid=target[side+b].getWorldPosition(new Vector3())
+            const shortage=goal.distanceTo(start)-start.distanceTo(mid)-mid.distanceTo(tip.getWorldPosition(new Vector3()))
+            if(shortage>0){
+              const pivot=shoulder.getWorldPosition(new Vector3())
+              const direction=start.sub(pivot).normalize()
+              direction.lerp(goal.sub(pivot).normalize(),Math.min(.62,shortage*10)).normalize()
+              aim(shoulder,arm,direction)
+            }
+          }
+          solve(target[side+a],target[side+b],tip,
+            driver[end+k].getWorldPosition(from),pole.applyQuaternion(root.quaternion))
+          tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(footRotation))
+        }
+      }
+    }
     if(standing&&native.Walk&&native.Run){
       const run = MathUtils.smoothstep(state.speed,2.05,3.5)
       const gait = MathUtils.smoothstep(state.speed,.14,.62)

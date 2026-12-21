@@ -1,3 +1,5 @@
+import {attachDrivePlayer} from './drive-player.js'
+import {solve} from './pose.js'
 import kitURL from './patrol.glb?url'
 import * as T from 'three'
 
@@ -21,6 +23,12 @@ export async function police(scene,s,c,ph,man){
  })
  // Use the current player's rig only while driving.
  const seated=clone(man.root.children[0])
+ const driver=new T.Group()
+ driver.add(seated)
+ const bones={}
+ seated.traverse(b=>{if(b.isBone)bones[b.name]=b})
+ const blue=man.root.getObjectByName('RGE Blue')
+ const sync=blue&&attachDrivePlayer(driver,bones,clone(blue),[],solve)
  const mixer=new T.AnimationMixer(seated)
  const sit=mixer.clipAction(T.AnimationClip.findByName(clips,'Sit'))
  sit.setLoop(T.LoopOnce);sit.clampWhenFinished=true
@@ -62,7 +70,7 @@ export async function police(scene,s,c,ph,man){
     for(const side of [-1,1]){
       const safe=ph.footing(a.g.localToWorld(new V(side*1.52,.12,0)),a.car.body)
       if(!safe)continue
-      seated.removeFromParent();s.p.copy(safe);ph.offBoard();ph.place();s.riding=false;drive=null;a.siren=false;a.door=true
+      driver.removeFromParent();s.p.copy(safe);ph.offBoard();ph.place();s.riding=false;drive=null;a.siren=false;a.door=true
       if(gain)gain.gain.value=0
       return
     }
@@ -71,7 +79,7 @@ export async function police(scene,s,c,ph,man){
   const a=closest()
   if(!a||!idle()||a.opening<.86)return
   drive=a;s.riding=true;sit.reset().play();mixer.update(sit.getClip().duration)
-  a.g.add(seated);seated.position.set(-.42,.46,-.04);seated.rotation.set(0,0,0);seated.visible=true
+  a.g.add(driver);driver.position.set(-.42,.46,-.04);driver.visible=true
   a.door=false;ph.onBoard(a.car.body,0);sound()
  })
  const siren=button('সাইরেন',()=>{if(drive)drive.siren=!drive.siren})
@@ -92,7 +100,8 @@ export async function police(scene,s,c,ph,man){
   }
   if(!drive)return false
   mixer.update(dt)
-  seated.visible=!s.first
+  driver.visible=!s.first
+  sync?.(s,dt)
   ph.advanceRide()
   s.p.copy(drive.car.body.translation())
   s.angle=Math.atan2(new V(0,0,1).applyQuaternion(drive.car.body.rotation()).x,new V(0,0,1).applyQuaternion(drive.car.body.rotation()).z)

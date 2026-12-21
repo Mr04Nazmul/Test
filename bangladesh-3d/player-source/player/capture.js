@@ -1,3 +1,4 @@
+import {waterPose} from './water-motion.js'
 import waterUrl from '../transport/water.glb?url'
 import railUrl from '../transport/ride.glb?url'
 import {driveClips,speeds} from './gait'
@@ -43,7 +44,7 @@ export async function capturedActor(root,model,bones,solve){
     for(let i=0;i<tr.values.length;i+=3){tr.values[i]=tr.values[i+2]=0;if(clip.name==='Breaststroke')tr.values[i+1]=.918}
     return mixer.clipAction(clip).play()
   })
-  row.paused=true
+  row.paused=swim.paused=true
   let buoy=0
   const adapt=terrain(root,bones,solve)
   // Keep clip phase on the
@@ -53,7 +54,7 @@ export async function capturedActor(root,model,bones,solve){
   // Three skips unchanged tracks on paused actions. Restore the uncorrected
   // clip pose before mixing so terrain corrections cannot accumulate.
   const cleanPelvis=bones.Pelvis.position.clone()
-  const links=['ArmL','ArmR','ForearmL','ForearmR','ThighL','ShinL','FootL','ThighR','ShinR','FootR'].map(n=>[bones[n],bones[n].quaternion.clone()])
+  const links=['Spine','Head','ArmL','ArmR','ForearmL','ForearmR','ThighL','ShinL','FootL','ThighR','ShinR','FootR'].map(n=>[bones[n],bones[n].quaternion.clone()])
   function update(s,dt,floor){
     const t=s.jumpTime||0,stage=s.jumpStage
     const airborne=stage==='air'||(!stage&&!s.ground)
@@ -63,8 +64,8 @@ export async function capturedActor(root,model,bones,solve){
     rail.setEffectiveWeight(lift)
     buoy=T.MathUtils.damp(buoy,s.swim?1:0,13,dt)
     if(buoy<.001)buoy=0
-    const rowing=s.boating?s.rowWeight||0:0
-    swim.setEffectiveWeight(buoy);swim.timeScale=s.swim?.62+Math.min(.68,s.speed*.31):0
+    const rowing=s.boating?s.boardBlend:0
+    swim.setEffectiveWeight(buoy);swim.time=(s.stroke||0)*swim.getClip().duration
     row.setEffectiveWeight(rowing*(1-buoy));row.time=(s.rowPhase||0)*row.getClip().duration
     if(s.swim||s.boating){weight=0}
     else if(vault){
@@ -116,7 +117,8 @@ export async function capturedActor(root,model,bones,solve){
       root.position.add(pivot.sub(bones.Pelvis.getWorldPosition(new T.Vector3())))
     }
     root.updateMatrixWorld(true)
-    if(vault){
+    if(s.swim||s.boating)waterPose(s,root,bones,solve)
+    else if(vault){
       const t=vault.time
       const brace=T.MathUtils.smoothstep(t,0,.14)*(1-T.MathUtils.smoothstep(t,.52,.75))
       for(const [side,k] of [[1,'L'],[-1,'R']]){

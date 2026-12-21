@@ -63,7 +63,8 @@ function props(scene,man,s,c){
 }
 export async function start({scene,cam,canvas,bank}){
  const s=state()
- const [man,ph]=await Promise.all([actor(),physics(scene,s.p)])
+ const ph=await physics(scene,s.p)
+ const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  const people=villagers(scene,ph,s,c.tell)
@@ -82,7 +83,6 @@ export async function start({scene,cam,canvas,bank}){
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
-  man.syncAppearance?.(s,dt)
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
@@ -93,6 +93,7 @@ export async function start({scene,cam,canvas,bank}){
   const limit=hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
   d=Math.min(limit,T.MathUtils.damp(d,range,9,dt))
   man.root.visible=!ph.police.driving&&d>.47&&!s.first
+  man.syncAppearance?.(s,dt)
   cam.position.copy(focus).addScaledVector(dir,d)
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))

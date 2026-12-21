@@ -13,9 +13,17 @@ for(const side of ['Left','Right']){
     [side+'ForeArm',side+'Hand','lowerarm',i,'elbow'],
     [side+'UpLeg',side+'Leg','thigh',0],
     [side+'Leg',side+'Foot','calf',i+2,'knee'],
-    [side+'Foot',side+'ToeBase','foot',i+3])
+    [side+'Foot',side+'ToeBase','foot',i+3],
+    [side+'Hand',side+'HandMiddle1','hand',i+1])
 }
 const total=segments.reduce((n,[,,part])=>n+profile.boneMassesKg[part],0)
+// Rotation ranges relative to the pose at contact. Keep the axial skeleton
+// together and let the hips, knees and elbows absorb the fall independently.
+const limits={
+  spine:[-12,16],chest:[-12,18],head:[-25,26],
+  upperarm:[-105,55],lowerarm:[-116,0],hand:[-32,30],
+  thigh:[-85,24],calf:[0,118],foot:[-24,32]
+}
 const up=new V(0,1,0)
 export function impact(a,world,direction){
   if(a.fall)return
@@ -25,30 +33,41 @@ export function impact(a,world,direction){
   if(bones.some(pair=>pair.some(b=>!b)))return
   const parts=[]
   const origin=model.position.clone()
-  const axis=new V(-1,0,0).applyQuaternion(model.quaternion)
-  for(const [i,[,,part,parent,hinge]] of segments.entries()){
+  const axis=new V()
+  // Resolve left/right from hip positions even on rigs with rotated bind axes.
+  const hip=name=>bones[segments.findIndex(([bone])=>bone===name)][0].getWorldPosition(new V())
+  axis.copy(hip('LeftUpLeg')).sub(hip('RightUpLeg')).normalize()
+  const tumble=up.clone().cross(direction).normalize()
+  for(const [i,[,,part,parent]] of segments.entries()){
     const [bone,tip]=bones[i]
     const start=bone.getWorldPosition(new V()),end=tip.getWorldPosition(new V())
     const center=start.clone().lerp(end,.5)
     const length=start.distanceTo(end)
-    const radius=Math.min(profile.colliderHalfExtents[part][0],length*.48)
+    const radius=profile.colliderHalfExtents[part][0]
     const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...center.toArray())
-      .setLinearDamping(profile.linearDamping).setAngularDamping(profile.angularDamping)
+      .setLinearDamping(.38).setAngularDamping(2.4).setAdditionalSolverIterations(5)
       .setCcdEnabled(true))
     const rot=new Q().setFromUnitVectors(up,end.sub(start).normalize())
     // Exclude the other limb proxies from self-contact.
-    world.createCollider(R.ColliderDesc.capsule(Math.max(.001,length/2-radius),radius)
-      .setRotation(rot).setCollisionGroups(0x0002fffd).setFriction(.85)
+    const torso=['pelvis','spine','chest'].includes(part)
+    const shape=torso?R.ColliderDesc.capsule(radius*.48,radius*.66)
+      .setRotation(new Q().setFromUnitVectors(up,axis)):
+      R.ColliderDesc.capsule(Math.max(.001,length/2-radius),radius).setRotation(rot)
+    world.createCollider(shape.setCollisionGroups(0x0002fffd).setFriction(.85)
       .setMass(a.cfg.mass*profile.boneMassesKg[part]/total),body)
     if(parent!==undefined){
       const base=parts[parent]
       const l=start.clone().sub(base.center),r=start.clone().sub(center)
-      const data=hinge?R.JointData.revolute(l,r,axis):R.JointData.spherical(l,r)
+      const data=R.JointData.revolute(l,r,axis)
       const joint=world.createImpulseJoint(data,base.body,body,true)
-      if(hinge)joint.setLimits(0,profile[hinge]*Math.PI/180)
+      const [lo,hi]=limits[part]
+      joint.setLimits(lo*Math.PI/180,hi*Math.PI/180)
+      joint.configureMotorPosition(part==='calf'?.32:part==='lowerarm'?-.42:0,torso?48:14,7)
     }
-    body.setLinvel(direction.clone().multiplyScalar(part==='chest'?1.2:part==='head'?1:.55),true)
-    parts.push({body,center,bone,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
+    const impulse=torso||part==='head'?1:part==='foot'?.08:part==='calf'?.28:.64
+    body.setLinvel(direction.clone().multiplyScalar(impulse),true)
+    body.setAngvel(tumble.clone().multiplyScalar(torso?1.45:.65),true)
+    parts.push({body,center,bone,part,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
   }
   a.body.setEnabled(false)
   a.wave=0;a.vx=a.vz=a.vy=0
@@ -79,21 +98,32 @@ export function impact(a,world,direction){
         if(world.intersectionWithShape(at,new Q(),a.collider.shape,undefined,undefined,a.collider,a.body,c=>!parts.some(p=>p.body.handle===c.parent()?.handle)))continue
         target=at;break
       }
+      if(!target&&a.player&&time>2.4)target=origin.clone()
       if(!target)return
       a.body.setTranslation(target,true);a.body.setEnabled(true)
-      target.y-=a.h/2+a.cfg.skinWidth
+      if(!a.player)target.y-=a.h/2+a.cfg.skinWidth
       origin.copy(model.position)
       for(const p of parts)p.start=p.bone.quaternion.clone()
       for(const p of parts)world.removeRigidBody(p.body)
-      a.mixer.stopAllAction();a.actions.Idle.reset().play();a.action='Idle'
-      for(const p of parts)p.rest=p.bone.quaternion.clone()
-      a.mixer.update(0)
-      for(const p of parts)p.rest=p.bone.quaternion.clone()
+      if(!a.player){
+        a.mixer.stopAllAction();a.actions.Idle.reset().play();a.action='Idle'
+        a.mixer.update(0)
+        for(const p of parts)p.rest=p.bone.quaternion.clone()
+      }
     }
     blend=Math.min(1,blend+dt/profile.recoverBlendSec)
     const f=blend*blend*(3-2*blend)
     model.position.lerpVectors(origin,target,f)
-    for(const p of parts)p.bone.quaternion.slerpQuaternions(p.start,p.rest,f)
+    // Fold the legs under the hips before extending to standing.
+    const crouch=Math.sin(Math.PI*f)**2
+    model.position.y-=.16*crouch
+    for(const p of parts){
+      p.bone.quaternion.slerpQuaternions(p.start,p.rest,f)
+      const bend={thigh:-.53,calf:1.06,foot:-.53,spine:.16,lowerarm:-.42}[p.part]
+      if(!bend)continue
+      const localAxis=axis.clone().applyQuaternion(p.bone.parent.getWorldQuaternion(new Q()).invert())
+      p.bone.quaternion.premultiply(new Q().setFromAxisAngle(localAxis,bend*crouch))
+    }
     if(blend===1){a.fall=null;a.pause=1;a.coolImpact=2}
   }
   a.fall={pose,tick,dispose:()=>{if(!target)dispose()}}

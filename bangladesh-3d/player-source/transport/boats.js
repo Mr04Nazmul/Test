@@ -1,3 +1,4 @@
+import {surface} from '../player/water-motion.js'
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { flotilla, launches, move, bank } from "../world";
@@ -11,6 +12,10 @@ const samples = [-2.85, 0, 2.85].flatMap((z) =>
 );
 function hull(group, world) {
   group.userData.physics = true;
+  const bench=new T.Mesh(new T.BoxGeometry(1.43,.07,.32),new T.MeshStandardMaterial({color:0x81512d}))
+  bench.position.set(0,.535,-1.94)
+  bench.castShadow=bench.receiveShadow=true
+  group.add(bench)
   const p = group.position,
     q = group.quaternion;
   const body = world.createRigidBody(
@@ -53,9 +58,7 @@ function hull(group, world) {
     for (const a of samples) {
       const at = point(a.x, 0, a.z),
         velocity = body.velocityAtPoint(at);
-      const level =
-        0.033 * Math.sin(at.z * 0.84 - t * 2.2) +
-        0.022 * Math.sin(at.x * 1.5 + t * 1.7);
+      const level = surface(at.x,at.z,t);
       const lift = clamp(
         (0.31 + level - at.y) * 31.65 - velocity.y * 5.9,
         0,
@@ -198,6 +201,9 @@ export function boats(scene, ph, s, man) {
     if (e.code === "KeyB" && !e.repeat) toggle();
     if (e.code === "Space" && boat) stop.click();
   });
+  function blade(b,side){
+    return b.point(side*1.92,.22-.42*s.rowWet,-1.25-1.3*s.rowReach)
+  }
   function tick(dt, input) {
     for (const b of fleet) {
       if (b !== boat && s.p.distanceToSquared(b.body.translation()) > 28 ** 2) {
@@ -254,13 +260,11 @@ export function boats(scene, ph, s, man) {
     s.rowWeight = T.MathUtils.damp(s.rowWeight || 0, power ? 1 : 0, 8, dt);
     // CMU pull from reach at frame 62 to release at frame 85.
     const wet = smooth(phase, 0.02, 0.16) * (1 - smooth(phase, 0.56, 0.72));
+    s.rowWet=wet*s.rowWeight
+    s.rowReach=.35+s.rowWeight*(.65-smooth(phase,0,.72)+smooth(phase,.72,1))
     for (const side of [-1, 1]) {
-      const tip = b.point(
-        side * 1.92,
-        0.22 - 0.42 * wet,
-        -2.55 + 1.3 * smooth(phase, 0, 0.72),
-      );
-      if (tip.y >= 0 || !power) continue;
+      const tip=blade(b,side)
+      if (tip.y >= surface(tip.x,tip.z,s.t) || !power) continue;
       const force = new V(0, 0, -1).applyQuaternion(b.body.rotation());
       force.y = 0;
       b.body.applyImpulseAtPoint(
@@ -278,6 +282,9 @@ export function boats(scene, ph, s, man) {
     ph.advanceRide();
     const t = smooth(progress, 0, 1),
       goal = b.point(0, 0.24, -1.94);
+    s.boardBlend=smooth(progress,.28,1)
+    s.boatRotation=new Q().copy(b.body.rotation())
+    s.seatPoint=b.point(0,.67,-1.94)
     s.p.copy(mode === "exit" ? exit.p : from).lerp(goal, t);
     s.p.y += (mode === "exit" ? exit.swim : from.y < -0.4)
       ? 1.02 * 4 * t * (1 - t)
@@ -355,16 +362,11 @@ export function boats(scene, ph, s, man) {
           ? (speed(boat) * 3.6).toFixed(1) + " km/h"
           : "";
     for (const [i, o] of oars.entries()) {
-      o.visible = !!boat && s.rowWeight > 0.04;
+      o.visible = !!boat && s.boardBlend > .65;
       if (!o.visible) continue;
       const side = i ? 1 : -1;
       const hand = man.bones[i ? "HandL" : "HandR"].getWorldPosition(new V());
-      const wet = smooth(phase, 0.02, 0.16) * (1 - smooth(phase, 0.56, 0.72));
-      const tip = boat.point(
-        side * 1.92,
-        0.22 - 0.42 * wet,
-        -2.55 + 1.3 * (smooth(phase, 0, 0.72) - smooth(phase, 0.72, 1)),
-      );
+      const tip=blade(boat,side);
       if (tip.y < 0 && s.t - lastStroke > 0.19) {
         ripple(tip);
         if (i === 1) lastStroke = s.t;
