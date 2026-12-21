@@ -82,7 +82,7 @@ export async function start({scene,cam,canvas,bank}){
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
-  man.syncAppearance?.()
+  man.syncAppearance?.(s,dt)
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
@@ -102,6 +102,6 @@ export async function start({scene,cam,canvas,bank}){
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
- man.syncAppearance?.()
+ man.syncAppearance?.(s,1/60)
  return {update,s,man,c,ph,ui,people}
 }
