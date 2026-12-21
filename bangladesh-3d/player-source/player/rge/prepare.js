@@ -1,3 +1,4 @@
+import {capturedGait} from './capture.js'
 import {standingPose} from './stance.js'
 import * as T from 'three'
 // Prepare once per loaded asset before cloning the actor instances.
@@ -42,5 +43,6 @@ export function prepareHumanoid(model,animations){
   sample.stopAllAction();sample.uncacheRoot(model)
 
   model.position.y=-.85-box.min.y*model.scale.y
+  capturedGait(animations)
 
 }

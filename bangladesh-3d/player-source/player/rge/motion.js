@@ -283,7 +283,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       t+=dt
       if(actor.grounded&&!wasGrounded&&t>.2)rate+=1.6
       wasGrounded=actor.grounded
-      const target=actor.speed*.025+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14
+      const target=actor.speed*.012+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14
       rate+=dt*(130*(target-lean)-17*rate)
       lean+=dt*rate
       bones.Spine.rotateX(lean+.009*(1-animation.weights[0])*Math.sin(t*3))

@@ -18,7 +18,7 @@ export function createAnimation(model,clips,character){
       if(!character.grounded||character.speed<.09)return 0
       const u=(phase+side*.5)%1
       const run=actions[2].weight
-      const start=.28+.04*run,end=.76-.29*run
+      const start=.30+.015*run,end=.78-.24*run
       return MathUtils.smoothstep(u,start,start+.045)*(1-MathUtils.smoothstep(u,end-.075,end))
     },
     get weights(){return actions.map(a=>a.weight)},
@@ -31,7 +31,7 @@ export function createAnimation(model,clips,character){
       const target=state==='Jump'?[0,0,0,1]:[1-moving,moving-run,run,0]
       actions.forEach((a,i)=>a.setEffectiveWeight(MathUtils.damp(a.weight,target[i],18,dt)))
       // Advance by horizontal travel. Blending with idle shortens the stride.
-      const stride=1.38*actions[1].weight+2.62*actions[2].weight
+      const stride=1.19*actions[1].weight+2.26*actions[2].weight
       if(character.grounded&&s>.035){
         phase=(phase+dt*Math.min(1.85,s/Math.max(.68,stride)))%1
       }
