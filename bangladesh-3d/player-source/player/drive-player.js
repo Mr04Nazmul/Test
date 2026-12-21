@@ -2,7 +2,7 @@ import {Box3, MathUtils, Quaternion, Vector3} from 'three'
 
 // Drive the new skin from the gameplay rig so interactions still use the
 // same IK, physics, and attachment points.
-export function attachDrivePlayer(root, driver, skin) {
+export function attachDrivePlayer(root, driver, skin, clips, solve) {
   const links = [
     ['Pelvis','Spine','Hips','Spine'],
     ['Spine','Chest','Spine','Spine1'],
@@ -75,6 +75,23 @@ export function attachDrivePlayer(root, driver, skin) {
     wrist.idleAxis = idleAim.clone()
   }
   const idle = pairs.map(([, , bone]) => bone.quaternion.clone())
+  const restBones = Object.values(target).map(bone=>[bone,bone.quaternion.clone()])
+  const legs = ['Left','Right'].map(side=>{
+    const foot = target[side+'Foot']
+    return {
+      thigh:target[side+'UpLeg'], shin:target[side+'Leg'], foot,
+      localPoint:root.worldToLocal(foot.getWorldPosition(new Vector3()))
+    }
+  })
+  const native = Object.fromEntries(clips.map(clip=>[clip.name,{
+    duration:clip.duration,
+    tracks:new Map(clip.tracks.map(track=>[
+      track.name.replace(/^mixamorig:?/, ''),track.createInterpolant()
+    ]))
+  }]))
+  const sampleA = new Quaternion(), sampleB = new Quaternion(), footRotation = new Quaternion()
+  const forward = new Vector3(), hipShift = new Vector3(), anklePoint = new Vector3()
+  let gaitPhase = 0
   let idleWeight = 0
   root.traverse(node => {
     if (node.isMesh && !skin.getObjectById(node.id)) node.visible = false
@@ -85,6 +102,7 @@ export function attachDrivePlayer(root, driver, skin) {
       !state.seat && !state.action && !state.carry && !state.sleep && !state.fall
     const weight = standing ? 1-MathUtils.smoothstep(state.speed,.05,.42) : 0
     idleWeight = standing ? MathUtils.damp(idleWeight,weight,12,dt) : 0
+    for (const [bone, bind] of restBones) bone.quaternion.copy(bind)
     for (let i=0; i<pairs.length; i++) pairs[i][2].quaternion.copy(rest[i])
     root.updateMatrixWorld(true)
     delta.copy(root.worldToLocal(driver.Pelvis.getWorldPosition(from))).sub(restHip).add(meshHip)
@@ -105,14 +123,59 @@ export function attachDrivePlayer(root, driver, skin) {
         wrist.hand.quaternion.slerp(wrist.idle,idleWeight)
       }
     }
+    if(standing&&native.Walk&&native.Run){
+      const run = MathUtils.smoothstep(state.speed,2.05,3.5)
+      const gait = MathUtils.smoothstep(state.speed,.14,.62)
+      const rate = state.speed/MathUtils.lerp(1.4,3.65,run)
+      gaitPhase = (gaitPhase+dt*rate/MathUtils.lerp(native.Walk.duration,native.Run.duration,run))%1
+      const walkTime = gaitPhase*native.Walk.duration, runTime = gaitPhase*native.Run.duration
+      if(gait>.001){
+        for(const [name,bone] of Object.entries(target)){
+          const walk = native.Walk.tracks.get(name+'.quaternion')
+          const sprint = native.Run.tracks.get(name+'.quaternion')
+          if(!walk||!sprint)continue
+          sampleA.fromArray(walk.evaluate(walkTime))
+          sampleB.fromArray(sprint.evaluate(runTime))
+          bone.quaternion.slerp(sampleA.slerp(sampleB,run),gait)
+        }
+        const walkHip = native.Walk.tracks.get('Hips.position')
+        const runHip = native.Run.tracks.get('Hips.position')
+        if(walkHip&&runHip){
+          delta.fromArray(walkHip.evaluate(walkTime))
+          to.fromArray(runHip.evaluate(runTime))
+          target.Hips.position.lerp(delta.lerp(to,run),gait)
+        }
+      }
+    }
     if(idleWeight>.001){
       for(let i=0;i<pairs.length;i++)pairs[i][2].quaternion.slerp(idle[i],idleWeight)
       target.Hips.position.lerp(hipRest,idleWeight)
-      const breath = Math.sin(state.t*2.1)*.012*idleWeight
-      target.Spine2.quaternion.multiply(bend.setFromAxisAngle(sideAxis,breath))
-      const gaze = .045*Math.sin(state.t*.8)+MathUtils.clamp(state.lookYaw||0,-.28,.28)
+      const shift = Math.sin(state.t*.61)+.27*Math.sin(state.t*.29+.7)
+      const breath = Math.sin(state.t*(state.stamina<20?3.1:1.65))
+      const glance = Math.sin(state.t*.56)*Math.pow(Math.sin(state.t*.33),4)
+      hipShift.set(.036*shift,-.011-.006*Math.abs(shift),.009*breath).multiplyScalar(idleWeight)
+      target.Hips.position.copy(target.Hips.parent.worldToLocal(root.localToWorld(
+        root.worldToLocal(target.Hips.getWorldPosition(delta)).add(hipShift)
+      )))
+      target.Spine1.quaternion.multiply(bend.setFromAxisAngle(sideAxis,.022*breath*idleWeight))
+      target.Spine2.quaternion.multiply(bend.setFromAxisAngle(upAxis,(.066*glance-.035*shift)*idleWeight))
+      const gaze = .17*glance+MathUtils.clamp(state.lookYaw||0,-.28,.28)
       bend.setFromAxisAngle(upAxis,gaze)
       target.Head.quaternion.slerp(parent.copy(idleHeadRest).multiply(bend),idleWeight)
+      for(const wrist of wrists){
+        const elbow = wrist.hand.parent
+        elbow.quaternion.multiply(bend.setFromAxisAngle(wrist.idleAxis,
+          (.035*breath+.032*shift*wrist.sign)*idleWeight))
+        wrist.hand.quaternion.multiply(bend.setFromAxisAngle(wrist.idleAxis,.034*glance*idleWeight))
+      }
+      for(const leg of legs){
+        leg.foot.getWorldQuaternion(footRotation)
+        root.localToWorld(anklePoint.copy(leg.localPoint))
+        leg.foot.getWorldPosition(from).lerp(anklePoint,idleWeight)
+        forward.set(0,0,1).applyQuaternion(root.quaternion)
+        solve(leg.thigh,leg.shin,leg.foot,from,forward)
+        leg.foot.quaternion.copy(leg.shin.getWorldQuaternion(parent).invert().multiply(footRotation))
+      }
     }
   }
 }

@@ -90,9 +90,15 @@ export async function actor(){
  let syncAppearance
  if(!second){
   try{
-   const {scene:skin}=await loader.loadAsync('./characters/player.glb')
+   const [{scene:skin},{animations}]=await Promise.all([
+    loader.loadAsync('./characters/player.glb'),
+    loader.loadAsync('./characters/player-motion.glb').catch(error=>{
+     console.warn('Native player locomotion unavailable',error)
+     return {animations:[]}
+    })
+   ])
    skin.name='Drive Main Player'
-   syncAppearance=attachDrivePlayer(root,bones,skin)
+   syncAppearance=attachDrivePlayer(root,bones,skin,animations,solve)
   }catch(error){console.warn('New player skin unavailable',error)}
  }
  if(review)return {...await capturedActor(root,model,bones,solve),syncAppearance}
