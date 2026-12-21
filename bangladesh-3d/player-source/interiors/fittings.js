@@ -124,7 +124,7 @@ function finishFloor(group, branch, floor, trade) {
     );
     tile.receiveShadow = true;
     tile.rotation.x = -Math.PI / 2;
-    tile.position.set(0, floor + 0.002, branch ? -1.54 : -0.27);
+    tile.position.set(0, floor, branch ? -1.54 : -0.27);
     floors.set(key, tile);
   }
   group.add(floors.get(key).clone());
@@ -135,8 +135,19 @@ function furnish(b) {
     walls = [],
     objects = [];
   b.g.add(group);
-  const floor = b.branch ? 0.138 : b.i === 0 ? 0.229 : 0.196;
-  if ([6, 8, 9, 11].includes(b.i)) finishFloor(group, b.branch, floor, b.i);
+  const base = b.branch ? 0.138 : b.i === 0 ? 0.229 : 0.196;
+  const tiled = [6, 8, 9, 11].includes(b.i);
+  const tileDepth = 0.048;
+  const floor = tiled ? base + tileDepth : base;
+  if (tiled) {
+    finishFloor(group, b.branch, floor, b.i);
+    walls.push([
+      new T.Vector3(0, floor - tileDepth / 2, b.branch ? -1.54 : -0.27),
+      b.branch ? 5.76 : 6.1,
+      tileDepth,
+      b.branch ? 6.3 : 5.86,
+    ]);
+  }
   const z = b.branch ? -2.33 : b.i === 0 ? -0.47 : -1.47;
   const x = b.i === 0 && !b.branch ? -0.62 : -1.49;
   function place(o, name, X, Y, Z, yaw = 0) {
