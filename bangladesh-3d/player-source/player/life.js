@@ -40,6 +40,11 @@ export function life(scene, cam, canvas, s, c, man, bank, ph) {
             ? 1 + Math.floor(60 / shops[i].goods.length)
             : capacity(p.id),
           model = product(p);
+        // Keep the catalog mesh origin independent of the surface it rests on.
+        const tilt = p.type === "f" ? -Math.PI / 2 : 0;
+        model.rotation.x = tilt;
+        const bounds = new T.Box3().setFromObject(model, true);
+        const dimensions = bounds.getSize(new T.Vector3());
         const units = model.children.map((mesh) => {
           const inst = new T.InstancedMesh(mesh.geometry, mesh.material, count);
           inst.userData.id = p.id;
@@ -108,19 +113,25 @@ export function life(scene, cam, canvas, s, c, man, bank, ph) {
             scale *= 0.94 + 0.095 * Math.sin(j * 7 + k * 3);
             angle += 0.118 * Math.sin(k * 19 + j);
           }
-          if(i===9&&z<0){
-            const n=(k-(branch?1:3))*size+j
-            x=(n%2===0?-1:1)*(1.12+Math.floor(n/2)%8*.219)
-            y=(branch?.56:.591)+Math.floor(n/16)*(branch?.59:.54)
-            angle=.13*Math.sin(n*4)
-            z+=.054*Math.cos(n*2)
-            scale=.65+.22*Math.abs(Math.sin(.3*n))
-            const tint=[0xffffff,0xf8cbad,0xc8e6de,0xdfe2a3,0xb2d1e7][Math.floor((k+serial)/3)%5]
-            for(const u of units)u.setColorAt(k,new T.Color(tint))
+          const onBackShelf = branch ? k > 0 : i !== 0 && k >= 3;
+          if (onBackShelf) {
+            const maxHeight = branch ? 0.53 : 0.48;
+            const maxWidth = branch ? 0.335 : 0.434;
+            scale = Math.min(scale, maxHeight / dimensions.y, maxWidth / dimensions.x);
           }
-          model.position.set(x, y + (p.type === "f" ? 0.044 : 0), z);
+          if (i === 9 && onBackShelf) {
+            const n = (k - (branch ? 1 : 3)) * size + j;
+            x = (n % 2 === 0 ? -1 : 1) * (1.12 + Math.floor(n / 2) % 8 * 0.219);
+            y = (branch ? 0.56 : 0.591) + Math.floor(n / 16) * (branch ? 0.59 : 0.54);
+            angle = 0.13 * Math.sin(n * 4);
+            z += 0.054 * Math.cos(n * 2);
+            scale = Math.min(scale, 0.65 + 0.22 * Math.abs(Math.sin(0.3 * n)));
+            const tint = [0xffffff, 0xf8cbad, 0xc8e6de, 0xdfe2a3, 0xb2d1e7][Math.floor((k + serial) / 3) % 5];
+            for (const u of units) u.setColorAt(k, new T.Color(tint));
+          }
+          model.position.set(x, y - bounds.min.y * scale, z);
           model.scale.setScalar(scale);
-          model.rotation.set(p.type === "f" ? -1.52 : 0, angle, 0);
+          model.rotation.set(tilt, angle, 0, "YXZ");
           model.updateMatrixWorld(true);
           units.forEach((u, l) =>
             u.setMatrixAt(k, model.children[l].matrixWorld),
