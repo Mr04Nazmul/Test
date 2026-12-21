@@ -1,4 +1,5 @@
 import {life} from './life'
+import {villagers} from './villagers'
 import {overview} from "./overview"
 import {profile as cfg} from './profile'
 import * as T from 'three'
@@ -65,6 +66,8 @@ export async function start({scene,cam,canvas,bank}){
  const [man,ph]=await Promise.all([actor(),physics(scene,s.p)])
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
+ const people=villagers(scene,ph,s,c.tell)
+ ph.beforeStep=people.tick
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
@@ -75,9 +78,11 @@ export async function start({scene,cam,canvas,bank}){
   if(orbit(dt))return
   if(!manual)ui.read()
   c.update(dt)
+  people.update(dt)
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
+  man.syncAppearance?.()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
@@ -97,5 +102,6 @@ export async function start({scene,cam,canvas,bank}){
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
- return {update,s,man,c,ph,ui}
+ man.syncAppearance?.()
+ return {update,s,man,c,ph,ui,people}
 }

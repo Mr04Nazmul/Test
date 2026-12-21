@@ -3,6 +3,7 @@ import {review,capturedActor} from './capture'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {attachDrivePlayer} from './drive-player.js'
 const V=T.Vector3,Q=T.Quaternion, Y=new V(0,1,0), X=new V(1,0,0)
 const {sin,cos,PI,abs,sqrt,max,min}=Math,clamp=T.MathUtils.clamp
 // Rotate one link in world space. Recompute local quaternion relative to its parent.
@@ -74,7 +75,8 @@ function facial(root){
  }
 }
 export async function actor(){
- const model=(await new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder).loadAsync(asset(true))).scene
+ const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
+ const model=(await loader.loadAsync(asset(true))).scene
  model.updateMatrixWorld(true)
  const bounds=new T.Box3().setFromObject(model,true),scale=1.7/(bounds.max.y-bounds.min.y)
  model.scale.multiplyScalar(scale);model.position.y=-bounds.min.y*scale
@@ -84,8 +86,16 @@ export async function actor(){
   if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}
   if(o.isBone){bones[o.name]=o;last[o.name]=o.quaternion.clone();rest[o.name]=o.quaternion.clone()}
  })
- if(review)return capturedActor(root,model,bones,solve)
- const morph=facial(root)
+ const morph=review?null:facial(root)
+ let syncAppearance
+ if(!second){
+  try{
+   const {scene:skin}=await loader.loadAsync('./characters/player.glb')
+   skin.name='Drive Main Player'
+   syncAppearance=attachDrivePlayer(root,bones,skin)
+  }catch(error){console.warn('New player skin unavailable',error)}
+ }
+ if(review)return {...await capturedActor(root,model,bones,solve),syncAppearance}
  const B=(n,s)=>bones[n.replace('.','')+s],P=bones.Pelvis,origin=P.position.clone()
  let crouch=0,sit=0,lie=0,move=0,lower=0,swim=0
  function update(s,dt,floor){
@@ -154,5 +164,5 @@ export async function actor(){
   for(let n in rest)bones[n].quaternion.copy(last[n].slerp(bones[n].quaternion,alpha))
   root.position.copy(s.p);root.rotation.y=s.angle;root.updateMatrixWorld(true);morph(s,dt)
  }
- return {root,bones,update}
+ return {root,bones,update,syncAppearance}
 }

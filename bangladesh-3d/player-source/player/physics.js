@@ -145,12 +145,14 @@ export async function physics(scene,p){
   let d=control.computedMovement()
   p.add(d);p.x=T.MathUtils.clamp(p.x,-499.6,499.6);p.z=T.MathUtils.clamp(p.z,-499.6,499.6)
   body.setNextKinematicTranslation(new V(p.x,p.y+h/2,p.z))
+  simulation.beforeStep?.(dt)
   world.step()
   return {ground:control.computedGrounded(),short:h<cfg.height,d}
  }
- return {footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ const simulation={footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b
  }}
+ return simulation
 }
