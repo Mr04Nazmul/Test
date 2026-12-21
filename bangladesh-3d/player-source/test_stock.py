@@ -18,6 +18,12 @@ with sync_playwright() as pw:
        c.life.update(.016)
        const f=b.fitted
        if(!f||!f.group.visible||!f.colliders.length)throw Error('missing '+b.serial)
+       if(b.i===12){
+        const bellParts=b.items.filter(mesh=>mesh.userData.id===121)
+        if(bellParts.length!==5||!bellParts.some(mesh=>mesh.material.metalness>=.8)){
+         throw Error('Bicycle shop '+b.serial+' lacks the metal bell model')
+        }
+       }
        const models=[]
        for(const o of f.objects){
         const pos=o.getWorldPosition(s.p.clone())
