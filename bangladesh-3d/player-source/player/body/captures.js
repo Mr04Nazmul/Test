@@ -94,7 +94,35 @@ export function createRig(model,pack){
     return out
   }
   const bind=names.map(n=>bones[n].quaternion.clone())
+  // Any pose given as rotations away from the T-pose in model space.
+  function arrange(get,out,mirror=false){
+    names.forEach((n,j)=>{
+      get(mirror?index[other(n)]:j,world[j])
+      if(mirror)flip(world[j])
+      world[j].multiply(rest[j])
+    })
+    names.forEach((n,j)=>{
+      const parent=parents[j]<0?base:a.copy(world[parents[j]]).invert()
+      ;(out[j]??=new Q()).copy(parent).multiply(world[j])
+    })
+    return out
+  }
   return {
+    arrange,
+    // How much higher this figure's hips ride than the performer's while its
+    // own soles are on the floor, averaged over the steps of a take.
+    height(take,read,pack,legs){
+      const keep=names.map(n=>bones[n].quaternion.clone())
+      let sum=0,n=0
+      for(let i=2;i<take.n;i+=4){
+        const p=take.at+i*pack.width,c=pack.data[p+3];if(!c)continue
+        read(i,[]).forEach((q,j)=>bones[names[j]].quaternion.copy(q));model.updateMatrixWorld(true)
+        const hip=at(bones.Hips).y,down=Math.max(...legs.map((l,k)=>c>>k&1?Math.max(...l.markers.map(m=>hip-l.foot.localToWorld(m.clone()).y)):-9))
+        sum+=down-pack.data[p+1]/8192*leg;n++
+      }
+      names.forEach((m,j)=>bones[m].quaternion.copy(keep[j]));model.updateMatrixWorld(true)
+      return n?sum/n:0
+    },
     names,bones,rest,leg,tall,bind,clips:pack.clips,sample,joints:names.map(n=>bones[n]),
     upper:names.map(n=>UPPER.test(n)),
     // The direction of a joint's local "up" (or any T-pose axis) in the model.

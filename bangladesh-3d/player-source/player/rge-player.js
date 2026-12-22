@@ -7,18 +7,19 @@ import {prepareHumanoid} from './rge/prepare.js'
 import {spawnHumanoid,shirt} from './rge/motion.js'
 import {attachDrivePlayer} from './drive-player.js'
 import {loadCaptures} from './body/captures.js'
+import {loadLocomotion} from './body/locomotion.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
   const mobile='./characters/rge-mobile.glb'
-  const [{scene:skin,animations},captures]=await Promise.all([hd
+  const [{scene:skin,animations},captures,walker]=await Promise.all([hd
     ? loader.loadAsync('./characters/rge-blue.glb').catch(()=>loader.loadAsync(mobile))
-    : loader.loadAsync(mobile),loadCaptures()])
+    : loader.loadAsync(mobile),loadCaptures(),loadLocomotion()])
   skin.name='RGE Blue'
   const template=clone(skin)
   prepareHumanoid(template,animations,captures)
   const human=spawnHumanoid(ph.runtime,scene,template,animations,{
-    feet:s.p.clone(),character:ph.actor,captures
+    feet:s.p.clone(),character:ph.actor,captures,walker
   })
   human.model.traverse(m=>{
     if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}

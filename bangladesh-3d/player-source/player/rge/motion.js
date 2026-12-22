@@ -1,5 +1,6 @@
 import {createActivities} from '../body/activities.js'
 import {createRig,poseBlend} from '../body/captures.js'
+import {createLocomotion} from '../body/locomotion.js'
 import {createLiving} from '../body/living.js'
 import {createScaling} from '../body/scale.js'
 import {createFootwork} from '../body/footwork.js'
@@ -277,7 +278,7 @@ export function shirt(model){
   },dispose(){materials.forEach(m=>m.dispose())}}
 }
 
-export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},wind=.55,boneMap={},character=null,captures=null}={}){
+export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},wind=.55,boneMap={},character=null,captures=null,walker=null}={}){
   const model=clone(template),group=new T.Group(),bones={}
   model.traverse(b=>{if(b.isBone)bones[b.name.replace(/^mixamorig[:_]?/,'')]=b})
   for(const [key,value] of Object.entries(boneMap))bones[key]=model.getObjectByName(value)
@@ -296,6 +297,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const stairs=physics.stairs
   const flats=legs.map(l=>({q:rot(l.foot),height:-Math.min(...l.markers.map(m=>m.clone().applyQuaternion(rot(l.foot)).y))}))
   const neutral=sides.map(side=>bones[side+"Arm"].quaternion.clone())
+  const steps=rig&&walker?createLocomotion(rig,walker,legs,group.position.y-.85):null
   const origin=model.position.clone(),baseY=origin.y
   const rag=puppet(physics.world,bones),cloth=shirt(model)
   const modified=[...new Set(Object.values(bones))]
@@ -305,7 +307,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   let slack=null
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
-  let hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
+  const wishing=new T.Vector3(),moving=new T.Vector3()
+  let steep=false,hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
   // Facing one way and walking another: which gait, and how far the hips turn
   // towards the path. Oblique directions are walked with turned hips.
   const heading=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -324,7 +327,10 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     condition.way={back:+(sector==='back'),left:+(sector==='left'),right:+(sector==='right')}
     return face
   }
-  return {actor,model,group,bones,animation,rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,
+  return {actor,model,group,bones,animation,steps,
+    // How much of the weight each foot carries, whichever movement is playing.
+    support(i){return footing?.support(i)??(steps?.weight>.5?steps.support(i):animation.support(i))},
+    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,
     // Knocked off balance without going down.
     stagger(x,z,strength){
       rate+=2.6*strength
@@ -382,6 +388,17 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       const shuffle=rig&&actor.speed<.3?Math.min(.75,Math.abs(turnRate)*.24):0
       if(shuffle>.1)condition.still=false
       animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : shuffle>.1?shuffle:0,footing?{...condition,hurry:footing.hurry}:undefined)
+      // Going ahead at a man's own pace is played from his recordings.
+      let own=0
+      if(steps){
+        const v=actor.velocity,a=actor.axes,to=a.x||a.z?wishing.set(a.x,0,a.z).multiplyScalar(a.limit||1.4):wishing.set(0,0,0)
+        const going=to.length()>1.05||steps.weight>.5&&(actor.speed>.2||to.length()>.6)
+        // He was recorded on a flat floor: stairs and steep ground have steps of their own.
+        steep=footing.slope>(steep?.12:.26)
+        const fit=actor.grounded&&!steep&&going&&face==null&&!stairs&&condition.limp<.1&&!(actor.low)&&!footing.leaping&&!footing.halting
+        moving.set(v.x,0,v.z)
+        own=steps.update(dt,fit,moving,to,model.rotation.y)
+      }
       modified.forEach((b,i)=>rest[i].copy(b.quaternion))
       model.position.copy(origin)
       model.position.y=baseY-.015+.012*animation.weights[0]-(rig?0:.012)*animation.weights[1]
@@ -402,7 +419,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       }
       model.rotation.y+=turn
       turnRate=T.MathUtils.damp(turnRate,turn/dt,12,dt)
-      const lateral=actor.grounded?clamp(turnRate*actor.speed*.012,-.19,.19):0
+      const lateral=actor.grounded?clamp(turnRate*actor.speed*.012,-.19,.19)*(1-.7*own):0
       bank=T.MathUtils.damp(bank,lateral,10,dt)
       t+=dt
       if(actor.grounded&&!wasGrounded&&t>.2){
@@ -410,7 +427,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         footing?.land(actor.impact)
       }
       wasGrounded=actor.grounded
-      const target=actor.speed*(rig?.005:.012)+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14+(footing?.lean||0)
+      const target=actor.speed*(rig?.005*(1-own):.012)+(1-climb)*(1-.8*own)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14+(footing?.lean||0)
       rate+=dt*(130*(target-lean)-17*rate)
       lean+=dt*rate
       bones.Spine.rotateX(lean+(rig?0:.009*(1-animation.weights[0])*Math.sin(t*3)))
@@ -455,7 +472,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         }
       }
       legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
-        rig?animation.moving:animation.weights[1]+animation.weights[2],footing?.support(i)??animation.support(i)))
+        rig?animation.moving:animation.weights[1]+animation.weights[2],this.support(i)))
       if(stairs){
         const p=group.position
         const end=stairs.front+stairs.count*stairs.depth

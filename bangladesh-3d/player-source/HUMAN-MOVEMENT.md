@@ -30,10 +30,10 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | # | Area | State |
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
-| 2 | Walking | Done: an ordinary man's recorded walk (43_01: hips and legs as recorded, only opened to his own foot spacing; arms half way to the sterner 104_28), heel first at about 20 degrees, foot rolling to the toe with only the part on the ground held still, 1.4 m/s, the same with an empty energy bar; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
-| 3 | Jog, run, sprint | Done: arms driving wide from the shoulder (upper body of 09_11 on the legs of 16_46), gradual build-up, stamina, hands-on-knees recovery |
+| 2 | Walking | Done: motion matching over the whole takes of one recorded man (ACCAD Male 2): his own starts, stops, turns and uneven steps, 1.4 m/s, one stride a second, soles still on flat ground (`player/body/locomotion.js`). Stairs and steep ground, slow stick, limp and strafing use the earlier loops; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
+| 3 | Jog, run, sprint | Done: the same man's running, turning and speeding up. He ran at up to about 3.4 m/s at this figure's size, so the sprint is his run with a longer stride; gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
-| 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
+| 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. Turns of 45 to 180 degrees come from recorded ones |
 | 6 | Active ragdoll | Done with motors, protective arms, limits. Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
 | 7 | Falls | Done: trip, wet slip, wall, height, cycle crash, shoved villager. Missing: falling down stairs as its own case |
 | 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
@@ -70,6 +70,9 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
+- **ACCAD Open Motion Project, The Ohio State University** (Male 2): walking and running in `locomotion.bin`, converted by
+  `bake-locomotion.mjs` (new skeleton, gaze lifted, longer strides for the sprint). Creative Commons Attribution 3.0 Unported,
+  https://creativecommons.org/licenses/by/3.0/, from https://accad.osu.edu/research/motion-lab/system-data. The credit must stay.
 - **`drive-motion.glb`, `player/drive-tuning.json`**: derived from Grand Theft Auto V files (see `readclip.py`, `retarget.py`).
   `DRIVE-LOCOMOTION.md` records that no redistribution licence was verified. The game no longer loads the clips or uses the numbers;
   the files are still in the repository and need the owner's decision.

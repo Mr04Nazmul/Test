@@ -126,6 +126,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
   }
   return {
     get leaping(){return leap?.w||0},
+    get slope(){return Math.abs(grade)},
     get lean(){return clamp(.42*grade,-.09,.13)},
     get hurry(){return 1+.55*off*strength},
     get halting(){return !!halt},
