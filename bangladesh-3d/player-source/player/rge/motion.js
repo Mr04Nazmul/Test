@@ -1,6 +1,7 @@
 import {createActivities} from '../body/activities.js'
 import {createRig,poseBlend} from '../body/captures.js'
 import {createLocomotion} from '../body/locomotion.js'
+import {createBones} from '../body/bones.js'
 import {createLiving} from '../body/living.js'
 import {createScaling} from '../body/scale.js'
 import {createFootwork} from '../body/footwork.js'
@@ -53,7 +54,7 @@ export function soleMarkers(model,legs){
 }
 
 // Correct ground contact only. An airborne foot keeps its animated arc.
-export function plant(world,leg,forward,dt,grounded,walk,support=0){
+export function plant(world,leg,forward,dt,grounded,walk,support=0,straight=.982){
   const {thigh,knee,foot}=leg
   const a=pos(thigh),b=pos(knee),c=pos(foot),q=rot(foot)
   const sole=leg.markers.reduce((y,p)=>Math.min(y,p.clone().applyMatrix4(foot.matrixWorld).y),Infinity)
@@ -106,13 +107,13 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0){
   end.y+=leg.offset-.005*soften
   // A planted foot may not pull the leg straighter than the recorded step did,
   // or the knee would snap when it lets go. The heel comes up instead.
-  const full=a.distanceTo(b)+b.distanceTo(c),far=end.distanceTo(a),taut=Math.max(a.distanceTo(c),.982*full)
+  const full=a.distanceTo(b)+b.distanceTo(c),far=end.distanceTo(a),taut=Math.max(a.distanceTo(c),straight*full)
   if(far>taut)end.sub(a).multiplyScalar(taut/far).add(a)
-  solveLeg(leg,end,forward)
+  solveLeg(leg,end,forward,T.MathUtils.smoothstep(held.length(),.02,.09))
   setWorld(foot,quat().slerp(quat().setFromUnitVectors(new T.Vector3(0,1,0),vec().copy(hit.normal)),contact).multiply(q))
 }
 
-function solveLeg({thigh,knee,foot},end,forward){
+function solveLeg({thigh,knee,foot},end,forward,ahead=0){
   const a=pos(thigh),b=pos(knee),c=pos(foot)
   const axis=end.clone().sub(a),l=a.distanceTo(b),m=b.distanceTo(c)
   const d=clamp(axis.length(),Math.abs(l-m)+.001,l+m-.002)
@@ -120,6 +121,8 @@ function solveLeg({thigh,knee,foot},end,forward){
   const along=(l*l+d*d-m*m)/(2*d)
   const pole=b.clone().sub(a).projectOnPlane(axis)
   if(pole.length()<.015||pole.dot(forward)<0)pole.copy(forward).projectOnPlane(axis)
+  // A foot held well aside of the recorded step must not twist the knee outwards.
+  else if(ahead>0)pole.normalize().lerp(vec().copy(forward).projectOnPlane(axis).normalize(),ahead)
   const bend=a.clone().addScaledVector(axis,along).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,l*l-along*along)))
   aim(thigh,knee,bend);aim(knee,foot,end)
 }
@@ -202,7 +205,8 @@ function puppet(world,bones){
       part.body.applyImpulseAtPoint(vec().copy(force).clampLength(0,16),point,true)
       shock=1
     },
-    update(dt){
+    // While a recording plays the springs only add a little to it.
+    update(dt,own=0){
       root.setNextKinematicTranslation(pos(bones.Spine))
       shock*=Math.exp(-3*dt)
       const targets=[...parts.values()].map(({bone})=>rot(bone))
@@ -223,7 +227,7 @@ function puppet(world,bones){
         const torque=new T.Vector3(error.x,error.y,error.z).multiplyScalar((error.w<0?-1:1)*(900-550*shock))
         velocity.addScaledVector(torque,dt).multiplyScalar(Math.exp(-32*dt)).clampLength(0,15)
         body.setAngvel(velocity,true)
-        setWorld(bone,goal.slerp(actual,.16+.63*shock))
+        setWorld(bone,goal.slerp(actual,.16*(1-.75*own)*(1-shock)+.79*shock))
       }
     },
     dispose(){for(const {body} of parts.values())world.removeRigidBody(body);world.removeRigidBody(root)}
@@ -298,6 +302,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const flats=legs.map(l=>({q:rot(l.foot),height:-Math.min(...l.markers.map(m=>m.clone().applyQuaternion(rot(l.foot)).y))}))
   const neutral=sides.map(side=>bones[side+"Arm"].quaternion.clone())
   const steps=rig&&walker?createLocomotion(rig,walker,legs,group.position.y-.85):null
+  const sprung=steps?createBones(model,bones):null
   const origin=model.position.clone(),baseY=origin.y
   const rag=puppet(physics.world,bones),cloth=shirt(model)
   const modified=[...new Set(Object.values(bones))]
@@ -327,9 +332,32 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     condition.way={back:+(sector==='back'),left:+(sector==='left'),right:+(sector==='right')}
     return face
   }
-  return {actor,model,group,bones,animation,steps,
+  // A carrying leg that has to reach back to its foot does not lift it off the
+  // ground: the hips give a little, and the toes of the free foot come up.
+  let give=0
+  function settleHips(dt,own){
+    let need=0
+    if(own>.01){
+      model.updateMatrixWorld(true)
+      legs.forEach((l,i)=>{
+        const k=carries(i);if(!l.pin||k<.05)return
+        const a=pos(l.thigh),b=pos(l.knee),c=pos(l.foot),full=.99*(a.distanceTo(b)+b.distanceTo(c))
+        const flat=Math.hypot(l.pin.x-a.x,l.pin.z-a.z),tall=Math.sqrt(Math.max(.01,full*full-flat*flat))
+        need=Math.max(need,k*own*(a.y-c.y-l.offset-tall))
+      })
+    }
+    const was=give
+    give=T.MathUtils.damp(give,clamp(need,0,.06),need>give?30:10,dt)
+    if(give<.0002&&!need){give=0}
+    if(!give&&!was)return
+    model.position.y-=give
+    for(const l of legs)l.offset+=give-was
+    model.updateMatrixWorld(true)
+  }
+  const carries=i=>footing?.support(i)??(steps?.weight>.5?steps.support(i):animation.support(i))
+  return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
-    support(i){return footing?.support(i)??(steps?.weight>.5?steps.support(i):animation.support(i))},
+    support:carries,
     rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,
     // Knocked off balance without going down.
     stagger(x,z,strength){
@@ -392,7 +420,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       let own=0
       if(steps){
         const v=actor.velocity,a=actor.axes,to=a.x||a.z?wishing.set(a.x,0,a.z).multiplyScalar(a.limit||1.4):wishing.set(0,0,0)
-        const going=to.length()>1.05||steps.weight>.5&&(actor.speed>.2||to.length()>.6)
+        const going=to.length()>.8||steps.weight>.5&&(actor.speed>.2||to.length()>.6)
         // He was recorded on a flat floor: stairs and steep ground have steps of their own.
         steep=footing.slope>(steep?.12:.26)
         const fit=actor.grounded&&!steep&&going&&face==null&&!stairs&&condition.limp<.1&&!(actor.low)&&!footing.leaping&&!footing.halting
@@ -401,7 +429,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       }
       modified.forEach((b,i)=>rest[i].copy(b.quaternion))
       model.position.copy(origin)
-      model.position.y=baseY-.015+.012*animation.weights[0]-(rig?0:.012)*animation.weights[1]
+      model.position.y=baseY-.015*(1-own)+.012*animation.weights[0]-(rig?0:.012)*animation.weights[1]
       const {x,z}=actor.axes
       const yaw=(face??Math.atan2(x,z))-model.rotation.y
       const error=face!=null||x||z?Math.atan2(Math.sin(yaw),Math.cos(yaw)):0
@@ -471,8 +499,9 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
           legs.forEach((l,i)=>{solveLeg(l,ends[i][0],forward);setWorld(l.foot,ends[i][1])})
         }
       }
+      if(steps)settleHips(dt,own)
       legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
-        rig?animation.moving:animation.weights[1]+animation.weights[2],this.support(i)))
+        rig?animation.moving:animation.weights[1]+animation.weights[2],this.support(i),own>.5?.99:.982))
       if(stairs){
         const p=group.position
         const end=stairs.front+stairs.count*stairs.depth
@@ -503,7 +532,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       const idle=animation.weights[0]*(1-rag.shock)*(1-(living?.bent||0))
       const pose=still(dt,actor.grounded&&animation.state==="Idle"&&rag.shock<.1,idle)
       if(actor.grounded&&idle>.001&&climb<.01)idlePose(model,bones,legs,forward,t+Math.abs(feet.x*2+feet.z),idle,pose)
-      rag.update(dt)
+      rag.update(dt,own)
+      sprung?.update(dt,own*(1-rag.shock))
       if(living){
         if(acting.id)living.stop()
         else living.after(dt,condition,idle)

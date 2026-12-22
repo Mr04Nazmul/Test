@@ -95,10 +95,11 @@ export function createRig(model,pack){
   }
   const bind=names.map(n=>bones[n].quaternion.clone())
   // Any pose given as rotations away from the T-pose in model space.
-  function arrange(get,out,mirror=false){
+  function arrange(get,out,mirror=false,style=null){
     names.forEach((n,j)=>{
       get(mirror?index[other(n)]:j,world[j])
       if(mirror)flip(world[j])
+      style?.(j,world[j])
       world[j].multiply(rest[j])
     })
     names.forEach((n,j)=>{
@@ -109,19 +110,29 @@ export function createRig(model,pack){
   }
   return {
     arrange,
-    // How much higher this figure's hips ride than the performer's while its
-    // own soles are on the floor, averaged over the steps of a take.
+    // How much higher than the performer's this figure's hips ride on every
+    // frame of a take. While a foot carries weight, the hips are exactly as
+    // high as the recorded leg holds them; in the air they follow his arc.
     height(take,read,pack,legs){
-      const keep=names.map(n=>bones[n].quaternion.clone())
-      let sum=0,n=0
-      for(let i=2;i<take.n;i+=4){
-        const p=take.at+i*pack.width,c=pack.data[p+3];if(!c)continue
+      const keep=names.map(n=>bones[n].quaternion.clone()),need=[],on=[]
+      for(let i=0;i<take.n;i++){
+        const p=take.at+i*pack.width,c=pack.data[p+3]
         read(i,[]).forEach((q,j)=>bones[names[j]].quaternion.copy(q));model.updateMatrixWorld(true)
-        const hip=at(bones.Hips).y,down=Math.max(...legs.map((l,k)=>c>>k&1?Math.max(...l.markers.map(m=>hip-l.foot.localToWorld(m.clone()).y)):-9))
-        sum+=down-pack.data[p+1]/8192*leg;n++
+        const hip=at(bones.Hips).y,down=legs.map(l=>Math.max(...l.markers.map(m=>hip-l.foot.localToWorld(m.clone()).y)))
+        const own=pack.data[p+1]/8192*leg
+        on.push(c>0);need.push([(c?Math.max(...down.filter((_,k)=>c>>k&1)):Math.max(...down))-own,Math.max(...down)-own])
       }
       names.forEach((m,j)=>bones[m].quaternion.copy(keep[j]));model.updateMatrixWorld(true)
-      return n?sum/n:0
+      // Between two contacts the difference runs straight from one to the other.
+      const known=need.map((_,i)=>i).filter(i=>on[i])
+      if(!known.length)return need.map(()=>0)
+      const line=need.map((v,i)=>{
+        if(on[i])return v[0]
+        const a=known.findLast(k=>k<i),b=known.find(k=>k>i)
+        const y=a==null?need[b][0]:b==null?need[a][0]:need[a][0]+(need[b][0]-need[a][0])*(i-a)/(b-a)
+        return Math.max(y,v[1])
+      })
+      return line.map((_,i)=>[-2,-1,0,1,2].reduce((s,k)=>s+line[Math.max(0,Math.min(take.n-1,i+k))]*[.1,.2,.4,.2,.1][k+2],0))
     },
     names,bones,rest,leg,tall,bind,clips:pack.clips,sample,joints:names.map(n=>bones[n]),
     upper:names.map(n=>UPPER.test(n)),

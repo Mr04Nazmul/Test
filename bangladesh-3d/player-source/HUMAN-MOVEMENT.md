@@ -30,7 +30,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | # | Area | State |
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
-| 2 | Walking | Done: motion matching over the whole takes of one recorded man (ACCAD Male 2): his own starts, stops, turns and uneven steps, 1.4 m/s, one stride a second, soles still on flat ground (`player/body/locomotion.js`). Stairs and steep ground, slow stick, limp and strafing use the earlier loops; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
+| 2 | Walking | Done: motion matching over the whole takes of one recorded man (ACCAD Male 2): his own starts, stops, turns and uneven steps, 1.4 m/s (`player/body/locomotion.js`). The chest, shoulders and part of the arms come, in step, from six different strides of a heavyset man (CMU 17_09) with a share of a swagger (CMU 91_12). The baker halves the swing of the pelvis, sets the feet about 13 cm apart and turns the toes out 6.5 degrees; the arms are held 6 degrees further from the ribs and the wrists straightened. The hips ride exactly as high as the carrying leg holds them. Shoulders, back, arms and head hang on springs thrown by the real acceleration of their joints (`player/body/bones.js`). Stairs and steep ground, very slow steps, limp and strafing use the earlier loops; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
 | 3 | Jog, run, sprint | Done: the same man's running, turning and speeding up. He ran at up to about 3.4 m/s at this figure's size, so the sprint is his run with up to 26% longer strides played up to 27% quicker, not a recorded sprint; gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. Turns of 45 to 180 degrees come from recorded ones |
@@ -66,8 +66,8 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 43, 49, 69, 74, 79, 80, 81, 104, 105, 111, 113, 127 and 140
-  (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 17, 40, 43, 49, 69, 74, 79, 80, 81, 91, 104, 105, 111, 113, 127 and 140
+  (`bake-captures.mjs` and `bake-locomotion.mjs` list each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
 - **ACCAD Open Motion Project, The Ohio State University** (Male 2): walking and running in `locomotion.bin`, converted by
