@@ -1,3 +1,4 @@
+import { key, say } from "../player/touch.js";
 import { barGrip } from "../player/body/grip.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -34,7 +35,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
   const feet = ["PedalL", "PedalR"].map((k) => model.getObjectByName(k));
   const button = document.createElement("button");
   button.className = "mount";
-  button.textContent = "চালান · R";
+  button.textContent = "চালান" + key("R");
+  const readout = panel.querySelector("output");
   panel.firstElementChild.after(button);
   let state = "walk",
     t = 0,
@@ -209,19 +211,18 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     button.hidden = s.pushing;
     stop.hidden = !active();
     if (!active()) {
-      button.textContent = "চালান · R";
       return false;
     }
     panel.hidden = false;
-    button.textContent = {
+    say(button, {
       mount: "উঠছেন…",
-      ride: "নামুন · R",
+      ride: "নামুন" + key("R"),
       braking: "থামছে…",
       dismount: "নামছেন…",
-    }[state];
-    panel.querySelector("output").textContent = blocked
+    }[state]);
+    say(readout, blocked
       ? "নামার জায়গা নেই"
-      : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h";
+      : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h");
     for (const [b, q] of saved) q.copy(b.quaternion);
     applied = true;
     const sit = smooth(t, 0.49, 0.93),

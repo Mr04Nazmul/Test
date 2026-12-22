@@ -1,3 +1,4 @@
+import { key, say, thumb } from "../player/touch.js";
 import { barGrip } from "../player/body/grip.js";
 import { parking, streamParking } from "./parking";
 import { riding } from "./ride.js";
@@ -165,18 +166,18 @@ async function unit(scene, s, ph, man, id, offset) {
     cart.sync(model);
     panel.hidden = !s.pushing && !near();
     document.body.classList.toggle("cart-active", !!s.pushing);
-    button.textContent = s.pushing
+    say(button, s.pushing
       ? stopping
         ? "থামছে…"
-        : "থামুন ও ছাড়ুন · G"
-      : label + " ধরুন · G";
-    info.textContent = s.pushing
+        : "থামুন ও ছাড়ুন" + key("G")
+      : label + " ধরুন" + key("G"));
+    say(info, s.pushing
       ? releasing
         ? "ছাড়ছেন"
         : grip < 1
           ? "হাতল ধরছেন"
-          : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h  ·  ↑ W  ◀ A  D ▶"
-      : "";
+          : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h" + (thumb ? "" : "  ·  ↑ W  ◀ A  D ▶")
+      : "");
     for (const [bone, q] of clean) q.copy(bone.quaternion);
     button.hidden = !!s.riding;
     document.body.classList.toggle("riding", !!s.riding);
@@ -435,9 +436,10 @@ export async function manual(scene, s, ph, man, id) {
       if (!s.riding && !s.pushing) {
         current.panel.hidden =
           !available() || (!approach && distance(current) > 2.15);
-        current.panel.querySelector(".mount").textContent = approach
-          ? "বাতিল"
-          : current.label + " চালান · R";
+        say(
+          current.panel.querySelector(".mount"),
+          approach ? "বাতিল" : current.label + " চালান" + key("R"),
+        );
         current.button.hidden = !!approach || !current.near();
       }
     },

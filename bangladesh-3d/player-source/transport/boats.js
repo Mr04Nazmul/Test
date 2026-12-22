@@ -1,3 +1,4 @@
+import { key, say } from "../player/touch.js";
 import {surface} from '../player/water-motion.js'
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
@@ -106,7 +107,7 @@ export function boats(scene, ph, s, man) {
   panel.className = "cart-panel marine";
   panel.hidden = true;
   panel.innerHTML =
-    '<button class="mount">নৌকায় উঠুন · B</button><output></output><button class="ride-brake">থামুন</button>';
+    '<button class="mount">নৌকায় উঠুন</button><output></output><button class="ride-brake">থামুন</button>';
   document.body.append(panel);
   const [button, read, stop] = panel.children;
   let hold = false,
@@ -348,19 +349,18 @@ export function boats(scene, ph, s, man) {
     document.body.classList.toggle("afloat", !!boat);
     panel.hidden = !boat && !nearby();
     stop.hidden = mode !== "pilot";
-    button.textContent = {
-      free: "নৌকায় উঠুন · B",
+    say(button, {
+      free: "নৌকায় উঠুন" + key("B"),
       enter: "উঠছেন…",
       exit: "নামছেন…",
-      pilot: "নামুন · B",
+      pilot: "নামুন" + key("B"),
       stop: "থামছে…",
-    }[mode];
-    read.textContent =
-      boat && blocked
+    }[mode]);
+    say(read, boat && blocked
         ? "জায়গা নেই"
         : boat
           ? (speed(boat) * 3.6).toFixed(1) + " km/h"
-          : "";
+          : "");
     if (boat) s.grips = {};
     for (const [i, o] of oars.entries()) {
       o.visible = !!boat && s.boardBlend > .65;

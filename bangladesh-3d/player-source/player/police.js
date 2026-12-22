@@ -1,3 +1,4 @@
+import {say} from './touch.js'
 import {attachDrivePlayer} from './drive-player.js'
 import {solve} from './pose.js'
 import kitURL from './patrol.glb?url'
@@ -135,11 +136,11 @@ export async function police(scene,s,c,ph,man){
   const a=drive||closest()
   door.hidden=!a||(!drive&&!idle())
   enter.hidden=!drive&&(!idle()||!a||a.opening<.86)
-  enter.textContent=drive?'নামুন':'চালান'
+  say(enter,drive?'নামুন':'চালান')
   gate.hidden=!idle()||gateDistance()>4
-  gate.textContent=open?'ফটক বন্ধ':'ফটক খুলুন'
+  say(gate,open?'ফটক বন্ধ':'ফটক খুলুন')
   siren.hidden=turn.hidden=lamp.hidden=!drive
-  status.textContent=drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h':''
+  say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h':'')
   status.hidden=!status.textContent
  }
  return {tick,paint,cars,get driving(){return !!drive}}

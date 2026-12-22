@@ -75,26 +75,30 @@ export async function start({scene,cam,canvas,bank}){
  c.life=life(scene,cam,canvas,s,c,man,bank)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
  const trail=new V();let trailing=false
- let roam=1,d=s.zoom,low=0,rise=0,lift=0,hidden=false,crest=0
+ // Two views: through his eyes, and from behind at one distance. Nothing brings
+ // the second one nearer or takes it further off.
+ const BACK=3.6
+ let d=BACK,low=0,rise=0,lift=0,hidden=false,crest=0
  function update(dt,manual=false){
   if(orbit(dt))return
-  if(!manual)ui.read()
+  if(!manual)ui.read(dt)
   c.update(dt)
   people.update(dt)
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
-  // Close behind him at a walk, further off the faster he goes.
-  roam=T.MathUtils.damp(roam,s.riding||s.boating||s.swim||s.pushing||s.vault||s.fall||s.rest?1:T.MathUtils.lerp(.82,1.12,T.MathUtils.smoothstep(s.speed,1.6,5)),1.8,dt)
   const yaw=s.yaw+(s.look?Math.PI:0)
-  const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
+  const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?s.first&&!ph.police.driving?1.62:1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
   // The camera has weight: he moves off first and it follows, and it swings
   // on a little when he stops. Jumps of place are not followed.
   if(!s.first&&!s.riding&&!s.boating&&!s.swim&&!ph.police.driving&&!s.vault){
    if(!trailing||trail.distanceTo(s.p)>1.6)trail.copy(s.p)
    trail.x=T.MathUtils.damp(trail.x,s.p.x,7.5,dt);trail.z=T.MathUtils.damp(trail.z,s.p.z,7.5,dt)
    trail.y=T.MathUtils.damp(trail.y,s.p.y,14,dt);trailing=true
-   focus.add(trail).sub(s.p)
+   // Only sideways and up: along the view it would come nearer as he stops.
+   const lag=trail.clone().sub(s.p),along=lag.x*-Math.sin(yaw)+lag.z*Math.cos(yaw)
+   lag.x+=Math.sin(yaw)*along;lag.z-=Math.cos(yaw)*along
+   focus.add(lag)
   }else trailing=false
   // Look lower while sitting. In a fall s.p already follows the body.
   low=T.MathUtils.damp(low,s.first?0:s.seated==='sit'?.42:0,4,dt)
@@ -105,8 +109,10 @@ export async function start({scene,cam,canvas,bank}){
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const aim=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
-  const range=s.first?.005:s.boating?7:ph.police.driving?7:s.zoom*(cam.aspect<1?1.28:1)*roam
+  const range=s.first?.005:s.boating?7:ph.police.driving?7:BACK*(cam.aspect<1?1.28:1)
+  // Looking up, the camera stops above the ground and only its head tilts back.
+  const wish=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
+  const aim=s.first?wish:Math.max(wish,Math.asin(T.MathUtils.clamp((.34-(focus.y-s.p.y))/range,-1,1)))
   const dir=new V(),look=(pitch,from=focus)=>{
    dir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
    const own=s.pushing?ph.transport?.cart?.body:null
@@ -127,14 +133,31 @@ export async function start({scene,cam,canvas,bank}){
   }
   lift=T.MathUtils.damp(lift,up,up>lift?7:2.5,dt)
   hidden=rise>.03&&look(aim+lift,below)<range*.7
-  const limit=look(aim+lift)
-  d=Math.min(limit,T.MathUtils.damp(d,range,9,dt))
+  look(aim+lift)
+  // A wall behind him is looked through, not jumped over: whatever stands
+  // between it and the camera is cut away and the distance stays.
+  let gap=range,near=cartMode?.075:.035,goal=range
+  if(!s.first&&look(aim+lift)<range){
+   const side=new V(Math.cos(yaw),0,Math.sin(yaw)),own=s.pushing?ph.transport?.cart?.body:null
+   look(aim+lift)
+   for(const [x,y] of [[0,0],[-.3,0],[.3,0],[0,.55],[0,-.45]]){
+    const hit=ph.cast(focus.clone().addScaledVector(side,x).setY(focus.y+y),dir,range+.18,own)
+    if(hit&&hit.timeOfImpact>.05)gap=Math.min(gap,hit.timeOfImpact)
+   }
+   // As far as the ground at the lower edge of the picture stays whole.
+   const half=T.MathUtils.degToRad(cam.fov/2),down=aim+lift+half
+   const whole=l=>down<.05?9:.94*(focus.y-s.p.y+l*Math.sin(aim+lift))/Math.sin(down)*Math.cos(half)
+   while(goal>1.9&&Math.min(goal-gap+.1,goal-.42)>whole(goal))goal-=.05
+  }
+  d=T.MathUtils.damp(d,goal,9,dt)
+  if(gap<d)near=T.MathUtils.clamp(d-gap+.1,near,Math.max(near,d-.42))
   man.root.visible=!ph.police.driving&&d>.47&&!s.first
   man.syncAppearance?.(s,dt)
   cam.position.copy(focus).addScaledVector(dir,d)
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
-  cam.near=cartMode?.075:.035;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
+  if(!s.first&&aim>wish)cam.rotateX(aim-wish)
+  cam.near=near;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
   ui.paint()
  }
  addEventListener('pagehide',c.save)

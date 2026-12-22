@@ -99,9 +99,11 @@ export function controller(s,ph,bank){
    if(s.action?.start&&s.action.sitting){p.copy(s.action.start);ph.place()}
    s.action=null;s.expression=null;s.pulse=0;a.stop();return true
   }
-  if(s.jumpStage||s.action||s.fall>0)return deny('কাজ চলছে')
+  // Down on his feet again he can take off again.
+  const landed=review&&s.jumpStage==='recover'&&s.jumpTime>.22
+  if(s.jumpStage&&!landed||s.action||s.fall>0)return review?false:deny('কাজ চলছে')
   if(id==='jump'&&review&&crouched){crouched=false;return true}
-  if(id==='jump'){if(!jump&&!s.jumpStage&&!s.seat&&!s.carry&&(s.ground||grace>0)&&!s.short&&s.stamina>=8&&!s.swim){jump=true;return true}return false}
+  if(id==='jump'){if(!jump&&(!s.jumpStage||landed)&&!s.seat&&!s.carry&&(s.ground||grace>0)&&!s.short&&s.stamina>=8&&!s.swim){jump=true;return true}return false}
   if(id==='crouch'&&!s.seat&&!s.swim){crouched=!crouched;return true}
   if(!s.ground&&!s.seat||s.swim)return false
   if(s.carry&&id!=='drop'||!s.carry&&id==='drop')return false
@@ -130,6 +132,19 @@ export function controller(s,ph,bank){
   if(id==='stand'){s.seat=null;s.seatHeight=0}
   if(['happy','angry','sad','fear','yawn','surprise','cry','pain','tired'].includes(id))s.expression=id
   return true
+ }
+ // What stands in the way of it, in his own words.
+ function why(id){
+  if(s.boating||s.riding||s.pushing)return 'আগে নামুন'
+  if(s.fall>0)return 'আগে উঠতে দিন'
+  if(s.swim)return 'পানিতে হবে না'
+  if(s.carry)return 'আগে বাক্স নামান'
+  if(s.using||s.meet)return 'হাতের কাজ শেষ হোক'
+  if(s.rest)return 'আগে উঠুন'
+  if(id==='jump'&&s.stamina<8)return 'দম নেই, একটু জিরান'
+  if(id==='jump'&&s.short)return 'মাথার উপরে জায়গা নেই'
+  if(id==='ground'&&s.speed>.4)return 'আগে থামুন'
+  if(id==='greet')return 'কাছে কেউ নেই'
  }
  // Sit down where you stand, or get back up.
  function rest(){
@@ -405,5 +420,5 @@ export function controller(s,ph,bank){
  }
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
- return {canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
+ return {canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
 }

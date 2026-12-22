@@ -25,7 +25,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
-Check a served build with `node check-movement.mjs <url> [gait|climb|hold|falls|body|ride]` and `node check-rge.mjs <url>`.
+Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|falls|body|ride]` and `node check-rge.mjs <url>`.
 
 ## Checklist
 
@@ -65,7 +65,12 @@ Check a served build with `node check-movement.mjs <url> [gait|climb|hold|falls|
 - The camera sits closer while walking and further back at a sprint.
 - Losing your feet costs about 4 to 9 seconds, since the get-up is recorded motion.
 - Falls cost some health. In rain, reversing at a sprint on grass ended in a slip in all four places tried; soil and mud grip even less.
-- On-screen buttons: sit and wave. Keys: F and T.
+- On-screen buttons on foot: run (hold), jump, crouch, sit, wave, sideways, actions, view; punch, kick and shove beside someone; take beside a shop. Keys: F and T.
+- Buttons (`player/touch.js`): a press is answered when the finger lands, for every finger. Browser clicks came only on lifting it, and never while a thumb held the stick, so no button worked while walking. The later browser click is swallowed. Lists in panels still wait for the finger to lift, because they scroll.
+- A press up to about half a second early is kept until he can do it (`press`/`retry` in `player/hud.js`); if he still cannot, `controller.why` says what is in the way.
+- The stick's centre goes to the thumb anywhere in the lower left, and follows it. A finger that holds the run, jump, crouch or a fighting button also turns the view.
+- Two views only: Character View and Third Person View. The third-person camera stays 3.6 m behind him (7 m for the boat and the police car). There is no pinch, wheel or speed zoom. A wall behind him is cut away with the near plane instead of pushing the camera in (`player/index.js`); close to a wall it comes in by up to about 20 cm so the ground in the picture stays whole.
+- `node check-controls.mjs <url>` presses all this with one, two and three fingers on a phone-sized screen and checks the distance, the overlaps and the sizes.
 - The parcel, house and work activities behind the older menus are untouched.
 
 ## Sources and licences

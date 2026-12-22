@@ -2,10 +2,11 @@ import alignments from "../alignments.json" with {type:"json"}
 import {second,asset} from '../cast.js'
 import plan from '../parcels.json'
 import {review} from './capture'
-import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
+import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,ArrowDownToLine,ArrowLeftRight,Undo2,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
 import layout from '../layout.json'
 import {label,items} from './controller'
 import './hud.css'
+import {buttons,key,say,thumb} from './touch'
 const icons={hoe:Pickaxe,seed:Sprout,can:CupSoda,rice:Utensils,water:GlassWater,fish:Fish,rod:Fish,book:BookOpen,phone:Smartphone,fruit:Apple,tea:CupSoda,crop:Wheat,broom:Brush}
 const icon=(i,size=26)=>createElement(i,{width:size,height:size,'stroke-width':2}).outerHTML
 const actions={ground:'মাটিতে বসুন',bed:'বিছানায় বসুন',chair:'টুলে বসুন',bench:'বেঞ্চে বসুন',stand:'উঠুন',lie:'শুয়ে ঘুমান',wake:'জাগুন',wash:'হাত ধোয়া',pickup:'বাক্স তুলুন',drop:'বাক্স নামান',hoe:'মাটি খুঁড়ুন',sow:'বীজ বুনুন',waterCrop:'পানি দিন',harvest:'ফসল তুলুন',sell:'ফসল বিক্রি +৳৬০',buy:'চাল, পানি ও বীজ ৳২৫',fish:'মাছ ধরুন',rice:'ভাত খান',fruit:'ফল খান',tea:'চা পান',water:'পানি পান',sweep:'ঝাড়ু দিন',phone:'ফোন',read:'বই পড়ুন',wave:'সালাম',nod:'হ্যাঁ',shake:'না',laugh:'হাসি',happy:'খুশি',sad:'মন খারাপ',angry:'রাগ',fear:'ভয়',surprise:'অবাক',tired:'ক্লান্ত',pain:'ব্যথা',cry:'কান্না',yawn:'হাই',talk:'অডিও পরীক্ষা',cancel:'বাতিল',door:'দরজা'}
@@ -39,46 +40,91 @@ export function hud(s,c,canvas){
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
- <div class="controls">${btn('shove',null,'ধাক্কা')}${btn('punch',null,'ঘুষি')}${btn('kick',null,'লাথি')}${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${review?btn('wave',Hand)+btn('strafe',null,'⇆'):''}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
+ <div class="controls">${[['run',Footprints,'',50],['jump',ArrowUpFromDot,'লাফ'],['crouch',ArrowDownToLine,'নিচু'],['sit',Armchair,'বসুন'],['camera',Camera,'ক্যামেরা'],['look',Undo2,'পেছনে'],['interact',Hand,'ধরুন'],...(review?[['wave',Hand,'সালাম'],['strafe',ArrowLeftRight,'পাশে']]:[]),['talk',MessagesSquare,'কাজ']].map(([k,i,t,n=25])=>btn(k,i,t&&'<small>'+t+'</small>',n)).join('')}${[['punch','ঘুষি'],['kick','লাথি'],['shove','ধাক্কা']].map(([k,t])=>btn(k,null,t)).join('')}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=camera],[data-k=look],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
- let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ let jid=null,jx=0,jy=0,run=null,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  function config(){
   const portrait=innerWidth<innerHeight
   scale=min(innerWidth/(portrait?610:1280),innerHeight/(portrait?1000:720))
   root.classList.toggle('portrait',portrait)
   root.classList.toggle('lefty',s.left)
   Object.assign(root.style,{width:innerWidth/scale+'px',height:innerHeight/scale+'px',transform:'scale('+scale+')'})
+  // Never smaller than a thumb, whatever the size of the screen.
+  root.style.setProperty('--b',max(64,47/scale)+'px');root.style.setProperty('--j',max(200,122/scale)+'px')
   root.style.setProperty('--sz',s.size);root.style.setProperty('--alpha',s.opacity)
  }
  config();addEventListener('resize',config)
- function reset(){jx=jy=0;jid=null;run=false;look=false;pointers.clear();joy.lastElementChild.style.transform='';for(let k in keys)delete keys[k]}
+ const knob=joy.lastElementChild
+ function rest(){jid=null;jx=jy=0;knob.style.transform=joy.style.translate='';joy.classList.remove('held')}
+ function reset(){rest();run=look=null;pointers.clear();aim.x=aim.y=aim.vx=aim.vy=0;want=null;for(let k in keys)delete keys[k]}
+ // The stick. Its centre goes where the thumb comes down, and follows a thumb
+ // that slides off the edge, so turning back answers at once.
+ const base={x:0,y:0,r:1,home:null}
+ function grab(e,here){
+  joy.style.translate='';const q=joy.getBoundingClientRect(),home={x:q.left+q.width/2,y:q.top+q.height/2}
+  Object.assign(base,home,{r:q.width/2,home});jid=e.pointerId;joy.classList.add('held')
+  if(here){base.x=Tclamp(e.clientX,base.r*.8,innerWidth-base.r*.8);base.y=Tclamp(e.clientY,base.r*.8,innerHeight-base.r*.8)}
+  move(e)
+ }
  function move(e){
-  const r=joy.getBoundingClientRect(),dx=(e.clientX-r.left)/r.width*2-1,dy=1-(e.clientY-r.top)/r.height*2,d=max(1,Math.hypot(dx,dy))
-  jx=dx/d;jy=dy/d;joy.lastElementChild.style.transform='translate('+jx*82+'%,'+(-jy*82)+'%)'
+  let dx=e.clientX-base.x,dy=e.clientY-base.y;const l=Math.hypot(dx,dy),far=base.r*1.3
+  if(l>far){base.x+=dx*(1-far/l);base.y+=dy*(1-far/l);dx*=far/l;dy*=far/l}
+  joy.style.translate=(base.x-base.home.x)/scale/s.size+'px '+(base.y-base.home.y)/scale/s.size+'px'
+  let x=dx/base.r,y=-dy/base.r;const d=Math.hypot(x,y),k=1/max(1,d)
+  knob.style.transform='translate('+x*k*82+'%,'+(-y*k*82)+'%)'
+  // A thumb resting on the middle is not a step.
+  const live=Tclamp((min(1,d)-.1)/.9,0,1)/max(d,1e-6)
+  jx=x*live;jy=y*live
  }
- joy.onpointerdown=e=>{if(jid!==null)return;jid=e.pointerId;joy.setPointerCapture(jid);move(e)}
+ joy.onpointerdown=e=>{if(jid!==null)return;joy.setPointerCapture(e.pointerId);grab(e)}
  joy.onpointermove=e=>{if(jid===e.pointerId)move(e)}
- joy.onpointercancel=joy.onlostpointercapture=joy.onpointerup=e=>{if(jid===e.pointerId){jid=null;jx=jy=0;joy.lastElementChild.style.transform=''}}
- for(let id of ['run','look']){
-  let b=$('[data-k='+id+']')
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(id==='run')run=true;else look=true}
-  b.onpointerup=b.onlostpointercapture=b.onpointercancel=()=>{if(id==='run')run=false;else look=false}
+ joy.onpointercancel=joy.onlostpointercapture=joy.onpointerup=e=>{if(jid===e.pointerId)rest()}
+ const stick=e=>jid===null&&e.pointerType!=='mouse'&&e.clientY>innerHeight*.4&&(s.left?innerWidth-e.clientX:e.clientX)<innerWidth*.38
+ // Turning the view. The hand moves in jumps from one touch report to the next;
+ // the view glides through them, and runs on a little when the finger leaves.
+ const aim={x:0,y:0,vx:0,vy:0,t:0},on=new Set()
+ function turn(dx,dy,t){
+  const x=dx*.0055*s.sensitivity,y=dy*.004*s.sensitivity,dt=Tclamp((t-aim.t)/1000,.004,.05)
+  aim.x+=x;aim.y+=y;aim.vx+=(x/dt-aim.vx)*.35;aim.vy+=(y/dt-aim.vy)*.35;aim.t=t
  }
- canvas.onpointerdown=e=>{if(!panel.hidden){panel.hidden=true;return}canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])}
+ // A finger that holds a button also turns the view, so he can be steered while running.
+ function drag(b){
+  let id=null,x=0,y=0,free=false
+  b.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;x=e.clientX;y=e.clientY;free=false;b.setPointerCapture(id);on.add(b);aim.vx=aim.vy=0})
+  b.addEventListener('pointermove',e=>{
+   if(id!==e.pointerId)return
+   if(!free&&Math.hypot(e.clientX-x,e.clientY-y)<9)return
+   if(free)turn(e.clientX-x,e.clientY-y,e.timeStamp)
+   free=true;x=e.clientX;y=e.clientY
+  })
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id===e.pointerId){id=null;on.delete(b)}})
+ }
+ for(let id of ['run','look']){
+  const b=$('[data-k='+id+']');b.dataset.hold=''
+  b.addEventListener('pointerdown',e=>{if(e.button)return;b.setPointerCapture(e.pointerId);if(id==='run')run=e.pointerId;else look=e.pointerId})
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id==='run'){if(run===e.pointerId)run=null}else if(look===e.pointerId)look=null})
+ }
+ for(const k of ['run','jump','crouch','punch','kick','shove'])drag($('[data-k='+k+']'))
+ canvas.onpointerdown=e=>{
+  if(!panel.hidden){panel.hidden=true;return}
+  canvas.setPointerCapture(e.pointerId)
+  if(stick(e))return grab(e,true)
+  // One finger turns the view. A second one changes nothing: there is no zoom.
+  if(!pointers.size)pointers.set(e.pointerId,[e.clientX,e.clientY]);aim.vx=aim.vy=0
+ }
  canvas.onpointermove=e=>{
+  if(jid===e.pointerId)return move(e)
   let a=pointers.get(e.pointerId);if(!a)return
-  let b=[...pointers.values()].find(t=>t!==a)
   const x=e.clientX,y=e.clientY
-  if(b)s.zoom=Tclamp(s.zoom+(Math.hypot(a[0]-b[0],a[1]-b[1])-Math.hypot(x-b[0],y-b[1]))*.012,1.62,6)
-  else {s.yaw+=(x-a[0])*.0055*s.sensitivity;s.pitch=Tclamp(s.pitch+(y-a[1])*.004*s.sensitivity,-.54,1.11)}
+  turn(x-a[0],y-a[1],e.timeStamp)
   a[0]=x;a[1]=y
  }
- canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
- canvas.onwheel=e=>s.zoom=Tclamp(s.zoom+e.deltaY*.002,1.62,6)
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(jid===e.pointerId)rest();pointers.delete(e.pointerId)}
+ canvas.onwheel=null
  function list(ids){return ids.map(id=>btn('do-'+id,null,actions[id])).join('')}
  function show(name,text){
   reset();panel.hidden=false
@@ -93,14 +139,27 @@ export function hud(s,c,canvas){
   c.act(({plot:c.plantIDs[s.plot],pump:'wash',box:'pickup',shore:'fish'})[t.id]||t.id)
  }
  c.openShop=k=>c.life.menu(k,show)
+ // A press that comes a moment too early is kept until he can do it. If he
+ // still cannot, he says why.
+ let want=null
+ const patience={jump:.45,crouch:.4,punch:.35,kick:.35,shove:.35,ground:.7,wave:.4}
+ function press(id){
+  want=null
+  if(!c.act(id))want={id,until:s.t+(patience[id]??1.2)}
+ }
+ function retry(){
+  if(!want)return
+  if(c.act(want.id))want=null
+  else if(s.t>=want.until){const why=c.why?.(want.id);if(why)c.tell(why);want=null}
+ }
  function click(k){
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
   if(review&&!['camera','settings','save','left','exit','close','in','out','jump','crouch','map','shove','punch','kick'].includes(k)){
-   if(k==='sit')c.act('ground');else if(k==='wave'||k==='strafe')c.act(k)
+   if(k==='sit')press('ground');else if(k==='wave')press(k);else if(k==='strafe')c.act(k)
    else if(k==='talk')show('কী করবেন',s.using?btn('do-'+s.using,null,'শেষ করুন'):Object.entries(everyday).map(([id,t])=>btn('do-'+id,null,t)).join(''))
-   else if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3))}
+   else if(k.startsWith('do-')){panel.hidden=true;press(k.slice(3))}
    return
   }
   const item=s.slots[s.slot],near=c.nearby()
@@ -108,10 +167,10 @@ export function hud(s,c,canvas){
   if(k.startsWith('equip-')){s.slots[s.slot]=k.slice(6);panel.hidden=true;return}
   if(k.startsWith('slot')){let n=+k.slice(4);if(n===s.slot)click('use');else s.slot=n;return}
   switch(k){
-   case 'camera':s.first=!s.first;break
+   case 'camera':s.first=!s.first;c.tell(s.first?'Character View':'Third Person View');break
    case 'close':panel.hidden=true;break
    case 'in':case 'out':s.mapScale=Tclamp(s.mapScale*(k==='in'?1.5:1/1.5),.25,6);break
-   case 'punch':case 'kick':case 'shove':case 'jump':case 'crouch':c.act(k);break
+   case 'punch':case 'kick':case 'shove':case 'jump':case 'crouch':press(k);break
    case 'prev':case 'next':s.slot=(s.slot+(k==='next'?1:4))%5;break
    case 'interact':interact();break
    case 'use':{
@@ -132,6 +191,7 @@ export function hud(s,c,canvas){
    case 'exit':c.save();location.assign('./');break
   }
  }
+ buttons()
  root.onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k)click(k)}
  window.onkeydown=e=>{
   keys[e.code]=true
@@ -142,19 +202,37 @@ export function hud(s,c,canvas){
  window.onkeyup=e=>keys[e.code]=false
  window.addEventListener('blur',reset)
  matchMedia('(orientation: portrait)').addEventListener('change',reset)
- window.addEventListener('pointerdown',c.a.resume)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()})
+ // A phone lets sound start when the finger leaves the glass, not when it lands.
+ for(const n of ['pointerdown','pointerup','touchend'])window.addEventListener(n,c.a.resume)
  window.addEventListener('keydown',c.a.resume)
- function read(){
+ function read(dt=1/60){
   input.x=jx+(+!!keys.KeyD)-(+!!keys.KeyA);input.y=jy+(+!!keys.KeyW)-(+!!keys.KeyS)
-  input.analog=jid!==null;input.run=run||keys.ShiftLeft||keys.ShiftRight;input.slow=keys.ControlLeft
-  s.look=look
-  if(keys.ArrowLeft)s.yaw-=.036;if(keys.ArrowRight)s.yaw+=.036
+  input.analog=jid!==null;input.run=run!==null||keys.ShiftLeft||keys.ShiftRight;input.slow=keys.ControlLeft
+  s.look=look!==null
+  const near=1-Math.exp(-dt*32),x=aim.x*near,y=aim.y*near;aim.x-=x;aim.y-=y
+  s.yaw+=x;if(y)s.pitch=Tclamp(s.pitch+y,-.54,1.11)
+  if(performance.now()-aim.t>28){
+   // Off the glass: what is left of the swing.
+   const still=pointers.size||on.size
+   if(!still){s.yaw+=aim.vx*dt*.55;s.pitch=Tclamp(s.pitch+aim.vy*dt*.55,-.54,1.11)}
+   const slow=Math.exp(-dt*(still?40:9));aim.vx*=slow;aim.vy*=slow
+   if(Math.hypot(aim.vx,aim.vy)<.02)aim.vx=aim.vy=0
+  }
+  if(keys.ArrowLeft)s.yaw-=2.16*dt;if(keys.ArrowRight)s.yaw+=2.16*dt
+  retry()
  }
  const vehicleStats=new URLSearchParams(location.search).has("transport")
  let frameStart=0,frames=0
+ const blows=['shove','punch','kick'].map(k=>$('[data-k='+k+']')),lamps=Object.fromEntries(['interact','crouch','sit','strafe','camera'].map(k=>[k,$('[data-k='+k+']')])),feedback=$('.feedback'),viewName=$('[data-k=camera] small'),chart=$('.mini canvas'),compass=$('.heading div'),aimed=$('.tasks div')
+ const lamp=(k,on)=>{const b=lamps[k];if(b&&b.classList.contains('lit')!==!!on)b.classList.toggle('lit',!!on)}
+ // The whole compass once; turning only slides it.
+ compass.innerHTML=Array.from({length:49},(_,i)=>{const j=i-12,n=(j%24+24)%24;return '<span style="left:'+(50+j*15*.59)+'%">'+(['N','NE','E','SE','S','SW','W','NW'][n/3]||n*15)+'</span>'}).join('')
  function paint(){
-  const nearby=c.canStrike()
-  for(const kind of ['shove','punch','kick'])$('[data-k='+kind+']').hidden=!nearby
+  // They stay a moment after the last chance, so they do not flicker.
+  if(c.canStrike())close=s.t+.8
+  const nearby=s.t<close
+  for(const b of blows)if(b.hidden===nearby)b.hidden=!nearby
   const now=performance.now();if(!frameStart)frameStart=now;else frames++
   if(now-frameStart>650&&!vehicleStats){
    const ms=(now-frameStart)/frames
@@ -165,18 +243,14 @@ export function hud(s,c,canvas){
   renderT=s.t
   const near=c.nearby()[0]
   const value=s.action?actions[s.action.id]+' · '+Math.floor(100*s.action.elapsed/s.action.duration)+'% ×':s.carry?'বাক্স নামান':near?({door:near.d?.open?'দরজা বন্ধ':'দরজা খুলুন',plot:tasks[s.plot],shop:'দোকান',box:'বাক্স তুলুন',pump:'হাত ধোয়া',shore:'মাছ ধরুন'})[near.id]||actions[near.id]:''
-  $('.feedback').textContent=review?s.message||(c.life.near()?'E · '+c.life.near().name:''):s.message||value
-  $('[data-k=interact]').classList.toggle('lit',!!value)
-  $('[data-k=camera] small').textContent=s.first?'First Person':'Third Person'
-  const heading=s.yaw*180/PI
-  let tape=''
-  for(let j=Math.round(heading/15)-8;j<=Math.round(heading/15)+8;j++){
-   let n=(j%24+24)%24
-   tape+='<span style="left:'+ (50+(j*15-heading)*.59)+'%">'+(['N','NE','E','SE','S','SW','W','NW'][n/3]||n*15)+'</span>'
-  }
-  $('.heading div').innerHTML=tape
-  map($('.mini canvas'),s,false,c.patch)
-  $('.tasks div').textContent='□  '+tasks[s.plot]+' · 🌱 '+Math.round(Math.hypot(c.patch.x-s.p.x,c.patch.z-s.p.z))+' m'
+  const shop=review&&c.life.near()
+  say(feedback,review?s.message||(shop?(thumb?'':'E · ')+shop.name:''):s.message||value)
+  lamp('interact',review?shop:value);if(review&&lamps.interact.hidden===!!shop)lamps.interact.hidden=!shop
+  lamp('crouch',c.crouched);lamp('sit',s.rest||s.seat||s.seek);lamp('strafe',s.strafe);say(viewName,s.first?'Character':'3rd Person')
+  const heading=((s.yaw*180/PI)%360+360)%360
+  compass.style.transform='translateX('+(-heading*.59).toFixed(2)+'%)'
+  if(s.t-mapT>.1){mapT=s.t;map(chart,s,false,c.patch)}
+  if(!review)say(aimed,'□  '+tasks[s.plot]+' · 🌱 '+Math.round(Math.hypot(c.patch.x-s.p.x,c.patch.z-s.p.z))+' m')
   const change=JSON.stringify([s.slot,s.slots,s.bag,s.money,s.plot,Math.round(s.health),Math.round(s.energy),Math.round(s.stamina)])
   if(change===summary)return;summary=change
   $('.coins b').textContent='৳ '+s.money;$('[data-k=resources] b').textContent=s.bag.crop
