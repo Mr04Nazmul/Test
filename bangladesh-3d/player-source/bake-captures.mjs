@@ -31,10 +31,9 @@ const takes = [
   ["Wave", "111_37", [0.2, 2.65], {}],
   ["Halt", "127_05", [0.35, 2.1], {}],
   ["Walk", "07_01", null, { gait: true, even: true }],
-  // How the men walk: weight on the heels, shoulders rolling, arms clear of the
-  // body, feet apart. A performed "macho walk", halfway to an ordinary one.
-  ["Macho", "91_33", [13.7, 19.4], { gait: true, even: true, source: true }],
-  ["Stride", "07_01", null, { gait: true, even: true, wide: 5, out: 9, soft: 6, calm: 0.35, hang: 5, manner: ["Macho", 0.28, 0.5, 0.52], elbow: 9, inward: 26, wrist: 0.8 }],
+  // How the men walk: a stern, purposeful walk with bent elbows and feet apart,
+  // its step shortened and its bounce halved for an everyday pace.
+  ["Stride", "104_28", [0.5, 4.2], { gait: true, even: true, calm: 0.3, bob: 0.5, wrist: 0.9, hang: 5, wide: -4, out: 4, reach: { UpLeg: 0.78, Leg: 0.8, Foot: 0.85, ToeBase: 0.85, Arm: 0.8, ForeArm: 0.85, Hand: 0.85 }, stride: 0.79 }],
   // A bigger runner: arms open and driving from the shoulder, on the legs of
   // the steadier one.
   ["Drive", "09_11", null, { gait: true, mirror: true, even: true, source: true }],
@@ -253,6 +252,8 @@ for (const [name, take, range, opt] of takes) {
       for (let k = 1; k < n; k++) mean.slerp(loop[k].q[0], 1 / (k + 1));
       const mid = loop.reduce((x, f) => x + f.hips.x, 0) / n;
       for (const f of loop) { f.q[0].slerp(mean, 1 - opt.calm); f.hips.x = mid + (f.hips.x - mid) * 0.6; }
+      const high = loop.reduce((y, f) => y + f.hips.y, 0) / n;
+      if (opt.bob) for (const f of loop) f.hips.y = high + 0.02 + (f.hips.y - high) * opt.bob;
     }
     if (opt.out || opt.soft) for (const f of loop) {
       for (const [s, sign] of [["Left", 1], ["Right", -1]]) {
@@ -264,11 +265,16 @@ for (const [name, take, range, opt] of takes) {
         about("UpLeg", -(opt.soft || 0), opt.out || 0); about("Leg", opt.soft || 0, opt.out || 0);
         about("Foot", 0, opt.out || 0); about("ToeBase", 0, opt.out || 0);
       }
-      f.hips.y -= 0.012;
+      if (opt.soft) f.hips.y -= 0.012;
     }
-    // The hand carries on the line of the forearm; a slack wrist looks limp.
-    if (opt.wrist) for (const f of loop) for (const s of ["Left", "Right"])
-      f.q[list0.indexOf(s + "Hand")].slerp(f.q[list0.indexOf(s + "ForeArm")], opt.wrist);
+    // The hand carries on the line of the forearm with the palm to the thigh,
+    // as an arm hangs untwisted. A bent wrist or a palm turned back looks limp.
+    if (opt.wrist) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]]) {
+      const fore = f.q[list0.indexOf(s + "ForeArm")], hand = f.q[list0.indexOf(s + "Hand")], side = new V(sign, 0, 0);
+      const hangs = new Q().setFromUnitVectors(side, side.clone().applyQuaternion(fore));
+      hangs.multiply(new Q().setFromAxisAngle(new V(1, 0, 0), -0.55));
+      fore.slerp(hangs, opt.wrist * 0.5); hand.slerp(hangs, opt.wrist);
+    }
     if (opt.hang) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]]) for (const part of ["Arm", "ForeArm", "Hand"])
       f.q[list0.indexOf(s + part)].premultiply(new Q().setFromAxisAngle(new V(0, 0, 1), (sign * opt.hang * Math.PI) / 180));
     // Feet further apart: open the whole leg from the hip, keep the soles flat.

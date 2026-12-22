@@ -30,7 +30,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | # | Area | State |
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
-| 2 | Walking | Done: a broad, heavy walk (recording 07_01 with the shoulders and arms of 91_33, feet about 20 cm apart with toes and knees outwards, pelvis rolling 2 instead of 5.5 degrees, firm wrists, arms clear of the ribs, forearm swinging in front), the same with an empty energy bar; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
+| 2 | Walking | Done: a broad, purposeful man's walk (recording 104_28, step 20% shorter, half the bounce, feet about 22 cm apart, elbows bent, palms to the thighs), 1.4 m/s, the same with an empty energy bar; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
 | 3 | Jog, run, sprint | Done: arms driving wide from the shoulder (upper body of 09_11 on the legs of 16_46), gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
@@ -66,7 +66,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 49, 69, 74, 79, 80, 81, 91, 105, 111, 113, 127 and 140
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 49, 69, 74, 79, 80, 81, 104, 105, 111, 113, 127 and 140
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
