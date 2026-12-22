@@ -13,7 +13,7 @@ export function friction(type,wet){
 export const PACE={slow:.63,walk:1.3,jog:2.5,run:3.7,sprint:5.3}
 
 export function createMomentum(){
-  let x=0,z=0
+  let x=0,z=0,held=0
   const state={mu:.8,demand:0,brake:0,lateral:0}
   return {
     state,
@@ -25,7 +25,10 @@ export function createMomentum(){
       const v=Math.hypot(x,z)
       if(v<.05)return 0
       const kept=M.clamp((px*x+pz*z)/(v*v),0,1)
-      if(kept<.97){x=M.lerp(x,px,.5);z=M.lerp(z,pz,.5)}
+      // Keep pushing for a moment: stepping up a kerb or stair needs the speed
+      // that a wall would take away.
+      held=kept<.97?held+1:0
+      if(held>9&&v>PACE.walk+.05){x=M.lerp(x,px,.5);z=M.lerp(z,pz,.5)}
       return v*(1-kept)
     },
     step(dt,wx,wz,grounded,limitSpeed){
@@ -45,7 +48,8 @@ export function createMomentum(){
         // Short steps at a walk, hard heel braking from a sprint.
         const ask=M.lerp(4.6,6.6,M.smoothstep(speed,1.5,5))
         const a=Math.min(ask,hold*.86)
-        state.demand=ask/hold;state.brake=a
+        // Easing off is careful. Only soft wet ground slides away under it.
+        state.demand=.55*ask/hold;state.brake=a
         const k=Math.max(0,speed-a*dt)/speed;x*=k;z*=k
         return
       }

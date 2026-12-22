@@ -1,0 +1,63 @@
+# Human movement: state, limits, sources
+
+Working checklist for the "Complete Realistic Human Movement" brief. Update it as work lands.
+"Done" means it runs in the game and is covered by `check-movement.mjs`, `check-rge.mjs` or inspected frames.
+
+## How it fits together
+
+| File | Job |
+|---|---|
+| `player/body/captures.js`, `captures.bin` | Recorded motion as rotations from the T-pose, so any Mixamo-named rig can play it |
+| `player/body/momentum.js` | Friction-limited starting, turning and stopping; surface grip dry and wet |
+| `player/body/footwork.js` | Captured hard stop, landing compression, slope pelvis, stagger, ground sitting |
+| `player/body/living.js` | Breathing, sweat wipe, dusting off, yawn, stretch, wave, hands on knees |
+| `player/body/rise.js` | Getting up from front, back or side at a place with standing room |
+| `player/impact.js` | Ragdoll with protective reflexes, for the player and villagers |
+| `player/controller.js` | Paces, trips, slips, collisions, limp, ground rest |
+| `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
+
+Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
+Check a served build with `node check-movement.mjs <url> [gait|falls|body|ride]` and `node check-rge.mjs <url>`.
+
+## Checklist
+
+| # | Area | State |
+|---|---|---|
+| 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
+| 2 | Walking | Done: slow, normal, tired, limping, planted feet. Missing: backwards, sideways, carrying gait |
+| 3 | Jog, run, sprint | Done: gradual build-up, stamina, hands-on-knees recovery |
+| 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
+| 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
+| 6 | Active ragdoll | Done with motors, protective arms, limits. Joints are hinges, so limbs move little sideways. No partial-body ragdoll beyond the earlier upper-body springs |
+| 7 | Falls | Done: trip, wet slip, wall, height, cycle crash, shoved villager. Missing: falling down stairs as its own case |
+| 8 | Getting up | Done: front, back, side, room check, limp, dusting off |
+| 9 | Jumping and landing | Done: compression by impact speed, fall from height. Missing: landing roll |
+| 10 | Foot and hand IK | Feet done on ramps and steps. Hands: own body, handlebars. Missing: hands on walls and rails |
+| 11 | Everyday activities | Sit on the ground, wave; cycling, rowing, swimming, carrying, fishing and washing are the earlier versions. Missing: new captures for eating, phone, handshake, farming |
+| 12 | Face and lip-sync | Not possible yet: no character has facial shapes or eyelid bones. Needs model work |
+| 13 | Bangladeshi body language | Partly: ground sitting and squatting through the sit capture. Missing: tea stall, gamcha, eating by hand |
+| 14 | Cloth | Unchanged: the earlier shirt spring effect. Missing: lungi, panjabi, gamcha, which need new garments |
+| 15 | Body condition | Done for stamina, energy, fatigue, hunger, injury. Missing: temperature, load carried |
+| 16 | Techniques | Used: retargeting, additive layers, stride warping, foot locking, pose cross-fade, root motion for stops. Not used: motion matching |
+| 17 | Motion capture sources | Done, see below |
+| 18 | Villagers | Done: shared captures, own get-up speed and gestures, shared fall system. They keep their earlier walk clips |
+| 19 | Mobile performance | Fixed 60 Hz step and distance loading as before. Not measured on a phone |
+| 20 | Camera | Lower while sitting, no longer blocked by a falling body |
+| 21 | Tests and videos | Automated checks and recordings done in headless Chromium with software rendering |
+
+## Behaviour that changed
+
+- Losing your feet costs about 5 to 9 seconds, since the get-up is recorded motion.
+- Falls cost some health. In rain, reversing at a sprint on grass ended in a slip in all four places tried; soil and mud grip even less.
+- On-screen buttons: sit and wave. Keys: F and T.
+- The parcel, house and work activities behind the older menus are untouched.
+
+## Sources and licences
+
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 105, 111, 113, 127 and 140
+  (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
+  The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+  BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
+- **`drive-motion.glb`, `player/drive-tuning.json`**: derived from Grand Theft Auto V files (see `readclip.py`, `retarget.py`).
+  `DRIVE-LOCOMOTION.md` records that no redistribution licence was verified. The game no longer loads the clips or uses the numbers;
+  the files are still in the repository and need the owner's decision.

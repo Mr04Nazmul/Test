@@ -56,6 +56,23 @@ const groups={
   reset();c.act('ground');go(260);out.sit={seat:h.footing.seat,hip:hip()};go(4,1);go(280);out.up={rest:s.rest,hip:hip()}
   reset();const still=h.bones.RightHand.getWorldPosition(new V());c.act('wave');let top=-9;go(150,0,0,false,0,()=>top=Math.max(top,h.bones.RightHand.getWorldPosition(new V()).y-s.p.y,h.bones.LeftHand.getWorldPosition(new V()).y-s.p.y));out.wave={hand:top}
   reset();s.stamina=1;s.winded=true;go(120);out.winded={bent:h.living.bent}
+  // Planted soles against a 12 degree ramp and a flight of 16 cm steps.
+  for(const kind of ['ramp','steps']){
+   reset();const y=s.p.y,tilt=.21,made=[],{R}=K
+   const add=d=>made.push(ph.world.createCollider(d))
+   if(kind==='ramp')add(R.ColliderDesc.cuboid(5,.5,2).setTranslation(-55+5*Math.cos(tilt)+.5*Math.sin(tilt),y+5*Math.sin(tilt)-.5*Math.cos(tilt),100).setRotation({x:0,y:0,z:Math.sin(tilt/2),w:Math.cos(tilt/2)}))
+   else for(let i=0;i<5;i++)add(R.ColliderDesc.cuboid(.17+(i===4?2:0),.08*(i+1),2).setTranslation(-55+.34*i+.17+(i===4?2:0),y+.08*(i+1),100))
+   const gaps=[];go(kind==='ramp'?430:420,0,1,false,0,()=>{
+    if(s.p.x<-54.6)return
+    h.model.updateMatrixWorld(true)
+    h.legs.forEach((l,i)=>{if((h.footing.support(i)??h.animation.support(i))<.98)return
+     const f=l.foot.getWorldPosition(new V())
+     const low=Math.min(...l.markers.map(m=>m.clone().applyMatrix4(l.foot.matrixWorld)).filter(m=>Math.hypot(m.x-f.x,m.z-f.z)<.07).map(m=>m.y))
+     const hit=ph.world.castRay(new R.Ray({x:f.x,y:low+.3,z:f.z},{x:0,y:-1,z:0}),1,true,R.QueryFilterFlags.ONLY_FIXED)
+     if(hit)gaps.push(hit.timeOfImpact-.3)})})
+   gaps.sort((a,b)=>a-b);out[kind]={rise:s.p.y-y,low:gaps[Math.floor(gaps.length*.05)],median:gaps[gaps.length>>1]}
+   made.forEach(m=>ph.world.removeCollider(m,true))
+  }
   reset();const t=performance.now();go(240,0,1,true);out.cost={msPerTick:(performance.now()-t)/240}
  },
  ride(){
@@ -120,6 +137,7 @@ try{
   assert.ok(r.jump.air>.3&&r.jump.landingHip<r.stand-.02,'landing')
   assert.equal(r.drop.kind,'drop');assert.ok(r.drop.ground&&r.drop.upright>1.3)
   assert.ok(r.sit.hip<.35&&r.up.hip>.8&&!r.up.rest,'sit and stand')
+  for(const k of ['ramp','steps'])assert.ok(r[k].rise>.6&&r[k].low>-.03&&r[k].median<.04,k+' foot contact')
   assert.ok(r.wave.hand>1.2&&r.winded.bent>.8)
  }
 }finally{await browser.close()}

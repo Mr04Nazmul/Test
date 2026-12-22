@@ -60,7 +60,8 @@ try{
    }
    const records=[]
    for(const kind of ['shove','punch']){
-     approach()
+     // They walk about. Go up to them again if they strolled out of reach.
+     for(let n=0;n<12;n++){approach();if(ph.contactAvailable())break}
      if(a.fall)throw Error('Fall without explicit contact')
      if(!c.act(kind))throw Error('No target '+JSON.stringify([kind,s.p,a.body.translation(),s.ground,s.angle,a.coolImpact]))
      run(25)
