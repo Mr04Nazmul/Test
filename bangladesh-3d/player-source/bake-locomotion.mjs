@@ -97,23 +97,39 @@ const scaled = (q, mean, g) => {
   const half = Math.acos(Math.min(1, d.w)), k = half < 1e-5 ? g : Math.sin(half * g) / Math.sin(half);
   return new Q(d.x * k, d.y * k, d.z * k, Math.cos(half * g)).normalize().multiply(mean);
 };
+// The same with a measure of its own for nodding (x), turning (y) and tipping (z).
+const shaped = (q, mean, [x, y, z]) => {
+  const d = q.clone().multiply(mean.clone().invert());
+  if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+  const half = Math.acos(Math.min(1, d.w)), k = half < 1e-5 ? 2 : (2 * half) / Math.sin(half), v = new V(d.x * k * x, d.y * k * y, d.z * k * z), a = v.length();
+  return (a < 1e-6 ? new Q() : new Q().setFromAxisAngle(v.divideScalar(a), a)).multiply(mean);
+};
+// Average of a joint over the second around every frame.
+const means = (was, m) => was.map((_, i) => {
+  const span = 0.5 * FPS, from = Math.max(0, i - span), mean = was[from][m].clone();
+  for (let k = from + 1, c = 1; k <= Math.min(was.length - 1, i + span); k++) mean.slerp(was[k][m], 1 / ++c);
+  return mean;
+});
 // How a tough man carries himself. Every movement stays his own and in its own
-// time: the hips swing less, the chest, shoulders and arms more. On top of that
+// time: the hips hardly swing or tip, the chest and shoulders turn more but do
+// not lean from side to side, so the waist stays firm. On top of that
 // comes only a way of standing: chest up, arms clear of the ribs, feet apart.
-const GAIN = { Hips: 0.6, Spine: 1.2, Spine1: 1.5, Spine2: 1.7, Shoulder: 1.6, Arm: 1, ForeArm: 1 };
+const GAIN = { Hips: [0.6, 0.35, 0.2], Spine: [0.8, 0.8, 0.2], Spine1: [0.9, 1.2, 0.2], Spine2: [1, 1.45, 0.22], Shoulder: [1, 1.5, 0.45], Neck: [1, 1, 0.4], Head: [1, 1, 0.5] };
 const UP = { Spine: -0.03, Spine1: -0.06, Spine2: -0.09, Shoulder: -0.05, Neck: 0.02 };
 const X = new V(1, 0, 0), Z = new V(0, 0, 1);
+function firm(rel, gain, on) {
+  const was = rel.map((f) => f.map((q) => q.clone()));
+  names.forEach((name, m) => {
+    const g = gain[name.replace(/^(Left|Right)/, "")];
+    if (g) means(was, m).forEach((mean, i) => { rel[i][m] = shaped(was[i][m], mean, g.map((v) => 1 + (v - 1) * on[i])); });
+  });
+}
 function carry(rel, hips, speed) {
-  const n = rel.length, span = 0.5 * FPS, was = rel.map((f) => f.map((q) => q.clone()));
+  firm(rel, GAIN, speed.map((v) => T.MathUtils.smoothstep(v, 0.35, 1)));
   rel.forEach((f, i) => {
     const on = T.MathUtils.smoothstep(speed[i], 0.35, 1);
     names.forEach((name, m) => {
       const [, side, limb] = name.match(/^(Left|Right)(.*)$/) || [], part = limb || name, sign = side === "Left" ? 1 : -1;
-      if (GAIN[part]) {
-        const from = Math.max(0, i - span), mean = was[from][m].clone();
-        for (let k = from + 1, c = 1; k <= Math.min(n - 1, i + span); k++) mean.slerp(was[k][m], 1 / ++c);
-        f[m] = scaled(was[i][m], mean, 1 + (GAIN[part] - 1) * on);
-      }
       const tilt = (axis, a) => f[m].premultiply(new Q().setFromAxisAngle(axis, a * on));
       if (UP[part]) tilt(X, UP[part]);
       if (part === "Arm") tilt(Z, sign * 0.09);
@@ -128,15 +144,23 @@ function carry(rel, hips, speed) {
       fore.slerp(hang.clone().multiply(swing(new V(sign * 0.99, -0.14, 0), out)), 0.4 * on);
       hand.slerp(hang, 0.85 * on);
     }
-    hips[i].x *= 1 - 0.3 * on;
+    hips[i].x *= 1 - 0.55 * on;
   });
 }
 
 // Running he puts his chest into it, eyes level, elbows bent. The faster the more.
 const INTO = { Hips: 0.05, Spine: 0.08, Spine1: 0.11, Spine2: 0.13, Neck: 0.08, Head: 0.03 };
+const STEADY = { Hips: [0.8, 0.45, 0.2], Spine: [0.8, 0.7, 0.2], Spine1: [0.9, 0.9, 0.22], Spine2: [1, 1, 0.25], Shoulder: [1, 1, 0.5], Neck: [1, 1, 0.4], Head: [1, 1, 0.5] };
 function drive(rel, hips, speed) {
+  firm(rel, STEADY, speed.map((v) => T.MathUtils.smoothstep(v, 0.6, 2)));
   rel.forEach((f, i) => {
     const on = T.MathUtils.smoothstep(speed[i], 1.8, 4);
+    hips[i].x *= 1 - 0.6 * on;
+    // Feet land under their own hip, not on one line, toes a little out.
+    for (const [side, sign] of [["Left", 1], ["Right", -1]]) {
+      for (const k of ["UpLeg", "Leg"]) f[names.indexOf(side + k)].premultiply(new Q().setFromAxisAngle(Z, sign * 0.075 * on));
+      for (const k of ["UpLeg", "Leg", "Foot", "ToeBase"]) f[names.indexOf(side + k)].multiply(turnY(sign * 0.07 * on));
+    }
     for (const k in INTO) f[names.indexOf(k)].premultiply(new Q().setFromAxisAngle(X, INTO[k] * on));
     for (const [side, sign] of [["Left", 1], ["Right", -1]]) {
       const at = (k) => names.indexOf(side + k), out = new V(sign * 0.99, -0.14, 0);

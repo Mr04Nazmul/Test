@@ -113,7 +113,9 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0,straight=.982
   // or the knee would snap when it lets go. The heel comes up instead.
   const full=a.distanceTo(b)+b.distanceTo(c),far=end.distanceTo(a),taut=Math.max(a.distanceTo(c),straight*full)
   if(far>taut)end.sub(a).multiplyScalar(taut/far).add(a)
-  solveLeg(leg,end,forward,T.MathUtils.smoothstep(held.length(),.02,.09))
+  // The knee comes round to the front over a few frames, not in one.
+  leg.ahead=T.MathUtils.damp(leg.ahead||0,T.MathUtils.smoothstep(held.length(),.02,.09),12,dt)
+  solveLeg(leg,end,forward,leg.ahead)
   setWorld(foot,quat().slerp(quat().setFromUnitVectors(new T.Vector3(0,1,0),vec().copy(hit.normal)),contact).multiply(q))
 }
 
