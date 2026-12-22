@@ -8,6 +8,9 @@ export const profile = {
   probeRadius: .1,
   headRadius: .12,
   mass: 68,
+  // Load on cycles, vans and boats. Their acceleration is tuned for this,
+  // rider and belongings together.
+  vehicleLoad: 97,
   "skinWidth": 0.02,
   "acceleration": 10,
   "airControl": 0.35,

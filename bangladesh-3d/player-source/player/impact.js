@@ -38,7 +38,8 @@ const kinds={
 }
 export function impact(a,world,direction,kind='hit'){
   if(a.fall)return
-  const base=a.body.translation().y-a.h/2
+  const stood=new V().copy(a.body.translation()),base=stood.y-a.h/2
+  stood.y=base
   const style=kinds[kind]||kinds.hit
   const model=a.model
   model.updateMatrixWorld(true)
@@ -89,7 +90,7 @@ export function impact(a,world,direction,kind='hit'){
   }
   a.body.setEnabled(false)
   a.wave=0;a.vx=a.vz=a.vy=0
-  let time=0,blend=0,target,rise=null,quiet=0
+  let time=0,blend=0,target,rise=null,quiet=0,retry=0
   // Protective reflex: hands towards the ground, knees giving way, chin away
   // from it. The muscles let go once the body has landed.
   function brace(){
@@ -117,7 +118,7 @@ export function impact(a,world,direction,kind='hit'){
     pose()
     model.updateMatrixWorld(true)
     const size=a.collider.shape
-    rise=createRise({rig:a.rig,root:model,setYaw:a.setYaw,height:a.stand,world,base,rate:a.vigor??1.4,
+    rise=createRise({rig:a.rig,root:model,setYaw:a.setYaw,height:a.stand,world,base,home:time>5?stood:null,rate:a.vigor??1.4,
       clear:at=>{
         at.y+=a.h/2+a.cfg.skinWidth+.01
         return !world.intersectionWithShape(at,new Q(),size,undefined,undefined,a.collider,a.body,
@@ -140,7 +141,7 @@ export function impact(a,world,direction,kind='hit'){
       const v=parts[0].body.linvel(),w=parts[0].body.angvel()
       quiet=Math.hypot(v.x,v.y,v.z)<.32&&Math.hypot(w.x,w.y,w.z)<.9?quiet+dt:0
       // Stay down longer after a harder knock.
-      if(time>1.1&&(quiet>.28+(a.daze||0)||time>4.5))getUp()
+      if(time>1.1&&(quiet>.28+(a.daze||0)||time>3.2)&&time>retry){retry=time+.25;getUp()}
       if(rise||!a.player||time<7)return
     }
     if(time<1.65)return

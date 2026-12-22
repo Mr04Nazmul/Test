@@ -129,7 +129,7 @@ try{
   for(const k of ['kerb','wall'])assert.ok(r[k].recovered<8&&r[k].recovered>1&&r[k].upright>1.3,k+' recovery')
  }
  if(r.thrown){
-  assert.equal(r.mounted.mode,'ride');assert.ok(r.riding.speed>3)
+  assert.equal(r.mounted.mode,'ride');assert.ok(r.riding.speed>2.2&&r.riding.speed<3,'cycle keeps its earlier pace')
   assert.equal(r.thrown.kind,'thrown');assert.ok(r.thrown.ragdoll);assert.equal(r.thrown.bad,0);assert.equal(r.thrown.mode,'walk')
   assert.ok(r.thrown.recovered&&r.thrown.far<8&&r.thrown.upright>1.3&&r.thrown.ground,'thrown rider recovers')
  }

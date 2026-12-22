@@ -9,7 +9,7 @@ const V = T.Vector3,
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
 let clipPack;
 // m/s, and m/s lost within one physics step.
-const THROW = { speed: 2.9, jolt: 1.7 };
+const THROW = { speed: 2.4, jolt: 1.5 };
 export async function riding(s, ph, man, cart, model, id, local, near, panel) {
   clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
   const animations = (await clipPack).animations.map((a) => a.clone());
@@ -147,7 +147,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
       t = Math.min(1, t + dt / time);
       if (t === 1) {
         state = "ride";
-        cart.load(profile.mass);
+        cart.load(profile.vehicleLoad);
       }
     } else if (state === "dismount") {
       t = Math.max(0, t - dt / time);

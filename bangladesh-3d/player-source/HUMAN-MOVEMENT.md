@@ -47,7 +47,7 @@ Check a served build with `node check-movement.mjs <url> [gait|falls|body|ride]`
 
 ## Behaviour that changed
 
-- Losing your feet costs about 5 to 9 seconds, since the get-up is recorded motion.
+- Losing your feet costs about 4 to 9 seconds, since the get-up is recorded motion.
 - Falls cost some health. In rain, reversing at a sprint on grass ended in a slip in all four places tried; soil and mud grip even less.
 - On-screen buttons: sit and wave. Keys: F and T.
 - The parcel, house and work activities behind the older menus are untouched.

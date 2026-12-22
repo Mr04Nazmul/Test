@@ -15,7 +15,7 @@ export function chooseRise(rig,random=Math.random){
 }
 // root: the object whose position moves the character; its origin sits
 // `height` over the ground. clear(at) tells whether a standing body fits.
-export function createRise({rig,root,setYaw,height,world,clear,base=null,rate=1.15,random}){
+export function createRise({rig,root,setYaw,height,world,clear,base=null,home=null,rate=1.15,random}){
   const pick=chooseRise(rig,random),pose=[]
   const hips=rig.bones.Hips.getWorldPosition(new V())
   rig.sample(pick.name,0,pose,pick.mirror)
@@ -28,13 +28,15 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,rate=1.
   // Somewhere to stand with nothing solid between it and the hips. The level
   // the fall began on comes first, before any ledge or bench beside it.
   let spot=null
-  search:for(const level of base===null?[false]:[true,false])for(const d of [0,.3,.6,.95,1.4])for(let i=0;i<(d?8:1);i++){
+  search:for(const level of base===null?[false]:[true,false])for(const d of [0,.3,.6,.95,1.4,1.9])for(let i=0;i<(d?8:1);i++){
     const a=i*Math.PI/4,x=natural.x+d*Math.sin(a),z=natural.z+d*Math.cos(a),y=ground(x,z)
-    if(y===null||Math.abs(y-hips.y)>.75||level&&Math.abs(y-base)>.2)continue
+    if(y===null||Math.abs(y-hips.y)>.75||base!==null&&(level?Math.abs(y-base)>.2:y>base+.25))continue
     const way=new V(x-hips.x,0,z-hips.z),l=way.length()
     if(l>.05&&world.castRay(new R.Ray({x:hips.x,y:hips.y+.28,z:hips.z},way.divideScalar(l)),l,true,R.QueryFilterFlags.ONLY_FIXED))continue
     if(clear(new V(x,y,z))){spot=new V(x,y,z);break search}
   }
+  // Boxed in: go back to where the body stood before the fall.
+  if(!spot&&home&&clear(home.clone()))spot=home.clone()
   if(!spot)return null
   const start=rig.joints.map(b=>b.quaternion.clone()),low=ground(hips.x,hips.z)??spot.y
   const span=rig.clips[pick.name].duration
