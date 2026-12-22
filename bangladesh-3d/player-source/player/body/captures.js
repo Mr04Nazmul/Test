@@ -3,7 +3,7 @@
 // space, so a rig only has to describe its own T-pose to play any of them.
 import * as T from 'three'
 import url from './captures.bin?url'
-const V=T.Vector3,Q=T.Quaternion
+const V=T.Vector3,Q=T.Quaternion,X=new V(1,0,0)
 let pack
 export async function loadCaptures(){
   if(pack)return pack
@@ -27,6 +27,10 @@ const other=n=>n.startsWith('Left')?'Right'+n.slice(4):n.startsWith('Right')?'Le
 const tpose={Arm:[.99,-.14,0],ForeArm:[.99,-.14,0],UpLeg:[-.02,-1,0],Leg:[-.02,-1,0]}
 const next={Arm:'ForeArm',ForeArm:'Hand',UpLeg:'Leg',Leg:'Foot'}
 export const UPPER=/^(Spine|Neck|Head|.*(Shoulder|Arm|Hand)$)/
+
+// The performer walked with the pelvis tipped forwards. On these figures that
+// pushes the belly out, so the trunk is set upright again (radians, nose down).
+const trim={Walk:{Hips:-.075,Spine:-.018}}
 
 // Call while the model is still in its bind pose.
 export function createRig(model,pack){
@@ -72,6 +76,8 @@ export function createRig(model,pack){
       b.set(d[q+k],d[q+k+1],d[q+k+2],d[q+k+3]).normalize()
       a.slerp(b,u)
       if(mirror)flip(a)
+      const tip=trim[name]?.[n]
+      if(tip)a.premultiply(b.setFromAxisAngle(X,tip))
       world[j].copy(a).multiply(rest[j])
     })
     names.forEach((n,j)=>{
@@ -129,11 +135,11 @@ export function createRig(model,pack){
       return mean+sum/Math.max(1,n)
     },
     // Standard clip for the mixer, in the rig's own local units.
-    clip(name,hipHeight,calmArms=0){
+    clip(name,hipHeight,calmArms=0,{as=name,mirror=false,shift=0}={}){
       const c=pack.clips[name],times=[],rows=names.map(()=>[]),move=[]
       let low=0
       for(let i=0;i<c.n;i++){
-        const s=sample(name,i/c.fps,[])
+        const s=sample(name,i/c.fps+shift*c.duration,[],mirror)
         times.push(i/c.fps)
         s.forEach((q,j)=>rows[j].push(...q.toArray()))
         low+=s.hips.y/c.n
@@ -147,7 +153,7 @@ export function createRig(model,pack){
         for(let i=0;i<c.n;i++)q.fromArray(rows[j],i*4).slerp(mean,calmArms).toArray(rows[j],i*4)
       })
       const unit=bones.Hips.parent.getWorldScale(new V()).y
-      return new T.AnimationClip(name,c.duration,[
+      return new T.AnimationClip(as,c.duration,[
         new T.VectorKeyframeTrack(bones.Hips.name+'.position',times,
           move.flatMap(([x,y])=>[x/unit,hipHeight+(y-low)/unit,0])),
         ...rows.map((r,j)=>new T.QuaternionKeyframeTrack(names[j]&&bones[names[j]].name+'.quaternion',times,r))

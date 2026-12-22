@@ -1,0 +1,235 @@
+// Eating by hand, tea, water, the phone and greeting people. The body moves
+// as recorded; the hands are then led to the mouth, plate, ear or other hand.
+import * as T from 'three'
+import {reach,pos,rot,setRot} from './reach.js'
+import {createHand} from './grip.js'
+const V=T.Vector3,Q=T.Quaternion,{smootherstep:ease,smoothstep:step,clamp,lerp}=T.MathUtils
+const Y=new V(0,1,0)
+const bell=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d))
+
+const shapes={}
+function mesh(geometry,color,rough=.5,metal=0,more={}){
+  const m=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:rough,metalness:metal,...more}))
+  m.castShadow=true;return m
+}
+const lathe=(points,n=28)=>new T.LatheGeometry(points.map(p=>new T.Vector2(...p)),n)
+const make={
+  // Steel plate of rice with a little lentil curry and a green chilli.
+  plate(){
+    const g=new T.Group()
+    g.add(mesh(lathe([[0,.002],[.085,.002],[.098,.010],[.113,.019],[.118,.020],[.116,.016],[.100,.006],[.086,-.001],[0,-.001]],36),0xc9cdd0,.28,.85))
+    const heap=new T.IcosahedronGeometry(1,4),p=heap.attributes.position,v=new V()
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i)
+      const grain=.05*Math.sin(v.x*41+v.z*17)*Math.sin(v.z*37-v.x*11)+.03*Math.sin(v.x*83+v.y*61)
+      v.multiplyScalar(1+grain);p.setXYZ(i,v.x*.066,Math.max(0,v.y)*.031+.003,v.z*.060)
+    }
+    heap.computeVertexNormals()
+    const rice=mesh(heap,0xf4efe0,.85);rice.position.x=-.018;g.add(rice);g.rice=rice
+    const dal=mesh(new T.SphereGeometry(1,20,8),0xc98a22,.35);dal.scale.set(.034,.007,.040);dal.position.set(.060,.006,.004);g.add(dal)
+    const chilli=mesh(new T.CapsuleGeometry(.0032,.036,3,8),0x3d7a26,.4);chilli.rotation.set(1.5,0,.7);chilli.position.set(.030,.012,.062);g.add(chilli)
+    return g
+  },
+  bite(){return mesh(new T.IcosahedronGeometry(.0105,2),0xf4efe0,.85)},
+  // Small stall glass of milk tea.
+  tea(){
+    const g=new T.Group()
+    g.add(mesh(lathe([[0,-.041],[.021,-.041],[.022,-.038],[.027,.040],[.0255,.040],[.0205,-.034],[0,-.034]]),0xeaf4f4,.08,0,{transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false}))
+    g.add(mesh(lathe([[0,-.034],[.0203,-.034],[.0245,.022],[0,.022]]),0xa9693a,.4))
+    return g
+  },
+  water(){
+    const g=new T.Group()
+    g.add(mesh(lathe([[0,-.056],[.026,-.056],[.027,-.052],[.033,.056],[.0315,.056],[.0255,-.049],[0,-.049]]),0xc5cace,.25,.88,{side:T.DoubleSide}))
+    g.add(mesh(lathe([[0,.030],[.0300,.030]]),0xbfdde6,.05,0,{transparent:true,opacity:.7}))
+    return g
+  },
+  phone(){
+    const g=new T.Group(),s=new T.Shape(),w=.0365,h=.076,r=.009
+    s.moveTo(-w+r,-h);s.lineTo(w-r,-h);s.quadraticCurveTo(w,-h,w,-h+r);s.lineTo(w,h-r);s.quadraticCurveTo(w,h,w-r,h);s.lineTo(-w+r,h);s.quadraticCurveTo(-w,h,-w,h-r);s.lineTo(-w,-h+r);s.quadraticCurveTo(-w,-h,-w+r,-h)
+    const body=mesh(new T.ExtrudeGeometry(s,{depth:.006,bevelSize:.0012,bevelThickness:.0012,bevelSegments:2}).translate(0,0,-.003),0x1c2733,.35,.3)
+    const glass=mesh(new T.PlaneGeometry(.067,.144),0x0a0d12,.08);glass.position.z=.0045
+    const lens=mesh(new T.CircleGeometry(.0052,14),0x05070a,.05);lens.rotation.y=Math.PI;lens.position.set(-.020,.058,-.0046)
+    g.add(body,glass,lens);return g
+  }
+}
+// clip, length used, props. `loop` repeats a middle part until told to stop.
+const plans={
+  eat:{clip:'Eat',from:.3,to:13.6,props:['plate','bite']},
+  tea:{clip:'Sip',from:.2,to:7.9,props:['tea']},
+  water:{clip:'Sip',from:.2,to:5.2,props:['water']},
+  phone:{clip:'Call',from:0,to:6.7,mirror:true,loop:[1.7,5.2],props:['phone']},
+  handshake:{clip:'Shake',from:0,to:2.05,then:'heart',props:[]},
+  heart:{from:0,to:1.35,props:[]},
+  salam:{from:0,to:2.3,props:[]}
+}
+
+export function createActivities(rig,model,holder){
+  const {bones}=rig,hands={Left:createHand(bones,'Left'),Right:createHand(bones,'Right')}
+  const pose=[],props={}
+  const size=rig.leg/.8 // Figures are of different heights.
+  let now=null,held=0
+  const dir=(x,y,z)=>new V(x,y,z).normalize().applyQuaternion(model.getWorldQuaternion(new Q()))
+  const off=(x,y,z)=>new V(x,y,z).multiplyScalar(size).applyQuaternion(model.getWorldQuaternion(new Q()))
+  // A point on the head, following its tilt.
+  const onHead=(x,y,z)=>new V(x,y,z).multiplyScalar(size).applyQuaternion(headTurn()).add(pos(bones.Head))
+  const headTurn=()=>{const q=new Q();const f=rig.live('Head',new V(0,0,1)),u=rig.live('Head',Y.clone());return q.setFromRotationMatrix(new T.Matrix4().makeBasis(u.clone().cross(f),u,f))}
+  const mouth=()=>onHead(0,.047,.124),ear=s=>onHead(s*.094,.086,.004)
+  // Where thumb and first fingers meet.
+  const tipsOf=side=>['Index4','Middle4','Thumb4'].reduce((v,n)=>v.add(pos(bones[side+'Hand'+n]||bones[side+'HandMiddle1'])),new V()).divideScalar(3)
+  function place(side,g,w,pole){
+    if(w<=.001)return
+    const h=hands[side],s=side==='Left'?1:-1
+    const q=h.turn(g),was=rot(h.hand)
+    const goal=h.wrist(g,q)
+    if(g.tips){ // Bring the fingertips to the point instead of the palm.
+      const away=tipsOf(side).sub(pos(h.hand)).applyQuaternion(was.clone().invert()).applyQuaternion(q)
+      goal.copy(g.point).sub(away)
+    }
+    // The hand travels close to the body, and the elbow moves over with it.
+    const arm=bones[side+'Arm'],fore=bones[side+'ForeArm'],from=pos(h.hand),shoulder=pos(arm)
+    const line=from.clone().sub(shoulder).normalize(),bend=pos(fore).sub(shoulder).projectOnPlane(line)
+    const aside=dir(...(pole||[s*.7,-1,-.15])).lerp(bend.lengthSq()>1e-6?bend.normalize():dir(0,0,-1),1-w)
+    reach(arm,fore,h.hand,from.lerp(goal,w).addScaledVector(dir(0,0,1),.07*size*Math.sin(Math.PI*w)),aside)
+    // Part of a wrist turn belongs to the forearm.
+    const axis=pos(h.hand).sub(pos(fore)).normalize()
+    const need=q.clone().multiply(rot(h.hand).invert()),k=need.x*axis.x+need.y*axis.y+need.z*axis.z
+    const roll=clamp(2*Math.atan2(k,need.w)-(Math.abs(2*Math.atan2(k,need.w))>Math.PI?Math.sign(k)*2*Math.PI:0),-1.5,1.5)
+    setRot(fore,new Q().setFromAxisAngle(axis,roll*.55*w).multiply(rot(fore)))
+    fore.updateMatrixWorld(true)
+    setRot(h.hand,was.slerp(q,w))
+    h.hand.updateMatrixWorld(true)
+  }
+  const grasp=side=>hands[side].hand.localToWorld(hands[side].hold.clone())
+  function prop(name){
+    if(!props[name]){props[name]=make[name]();holder.add(props[name])}
+    props[name].visible=true
+    return props[name]
+  }
+  const put=(o,p,x,y)=>{ // world point, local x hint, local y axis
+    const z=x.clone().cross(y).normalize(),m=new T.Matrix4().makeBasis(y.clone().cross(z).normalize(),y.clone().normalize(),z)
+    o.position.copy(holder.worldToLocal(p.clone()))
+    o.quaternion.copy(holder.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromRotationMatrix(m)))
+  }
+  const g=(point,fingers,palm)=>({point,fingers,palm})
+  const mixed=(a,b,w)=>g(a.point.clone().lerp(b.point,w),a.fingers.clone().lerp(b.fingers,w).normalize(),a.palm.clone().lerp(b.palm,w).normalize())
+  const chestPoint=(x,y,z)=>dir(x,y,z).multiplyScalar(Math.hypot(x,y,z)*size).add(pos(bones.Spine2))
+
+  const act={
+    eat(t,w){
+      const n=now,plate=prop('plate'),bite=prop('bite')
+      const dish=chestPoint(.045,-.055,.285),up=dir(0,1,-.06)
+      place('Left',g(dish.clone().addScaledVector(up,.004),dir(-.62,-.04,.72),dir(0,1,0)),w,[.8,-1,.1])
+      hands.Left.close(.20,w)
+      // Mix a mouthful, lift it, push it in with the thumb, chew, begin again.
+      const beat=[1.5,4.5,7.4,10.2].map(k=>t-k),k=beat.filter(x=>x>=0).pop()??-1
+      const u=k<0?0:bell(k,.25,.95,1.25,1.95),stir=k<0?1:1-bell(k,-.1,.15,1.9,2.2)
+      const low={...g(dish.clone().add(off(-.018+.014*Math.sin(t*5.2),.034+.006*Math.sin(t*10.4),.012*Math.cos(t*5.2))),dir(.42,-.86,.20),dir(.55,.20,-.65)),tips:true}
+      const top={...g(mouth(),dir(.62,.30,-.60),dir(.20,.80,.55)),tips:true}
+      const mid={...mixed(low,top,u),tips:true};mid.point.addScaledVector(dir(-.2,0,1),.05*Math.sin(Math.PI*u))
+      hands.Right.close(lerp(.42+.10*stir*Math.sin(t*5.2),.50,u),w)
+      place('Right',mid,w,[-.8,-1,-.05])
+      bite.visible=w>.6&&k>.2&&k<1.12
+      put(bite,tipsOf('Right'),dir(1,0,0),dir(0,1,0))
+      // Jaw and head work slightly between bites.
+      bones.Head.rotateX((.10*(1-u)+.018*Math.sin(t*8.5)*(1-u))*w)
+      const dishNow=grasp('Left').addScaledVector(up,-.004)
+      put(plate,dishNow,dir(1,0,0),up)
+      plate.rice.scale.setScalar(lerp(1,.55,clamp(t/plans.eat.to,0,1)))
+    },
+    sip(name,t,w){
+      const n=now,cup=prop(name),big=name==='water'
+      const high=(pos(bones.RightHand).y-pos(bones.Head).y)/rig.leg
+      const beat=big?bell(t,.9,1.7,3.9,4.6):Math.max(bell(t,1.0,1.8,2.2,2.7),bell(t,2.9,3.5,4.1,4.6),bell(t,5.2,5.8,6.4,6.9))
+      const u=beat,lips=mouth()
+      const low=g(chestPoint(-.045,-.10,.275+.01*high),dir(.60,.34,.72),dir(.74,-.05,-.62))
+      const tilt=u*(big?.95:.62),rim=(big?.050:.036)
+      const cupUp=dir(0,Math.cos(tilt),-Math.sin(tilt))
+      const top=g(lips.clone().add(dir(-.05,-.10,.99).multiplyScalar(big?.030:.024)).addScaledVector(cupUp,-rim),dir(.80,.46,.22),dir(.25,-.10,-.95))
+      place('Right',mixed(low,top,u),w,[lerp(-.38,-.62,u),-1,-.05])
+      hands.Right.close(big?.50:.60,w)
+      bones.Head.rotateX(-(big?.22:.08)*u*w)
+      const at=grasp('Right')
+      put(cup,at,dir(1,0,0),dir(0,1,0).lerp(cupUp,1))
+    },
+    tea(t,w){act.sip('tea',t,w)},
+    water(t,w){act.sip('water',t,w)},
+    phone(t,w){
+      const phone=prop('phone')
+      bones.Head.rotateZ(-.02*w)
+      bones.Head.updateMatrixWorld(true)
+      const long=dir(.06,.86,-.42),e=ear(-1),out=dir(-1,.06,.08)
+      const at=e.clone().addScaledVector(out,.012).addScaledVector(long,-.042)
+      place('Right',g(at.clone().addScaledVector(out,.018),dir(.10,.74,-.64),dir(1,-.06,.05)),w,[-.75,-1,.35])
+      hands.Right.close(.50,w)
+      const q=grasp('Right').addScaledVector(out,-.018)
+      const lie=out.clone().negate()
+      const x=long.clone().cross(lie)
+      phone.position.copy(holder.worldToLocal(q))
+      phone.quaternion.copy(holder.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x.normalize(),long,x.clone().cross(long).normalize()))))
+    },
+    handshake(t,w){
+      const c=now.meet.clasp.clone(),k=t
+      // Two or three pumps that die away.
+      c.y+=.030*Math.sin((k-.62)*14)*bell(k,.55,.75,1.25,1.75)
+      const palm=dir(.985,.05,-.17)
+      place('Right',g(c.addScaledVector(palm,-.014).addScaledVector(dir(.17,-.03,.985),.030),dir(.17,-.03,.985),palm),w*bell(k,0,.62,1.6,2.05),[-.5,-1,-.35])
+      hands.Right.close(.16+.26*step(k,.5,.75)*(1-step(k,1.5,1.75)),w)
+      bones.Head.rotateX(.10*bell(k,.4,.8,1.2,1.7))
+    },
+    // The palm comes to the chest after shaking hands.
+    heart(t){
+      const w=bell(t,0,.42,.8,1.35)
+      place('Right',g(chestPoint(.035,.045,.150),dir(.88,.40,.10),dir(.10,.02,-1)),w,[-1,-.55,.1])
+      hands.Right.close(.10,w)
+      bones.Head.rotateX(.13*w);bones.Spine2.rotateX(.05*w)
+    },
+    // Hand raised towards the brow with a small bow of the head.
+    salam(t){
+      const w=bell(t,0,.62,1.35,2.2)
+      place('Right',g(onHead(-.075,.135,.115),dir(.50,.80,-.10),dir(.35,-.12,-.90)),w,[-.75,-1,.15])
+      hands.Right.close(.10,w)
+      bones.Head.rotateX(.17*w);bones.Neck.rotateX(.06*w);bones.Spine2.rotateX(.05*w)
+    }
+  }
+  function hide(){for(const p of Object.values(props))p.visible=false}
+  function start(id,meet=null){
+    if(!plans[id])return false
+    hide();now={id,plan:plans[id],t:plans[id].from,age:0,out:0,meet,dt:1/60};return true
+  }
+  return {
+    get id(){return now?.id||null},get weight(){return held},get leaving(){return !!now?.out},
+    get progress(){return now?clamp((now.t-now.plan.from)/(now.plan.to-now.plan.from),0,1):0},
+    start,
+    stop(){if(now&&!now.out)now.out=1e-6},
+    cancel(){now=null;held=0;hide()},
+    // still: 1 while standing or sitting, 0 at a walk. Returns the id finished.
+    update(dt,still=1){
+      if(!now){held=0;return null}
+      const n=now,p=n.plan;n.dt=dt;n.age+=dt
+      n.t+=dt
+      if(p.loop&&!n.out&&n.t>p.loop[1]-.6){
+        // Turn round inside the calm middle of the recording.
+        n.swing=(n.swing||0)+dt;n.t=p.loop[1]-.6
+      }
+      if(n.t>=p.to-.55&&!n.out)n.out=1e-6
+      if(n.out)n.out+=dt
+      const w=ease(n.age,0,.55)*(1-ease(n.out,0,.55));held=w
+      if(p.clip){
+        const span=p.loop?p.loop[1]-p.loop[0]-.6:0
+        const at=n.swing?p.loop[0]+span*(.5+.5*Math.cos(n.swing/span*Math.PI)):n.t
+        rig.sample(p.clip,at,pose,p.mirror)
+        rig.joints.forEach((b,i)=>{if(rig.upper[i])b.quaternion.slerp(pose[i],w*(/Arm|Hand|Shoulder/.test(rig.names[i])?1:still)*(n.meet?.7:1))})
+      }
+      model.updateMatrixWorld(true)
+      act[n.id](n.t,w)
+      if(n.out>=.55||n.t>=p.to){
+        const id=n.id
+        hide();now=null;held=0
+        if(p.then)start(p.then)
+        return id
+      }
+      return null
+    }
+  }
+}

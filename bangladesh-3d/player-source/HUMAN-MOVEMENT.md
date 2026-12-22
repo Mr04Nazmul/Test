@@ -28,7 +28,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | # | Area | State |
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
-| 2 | Walking | Done: slow, normal, tired, limping, planted feet. Same captured walk while leading a cycle, pushing the handcart or carrying a box. Missing: backwards, sideways, a separate heavy-load gait |
+| 2 | Walking | Done: slow, normal, tired, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
 | 3 | Jog, run, sprint | Done: gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
@@ -37,10 +37,10 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
 | 10 | Foot and hand IK | Feet done on ramps and steps. Hands: own body, handlebars, handcart, oars, box, tools. Missing: hands on walls and rails |
-| 11 | Everyday activities | Sit on the ground, wave; cycling, rowing, swimming, carrying, fishing and washing are the earlier versions. Missing: new captures for eating, phone, handshake, farming |
+| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Cycling, rowing, swimming, carrying, fishing and washing are the earlier versions. Missing: farming |
 | 12 | Face and lip-sync | Not possible yet: no character has facial shapes or eyelid bones. Needs model work |
-| 13 | Bangladeshi body language | Partly: ground sitting and squatting through the sit capture. Missing: tea stall, gamcha, eating by hand |
-| 14 | Cloth | Unchanged: the earlier shirt spring effect. Missing: lungi, panjabi, gamcha, which need new garments |
+| 13 | Bangladeshi body language | Partly: ground sitting and squatting, eating by hand, stall tea, salam, hand to the chest after a handshake; women are greeted with a salam from a distance |
+| 14 | Cloth | Shirt spring effect; torn sleeves of the villagers fixed. NOT finished: lungi, panjabi and gamcha (work in `unfinished/dress.js`, not in the game) |
 | 15 | Body condition | Done for stamina, energy, fatigue, hunger, injury. Missing: temperature, load carried |
 | 16 | Techniques | Used: retargeting, additive layers, stride warping, foot locking, pose cross-fade, root motion for stops. Not used: motion matching |
 | 17 | Motion capture sources | Done, see below |
@@ -58,7 +58,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 07, 09, 13, 49, 105, 111, 113, 127 and 140
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 07, 09, 13, 49, 69, 79, 80, 105, 111, 113, 127 and 140
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.

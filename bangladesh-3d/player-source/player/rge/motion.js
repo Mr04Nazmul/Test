@@ -1,3 +1,4 @@
+import {createActivities} from '../body/activities.js'
 import {createRig,poseBlend} from '../body/captures.js'
 import {createLiving} from '../body/living.js'
 import {createFootwork} from '../body/footwork.js'
@@ -258,6 +259,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const actor=character||createCharacter(physics,group,{feet,mass:60})
   group.position.copy(actor.body.translation())
   const rig=captures&&createRig(model,captures)
+  const acting=rig&&createActivities(rig,model,group)
   const animation=createAnimation(model,clips,actor)
   animation.fixedUpdate(0)
   const legs=sides.map(s=>({thigh:bones[s+'UpLeg'],knee:bones[s+'Leg'],foot:bones[s+'Foot'],offset:0}))
@@ -273,8 +275,26 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   const handover=poseBlend(modified)
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
-  let spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
-  return {actor,model,group,bones,animation,rag,legs,cloth,wind,rig,living,condition,handover,footing,
+  let hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
+  // Facing one way and walking another: which gait, and how far the hips turn
+  // towards the path. Oblique directions are walked with turned hips.
+  const heading=a=>Math.atan2(Math.sin(a),Math.cos(a))
+  function sidestep(dt){
+    const face=actor.axes.face
+    if(face==null){sector='ahead';hipTurn=T.MathUtils.damp(hipTurn,0,9,dt);condition.way=null;return null}
+    const v=actor.velocity,pace=Math.hypot(v.x,v.z)
+    if(pace>.12){
+      const to=heading(Math.atan2(v.x,v.z)-face),a=Math.abs(to)
+      const keep=.14 // Do not flicker between gaits on a border.
+      const ahead=1.02+(sector==='ahead'?keep:-keep),back=2.12+(sector==='back'?-keep:keep)
+      sector=a<ahead?'ahead':a>back?'back':to>0?'left':'right'
+      const goal=sector==='ahead'?to:sector==='back'?heading(to-Math.PI):to-Math.sign(to)*Math.PI/2
+      hipTurn=T.MathUtils.damp(hipTurn,goal,9,dt)
+    }else hipTurn=T.MathUtils.damp(hipTurn,0,6,dt)
+    condition.way={back:+(sector==='back'),left:+(sector==='left'),right:+(sector==='right')}
+    return face
+  }
+  return {actor,model,group,bones,animation,rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,
     // Knocked off balance without going down.
     stagger(x,z,strength){
       rate+=2.6*strength
@@ -284,6 +304,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     enable(active){
       bank=turnRate=0
       for(const leg of legs)leg.pin=null
+      acting?.cancel()
       if(active)handover.start(.32)
       footing?.reset()
       rag.enable(active)
@@ -296,11 +317,14 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       if(!character)actor.fixedUpdate(dt,approach?1.04:Infinity)
       group.position.copy(actor.body.translation())
       if(footing?.sitting(dt)){
+        model.updateMatrixWorld(true)
+        acting.update(dt,.35)
         handover.apply(dt)
         model.updateMatrixWorld(true)
         cloth.update(dt,0,this.wind)
         return
       }
+      const face=rig?sidestep(dt):null
       condition.speed=actor.speed
       condition.still=actor.grounded&&animation.state==='Idle'&&rag.shock<.1
       const shuffle=rig&&actor.speed<.3?Math.min(.75,Math.abs(turnRate)*.24):0
@@ -308,17 +332,17 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : shuffle>.1?shuffle:0,footing?{...condition,hurry:footing.hurry}:undefined)
       modified.forEach((b,i)=>rest[i].copy(b.quaternion))
       model.position.copy(origin)
-      model.position.y=baseY-.015+.012*animation.weights[0]-.012*animation.weights[1]
+      model.position.y=baseY-.015+.012*animation.weights[0]-(rig?0:.012)*animation.weights[1]
       const {x,z}=actor.axes
-      const yaw=Math.atan2(x,z)-model.rotation.y
-      const error=x||z?Math.atan2(Math.sin(yaw),Math.cos(yaw)):0
+      const yaw=(face??Math.atan2(x,z))-model.rotation.y
+      const error=face!=null||x||z?Math.atan2(Math.sin(yaw),Math.cos(yaw)):0
       let turn=clamp(error*(1-Math.exp(-14*dt)),-8*dt,8*dt)
       if(rig){
         // Above a slow walk the hips follow the path. Otherwise turn on the
         // spot, easing in while the eyes and shoulders are already there.
         const v=actor.velocity,pace=Math.hypot(v.x,v.z)
         const path=Math.atan2(v.x,v.z)-model.rotation.y
-        const along=pace>.9?Math.atan2(Math.sin(path),Math.cos(path)):error
+        const along=face!=null?heading(face+hipTurn-model.rotation.y):pace>.9?Math.atan2(Math.sin(path),Math.cos(path)):error
         const top=pace>.9?7.5:5.6
         const goal=clamp(along*(pace>.9?13:7),-top,top)
         spin+=clamp(goal-spin,-46*dt,46*dt)
@@ -337,14 +361,18 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       const target=actor.speed*.012+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14+(footing?.lean||0)
       rate+=dt*(130*(target-lean)-17*rate)
       lean+=dt*rate
-      bones.Spine.rotateX(lean+.009*(1-animation.weights[0])*Math.sin(t*3))
+      bones.Spine.rotateX(lean+(rig?0:.009*(1-animation.weights[0])*Math.sin(t*3)))
       bones.Spine.rotateZ(-bank)
       bones.Spine2.rotateY(clamp(turnRate*.022,-.12,.12))
+      // Shoulders stay with the eyes when the hips are turned to the path.
+      twist=T.MathUtils.damp(twist,face!=null?clamp(error,-1.05,1.05):0,12,dt)
+      for(const [n,k] of [['Spine',.24],['Spine1',.3],['Spine2',.3]])bones[n]?.rotateY(twist*k)
       bones.Head.rotateZ(bank*.72)
-      bones.Head.rotateY(clamp(error*(rig?.42:.28),-(rig?.62:.39),rig?.62:.39))
+      const glance=face!=null?error-twist*.84:error
+      bones.Head.rotateY(clamp(glance*(rig?.42:.28),-(rig?.62:.39),rig?.62:.39))
       if(rig){
-        bones.Neck.rotateY(clamp(error*.16,-.24,.24))
-        bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
+        bones.Neck.rotateY(clamp(glance*.16,-.24,.24))
+        if(face==null)bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
       }
       // The recorded runner looks up at the ceiling cameras. Look at the road.
       bones.Head.rotateX(-lean*.6+(rig?.17*animation.weights[2]:0))
@@ -389,8 +417,10 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       if(actor.grounded&&idle>.001&&climb<.01)idlePose(model,bones,legs,forward,t+Math.abs(feet.x*2+feet.z),idle,pose)
       rag.update(dt)
       if(living){
-        living.after(dt,condition,idle)
+        if(acting.id)living.stop()
+        else living.after(dt,condition,idle)
         footing.arms()
+        acting.update(dt,idle)
         handover.apply(dt)
       }else gesture(dt,actor.grounded&&animation.state==='Idle'&&rag.shock<.1,idle)
       cloth.update(dt,speed,this.wind)

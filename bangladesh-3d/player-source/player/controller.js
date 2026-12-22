@@ -82,6 +82,13 @@ export function controller(s,ph,bank){
   if(id==='punch'||id==='shove')return s.rest?false:ph.strike?.(id)??false
   if(review&&id==='ground')return rest()
   if(review&&id==='wave'&&!s.rest&&!s.fall&&s.ground&&!s.swim){s.gesture='Wave';return true}
+  if(review&&id==='strafe'){s.strafe=!s.strafe;tell(s.strafe?'সামনে তাকিয়ে পাশে ও পেছনে হাঁটা':'স্বাভাবিক হাঁটা');return true}
+  if(review&&['eat','tea','water','phone','salam','greet'].includes(id)){
+   if(s.fall||s.swim||s.jumpStage||s.strike||s.carry||s.meet||!s.ground)return false
+   if(s.using){s.use='stop';return true}
+   if(id==='greet')return !s.rest&&(ph.greet?.()??false)
+   s.use=id;return true
+  }
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
@@ -239,14 +246,24 @@ export function controller(s,ph,bank){
     s.swim=s.depth>(s.swim?.91:1.08)&&p.y<-.72
   }else s.swim=false
   if(s.swim){jump=false;s.jumpStage=null;s.fall=0;peak=p.y}
-  const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
+  s.meddle=Math.hypot(input.x,input.y)>.4
+  if(s.used){
+   if(s.used==='eat'){s.hunger=max(0,s.hunger-32);s.energy=min(100,s.energy+4)}
+   if(s.used==='tea'||s.used==='water')s.thirst=max(0,s.thirst-36)
+   s.used=null
+  }
+  const x=locked||s.meet?0:input.x,y=locked||s.meet?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>(review?46:24))s.winded=false
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
-  const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
-  // Shift or the shoe button builds from a run into a sprint.
+  // Only Shift or the shoe button makes him run; the stick alone always walks.
+  // It builds from a run into a sprint.
   s.gear=sprint?min(1,(s.gear||0)+dt/1.3):max(0,(s.gear||0)-dt*2)
-  const gearSpeed=n=>T.MathUtils.lerp(PACE.run,PACE.sprint,T.MathUtils.smoothstep(s.gear,.25,1))*(n>.9?1/n:1)*(.72+.28*T.MathUtils.smoothstep(s.stamina,4,38))
-  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):stickRun&&n>.5?T.MathUtils.lerp(PACE.walk,PACE.run,T.MathUtils.smoothstep(n,.5,1))/n:PACE.walk)*(s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)
+  const gearSpeed=n=>T.MathUtils.lerp(PACE.run,PACE.sprint,T.MathUtils.smoothstep(s.gear,.25,1))*(.72+.28*T.MathUtils.smoothstep(s.stamina,4,38))
+  // Keep facing where the camera looks, and step back or aside from there.
+  const strafing=review&&(s.strafe||s.first)&&!push&&!s.swim&&!s.carry&&!locked
+  const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
+  const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
+  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
   s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(4,10,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
@@ -255,8 +272,19 @@ export function controller(s,ph,bank){
   }
   s.lookYaw=Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
   facing.set(sin(s.angle),0,cos(s.angle))
-  const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(n*pace)
-  const intent=push||s.swim?null:{x:desired.x/pace,z:desired.z/pace,limit:pace,run:sprint||stickRun,ground:s.ground,grace:grace>0,jump:false}
+  const reach=review&&input.analog&&n>.05?T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(n,.15,.6)):n
+  const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(reach*pace)
+  // A thumb on glass trembles. Follow small changes of direction calmly and
+  // real turns at once.
+  if(review&&input.analog&&n>.05){
+   const to=Math.atan2(desired.x,desired.z)
+   if(s.steer==null)s.steer=to
+   const d=Math.atan2(sin(to-s.steer),cos(to-s.steer))
+   s.steer+=d*(1-Math.exp(-dt*(4.5+30*T.MathUtils.smoothstep(abs(d),.3,.9))))
+   const m=desired.length();desired.set(sin(s.steer)*m,0,cos(s.steer)*m)
+  }else s.steer=null
+  if(s.meet)desired.copy(s.meet.go)
+  const intent=push||s.swim?null:{x:desired.x/pace,z:desired.z/pace,limit:pace,run:sprint&&aside<.5,face:s.meet?s.meet.face:face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked)v.setScalar(0)
   else if(s.swim){

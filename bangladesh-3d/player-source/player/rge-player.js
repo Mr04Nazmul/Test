@@ -98,9 +98,20 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     c.winded=!!s.winded
     if(s.stumble){human.stagger(s.stumble.x,s.stumble.z,s.stumble.k);s.stumble=null}
     if(s.gesture){human.living.play(s.gesture);s.gesture=null}
+    if(s.use){
+      if(s.use==='stop')human.acting.stop()
+      else if(!human.acting.id){human.living.stop();human.acting.start(s.use)}
+      s.use=null
+    }
+    // Food and cups are put away before walking on. A call can go on.
+    const id=human.acting.id
+    if(id&&!s.meet&&(s.strike||s.jumpStage||s.speed>(id==='phone'?2.2:.55)))human.acting.stop()
+    ph.meetingTick?.(dt,human,s.meddle)
     if(s.rest==='down'&&human.footing.seat===null)human.footing.sit()
     if(s.rest==='up')human.footing.stand()
     human.fixedUpdate(dt)
+    if(id&&id!==human.acting.id&&!human.acting.leaving)s.used=id
+    s.using=human.acting.id
     s.seated=human.footing.seat
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
     strikePose(human,s,solve)

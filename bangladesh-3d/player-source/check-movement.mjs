@@ -9,11 +9,11 @@ const groups={
  gait(){
   const {s,c,h,go,reset,out,V}=K
   const feet=()=>{h.model.updateMatrixWorld(true);return h.legs.map(l=>l.foot.getWorldPosition(new V()))}
-  for(const [name,mag,run,analog,limp] of [['walk',1,false],['jog',.72,false,1],['run',1,false,1],['sprint',1,true],['limp',1,false,0,1]]){
+  for(const [name,mag,run,analog,limp,gear] of [['walk',1,false],['stroll',.3,false,1],['stick',1,false,1],['run',1,true,1,0,.25],['sprint',1,true],['limp',1,false,0,1]]){
    reset();s.limp=limp||0
-   go(170,0,mag,run,analog,()=>{if(limp)s.limp=1})
+   go(170,0,mag,run,analog,()=>{if(limp)s.limp=1;if(gear)s.gear=gear})
    const slide=[];let prev
-   go(80,0,mag,run,analog,()=>{if(limp)s.limp=1
+   go(80,0,mag,run,analog,()=>{if(limp)s.limp=1;if(gear)s.gear=gear
     const f=feet(),on=h.legs.map((l,i)=>(h.footing.support(i)??h.animation.support(i))>.98)
     if(prev)f.forEach((p,i)=>{if(on[i]&&prev.on[i])slide.push(Math.hypot(p.x-prev.f[i].x,p.z-prev.f[i].z)*60)})
     prev={f,on}})
@@ -125,9 +125,10 @@ try{
  const r=Object.assign({},...await Promise.all(names.map(measure)))
  for(const [k,v] of Object.entries(r))console.log(k.padEnd(9),JSON.stringify(v,(q,n)=>typeof n==='number'?+n.toFixed(3):n))
  if(r.walk){
-  const speeds=['limp','walk','jog','run','sprint'].map(k=>r[k].speed)
+  const speeds=['limp','stroll','walk','run','sprint'].map(k=>r[k].speed)
   speeds.reduce((a,b)=>{assert.ok(b>a,'gaits in order');return b})
-  for(const k of ['walk','jog','run','sprint','limp'])assert.ok(r[k].slide95<.25,k+' foot slide')
+  assert.ok(Math.abs(r.stick.speed-r.walk.speed)<.05,'the stick alone never runs')
+  for(const k of ['walk','stroll','stick','run','sprint','limp'])assert.ok(r[k].slide95<.25,k+' foot slide')
   assert.ok(r.walk.stopDistance<r.run.stopDistance&&r.run.stopDistance<r.sprint.stopDistance,'momentum')
   assert.ok(r.sprint.stopDistance>1&&r.sprint.stopDistance<4,'sprint stop')
   assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')

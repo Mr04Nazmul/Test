@@ -1,4 +1,5 @@
 import {Vector3,MathUtils} from 'three'
+import {createHand} from './body/grip.js'
 import {plant,soleMarkers} from './rge/motion.js'
 
 export function residentMotion(model,world){
@@ -8,6 +9,7 @@ export function residentMotion(model,world){
     thigh:bones[side+'UpLeg'],knee:bones[side+'Leg'],foot:bones[side+'Foot'],offset:0
   }))
   soleMarkers(model,legs)
+  const hands=bones.LeftHandIndex1&&bones.RightHandIndex1?['Left','Right'].map(s=>createHand(bones,s)):[]
   const links=[bones.Spine,bones.Head,...legs.flatMap(l=>[l.thigh,l.knee,l.foot])]
   const base=links.map(b=>b.quaternion.clone()),bind=base.map(q=>q.clone())
   // The standing pose. The mixer writes a constant track only once, so it
@@ -45,7 +47,11 @@ export function residentMotion(model,world){
     for(const leg of legs)plant(world,leg,forward,dt,a.control.computedGrounded(),Math.min(1,speed))
     if(a.living){
       quiet=MathUtils.damp(quiet,state.still?1:0,9,dt)
-      a.living.after(dt,state,quiet)
+      // Nobody walks about with outstretched fingers.
+      for(const h of hands)h.close(.24)
+      if(a.acting?.id)a.living.stop()
+      else a.living.after(dt,state,quiet)
+      a.acting?.update(dt,quiet)
       a.blend.apply(dt)
     }
   }

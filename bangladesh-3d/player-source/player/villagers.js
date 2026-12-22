@@ -1,6 +1,8 @@
 import {impact} from './impact.js'
 import {loadCaptures,createRig,poseBlend} from './body/captures.js'
 import {createLiving} from './body/living.js'
+import {createActivities} from './body/activities.js'
+import {createMeeting} from './body/meeting.js'
 import {residentMotion} from './resident-motion.js'
 import {softBody} from './body/flesh.js'
 import {residentBrain} from './resident-brain.js'
@@ -73,7 +75,8 @@ export function villagers(scene,ph,s,tell){
     a.mixer.stopAllAction()
     a.mixer.uncacheRoot(a.model)
     release(a.model)
-    a.model=null;a.pose=a.rig=a.living=a.flesh=null
+    a.meet=false
+    a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
   }
   function spot(a){
     // Terrain and road trimeshes are streamed by the same player physics world.
@@ -122,6 +125,7 @@ export function villagers(scene,ph,s,tell){
       // joints keeps the simpler recovery.
       let rig=null
       try{rig=createRig(model,captures)}catch(e){console.info('Basic movement for',a.id)}
+      const acting=rig&&createActivities(rig,model,model)
       // Their gait is the recorded one too, at each villager's own leg length.
       const gait={}
       if(rig){
@@ -150,7 +154,7 @@ export function villagers(scene,ph,s,tell){
         a.vigor=[1.18,1.4,1.28,1.32,1.55,1.24][a.i%6]
         a.recovered=()=>{a.blend.start(.4);a.pose?.settle();a.living.play('dust')}
       }
-      a.rig=rig
+      a.rig=rig;a.acting=acting;a.meet=false
       if(rig)a.flesh=softBody(model)
       a.pose=residentMotion(model,world)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
@@ -198,6 +202,7 @@ export function villagers(scene,ph,s,tell){
     return !!a.fall
   }
   const strike=contacts(s,ph,residents)
+  createMeeting(s,ph,residents,tell)
   const last=s.p.clone()
   function tick(dt){
     strike(dt)
@@ -222,7 +227,7 @@ export function villagers(scene,ph,s,tell){
         }
       }
       const {dx,dz,free}=a.brain.decide({actors:residents,p,s,near},dt)
-      const greet=!free&&((near&&!a.patrol)||a.wave>0)
+      const greet=a.meet||!free&&((near&&!a.patrol)||a.wave>0)
       const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)

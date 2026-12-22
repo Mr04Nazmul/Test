@@ -24,7 +24,7 @@ export function standingPose(model) {
     offset(side+'Arm',turn(z,-58*s).premultiply(turn(x,4)))
     offset(side+'ForeArm',turn(z,-23*s).premultiply(turn(x,-18)))
     offset(side+'Hand',turn(z,-1*s).premultiply(turn(x,6)))
-    for(const [digit,bend] of Object.entries({Index:17,Middle:23,Ring:27,Pinky:29,Thumb:9})){
+    for(const [digit,bend] of Object.entries({Index:23,Middle:29,Ring:33,Pinky:36,Thumb:12})){
       for(const [i,scale] of [1,1.25,.55].entries()){
         const curl=turn(z,-s*bend*scale)
         if(digit==='Thumb'&&i===0)curl.premultiply(turn(new Vector3(0,1,0),s*17))

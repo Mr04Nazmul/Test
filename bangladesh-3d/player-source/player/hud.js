@@ -9,6 +9,7 @@ import './hud.css'
 const icons={hoe:Pickaxe,seed:Sprout,can:CupSoda,rice:Utensils,water:GlassWater,fish:Fish,rod:Fish,book:BookOpen,phone:Smartphone,fruit:Apple,tea:CupSoda,crop:Wheat,broom:Brush}
 const icon=(i,size=26)=>createElement(i,{width:size,height:size,'stroke-width':2}).outerHTML
 const actions={ground:'মাটিতে বসুন',bed:'বিছানায় বসুন',chair:'টুলে বসুন',bench:'বেঞ্চে বসুন',stand:'উঠুন',lie:'শুয়ে ঘুমান',wake:'জাগুন',wash:'হাত ধোয়া',pickup:'বাক্স তুলুন',drop:'বাক্স নামান',hoe:'মাটি খুঁড়ুন',sow:'বীজ বুনুন',waterCrop:'পানি দিন',harvest:'ফসল তুলুন',sell:'ফসল বিক্রি +৳৬০',buy:'চাল, পানি ও বীজ ৳২৫',fish:'মাছ ধরুন',rice:'ভাত খান',fruit:'ফল খান',tea:'চা পান',water:'পানি পান',sweep:'ঝাড়ু দিন',phone:'ফোন',read:'বই পড়ুন',wave:'সালাম',nod:'হ্যাঁ',shake:'না',laugh:'হাসি',happy:'খুশি',sad:'মন খারাপ',angry:'রাগ',fear:'ভয়',surprise:'অবাক',tired:'ক্লান্ত',pain:'ব্যথা',cry:'কান্না',yawn:'হাই',talk:'অডিও পরীক্ষা',cancel:'বাতিল',door:'দরজা'}
+const everyday={greet:'হাত মেলান / সালাম',wave:'হাত নাড়ুন',eat:'হাত দিয়ে ভাত খান',tea:'চা খান',water:'পানি খান',phone:'ফোনে কথা বলুন'}
 const {min,max,cos,sin,PI}=Math
 const btn=(k,i,t='',size=28)=>'<button data-k="'+k+'" aria-label="'+k+'">'+(i?icon(i,size):'')+t+'</button>'
 const tasks=['মাটি খুঁড়ুন','বীজ বুনুন','পানি দিন','ফসল তুলুন']
@@ -38,12 +39,12 @@ export function hud(s,c,canvas){
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
- <div class="controls">${btn('shove',null,'ধাক্কা')}${btn('punch',null,'ঘুষি')}${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${review?btn('wave',Hand):''}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
+ <div class="controls">${btn('shove',null,'ধাক্কা')}${btn('punch',null,'ঘুষি')}${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${review?btn('wave',Hand)+btn('strafe',null,'⇆'):''}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=run],[data-k=jump],[data-k=camera],[data-k=look],[data-k=sit],[data-k=wave]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=run],[data-k=jump],[data-k=camera],[data-k=look],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
  function config(){
   const portrait=innerWidth<innerHeight
@@ -97,7 +98,9 @@ export function hud(s,c,canvas){
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
   if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map','shove','punch'].includes(k)){
-   if(k==='sit')c.act('ground');else if(k==='talk'||k==='wave')c.act('wave')
+   if(k==='sit')c.act('ground');else if(k==='wave'||k==='strafe')c.act(k)
+   else if(k==='talk')show('কী করবেন',s.using?btn('do-'+s.using,null,'শেষ করুন'):Object.entries(everyday).map(([id,t])=>btn('do-'+id,null,t)).join(''))
+   else if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3))}
    return
   }
   const item=s.slots[s.slot],near=c.nearby()
@@ -133,7 +136,7 @@ export function hud(s,c,canvas){
  window.onkeydown=e=>{
   keys[e.code]=true
   if(e.repeat)return
-  const k=({KeyJ:'shove',KeyP:'punch',KeyE:'interact',KeyC:'crouch',KeyV:'camera',KeyB:'bag',KeyM:'map',KeyT:'talk',KeyF:'sit',Space:'jump',Escape:'close',KeyQ:'use'})[e.code]
+  const k=({KeyJ:'shove',KeyP:'punch',KeyE:'interact',KeyC:'crouch',KeyV:'camera',KeyB:'bag',KeyM:'map',KeyT:'talk',KeyF:'sit',KeyX:'strafe',KeyH:'do-greet',Space:'jump',Escape:'close',KeyQ:'use'})[e.code]
   if(k)click(k);if(/^Digit[1-5]$/.test(e.code))s.slot=+e.code.at(-1)-1
  }
  window.onkeyup=e=>keys[e.code]=false

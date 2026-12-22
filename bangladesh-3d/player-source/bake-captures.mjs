@@ -33,6 +33,14 @@ const takes = [
   ["Walk", "07_01", null, { gait: true, even: true }],
   ["Run", "09_11", [0.03, 1.15], { gait: true, even: true, mid: 0.43 }],
   ["Sprint", "127_06", null, { gait: true, fastest: true, mid: 0.33, even: true }],
+  // Facing one way while going another. `face` is the heading of the body
+  // against the direction of travel, in degrees.
+  ["Back", "09_12", [12.0, 15.0], { gait: true, even: true, face: 180 }],
+  ["Side", "69_42", [22.4, 25.8], { gait: true, face: -90 }],
+  ["Eat", "80_33", [1.2, 15.0], {}],
+  ["Sip", "79_41", [0.9, 8.9], {}],
+  ["Call", "80_25", [1.7, 8.5], {}],
+  ["Shake", "80_73", [0.3, 2.35], {}],
   ["Limp", "105_16", [3.6, 7.2], { gait: true }],
   ["Tired", "105_13", [5.0, 11.5], { gait: true }],
 ];
@@ -82,7 +90,7 @@ const distance = (a, b) => a.q.reduce((s, q, i) => s + q.angleTo(b.q[i]) ** 2, 0
 // A cycle runs from one left mid-stance to the next. The runtime walk has its
 // left mid-stance at MID (.43 at a run), so every gait shares one phase clock.
 const MID = 0.54;
-function cycle(frames, range, fastest) {
+function cycle(frames, range, fastest, side) {
   const lo = range ? Math.round(range[0] * FPS) : 4, hi = range ? Math.round(range[1] * FPS) : frames.length - 2;
   const travel = flat(frames[hi].p.Hips).sub(flat(frames[lo].p.Hips));
   const ahead = travel.clone().normalize();
@@ -91,6 +99,13 @@ function cycle(frames, range, fastest) {
   const under = [];
   for (let i = lo; i < hi; i++)
     if (lead(i, "Left") > 0 && lead(i + 1, "Left") <= 0 && frames[i].p.LeftFoot.y < frames[i].p.RightFoot.y + 0.03) under.push(i);
+  if (side) {
+    // Stepping sideways the feet never pass each other. Use the moments they
+    // are closest, when the trailing foot has come up to the leading one.
+    under.length = 0;
+    const gap = (i) => Math.abs(lead(i, "Left") - lead(i, "Right"));
+    for (let i = lo + 1; i < hi; i++) if (gap(i) <= gap(i - 1) && gap(i) < gap(i + 1) && gap(i) < 0.32) under.push(i);
+  }
   let best;
   for (let a = 0; a < under.length; a++)
     for (const s of [0]) {
@@ -107,11 +122,13 @@ for (const [name, take, range, opt] of takes) {
   const { frames } = load(take);
   let rows, floor, meta = {};
   if (opt.gait) {
-    const { i, j, cost } = cycle(frames, range, opt.fastest);
+    const { i, j, cost } = cycle(frames, range, opt.fastest, Math.abs(opt.face) === 90);
     const n = j - i;
     floor = sole(frames.slice(i, j));
     const travel = flat(frames[j].p.Hips).sub(flat(frames[i].p.Hips));
-    const yaw = Math.atan2(travel.x, travel.z);
+    const yaw = Math.atan2(travel.x, travel.z) + ((opt.face || 0) * Math.PI) / 180;
+    const way = turnY((-(opt.face || 0) * Math.PI) / 180);
+    const along = new V(0, 0, 1).applyQuaternion(way);
     const src = frames.slice(i, j + 1).map((f, k) =>
       turned(f, yaw, flat(frames[i].p.Hips).addScaledVector(travel, k / n)));
     // Spread the seam over the cycle, then rotate it onto the shared phase.
@@ -142,7 +159,7 @@ for (const [name, take, range, opt] of takes) {
     const speed = travel.length() / n;
     const contact = loop.map((f, k) => ["Left", "Right"].map((s) => {
       const a = loop[(k + n - 1) % n].p[s + "Foot"], b = loop[(k + 1) % n].p[s + "Foot"];
-      const slide = Math.abs((b.z - a.z) / 2 + speed);
+      const slide = Math.abs((b.clone().sub(a).dot(along)) / 2 + speed);
       return f.p[s + "ToeBase"].y - floor < 0.075 && slide < 0.55 * speed ? 1 : 0;
     }));
     rows = Array.from({ length: n + 1 }, (_, k) => {

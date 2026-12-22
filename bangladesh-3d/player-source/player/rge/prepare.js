@@ -57,11 +57,21 @@ export function prepareHumanoid(model,animations,captures){
     for(const name of ['Walk','Run']){
       const c=captures.clips[name]
       const foot=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y+.85
-      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+(name==='Walk'?.016:.006),0)).y
+      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+(name==='Walk'?.030:.006),0)).y
       const clip=rig.clip(name,level,name==='Walk'?.12:0)
       clip.stride=c.stride*rig.leg
       clip.tracks.push(...hands)
       animations[animations.indexOf(find(name))]=clip
+    }
+    // Going backwards or sideways while facing ahead. A step to the right is the
+    // recorded step to the left in a mirror, half a cycle later.
+    for(const [name,as,mirror] of [['Back','Back',false],['Side','SideLeft',false],['Side','SideRight',true]]){
+      const foot=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y+.85
+      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+.012,0)).y
+      const clip=rig.clip(name,level,.1,{as,mirror,shift:mirror?.5:0})
+      clip.stride=captures.clips[name].stride*rig.leg
+      clip.tracks.push(...hands)
+      animations.push(clip)
     }
     for(const [name,drop,calm] of [['Sprint',-.03,0],['Limp',-.02,.5],['Tired',-.012,0]]){
       const clip=rig.clip(name,height+drop,calm)
