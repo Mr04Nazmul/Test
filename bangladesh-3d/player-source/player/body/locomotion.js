@@ -157,7 +157,7 @@ export function createLocomotion(rig,pack,legs,floor){
       last=(last||new V()).copy(wish)
       // The recorded pace gives way a little to the pace of the player.
       const own=frames[Math.floor(now)].speed*leg,pace=velocity.length()
-      rate=damp(rate,own>.35?clamp(pace/own,.82,1.22):1,10,dt)
+      rate=damp(rate,own>.35?clamp(pace/own,.82,1.27):1,10,dt)
       const t=takes[frames[Math.floor(now)].take]
       now=Math.min(t.first+t.n-1.001,now+dt*fps*rate)
       read(now,mirror,raw)

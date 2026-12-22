@@ -23,8 +23,8 @@ const takes = [
   ["C1_StandToRun"], ["C2_RunToStand"], ["C3_Run"], ["C4_RunToWalk"], ["C5_WalkToRun"],
   ["C11_RunTurnLeft90"], ["C12_RunTurnLeft45"], ["C13_RunTurnLeft135"], ["C14_RunTurnRight90"],
   ["C15_RunTurnRight45"], ["C16_RunTurnRight135"], ["C16_RunTurnAround"], ["C17_RunChangeDirection"],
-  ["C3_Run", null, 1.22], ["C3_Run", null, 1.45],
-  ["C11_RunTurnLeft90", null, 1.3], ["C12_RunTurnLeft45", null, 1.3], ["C14_RunTurnRight90", null, 1.3], ["C15_RunTurnRight45", null, 1.3],
+  ["C3_Run", null, 1.13], ["C3_Run", null, 1.26],
+  ["C11_RunTurnLeft90", null, 1.2], ["C12_RunTurnLeft45", null, 1.2], ["C14_RunTurnRight90", null, 1.2], ["C15_RunTurnRight45", null, 1.2],
 ];
 
 function read(take) {
