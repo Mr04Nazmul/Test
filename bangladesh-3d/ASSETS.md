@@ -82,3 +82,4 @@ public/library contains three optimized mesh levels per Poly Haven CC0 model, nu
 The source GLTF downloads for offline mesh reduction are external. Runtime GLBs are bundled. File identifiers and digests are in files.json.
 
 - Walking and running: motion capture data from the ACCAD Open Motion Project, The Ohio State University (Male 1 and Male 2), adapted. CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+- Other body movements (crouching, sitting, climbing, jumping, getting up, fighting): the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Subjects and takes are listed in player-source/HUMAN-MOVEMENT.md.

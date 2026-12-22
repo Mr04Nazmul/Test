@@ -66,6 +66,8 @@ try{
      // They walk about. Go up to them again if they strolled out of reach.
      for(let n=0;n<12;n++){approach();if(ph.contactAvailable())break}
      if(a.fall)throw Error('Fall without explicit contact')
+     // Villagers are of different heights: each is measured against himself.
+     const tall=a.model.getObjectByName('mixamorigHead').getWorldPosition(s.p.clone()).distanceTo(a.model.getObjectByName('mixamorigHips').getWorldPosition(s.p.clone()))
      if(!c.act(kind))throw Error('No target '+JSON.stringify([kind,s.p,a.body.translation(),s.ground,s.angle,a.coolImpact]))
      // One blow staggers. Several, one after the other, bring them down.
      let staggered=false,blows=1
@@ -83,7 +85,7 @@ try{
      for(let i=0;i<54;i++){run(1);highest=Math.max(highest,a.model.getObjectByName('mixamorigHips').getWorldPosition(s.p.clone()).y-from.y)}
      const end=a.model.getObjectByName('mixamorigHips').getWorldPosition(s.p.clone()),thrown=Math.hypot(end.x-from.x,end.z-from.z)
      const pos=n=>a.model.getObjectByName('mixamorig'+n).getWorldPosition(s.p.clone())
-     const torso=pos('Head').distanceTo(pos('Hips'))
+     const torso=pos('Head').distanceTo(pos('Hips'))/tall
      records.push({kind,torso,blows,thrown,highest})
      run(620)
      if(a.fall||!a.body.isEnabled())throw Error('NPC recovery')
@@ -92,7 +94,7 @@ try{
  })
  console.table(npc)
  for(const {torso,blows,thrown,highest} of npc){
-   assert.ok(torso>.39&&torso<.94)
+   assert.ok(torso>.77&&torso<1.12,'the back neither folds up nor stretches: '+torso)
    // They crumple where they stand: no flying through the air.
    assert.ok(blows>1&&thrown<1.7&&highest<.12,JSON.stringify(npc))
  }

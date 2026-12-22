@@ -107,8 +107,14 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
     root.position.add(goal.sub(now))
     // End exactly where the standing controller takes over.
     const end=M.smootherstep(span-t,0,.5)
+    // The body comes up the last bit over feet that stay where they stand: the
+    // legs straighten, he is not lifted off the ground.
+    const stand=end<1?['Left','Right'].map(n=>['UpLeg','Leg','Foot'].map(j=>rig.bones[n+j])).map(l=>[l,pos(l[2]),rot(l[2])]):[]
     root.position.lerpVectors(spot.clone().setY(spot.y+height),root.position.clone(),end)
     root.updateMatrixWorld(true)
+    for(const [[a,b,c],at,turned] of stand){
+      reach(a,b,c,at,pos(b).sub(pos(a)));setRot(c,turned);c.updateMatrixWorld(true)
+    }
     restOnGround(rig,ground,ahead)
     offWalls(rig,world)
     return t>=span

@@ -14,7 +14,9 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/vault.js` | Measures the obstacle ahead and the way past it; finds something to sit on |
 | `player/body/skeleton.js` | Ragdoll segments, joint ranges, ball joints and hinges |
 | `player/body/flesh.js`, `player/rge/volume.js` | Skinning that keeps limb volume; muscles that swell and settle |
-| `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools |
+| `player/body/anatomy.js` | Last word on every pose: elbows and knees fold to their own side only, wrists, forearms, feet and shins stay inside human ranges |
+| `player/body/inertia.js` | Limbs have mass: no joint changes speed at once or turns faster than a man can turn it, the hips never sink faster than gravity |
+| `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools; every finger joint has its own hinge; a fist that closes on the palm |
 | `player/drive-player.js` | Riding, rowing, pushing, carrying and work poses; walking with something in the hands uses the normal captured walk |
 | `player/body/living.js` | Breathing, sweat wipe, dusting off, yawn, stretch, wave, hands on knees |
 | `player/body/rise.js` | Getting up from front, back or side at a place with standing room |
@@ -23,7 +25,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
-Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|ride]` and `node check-rge.mjs <url>`.
+Check a served build with `node check-movement.mjs <url> [gait|climb|hold|falls|body|ride]` and `node check-rge.mjs <url>`.
 
 ## Checklist
 
@@ -34,17 +36,17 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | 3 | Jog, run, sprint | Done: all running, with its starts, turns and stops, comes from the faster of the two ACCAD men (Male 1), whose steady run at 4.8 m/s has a real flight phase. Two whole strides of it are joined end to end, the two legs brought closer to each other because his markers sat unevenly, and for full speed the steps are 13% longer and played about 10% quicker, since this figure is a fifth smaller than he is. Trunk 5 to 7 degrees further forward and elbows 13 degrees more bent than recorded, pelvis tipping at 20% and turning at 45%, feet landing about 5 cm apart instead of on one line. In the game at 5.3 m/s: 3.5 steps a second, neither sole on the ground 60% of the time, hips rising and falling 9 cm; gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. Turns of 45 to 180 degrees come from recorded ones |
-| 6 | Active ragdoll | Done with motors, protective arms, limits. Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
+| 6 | Active ragdoll | Done with motors, protective arms, limits. Joint limits and limb inertia now also act on every ordinary pose, not only on a falling body (`anatomy.js`, `inertia.js`). Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
 | 7 | Falls | Done: trip, wet slip, wall, height, cycle crash, shoved villager. Missing: falling down stairs as its own case |
 | 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
-| 10 | Foot and hand IK | Feet done on ramps and steps. Hands: own body, handlebars, handcart, oars, box, tools. Missing: hands on walls and rails |
-| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Cycling, rowing, swimming, carrying, fishing and washing are the earlier versions. Missing: farming |
+| 10 | Foot and hand IK | Feet done on ramps and steps. Stairs are run up without tripping. Hands: own body, handlebars, handcart, oars, box, tools, thighs while sitting on a bench. Missing: hands on walls and rails |
+| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting, rowing and swimming have been gone over: the leading foot clears the frame, palms push the water. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
 | 12 | Face and lip-sync | Not possible yet: no character has facial shapes or eyelid bones. Needs model work |
 | 13 | Bangladeshi body language | Partly: ground sitting and squatting, eating by hand, stall tea, salam, hand to the chest after a handshake; women are greeted with a salam from a distance |
 | 14 | Cloth | Shirt spring effect; torn sleeves of the villagers fixed. NOT finished: lungi, panjabi and gamcha (work in `unfinished/dress.js`, not in the game) |
 | 15 | Body condition | Done for stamina, energy, fatigue, hunger, injury. Missing: temperature, load carried |
-| 16 | Techniques | Used: retargeting, additive layers, stride warping, foot locking, pose cross-fade, root motion for stops. Not used: motion matching |
+| 16 | Techniques | Used: retargeting, additive layers, stride warping, foot locking, pose cross-fade, root motion for stops, motion matching for walking and running, joint limits, limb inertia |
 | 17 | Motion capture sources | Done, see below |
 | 18 | Villagers | Done: shared captures, own get-up speed and gestures, shared fall system. They use the captured walk at their own pace |
 | 19 | Mobile performance | Fixed 60 Hz step and distance loading as before. Not measured on a phone; the muscle and volume skinning adds vertex work |
@@ -53,8 +55,10 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Behaviour that changed
 
-- Running uses a real runner's take (16_46): about 180 steps a minute at 3.7 m/s and 190-210 at 5.3 m/s, both feet off the ground for nearly half the time, trunk leaning 5-10°. The sprint is the same take with a longer stride.
-- The crouch button and key C work on foot. Running or jumping stands up again.
+- Walking and running are the ACCAD recordings described in rows 2 and 3. The run starts only with the run button.
+- Steps up to 23 cm each are run up. Only a single edge at shin height still trips him.
+- The crouch button and key C work on foot. Running or jumping stands up again. Standing up no longer throws him 25 cm into the air: the grown capsule is moved before it is measured.
+- After a fall both feet are on the ground when he stands. `check-movement.mjs gait` and `falls` test for floating.
 - Fighting: the punch button (P) strings together jab, cross, body blow and hook with a long step; kick (K); shove (J). He walks up to anyone within 2.6 m. A blow makes the other reel; about five to seven bring them down as a ragdoll. Punch and kick also work on someone lying down, from beside them.
   Young men and the police hit back, others run. Enough blows bring the player down as well. The clips are CMU 14_01 and 113_13; the last stretch is guided to the body with inverse kinematics.
 - The reference for the style was a screen recording supplied by the owner, compared by eye. No animation or other data was taken from that game.
@@ -66,7 +70,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 43, 49, 69, 74, 79, 80, 81, 104, 105, 111, 113, 127 and 140
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 43, 49, 69, 74, 79, 80, 81, 104, 105, 111, 113, 127, 136 and 140
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
@@ -82,4 +86,5 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 - Jump in front of an obstacle: below 0.56 m it is stepped over, up to 0.8 m hopped over (at a run up to 0.88 m hurdled), up to 1.95 m climbed: hands, knee, feet, hop down. Tops wide enough to stand on are climbed. Higher walls, and walls with no free ground or headroom behind them, stay walls. At a run the player keeps most of the pace.
 - Sit beside a bench, stool or low wall (0.34-0.68 m high): the player walks to it, turns round and sits down. Elsewhere it is the ground as before.
 - `check-movement.mjs climb` covers nine obstacles, one too high, and a bench: no ankle, shin or knee deeper than 9 cm in the obstacle, hands on top, knees, elbows, wrists and hips within human range, no joint turning more than 22 degrees in 1/60 s.
+- `check-rge.mjs` measures the back of a fallen villager against his own standing height, since they differ in size.
 - Crossings are recordings 01_06, 40_07, 81_15 and 127_26 fitted to the obstacle with inverse kinematics. The bench is recording 14_31.

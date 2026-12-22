@@ -157,6 +157,9 @@ export async function physics(scene,p){
    h=height;radius=next
    capsule.setHalfHeight(h/2-radius);capsule.setRadius(radius)
    body.setTranslation(new V(p.x,p.y+h/2,p.z),true)
+   // The capsule grew where it was, half of it in the ground, and he was thrown
+   // up. It has to be moved along before anything is measured with it.
+   world.propagateModifiedBodyPositionsToColliders()
   }
   // The drawn figure hangs from the middle of a full-height capsule.
   actor.raise=(cfg.height-h)/2

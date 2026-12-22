@@ -7,7 +7,7 @@ const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
  gait(){
-  const {s,c,h,go,reset,out,V}=K
+  const {s,c,ph,h,go,reset,out,V}=K
   const feet=()=>{h.model.updateMatrixWorld(true);return h.legs.map(l=>l.foot.getWorldPosition(new V()))}
   for(const [name,mag,run,analog,limp,gear] of [['walk',1,false],['stroll',.3,false,1],['stick',1,false,1],['run',1,true,1,0,.25],['sprint',1,true],['limp',1,false,0,1]]){
    reset();s.limp=limp||0
@@ -34,7 +34,12 @@ const groups={
   out.reverse={turnRate:rate,slowest:Math.min(...slow),facing:Math.sin(h.model.rotation.y)}
   reset();go(30);const tall=h.bones.Head.getWorldPosition(new V()).y;c.act('crouch');go(60)
   const head=tall-h.bones.Head.getWorldPosition(new V()).y,soles=Math.max(...feet().map(p=>p.y-s.p.y));go(60,0,1)
-  out.crouch={head,soles,speed:s.speed};go(30,0,1,true);out.crouch.stands=s.short===false;reset()
+  out.crouch={head,soles,speed:s.speed};go(30,0,1,true);out.crouch.stands=s.short===false
+  // Standing up again and small steps down: the feet stay on or go to the ground.
+  const above=()=>Math.min(...['LeftFoot','RightFoot'].map(n=>h.bones[n].getWorldPosition(new V()).y))-s.p.y
+  reset();go(30);const y0=s.p.y,foot=above();c.act('crouch');go(72);go(156,0,1);go(36);let hop=0,float=0;c.act('crouch');go(70,0,0,false,0,()=>{hop=Math.max(hop,s.p.y-y0);float=Math.max(float,above()-foot)})
+  let hang=0;for(const step of [.1,.25,.5]){reset();go(60);s.p.y+=step;ph.place();go(80,0,0,false,0,i=>{if(i>30)hang=Math.max(hang,above()-foot)})}
+  out.stand={hop,float,hang};reset()
  },
  hold(){
   // Leading the cycle: the camera must keep the walker in view from every side.
@@ -54,6 +59,8 @@ const groups={
    for(let i=0;i<limit&&!s.fall;i++)go(1,0,1,true)
    kind=s.fall?s.tumble?.kind:null
    out[name]={kind,recovered:kind?recover():null,ground:s.ground,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y}
+   // He stands on the ground after it, both feet.
+   if(kind)out[name].stands=Math.max(...['LeftFoot','RightFoot'].map(n=>h.bones[n].getWorldPosition(new V()).y))-s.p.y
    undo?.()
   }
   hit('kerb',()=>box(-52,.38,.16))
@@ -172,6 +179,7 @@ try{
   for(const k of ['walk','stroll','stick','run','sprint','limp'])assert.ok(r[k].slide95<.25,k+' foot slide')
   assert.ok(Math.abs(r.walk.trunk)<6&&r.run.trunk<13&&r.sprint.trunk<18,'upright trunk')
   assert.ok(r.crouch.head>.2&&r.crouch.head<.6&&r.crouch.soles<.16&&r.crouch.speed<.9&&r.crouch.stands,'crouch')
+  assert.ok(r.stand.hop<.03&&r.stand.float<.06&&r.stand.hang<.05,'feet on the ground: '+JSON.stringify(r.stand))
   assert.ok(r.walk.stopDistance<r.run.stopDistance&&r.run.stopDistance<r.sprint.stopDistance,'momentum')
   assert.ok(r.sprint.stopDistance>1&&r.sprint.stopDistance<4,'sprint stop')
   assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')
@@ -179,7 +187,7 @@ try{
  if(r.lead){assert.ok(r.lead.pushing);assert.equal(r.lead.hidden,0,'walker in view while leading');assert.ok(r.lead.near>1)}
  if(r.kerb){
   assert.ok(r.lens>.02,'camera stays above ground');assert.ok(r.deep.deepest>-.12,'body stays above ground')
-  assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)
+  assert.ok(r.kerb.stands<.17&&r.wall.stands<.17,'both feet down after getting up: '+[r.kerb.stands,r.wall.stands]);assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)
   assert.equal(r.wetWalk.fall,0);assert.equal(r.wetTurn.kind,'slip');assert.ok(r.wetTurn.recovered>1)
   for(const k of ['kerb','wall'])assert.ok(r[k].recovered<8&&r[k].recovered>1&&r[k].upright>1.3,k+' recovery')
  }

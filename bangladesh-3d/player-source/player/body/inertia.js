@@ -42,7 +42,8 @@ function channel(turns,most,stiff,top=Infinity,heavy=false){
       const over=d.length(),lim=most*quick*3600*dt*dt,peak=top*quick*60*dt
       between(want,p,moved)
       // Nothing makes a man sink faster than his own weight does.
-      const sink=heavy?speed.y*dt-10.5*dt*dt:-Infinity
+      // But they do not hang in the air over legs that are on the ground.
+      const sink=heavy?Math.min(speed.y*dt-10.5*dt*dt,p.y+.05-shown.y):-Infinity
       if(over>lim||step.length()>peak||step.y<sink-1e-5){
         if(over>lim)step.copy(near).addScaledVector(d,lim/over)
         step.clampLength(0,peak);if(step.y<sink)step.y=sink
@@ -64,7 +65,7 @@ export function createInertia(names){
   const all=[...turning.map(([,c])=>c),hips,tip,...feet.flatMap(f=>[f.at,f.turn,f.loose])]
   let count=0
   const remember=bones=>feet.forEach(f=>{
-    f.bent??=[new Q(),new Q()];f.bent[0].copy(bones[f.s+'UpLeg'].quaternion);f.bent[1].copy(bones[f.s+'Leg'].quaternion)
+    f.bent??=[new Q(),new Q(),new Q()];['UpLeg','Leg','Foot'].forEach((n,j)=>f.bent[j].copy(bones[f.s+n].quaternion))
   })
   return {
     get busy(){return count},
@@ -114,7 +115,12 @@ export function createInertia(names){
           if(f.bent)[thigh,knee].forEach((b,j)=>{if(f.bent[j].angleTo(b.quaternion)>most)b.quaternion.copy(q.copy(f.bent[j]).rotateTowards(b.quaternion,most))})
           thigh.updateMatrixWorld(true)
         }
-        if(legs||f.at.busy||f.turn.busy){setRot(foot,f.turn.shown);foot.updateMatrixWorld(true)}
+        if(legs||f.at.busy||f.turn.busy){
+          setRot(foot,f.turn.shown)
+          const most=23*RAD*60*dt*Math.max(1,quick*.65)
+          if(f.bent&&f.bent[2].angleTo(foot.quaternion)>most)foot.quaternion.copy(q.copy(f.bent[2]).rotateTowards(foot.quaternion,most))
+          foot.updateMatrixWorld(true)
+        }
       })
       remember(bones)
     }
