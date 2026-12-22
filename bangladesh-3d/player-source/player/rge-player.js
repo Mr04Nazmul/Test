@@ -123,7 +123,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
     strikePose(human,s,solve)
     const calm=s.rest||s.vault||s.jumpStage||s.using||s.meet||!s.ground
-    fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,target:()=>aimAt(s.strike)},
+    fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,low:s.strike.low,target:()=>aimAt(s.strike)},
       s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
     if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
     flinch.update(dt,!s.strike)

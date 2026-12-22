@@ -23,6 +23,28 @@ export function wound(a,world,dir,name){
   a.knock={x:dir.x*move.push,z:dir.z*move.push,time:0,span:.42+.1*move.push}
 }
 
+// The chest of someone on the ground; nothing once they are getting up.
+const prone=a=>{
+  const f=a.fall,p=f&&!f.rising&&f.parts[2]?.body.translation()
+  return p&&f.parts[0].body.translation().y<a.body.translation().y-a.h/2+.55?new Vector3().copy(p):null
+}
+function beside(a,chest,from,range,free){
+  const hips=a.fall.parts[0].body.translation(),x=chest.x-hips.x,z=chest.z-hips.z,l=Math.hypot(x,z)||1
+  const side=(from.x-chest.x)*z-(from.z-chest.z)*x<0?-1:1
+  // The near side, or the other if a bench or a wall is in the way.
+  for(const k of [side,-side]){const g={x:chest.x+z/l*k*range,z:chest.z-x/l*k*range};if(free(g))return g}
+  return null
+}
+// The body on the ground takes the blow: chest pressed down, head and legs jerk.
+function jolt(a,name){
+  const k=name==='stomp'?1.3:1
+  for(const {body,part} of a.fall.parts){
+    const v=body.linvel(),y=part==='chest'||part==='spine'?-.7:part==='head'?.9:part==='thigh'||part==='calf'?.8:.5
+    body.setLinvel({x:v.x+(Math.random()-.5)*.5*k,y:v.y+y*k,z:v.z+(Math.random()-.5)*.5*k},true)
+  }
+  a.daze=Math.min(3,(a.daze||0)+.5);a.beaten=(a.beaten||0)+1
+}
+
 // Locomotion alone never starts a fight. Recheck the target when the blow
 // arrives so a missed strike cannot affect someone who moved away.
 export function contacts(s,ph,residents,sound=()=>{}){
@@ -44,9 +66,20 @@ export function contacts(s,ph,residents,sound=()=>{}){
     }
     return best
   }
+  // Somebody lying within reach, and where their chest is.
+  function lying(reach){
+    if(!ready())return
+    let best
+    for(const a of residents){
+      const p=a.model&&prone(a);if(!p||Math.abs(p.y-s.p.y)>.7)continue
+      const d=flat(p,s.p),distance=d.length()
+      if(distance<reach){best={a,d:d.normalize(),distance};reach=distance}
+    }
+    return best
+  }
   ph.contactAvailable=()=>!!target(1.15)
   // The buttons show while someone is near enough to go up to, or in a fight.
-  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)
+  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!lying(1.8)
   let last='',ago=9
   function begin(kind){
     let move=kind
@@ -54,10 +87,11 @@ export function contacts(s,ph,residents,sound=()=>{}){
       const i=chain.indexOf(last)
       move=ago<.75&&i>=0?chain[(i+1)%chain.length]:chain[0]
     }
-    const found=target(2.6,-.2)
-    s.strike={kind,move,time:0,hit:false,a:found?.a||null,go:null,wait:0,face:found?Math.atan2(found.d.x,found.d.z):s.angle}
+    let found=target(2.6,-.2),low=false
+    if(!found&&kind!=='shove'&&(found=lying(2))){low=true;move=kind==='kick'?'stomp':'pound'}
+    s.strike={kind,move,low,time:0,hit:false,a:found?.a||null,go:null,wait:0,face:found?Math.atan2(found.d.x,found.d.z):s.angle}
     // Too far for the blow: take the steps first.
-    if(found&&found.distance>moves[move].range+.10)s.strike.go=found.d
+    if(low||found&&found.distance>moves[move].range+.10)s.strike.go=found.d
     s.fight=3.2
     return true
   }
@@ -75,11 +109,24 @@ export function contacts(s,ph,residents,sound=()=>{}){
     const strike=s.strike
     if(!strike)return
     if(!ready()){s.strike=null;return}
-    const move=moves[strike.move],a=strike.a,there=a?.model&&!a.fall&&a.body.translation()
+    const move=moves[strike.move],a=strike.a,there=a?.model&&(strike.low?prone(a):!a.fall&&a.body.translation())
     if(there){
       const d=flat(there,s.p),l=d.length()
       strike.face=Math.atan2(d.x,d.z)
-      if(strike.go){
+      if(strike.low){
+        // Beside the chest, never on top of them.
+        if(strike.go)strike.spot=beside(a,there,s.p,move.range,g=>ph.standing({x:g.x,y:s.p.y,z:g.z}))
+        const g=strike.spot
+        // No room beside them: leave it.
+        if(!g){s.strike=null;return}
+        const x=g.x-s.p.x,z=g.z-s.p.z,far=Math.hypot(x,z)
+        strike.wait+=dt
+        if(strike.go){
+          if(far<.16||strike.wait>1.8)strike.go=null
+          else{strike.go.set(x/far,0,z/far);strike.slow=Math.min(1,.25+far*1.1);return}
+        }
+        strike.hold={x:MathUtils.clamp(x*4,-.9,.9),z:MathUtils.clamp(z*4,-.9,.9)}
+      }else if(strike.go){
         strike.wait+=dt
         if(l<=move.range+.08+.10*(s.speed||0)||strike.wait>1.1)strike.go=null
         else strike.go=d.divideScalar(l)
@@ -89,10 +136,12 @@ export function contacts(s,ph,residents,sound=()=>{}){
     strike.time+=dt
     if(!strike.hit&&strike.time>=move.at){
       strike.hit=true
-      const contact=target(move.range+.34,.45)
+      const down=strike.low&&there&&flat(there,s.p).length()<move.range+.4
+      if(down){sound(strike.move);strike.landed=true;jolt(a,strike.move);s.fight=2}
+      const contact=!strike.low&&target(move.range+.34,.45)
       if(contact){sound(strike.move);strike.landed=true;wound(contact.a,ph.world,contact.d,strike.move);s.fight=3.2}
     }
-    if(strike.next&&strike.hit&&strike.time>move.at+(strike.move==='kick'?.55:.17)||strike.time>=length(move)){
+    if(strike.next&&strike.hit&&strike.time>move.at+(strike.move==='kick'||strike.move==='stomp'?.55:.17)||strike.time>=length(move)){
       const next=strike.next
       last=strike.move;ago=0;s.strike=null
       if(next)begin(next)
@@ -101,6 +150,7 @@ export function contacts(s,ph,residents,sound=()=>{}){
 }
 export const aimAt=strike=>{
   const a=strike.a
+  if(strike.low){const p=a?.model&&prone(a);return p?p.add(new Vector3(0,.10,0)):null}
   return a?.model&&!a.fall&&a.rig&&moves[strike.move].limb?mark(a.rig,moves[strike.move].aim):null
 }
 

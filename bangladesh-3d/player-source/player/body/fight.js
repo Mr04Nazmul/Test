@@ -13,6 +13,9 @@ export const moves={
   body:{clip:'Body',from:.02,to:.72,at:.27,limb:'RightHand',aim:'belly',range:.78,stun:22,push:.5,side:1,head:2,trunk:7},
   hook:{clip:'Hook',from:.02,to:.72,at:.28,limb:'RightHand',aim:'jaw',range:.76,stun:30,push:1.1,side:1,head:15,trunk:7},
   kick:{clip:'Kick',from:.1,to:1.5,at:.58,limb:'RightFoot',aim:'belly',range:.98,stun:36,push:1.8,side:0,head:2,trunk:9},
+  // At someone who is already on the ground.
+  pound:{clip:'Body',from:.02,to:.78,at:.27,limb:'RightHand',aim:'chest',range:.52,stun:0,push:0,side:1,head:0,trunk:0,low:.34,bow:.62},
+  stomp:{clip:'Kick',from:.1,to:1.5,at:.62,limb:'RightFoot',aim:'chest',range:.42,stun:0,push:0,side:0,head:0,trunk:0,low:.03,bow:.12},
   shove:{clip:null,from:0,to:.8,at:.21,limb:null,aim:'chest',range:.86,stun:30,push:2.3,side:0,head:4,trunk:6}
 }
 export const chain=['jab','cross','body','hook']
@@ -28,12 +31,17 @@ export function createFighter(rig,model){
   const {bones,joints}=rig,out=[],goal=[],held=[],from=[]
   const pins={Left:null,Right:null}
   const fingers=['Left','Right'].flatMap(s=>['Index','Middle','Ring','Pinky'].flatMap(d=>[1,2,3].map(i=>[model.getObjectByName('mixamorig'+s+'Hand'+d+i)||bones[s+'Hand'+d+i],s==='Left'?1:-1]))).filter(x=>x[0])
-  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0
+  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0,lunge=0,low0=0,bow=0
   // strike: {move,time,target()} or null. guard 0..1. ground: height underfoot.
   function update(dt,strike,guard,ground,moving=0){
     const move=strike&&!strike.go&&moves[strike.move],clip=move?.clip
     const want=clip?1:guard
     w=want>w?Math.min(want,w+dt*(clip?11:6)):Math.max(want,w-dt*3.4)
+    // Weight goes into the blow: a long step, bent knees, the trunk behind it.
+    const foot=move?.limb?.endsWith('Foot'),going=clip&&strike.time<move.at+.16
+    const lunged=lunge
+    lunge=damp(lunge,going?(foot||move.low?.15:1):.3*guard,going?13:5.5,dt)
+    low0=damp(low0,clip&&move.low||0,clip?9:5,dt);bow=damp(bow,going?(move.bow??.14):0,going?11:5,dt)
     strikeWeight=damp(strikeWeight,clip?1:0,clip?20:8,dt)
     if(w<=0){last=null;pins.Left=pins.Right=null;was=null;return false}
     clock+=dt
@@ -55,28 +63,36 @@ export function createFighter(rig,model){
     joints.forEach((b,i)=>{const legs=!rig.upper[i];b.quaternion.slerp(goal[i],w*(legs?1-moving:1))})
     model.updateMatrixWorld(true)
     const low=w*(1-moving),hip=pos(bones.Hips)
-    model.position.y+=(ground+h.y-hip.y)*low
+    model.position.y+=(ground+h.y-.055*lunge-low0-hip.y)*low
     model.position.add(new V(h.x,0,h.z).applyQuaternion(model.quaternion).multiplyScalar(low*.6))
+    model.position.add(new V(0,0,.07*lunge*low).applyQuaternion(model.quaternion))
+    bones.Spine.rotateX(bow*low*.45);bones.Spine1.rotateX(bow*low*.35);bones.Spine2.rotateX(bow*low*.2)
     model.updateMatrixWorld(true)
+    const stride=Math.min(.05,Math.abs(lunge-lunged)/dt*.012)
+    // Whichever foot is ahead steps further, the other stays behind.
+    const ahead=new V(0,0,1).applyQuaternion(model.quaternion)
+    const lead=Math.tanh(pos(bones.LeftFoot).sub(pos(bones.RightFoot)).dot(ahead)/.08)
     // Feet that carry weight stay where they are; no foot goes underground.
     for(const [i,s] of ['Left','Right'].entries()){
-      const foot=bones[s+'Foot'],p=pos(foot),q=rot(foot)
+      const sole=bones[s+'Foot'],p=pos(sole),q=rot(sole)
       const down=contact>>i&1&&low>.85
       if(!down)pins[s]=null
       else if(!pins[s]||pins[s].distanceTo(p)>.34)pins[s]=p.clone()
       const to=p.clone()
       if(pins[s]){to.x=pins[s].x;to.z=pins[s].z}
+      // The front foot reaches out, the back one drives.
+      if(!(foot&&s==='Right'))to.add(new V(s==='Left'?.03:-.03,(s==='Left')===lead>0?stride:0,(s==='Left'?1:-1)*lead*((s==='Left')===lead>0?.20:.13)).applyQuaternion(model.quaternion).multiply(new V(lunge,1,lunge)).multiplyScalar(low))
       const toe=pos(bones[s+'ToeBase'])
       const sunk=Math.max(0,ground+.075-p.y,ground+.022-toe.y)
       to.y+=sunk*low
       if(to.distanceTo(p)<.002)continue
-      reach(bones[s+'UpLeg'],bones[s+'Leg'],foot,to,pos(bones[s+'Leg']).sub(pos(bones[s+'UpLeg'])).add(new V(0,0,.12).applyQuaternion(model.quaternion)))
-      setRot(foot,q);foot.updateMatrixWorld(true)
+      reach(bones[s+'UpLeg'],bones[s+'Leg'],sole,to,pos(bones[s+'Leg']).sub(pos(bones[s+'UpLeg'])).add(new V(0,0,.12).applyQuaternion(model.quaternion)))
+      setRot(sole,q);sole.updateMatrixWorld(true)
     }
     // The eyes stay on the other person however far the trunk leans.
     for(const [bone,share] of [['Neck',.45],['Head',.95]]){
       const gaze=rig.live('Head',new V(0,0,1)).normalize()
-      const turn=new Q().setFromUnitVectors(gaze,new V(0,-.05,1).normalize().applyQuaternion(model.quaternion))
+      const turn=new Q().setFromUnitVectors(gaze,new V(0,strike?.low?-.95:-.05,1).normalize().applyQuaternion(model.quaternion))
       const angle=2*Math.acos(Math.min(1,Math.abs(turn.w))),most=bone==='Neck'?.4:.65
       turn.slerp(new Q(),1-share*w*Math.min(1,most/Math.max(angle*share,.001)))
       setRot(bones[bone],turn.multiply(rot(bones[bone])));bones[bone].updateMatrixWorld(true)
@@ -85,12 +101,12 @@ export function createFighter(rig,model){
     if(move?.limb&&strike.target){
       const t=strike.time,g=ss(t,move.at-.10,move.at)*(1-ss(t,move.at+.03,move.at+.19))
       if(g>.01){
-        const foot=move.limb.endsWith('Foot'),s=move.limb.startsWith('Left')?'Left':'Right'
+        const s=move.limb.startsWith('Left')?'Left':'Right'
         const [a,b,c]=foot?['UpLeg','Leg','Foot']:['Arm','ForeArm','Hand'],tip=bones[s+c],p=pos(tip),at=strike.target()
         if(at){
           // The knuckles or the sole arrive, not the wrist or the ankle.
           const back=pos(bones[s+a]).sub(at).setY(0).normalize().multiplyScalar(foot?.10:.09)
-          const d=at.clone().add(back).sub(p).clampLength(0,foot?.75:.42).multiplyScalar(g),q=rot(tip)
+          const d=at.clone().add(back).sub(p).clampLength(0,foot?.95:move.low?.7:.42).multiplyScalar(g),q=rot(tip)
           reach(bones[s+a],bones[s+b],tip,p.clone().add(d),pos(bones[s+b]).sub(pos(bones[s+a])))
           setRot(tip,q);tip.updateMatrixWorld(true)
         }

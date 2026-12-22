@@ -129,11 +129,19 @@ function idlePose(model,bones,legs,forward,t,w,pose){
     bones[side+'Arm'].rotateX(.010*shift*sign)
     bones[side+'ForeArm'].rotateX(.009*breath)
   }
-  if(!shift)return
+  // He stands broad: feet apart, arms hanging clear of the body.
+  const right=vec().set(forward.z,0,-forward.x)
+  model.updateMatrixWorld(true)
+  for(const [side,sign] of [['Left',1],['Right',-1]]){
+    const arm=bones[side+'Arm'];setWorld(arm,quat().setFromAxisAngle(forward,sign*.13*w).multiply(rot(arm)))
+    const low=bones[side+'ForeArm'];setWorld(low,quat().setFromAxisAngle(vec().copy(right),-.10*w).multiply(rot(low)))
+  }
   // Preserve the terrain-corrected ankle transforms while moving the pelvis.
   const pins=legs.map(({foot})=>[pos(foot),rot(foot)])
+  const side0=pins.map(([p])=>Math.sign(p.clone().sub(model.position).dot(right)))
   model.position.addScaledVector(vec().set(forward.z,0,-forward.x),.024*shift)
-  model.position.y-=.005*shift*shift
+  model.position.y-=.005*shift*shift+.004*w
+  pins.forEach(([p],i)=>p.addScaledVector(right,side0[i]*.04*w))
   legs.forEach((leg,i)=>{
     solveLeg(leg,pins[i][0],forward)
     setWorld(leg.foot,pins[i][1])

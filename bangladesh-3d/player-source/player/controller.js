@@ -311,7 +311,8 @@ export function controller(s,ph,bank){
   }else s.steer=null
   if(s.meet)desired.copy(s.meet.go)
   const close=s.strike?.go
-  if(close)desired.copy(close).multiplyScalar(2.3)
+  if(close)desired.copy(close).multiplyScalar(2.3*(s.strike.slow??1))
+  else if(s.strike?.hold)desired.set(s.strike.hold.x,0,s.strike.hold.z)
   if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
   if(s.seek){
    const to=s.seek.p.clone().sub(p).setY(0),l=to.length()
@@ -323,7 +324,7 @@ export function controller(s,ph,bank){
   }
   const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
-  else if(locked&&!close)v.setScalar(0)
+  else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)
   else if(s.swim){
     if(n>.08){
       const d=Math.atan2(desired.x,desired.z)-s.angle

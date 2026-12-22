@@ -125,7 +125,8 @@ const groups={
   // From the spawn point, beside the parked roadster.
   const {s,c,ph,h,go,out,V,R}=K,ride=ph.transport.ride,cart=()=>ph.transport.cart
   go(40);ride.toggle();go(110);out.mounted={mode:ride.metrics.state}
-  go(300,1);out.riding={speed:cart().speed}
+  // Out onto the road first: a shop's step lies straight ahead.
+  go(45,1,-1);go(255,1);out.riding={speed:cart().speed}
   const b=cart().body,q=b.rotation(),f=new V(0,0,1).applyQuaternion(q),p=b.translation()
   const x=p.x+f.x*3.2,z=p.z+f.z*3.2
   const col=ph.world.createCollider(R.ColliderDesc.cuboid(2,1,.15).setTranslation(x,p.y+.6,z).setRotation(q))

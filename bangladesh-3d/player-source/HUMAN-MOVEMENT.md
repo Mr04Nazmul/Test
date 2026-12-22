@@ -30,8 +30,8 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | # | Area | State |
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
-| 2 | Walking | Done: slow, normal, tired, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
-| 3 | Jog, run, sprint | Done: gradual build-up, stamina, hands-on-knees recovery |
+| 2 | Walking | Done: a broad, heavy walk (recording 07_01 with the shoulders and arms of 91_33, feet 11 cm apart, arms clear of the ribs, forearm swinging in front), the same with an empty energy bar; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
+| 3 | Jog, run, sprint | Done: arms driving wide from the shoulder (upper body of 09_11 on the legs of 16_46), gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
 | 6 | Active ragdoll | Done with motors, protective arms, limits. Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
@@ -55,7 +55,10 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 - Running uses a real runner's take (16_46): about 180 steps a minute at 3.7 m/s and 190-210 at 5.3 m/s, both feet off the ground for nearly half the time, trunk leaning 5-10°. The sprint is the same take with a longer stride.
 - The crouch button and key C work on foot. Running or jumping stands up again.
-- Punch and shove use a step, the hips and the shoulders. Open: the struck villager is thrown further than a person would be.
+- Fighting: the punch button (P) strings together jab, cross, body blow and hook with a long step; kick (K); shove (J). He walks up to anyone within 2.6 m. A blow makes the other reel; about five to seven bring them down as a ragdoll. Punch and kick also work on someone lying down, from beside them.
+  Young men and the police hit back, others run. Enough blows bring the player down as well. The clips are CMU 14_01 and 113_13; the last stretch is guided to the body with inverse kinematics.
+- The reference for the style was a screen recording supplied by the owner, compared by eye. No animation or other data was taken from that game.
+- The camera sits closer while walking and further back at a sprint.
 - Losing your feet costs about 4 to 9 seconds, since the get-up is recorded motion.
 - Falls cost some health. In rain, reversing at a sprint on grass ended in a slip in all four places tried; soil and mud grip even less.
 - On-screen buttons: sit and wave. Keys: F and T.
@@ -63,7 +66,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 49, 69, 79, 80, 81, 105, 111, 113, 127 and 140
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 49, 69, 74, 79, 80, 81, 91, 105, 111, 113, 127 and 140
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.

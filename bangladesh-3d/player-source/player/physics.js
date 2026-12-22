@@ -99,7 +99,8 @@ export async function physics(scene,p){
  control.setApplyImpulsesToDynamicBodies(true);control.setCharacterMass(cfg.mass)
  let mounted=null,riderHull=null
  // Neither the upper-body springs nor a falling body block the camera.
- const excludePuppet=c=>c.collisionGroups()>>>16!==2
+ // Nor the shape of someone who has fallen, left where they last stood.
+ const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0}
  function footing(pos,vehicle){
   const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
   const hit=world.castRayAndGetNormal(ray,.75,true,undefined,undefined,capsule,vehicle,excludePuppet)
@@ -108,6 +109,11 @@ export async function physics(scene,p){
   const dest=new V(pos.x,y+cfg.height/2,pos.z)
   const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
   return block?null:new V(pos.x,y,pos.z)
+ }
+ // Room for a standing person at pos, on much the same level.
+ function standing(pos){
+  const y=pos.y+cfg.height/2+.12
+  return !world.intersectionWithShape(new V(pos.x,y,pos.z),body.rotation(),new R.Capsule(cfg.height/2-.30,.24),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule,body,excludePuppet)
  }
  function onBoard(vehicle,z=-.11){
   onFoot=false;mounted=vehicle;world.removeCollider(capsule,true);capsule=undefined
@@ -175,7 +181,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,runtime,footing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ const simulation={R,actor,runtime,footing,standing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b
