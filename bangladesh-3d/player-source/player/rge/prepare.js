@@ -51,17 +51,26 @@ export function prepareHumanoid(model,animations,captures){
     let height=0
     for(let i=1;i<track.length;i+=3)height+=track[i]*3/track.length
     const hands=find('Idle').tracks.filter(t=>/Hand(Thumb|Index|Middle|Ring|Pinky).*\.quaternion$/.test(t.name))
+    // Runners carry the fingers rolled in, not stretched out.
+    const rolled=hands.map(t=>{
+      const [,side,digit]=t.name.match(/(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)/)
+      const q=new T.Quaternion(),turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),(side==='Left'?-1:1)*(digit==='Thumb'?.1:.62))
+      const c=t.clone(),v=c.values=c.values.slice()
+      for(let i=0;i<v.length;i+=4)q.fromArray(v,i).multiply(turn).toArray(v,i)
+      return c
+    })
     // Hips ride at their recorded height over the ground, so the supporting
     // knee straightens as it does in the recording.
     model.updateMatrixWorld(true)
-    for(const name of ['Walk','Run']){
+    for(const name of ['Walk','Run','Sprint']){
       const c=captures.clips[name]
       const foot=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y+.85
-      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+(name==='Walk'?.030:.006),0)).y
+      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+({Walk:.030,Run:.024,Sprint:.012}[name]),0)).y
       const clip=rig.clip(name,level,name==='Walk'?.12:0)
       clip.stride=c.stride*rig.leg
-      clip.tracks.push(...hands)
-      animations[animations.indexOf(find(name))]=clip
+      clip.tracks.push(...name==='Walk'?hands:rolled)
+      if(find(name))animations[animations.indexOf(find(name))]=clip
+      else animations.push(clip)
     }
     // Going backwards or sideways while facing ahead. A step to the right is the
     // recorded step to the left in a mirror, half a cycle later.
@@ -73,7 +82,7 @@ export function prepareHumanoid(model,animations,captures){
       clip.tracks.push(...hands)
       animations.push(clip)
     }
-    for(const [name,drop,calm] of [['Sprint',-.03,0],['Limp',-.02,.5],['Tired',-.012,0]]){
+    for(const [name,drop,calm] of [['Limp',-.02,.5],['Tired',-.012,0]]){
       const clip=rig.clip(name,height+drop,calm)
       clip.stride=captures.clips[name].stride*rig.leg
       clip.tracks.push(...hands)

@@ -2,7 +2,7 @@
 // near falls and sitting down on the ground.
 import * as T from 'three'
 import {R} from '../rge/physics.js'
-import {reach,pos} from './reach.js'
+import {reach,pos,setRot} from './reach.js'
 const V=T.Vector3,Y=new V(0,1,0),{clamp,damp,smootherstep:ease}=T.MathUtils
 export function createFootwork({rig,model,group,legs,actor,world,origin}){
   let halt=null,sink=0,sinkRate=0,drop=0,grade=0,lastY=null,off=0,strength=0,seat=null,leap=null,air=0
@@ -22,7 +22,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
   }
   // Seconds into the recorded jumps: feet leaving, feet touching, finished.
   const jumps={LeapStand:{off:.42,touch:1.03,end:1.72},LeapRun:{off:.10,touch:.67,end:1.0}}
-  const PUSH=4.3 // The controller's take-off speed.
+  let PUSH=4.3 // The controller's take-off speed.
   function jumping(dt,wish,animation){
     const {momentum}=actor
     air=actor.grounded?0:air+dt
@@ -32,7 +32,25 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
       const p=animation.phase
       leap={name,mirror:name==='LeapRun'&&p>.25&&p<.72,t:jumps[name].off,w:0,down:0,out:0,jumped:actor.rise>2,from:leap?.w||0}
     }
+    // Knees bend and arms swing back before the feet leave.
+    if(actor.windup!=null&&actor.grounded&&(!leap||leap.down)){
+      leap={name:'LeapStand',mirror:false,t:.10,w:0,down:0,out:0,jumped:true,from:0,wind:0}
+    }
     if(!leap)return
+    if(leap.wind!=null&&actor.grounded&&!leap.down){
+      if(actor.windup==null){leap=null;return}
+      leap.wind+=dt
+      const clip=rig.clips.LeapStand
+      leap.t=.10+.32*Math.min(1,actor.windup);leap.w=ease(leap.wind,0,.14)
+      rig.sample('LeapStand',Math.min(leap.t,clip.duration),pose)
+      joints.forEach((b,i)=>b.quaternion.slerp(pose[i],leap.w))
+      bones.Head.rotateX(.42*leap.w)
+      model.updateMatrixWorld(true)
+      model.position.y+=clamp(group.position.y-.85+pose.hips.y-.012-pos(bones.Hips).y,-.36,.03)*leap.w
+      model.updateMatrixWorld(true)
+      return
+    }
+    if(leap.wind!=null){leap.from=leap.w;leap.wind=null;PUSH=actor.axes.leap||4.3}
     const j=jumps[leap.name],clip=rig.clips[leap.name]
     if(!actor.grounded){
       // Follow the real flight: rising, floating at the top, reaching down.
@@ -58,6 +76,53 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
       model.position.y+=clamp(y,-.36,.03)*leap.w
       model.updateMatrixWorld(true)
     }
+  }
+  // Sitting on something: the recording gives the body, the bench its height
+  // and the ground the feet.
+  const BENCH={down:1.5,low:1.75,up:5.55,end:6.8}
+  const flat=legs.map(l=>l.foot.getWorldQuaternion(new T.Quaternion()).premultiply(model.getWorldQuaternion(new T.Quaternion()).invert()))
+  function benchPose(dt){
+    const {bench}=seat
+    seat.time+=dt
+    if(seat.stage==='down'){seat.t+=dt*1.1;if(seat.t>=BENCH.down)seat.stage='sit'}
+    else if(seat.stage==='sit'){
+      // Drift back and forth through the quiet part of the recording.
+      seat.hold=(seat.hold||0)+dt*.6
+      const span=BENCH.up-BENCH.low,u=seat.hold%(2*span)
+      seat.t=damp(seat.t,BENCH.low+(u<span?u:2*span-u),4,dt)
+    }else{
+      seat.t+=dt*1.15
+      if(seat.t>=BENCH.end){seat=null;return false}
+    }
+    const t=seat.t
+    rig.sample('Bench',t,pose)
+    joints.forEach((b,i)=>b.quaternion.copy(pose[i]))
+    // The performer folded right over a low stool. A bench needs less.
+    model.updateMatrixWorld(true)
+    const nose=b=>Math.asin(clamp(-rig.live(b,new V(0,0,1)).y,-1,1))
+    const over=Math.max(0,nose('Spine2')-.52)
+    if(over){for(const n of ['Spine','Spine1','Spine2'])bones[n].rotateX(-over*.27);model.updateMatrixWorld(true)}
+    const down=Math.max(0,nose('Head')-.38)
+    if(down){bones.Neck.rotateX(-down*.35);bones.Head.rotateX(-down*.6)}
+    // 0 standing, 1 on the seat.
+    const deep=seat.deep??=Math.min(...Array.from({length:30},(_,i)=>rig.sample('Bench',BENCH.low+i*.1,[]).hips.y))
+    rig.sample('Bench',t,pose)
+    const k=clamp((rig.tall-pose.hips.y)/(rig.tall-deep),0,1)
+    model.position.copy(origin)
+    model.updateMatrixWorld(true)
+    const ground=group.position.y-.85
+    const goal=local(new V(0,0,-bench.back*ease(k,0,1))).add(group.position)
+    goal.y=ground+T.MathUtils.lerp(pose.hips.y,bench.top+.105,k)
+    model.position.add(goal.sub(pos(bones.Hips)))
+    model.updateMatrixWorld(true)
+    legs.forEach((l,i)=>{
+      const s=i?-1:1,own=pos(l.foot),w=ease(k,0,.35)
+      const at=local(new V(s*.115,0,.03)).add(group.position);at.y=ground+.078
+      reach(l.thigh,l.knee,l.foot,own.lerp(at,Math.max(w,.0)),local(new V(s*.16,.35,1)))
+      setRot(l.foot,l.foot.getWorldQuaternion(new T.Quaternion()).slerp(model.getWorldQuaternion(new T.Quaternion()).multiply(flat[i]),Math.max(w,.4)))
+    })
+    model.updateMatrixWorld(true)
+    return true
   }
   return {
     get leaping(){return leap?.w||0},
@@ -141,10 +206,17 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
         reach(bones[side+'Arm'],bones[side+'ForeArm'],bones[side+'Hand'],goal,local(new V(s*.3,-1,-.5)),w)
       }
     },
-    sit(){if(!seat){seat={stage:'down',t:rig.clips.SitRise.duration,time:0};return true}return false},
-    stand(){if(seat&&seat.stage!=='up')seat={stage:'up',t:seat.stage==='down'?seat.t:0,time:0}},
+    sit(bench){
+      if(seat)return false
+      if(bench)seat={stage:'down',t:0,time:0,bench,feet:legs.map(l=>pos(l.foot)),turn:model.rotation.y}
+      else seat={stage:'down',t:rig.clips.SitRise.duration,time:0}
+      return true
+    },
+    stand(){if(seat?.bench){if(seat.stage!=='up'){seat.t=seat.stage==='down'?Math.max(BENCH.up,BENCH.end-seat.t):Math.max(BENCH.up,seat.t);seat.stage='up'}}
+      else if(seat&&seat.stage!=='up')seat={stage:'up',t:seat.stage==='down'?seat.t:0,time:0}},
     sitting(dt){
       if(!seat)return false
+      if(seat.bench)return benchPose(dt)
       const rise=rig.clips.SitRise,hold=rig.clips.SitGround
       seat.time+=dt
       if(seat.stage==='down'){

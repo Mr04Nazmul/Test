@@ -66,7 +66,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     return true
   }
   const special=()=>s.short&&!ph.actor?.low||s.riding||s.pushing||s.boating||s.swim||s.seat||
-    s.action||s.carry||s.sleep||s.fall||s.vault||ph.police?.driving
+    s.action||s.carry||s.sleep||s.fall||ph.police?.driving
   ph.updateHuman=dt=>{
     if(player.fall)return
     if(s.fall>0&&(enabled||s.tumble?.kind==='thrown')&&!s.swim&&!s.riding){
@@ -107,8 +107,9 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     const id=human.acting.id
     if(id&&!s.meet&&(s.strike||s.jumpStage||s.speed>(id==='phone'?2.2:.55)))human.acting.stop()
     ph.meetingTick?.(dt,human,s.meddle)
-    if(s.rest==='down'&&human.footing.seat===null)human.footing.sit()
+    if(s.rest==='down'&&human.footing.seat===null)human.footing.sit(s.bench)
     if(s.rest==='up')human.footing.stand()
+    human.vault=s.vault
     human.fixedUpdate(dt)
     if(id&&id!==human.acting.id&&!human.acting.leaving)s.used=id
     s.using=human.acting.id

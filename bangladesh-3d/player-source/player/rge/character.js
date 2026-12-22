@@ -45,7 +45,7 @@ export function createCharacter(physics, object, {
       const change=Math.min(1,dt*(grounded?10:3)/Math.max(.0001,Math.hypot(dx,dz)))
       x+=dx*change;z+=dz*change
       }
-      if((grounded||axes.grace)&&axes.jump&&!held){grounded=false;y=4.3;controller.disableSnapToGround()}
+      if((grounded||axes.grace)&&axes.jump&&!held){grounded=false;y=axes.leap||4.3;controller.disableSnapToGround()}
       held=axes.jump
       y=grounded?-.15:Math.max(-20,y-9.81*dt)
       controller.computeColliderMovement(collider,{x:x*dt,y:y*dt,z:z*dt},R.QueryFilterFlags.EXCLUDE_SENSORS,0x0004fffd)

@@ -9,7 +9,9 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 |---|---|
 | `player/body/captures.js`, `captures.bin` | Recorded motion as rotations from the T-pose, so any Mixamo-named rig can play it |
 | `player/body/momentum.js` | Friction-limited starting, turning and stopping; surface grip dry and wet |
-| `player/body/footwork.js` | Captured hard stop, landing compression, slope pelvis, stagger, ground sitting |
+| `player/body/footwork.js` | Captured hard stop, jump wind-up, landing compression, slope pelvis, stagger, sitting on the ground and on benches |
+| `player/body/scale.js` | Stepping over, vaulting, climbing over and climbing up: hips on a path, hands and feet on real points of the obstacle, knees kept outside it |
+| `player/vault.js` | Measures the obstacle ahead and the way past it; finds something to sit on |
 | `player/body/skeleton.js` | Ragdoll segments, joint ranges, ball joints and hinges |
 | `player/body/flesh.js`, `player/rge/volume.js` | Skinning that keeps limb volume; muscles that swell and settle |
 | `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools |
@@ -51,7 +53,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Behaviour that changed
 
-- Running is upright: the trunk leans about 9° at a run and 13° at a sprint (15° and 28° before). Hard stops bend the knees, not the back.
+- Running uses a real runner's take (16_46): about 180 steps a minute at 3.7 m/s and 190-210 at 5.3 m/s, both feet off the ground for nearly half the time, trunk leaning 5-10°. The sprint is the same take with a longer stride.
 - The crouch button and key C work on foot. Running or jumping stands up again.
 - Punch and shove use a step, the hips and the shoulders. Open: the struck villager is thrown further than a person would be.
 - Losing your feet costs about 4 to 9 seconds, since the get-up is recorded motion.
@@ -61,10 +63,17 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 07, 09, 13, 49, 69, 79, 80, 105, 111, 113, 127 and 140
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 07, 09, 13, 14, 16, 49, 69, 79, 80, 105, 111, 113, 127 and 140
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
 - **`drive-motion.glb`, `player/drive-tuning.json`**: derived from Grand Theft Auto V files (see `readclip.py`, `retarget.py`).
   `DRIVE-LOCOMOTION.md` records that no redistribution licence was verified. The game no longer loads the clips or uses the numbers;
   the files are still in the repository and need the owner's decision.
+
+## Obstacles and seats
+
+- Jump in front of an obstacle: below 0.56 m it is stepped over, up to 1.42 m vaulted with a hand on top, up to 1.95 m climbed over. Tops wide enough to stand on are climbed. Higher walls, and walls with no free ground or headroom behind them, stay walls. At a run the player keeps most of the pace.
+- Sit beside a bench, stool or low wall (0.34-0.68 m high): the player walks to it, turns round and sits down. Elsewhere it is the ground as before.
+- `check-movement.mjs climb` covers seven obstacles, one too high, and a bench: no ankle or knee inside the obstacle, hands on top of it.
+- The climbing paths are authored and solved with inverse kinematics; they are not a recording. The bench is recording 14_31.

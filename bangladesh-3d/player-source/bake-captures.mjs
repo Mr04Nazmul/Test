@@ -31,8 +31,12 @@ const takes = [
   ["Wave", "111_37", [0.2, 2.65], {}],
   ["Halt", "127_05", [0.35, 2.1], {}],
   ["Walk", "07_01", null, { gait: true, even: true }],
-  ["Run", "09_11", [0.03, 1.15], { gait: true, even: true, mid: 0.43 }],
-  ["Sprint", "127_06", null, { gait: true, fastest: true, mid: 0.33, even: true }],
+  ["Run", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43 }],
+  // The database holds no true sprint. People run faster at nearly the same
+  // cadence with longer steps, so the same runner swings further from the hip
+  // and shoulder. `reach` scales each limb's swing about its mean direction.
+  ["Sprint", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, stride: 1.36,
+    reach: { UpLeg: 1.3, Leg: 1.16, Foot: 1.12, ToeBase: 1.12, Arm: 1.3, ForeArm: 1.22, Hand: 1.22 } }],
   // Facing one way while going another. `face` is the heading of the body
   // against the direction of travel, in degrees.
   ["Back", "09_12", [12.0, 15.0], { gait: true, even: true, face: 180 }],
@@ -41,6 +45,7 @@ const takes = [
   ["Sip", "79_41", [0.9, 8.9], {}],
   ["Call", "80_25", [1.7, 8.5], {}],
   ["Shake", "80_73", [0.3, 2.35], {}],
+  ["Bench", "14_31", [1.25, 8.1], {}],
   ["Limp", "105_16", [3.6, 7.2], { gait: true }],
   ["Tired", "105_13", [5.0, 11.5], { gait: true }],
 ];
@@ -120,6 +125,15 @@ function cycle(frames, range, fastest, side) {
 const names = Object.keys(joints), header = { fps: FPS, joints: names, clips: {} }, values = [];
 for (const [name, take, range, opt] of takes) {
   const { frames } = load(take);
+  if (opt.mirror) {
+    // The take holds one full cycle of the right foot only: swap the sides.
+    const other = (n) => n.replace(/^(Left|Right)/, (s) => (s === "Left" ? "Right" : "Left"));
+    const list = Object.keys(joints), pair = list.map((n) => list.indexOf(other(n)));
+    for (const f of frames) {
+      f.p = Object.fromEntries(Object.entries(f.p).map(([k, v]) => [other(k), new V(-v.x, v.y, v.z)]));
+      f.q = pair.map((k) => new Q(f.q[k].x, -f.q[k].y, -f.q[k].z, f.q[k].w));
+    }
+  }
   let rows, floor, meta = {};
   if (opt.gait) {
     const { i, j, cost } = cycle(frames, range, opt.fastest, Math.abs(opt.face) === 90);
@@ -166,6 +180,20 @@ for (const [name, take, range, opt] of takes) {
       const m = (((k - Math.round((opt.mid || MID) * n)) % n) + n) % n;
       return { q: loop[m].q, hips: loop[m].hips, contact: contact[m] };
     });
+    if (opt.reach) Object.keys(joints).forEach((name, m) => {
+      const gain = opt.reach[name.replace(/^(Left|Right)/, "")];
+      if (!gain) return;
+      const mean = loop[0].q[m].clone();
+      for (let k = 1; k < n; k++) mean.slerp(loop[k].q[m], 1 / (k + 1));
+      const back = mean.clone().invert();
+      for (const f of loop) {
+        const d = f.q[m].clone().multiply(back);
+        if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+        const half = Math.acos(Math.min(1, d.w)), k = half < 1e-5 ? gain : Math.sin(half * gain) / Math.sin(half);
+        f.q[m].copy(new Q(d.x * k, d.y * k, d.z * k, Math.cos(half * gain)).normalize().multiply(mean));
+      }
+    });
+    travel.multiplyScalar(opt.stride || 1);
     meta = { loop: true, stride: travel.length(), speed: (travel.length() * FPS) / n };
     console.log(name, "cycle", n, "frames, stride", travel.length().toFixed(2), "legs, seam", cost.toFixed(3),
       "\n  L", contact.map((c) => c[0]).join(""), "\n  R", contact.map((c) => c[1]).join(""));

@@ -156,7 +156,11 @@ export async function physics(scene,p){
   actor.raise=(cfg.height-h)/2
   let result
   if(intent){
-   if(!onFoot)actor.reset(capsule,intent.ground)
+   if(!onFoot){
+    actor.reset(capsule,intent.ground)
+    if(actor.keep)actor.momentum.set(actor.keep.x,actor.keep.z)
+   }
+   actor.keep=null
    Object.assign(actor.axes,intent)
    result=actor.fixedUpdate(dt,intent.limit)
   }else{

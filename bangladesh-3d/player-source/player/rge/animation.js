@@ -24,7 +24,7 @@ export function createAnimation(model,clips,character){
       const u=(phase+side*.5)%1
       let start=0,end=0,sum=0
       const add=(i,a,b)=>{const w=actions[i]?.weight||0;start+=a*w;end+=b*w;sum+=w}
-      add(1,...(full?[.30,.83]:[.30,.78]));add(2,...(full?[.335,.59]:[.315,.54]));add(4,.31,.54);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80);add(7,.32,.86);add(8,.05,.585);add(9,.05,.585)
+      add(1,...(full?[.30,.83]:[.30,.78]));add(2,...(full?[.335,.62]:[.315,.54]));add(4,.335,.60);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80);add(7,.32,.86);add(8,.05,.585);add(9,.05,.585)
       if(sum<.01){start=.30;end=.78}else{start/=sum;end/=sum}
       return MathUtils.smoothstep(u,start,start+.045)*(1-MathUtils.smoothstep(u,end-.075,end))
     },

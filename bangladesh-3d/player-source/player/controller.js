@@ -1,5 +1,5 @@
 import {second} from '../cast.js'
-import {inspectRail,crossRail} from './vault'
+import {inspectRail,crossRail,inspectSeat} from './vault'
 import {driveClips,stride} from './gait'
 import {swimStep} from './water-motion.js'
 import {Engine} from './rge/core.js'
@@ -135,6 +135,11 @@ export function controller(s,ph,bank){
  function rest(){
   if(s.rest){s.rest='up';return true}
   if(!s.ground||s.swim||s.speed>.4||s.fall>0||s.jumpStage||s.strike||s.carry)return false
+  if(s.seek){s.seek=null;return true}
+  // A bench within a step or two is better than the ground: walk to it, turn round, sit.
+  s.bench=null
+  const seat=review&&inspectSeat(ph,s)
+  if(seat){s.seek={...seat,time:0};return true}
   s.rest='down';return true
  }
  // Leave the feet. Direction and speed come from the actual movement.
@@ -240,8 +245,18 @@ export function controller(s,ph,bank){
   if(s.riding){jump=false;v.setScalar(0);vy=0;return}
   if(push)jump=false
   if(jump&&review&&!locked&&s.ground&&!s.swim){
-   s.vault=inspectRail(ph,s)
-   if(s.vault){s.jumpStage='vault';s.stamina-=8;jump=false;v.setScalar(0);vy=0}
+   const wall=inspectRail(ph,s)
+   if(wall){s.approach={time:0,angle:s.angle};jump=false}
+  }
+  if(s.approach){
+   // Walk or run up to it, then go over.
+   s.approach.time+=dt
+   const wall=s.ground&&inspectRail(ph,s,true)
+   if(!wall||s.approach.time>1.6||s.fall||locked)s.approach=null
+   else if(!wall.far){
+    s.approach=null
+    s.vault=wall;s.jumpStage='vault';s.stamina-=wall.kind==='step'||wall.kind==='mount'?3:8;v.setScalar(0);vy=0
+   }else s.approach.go=wall.dir
   }
   if(s.vault){crossRail(ph,s,dt);peak=p.y;return}
   const margin=bank(p.x,p.z)
@@ -257,7 +272,8 @@ export function controller(s,ph,bank){
    if(s.used==='tea'||s.used==='water')s.thirst=max(0,s.thirst-36)
    s.used=null
   }
-  const x=locked||s.meet?0:input.x,y=locked||s.meet?0:input.y,n=min(1,Math.hypot(x,y))
+  if(s.seek&&(Math.hypot(input.x,input.y)>.4||s.fall||jump||(s.seek.time+=dt)>5))s.seek=null
+  const x=locked||s.meet||s.seek||s.approach?0:input.x,y=locked||s.meet||s.seek||s.approach?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>(review?46:24))s.winded=false
   // Running, jumping or losing the ground ends a crouch.
   if(review&&crouched&&(input.run&&n>.15||jump||s.fall||s.swim||s.rest||s.verticalSpeed<-1.5))crouched=false
@@ -292,7 +308,16 @@ export function controller(s,ph,bank){
    const m=desired.length();desired.set(sin(s.steer)*m,0,cos(s.steer)*m)
   }else s.steer=null
   if(s.meet)desired.copy(s.meet.go)
-  const intent=push||s.swim?null:{x:desired.x/pace,z:desired.z/pace,limit:pace,run:sprint&&aside<.5,face:s.meet?s.meet.face:face,ground:s.ground,grace:grace>0,jump:false}
+  if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
+  if(s.seek){
+   const to=s.seek.p.clone().sub(p).setY(0),l=to.length()
+   s.seek.face=l>.45&&!s.seek.near?null:s.seek.angle
+   if(l<.45)s.seek.near=true
+   desired.copy(to).multiplyScalar(l>.03?min(.95,max(.22,l*2.4))/l:0)
+   const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
+   if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
+  }
+  const intent=push||s.swim?null:{x:desired.x/pace,z:desired.z/pace,limit:pace,run:sprint&&aside<.5,face:s.meet?s.meet.face:s.seek?s.seek.face:face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked)v.setScalar(0)
   else if(s.swim){
@@ -304,12 +329,14 @@ export function controller(s,ph,bank){
   }
   else v.copy(desired)
   if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){
-   s.jumpStage='prepare';s.jumpTime=.24
+   // From a stand the legs wind up first; a runner takes off from the stride.
+   s.jumpStage='prepare';s.jumpTime=review&&s.speed<1.7?-.10:.24
   }
   jump=false
   if(s.jumpStage)s.jumpTime+=dt
+  ph.actor.windup=review&&s.jumpStage==='prepare'?clamp((s.jumpTime+.10)/.34,0,1):null
   if(s.jumpStage==='prepare'&&(s.jumpTime>=.24||!s.ground)){
-   intent.jump=true;s.stamina-=8;s.ground=false;grace=0;a.play('jump')
+   intent.jump=true;intent.leap=review?s.speed<1.7?3.25:3.45:0;s.stamina-=8;s.ground=false;grace=0;a.play('jump')
    s.jumpStage='air';s.jumpTime=0
   }
   if(s.jumpStage==='recover'&&s.jumpTime>=20/30)s.jumpStage=null

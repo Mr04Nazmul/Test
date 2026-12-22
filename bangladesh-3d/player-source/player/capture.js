@@ -59,7 +59,7 @@ export async function capturedActor(root,model,bones,solve){
     const t=s.jumpTime||0,stage=s.jumpStage
     const airborne=stage==='air'||(!stage&&!s.ground)
     let weight=0,contact=0
-    const vault=s.vault
+    const vault=null // Fences are crossed by the walking figure, see body/scale.js.
     const lift=vault?T.MathUtils.smoothstep(vault.time,0,.18)*(1-T.MathUtils.smoothstep(vault.time,.98,1.34)):0
     rail.setEffectiveWeight(lift)
     buoy=T.MathUtils.damp(buoy,s.swim?1:0,13,dt)

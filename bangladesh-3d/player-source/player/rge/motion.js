@@ -1,6 +1,7 @@
 import {createActivities} from '../body/activities.js'
 import {createRig,poseBlend} from '../body/captures.js'
 import {createLiving} from '../body/living.js'
+import {createScaling} from '../body/scale.js'
 import {createFootwork} from '../body/footwork.js'
 import {stairPose} from './stairs.js'
 import {bodyVolume} from './volume.js'
@@ -273,7 +274,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const rest=modified.map(b=>b.quaternion.clone())
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
-  const handover=poseBlend(modified)
+  const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   let hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
   // Facing one way and walking another: which gait, and how far the hips turn
@@ -317,6 +318,17 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       if(!character)actor.fixedUpdate(dt,approach?1.04:Infinity)
       group.position.copy(actor.body.translation())
       group.position.y+=actor.raise||0
+      if(this.vault&&rig){
+        if(!scaling.active){living.stop();acting.cancel();handover.start(.2);scaling.begin(this.vault)}
+        model.position.copy(origin)
+        scaling.update()
+        handover.apply(dt)
+        model.updateMatrixWorld(true)
+        cloth.update(dt,1,this.wind)
+        for(const leg of legs)leg.pin=null
+        return
+      }
+      if(scaling?.active){scaling.end();handover.start(.24);animation.rest();footing.reset();speed=actor.speed;rate=0}
       if(footing?.sitting(dt)){
         model.updateMatrixWorld(true)
         acting.update(dt,.35)
@@ -376,7 +388,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         if(face==null)bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
       }
       // The recorded runner looks up at the ceiling cameras. Look at the road.
-      bones.Head.rotateX(-lean*.6+(rig?.27*animation.weights[2]:0))
+      bones.Head.rotateX(-lean*.6+(rig?.13*animation.weights[2]+.09*(animation.weights[4]||0):0))
       if(climb<.05&&speed-actor.speed>1.6&&actor.grounded)rag.push(new T.Vector3(0,0,-6).applyQuaternion(model.quaternion))
       speed=actor.speed
       const forward=new T.Vector3(0,0,1).applyQuaternion(model.quaternion)

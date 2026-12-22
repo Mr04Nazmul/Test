@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, falls, body, ride
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, falls, body, ride, climb
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -90,6 +90,28 @@ const groups={
   }
   reset();const t=performance.now();go(240,0,1,true);out.cost={msPerTick:(performance.now()-t)/240}
  },
+ climb(){
+  // Obstacles 0.75 m ahead of a standing player, one met at a run, and a bench.
+  const {s,c,ph,h,go,reset,out,V,R}=K
+  const wall=(x,high,deep)=>{const col=ph.world.createCollider(R.ColliderDesc.cuboid(deep/2,high/2,1).setTranslation(x+deep/2,s.p.y-.028+high/2,100));return()=>ph.world.removeCollider(col,true)}
+  for(const [name,high,deep,run] of [['step',.42,.12],['over',1.05,.1],['scale',1.75,.12],['mount',.6,1.4],['climb',1.1,1.6],['haul',1.8,1.6],['vault',.95,.1,true],['tooHigh',2.4,.2]]){
+   reset();const y=s.p.y,near=run?-52:-59.25,undo=wall(near,high,deep);let kind=null,sunk=0,palm=9,jerk=0,last=null
+   go(2);if(run)for(let i=0;i<400&&s.p.x<near-1.9;i++)go(1,0,1,true)
+   c.act('jump');go(330,0,run?1:0,!!run,0,()=>{
+    kind||=s.vault?.kind;h.model.updateMatrixWorld(true)
+    const hip=h.bones.Hips.getWorldPosition(new V())
+    if(last)jerk=Math.max(jerk,hip.distanceTo(last)*60);last=hip
+    if(!s.vault)return
+    // No ankle or knee inside the obstacle; a hand on top of it.
+    for(const l of h.legs)for(const b of [l.foot,l.knee]){const p=b.getWorldPosition(new V());if(p.x>near+.01&&p.x<near+deep-.01)sunk=Math.max(sunk,y+high-p.y)}
+    for(const n of ['LeftHand','RightHand']){const p=h.bones[n].getWorldPosition(new V());if(p.x>near-.12&&p.x<near+deep+.12)palm=Math.min(palm,Math.abs(p.y-y-high))}})
+   out[name]={kind,past:s.p.x-near-deep,rise:s.p.y-y,sunk,palm,fastest:jerk,free:!s.vault&&s.ground&&!s.fall};undo()
+  }
+  reset();const y=s.p.y,undo=wall(-59.3,.5,.45);go(2);c.act('ground');go(400)
+  h.model.updateMatrixWorld(true)
+  out.bench={seat:h.footing.seat,hip:h.bones.Hips.getWorldPosition(new V()).y-y,back:-59.3-h.bones.Hips.getWorldPosition(new V()).x,soles:Math.max(...h.legs.map(l=>Math.abs(l.foot.getWorldPosition(new V()).y-y-.08))),facing:Math.sin(h.model.rotation.y)}
+  c.act('ground');go(300);out.bench.after=h.bones.Hips.getWorldPosition(new V()).y-y;out.bench.rest=s.rest;undo();reset()
+ },
  ride(){
   // From the spawn point, beside the parked roadster.
   const {s,c,ph,h,go,out,V,R}=K,ride=ph.transport.ride,cart=()=>ph.transport.cart
@@ -151,6 +173,15 @@ try{
   assert.equal(r.mounted.mode,'ride');assert.ok(r.riding.speed>2.2&&r.riding.speed<3,'cycle keeps its earlier pace')
   assert.equal(r.thrown.kind,'thrown');assert.ok(r.thrown.ragdoll);assert.equal(r.thrown.bad,0);assert.equal(r.thrown.mode,'walk')
   assert.ok(r.thrown.recovered&&r.thrown.far<8&&r.thrown.upright>1.3&&r.thrown.ground,'thrown rider recovers')
+ }
+ if(r.vault){
+  for(const k of ['step','over','scale','vault'])assert.ok(r[k].past>.15&&Math.abs(r[k].rise)<.06,k+' gets across')
+  for(const [k,v] of [['mount',.6],['climb',1.1],['haul',1.8]])assert.ok(Math.abs(r[k].rise-v)<.06,k+' stands on top')
+  for(const k of ['step','over','scale','mount','climb','haul'])assert.equal(r[k].kind,k)
+  assert.equal(r.vault.kind,'over');assert.ok(!r.tooHigh.kind&&r.tooHigh.past<0,'a high wall stays a wall')
+  for(const k of ['step','over','scale','mount','climb','haul','vault'])assert.ok(r[k].free&&r[k].sunk<.09&&r[k].fastest<7,k+' stays outside and steady')
+  for(const k of ['over','scale','climb','haul','vault'])assert.ok(r[k].palm<.07,k+' uses the hands')
+  assert.ok(r.bench.seat==='sit'&&r.bench.hip>.5&&r.bench.hip<.72&&r.bench.soles<.05&&r.bench.after>.8&&!r.bench.rest,'bench')
  }
  if(r.jump){
   assert.ok(r.jump.air>.3&&r.jump.landingHip<r.stand-.02,'landing')
