@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, falls, body, ride
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, falls, body, ride
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -26,6 +26,16 @@ const groups={
   let last=h.model.rotation.y,rate=0;const slow=[]
   go(90,0,-1,true,0,()=>{rate=Math.max(rate,Math.abs(h.model.rotation.y-last)*60);last=h.model.rotation.y;slow.push(s.speed)})
   out.reverse={turnRate:rate,slowest:Math.min(...slow),facing:Math.sin(h.model.rotation.y)}
+ },
+ hold(){
+  // Leading the cycle: the camera must keep the walker in view from every side.
+  const {s,ph,go,out,V}=K,t=ph.transport.all.find(u=>u.id==='roadster');let near=9,hidden=0,reach=0
+  go(30);s.p.copy(t.target());ph.place();go(20);t.toggle();go(120)
+  for(const d of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+   s.yaw=s.angle+d;s.zoom=3.2;s.pitch=.09
+   go(45,1,0,false,0,()=>{});const v=test.cam.position.distanceTo(new V(s.p.x,s.p.y+1,s.p.z));near=Math.min(near,v);hidden+=!test.game.man.root.visible
+  }
+  out.lead={pushing:!!s.pushing,near,hidden,moved:s.speed}
  },
  falls(){
   const {s,c,ph,h,go,reset,out,V,box}=K;let lens=9
@@ -122,6 +132,7 @@ try{
   assert.ok(r.sprint.stopDistance>1&&r.sprint.stopDistance<4,'sprint stop')
   assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')
  }
+ if(r.lead){assert.ok(r.lead.pushing);assert.equal(r.lead.hidden,0,'walker in view while leading');assert.ok(r.lead.near>1)}
  if(r.kerb){
   assert.ok(r.lens>.02,'camera stays above ground')
   assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)

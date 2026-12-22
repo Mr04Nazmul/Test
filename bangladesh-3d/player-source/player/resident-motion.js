@@ -10,6 +10,9 @@ export function residentMotion(model,world){
   soleMarkers(model,legs)
   const links=[bones.Spine,bones.Head,...legs.flatMap(l=>[l.thigh,l.knee,l.foot])]
   const base=links.map(b=>b.quaternion.clone()),bind=base.map(q=>q.clone())
+  // The standing pose. The mixer writes a constant track only once, so it
+  // cannot be relied on to bring the arms down from the bind pose again.
+  const standing=new Map(Object.values(bones).map(b=>[b,b.quaternion.clone()]))
   const state={limp:0,tired:0,sleepy:.1,winded:false,still:true,speed:0}
   let quiet=0
   let lean=0,rate=0,look=0,speed=0
@@ -17,8 +20,8 @@ export function residentMotion(model,world){
   const move=(a,s,elapsed)=>{
     const dt=Math.min(.05,elapsed)
     links.forEach((b,i)=>b.quaternion.copy(base[i]))
-    // Joints without a track in the current clip return to the bind pose.
-    if(a.rig)a.rig.joints.forEach((b,i)=>{if(!links.includes(b))b.quaternion.copy(clean[i]??=a.rig.bind[i].clone())})
+    // Joints without a track in the current clip return to standing.
+    if(a.rig)a.rig.joints.forEach((b,i)=>{if(!links.includes(b))b.quaternion.copy(clean[i]??=standing.get(b).clone())})
     a.mixer.update(elapsed)
     if(a.rig)a.rig.joints.forEach((b,i)=>(clean[i]??=b.quaternion.clone()).copy(b.quaternion))
     links.forEach((b,i)=>base[i].copy(b.quaternion))

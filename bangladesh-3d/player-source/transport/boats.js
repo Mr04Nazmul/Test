@@ -361,6 +361,7 @@ export function boats(scene, ph, s, man) {
         : boat
           ? (speed(boat) * 3.6).toFixed(1) + " km/h"
           : "";
+    if (boat) s.grips = {};
     for (const [i, o] of oars.entries()) {
       o.visible = !!boat && s.boardBlend > .65;
       if (!o.visible) continue;
@@ -372,6 +373,10 @@ export function boats(scene, ph, s, man) {
         if (i === 1) lastStroke = s.t;
       }
       const shaft = tip.sub(hand);
+      // The fist lies over the loom with the knuckles ahead.
+      const along = shaft.clone().normalize();
+      const ahead = new V(0, -0.25, 1).applyQuaternion(boat.body.rotation()).projectOnPlane(along);
+      s.grips[i ? "L" : "R"] = { point: hand, fingers: ahead, palm: new V(0, -1, 0).projectOnPlane(ahead), w: 1, curl: 1 };
       o.position.copy(hand);
       o.scale.y = shaft.length();
       o.quaternion.setFromUnitVectors(up, shaft.normalize());

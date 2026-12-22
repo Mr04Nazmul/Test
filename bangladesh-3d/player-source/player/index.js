@@ -92,7 +92,7 @@ export async function start({scene,cam,canvas,bank}){
   const pitch=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
   const dir=new V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
   const range=s.first?.005:s.boating?7:ph.police.driving?7:s.zoom*(cam.aspect<1?1.28:1)
-  const hit=ph.cast(focus,dir,range+.18)
+  const hit=ph.cast(focus,dir,range+.18,s.pushing?ph.transport?.cart?.body:null)
   const limit=hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
   d=Math.min(limit,T.MathUtils.damp(d,range,9,dt))
   man.root.visible=!ph.police.driving&&d>.47&&!s.first

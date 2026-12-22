@@ -24,11 +24,12 @@ export function createAnimation(model,clips,character){
       const u=(phase+side*.5)%1
       let start=0,end=0,sum=0
       const add=(i,a,b)=>{const w=actions[i]?.weight||0;start+=a*w;end+=b*w;sum+=w}
-      add(1,.30,.78);add(2,.315,.54);add(4,.31,.54);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80)
+      add(1,...(full?[.30,.83]:[.30,.78]));add(2,...(full?[.335,.59]:[.315,.54]));add(4,.31,.54);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80)
       if(sum<.01){start=.30;end=.78}else{start/=sum;end/=sum}
       return MathUtils.smoothstep(u,start,start+.045)*(1-MathUtils.smoothstep(u,end-.075,end))
     },
     get phase(){return phase},
+    set phase(p){phase=p},
     get moving(){return Math.min(1,actions.reduce((n,a,i)=>i===0||i===3?n:n+a.weight,0))},
     rest(){actions.forEach((a,i)=>a.setEffectiveWeight(i?0:1));state='Idle'},
     get weights(){return actions.map(a=>a.weight)},

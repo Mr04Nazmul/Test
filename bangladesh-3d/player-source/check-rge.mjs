@@ -22,7 +22,10 @@ try{
     if(h.ride.metrics.state==='ride'&&h.cart.speed>.5){
      for(const [k,side] of [['L','Left'],['R','Right']]){
       foot=Math.max(foot,gap('Foot'+k,side+'Foot'))
-      hand=Math.max(hand,gap('Hand'+k,side+'Hand'))
+      // The wrist sits behind the bar; the palm is what has to meet it.
+      const at=n=>skin.getObjectByName('mixamorig'+side+n).getWorldPosition(s.p.clone())
+      const palm=at('Hand').lerp(at('HandIndex1').lerp(at('HandPinky1'),.5),.86)
+      hand=Math.max(hand,Math.abs(palm.distanceTo(s.grips[k].point)-.03))
      }
     }
    }

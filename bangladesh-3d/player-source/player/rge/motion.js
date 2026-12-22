@@ -2,7 +2,8 @@ import {createRig,poseBlend} from '../body/captures.js'
 import {createLiving} from '../body/living.js'
 import {createFootwork} from '../body/footwork.js'
 import {stairPose} from './stairs.js'
-import {armVolume} from './volume.js'
+import {bodyVolume} from './volume.js'
+import {createFlesh} from '../body/flesh.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
 import {styleBlue} from './breeze.js'
@@ -199,7 +200,8 @@ function puppet(world,bones){
 }
 
 // Circumferential spring chain. Skin weights anchor neck, arms and waistband.
-function shirt(model){
+export function shirt(model){
+  const flesh=createFlesh(model)
   const gust=vec(), n=16,x=new Float32Array(n),v=new Float32Array(n),materials=[]
   model.traverse(mesh=>{
     if(!mesh.isSkinnedMesh||Array.isArray(mesh.material))return
@@ -208,8 +210,9 @@ function shirt(model){
     const ids=mesh.skeleton.bones.map((b,i)=>/Spine/.test(b.name)?i:-1).filter(i=>i>=0)
     if(!ids.length)return
     const blue=[33490,148092].includes(mesh.geometry.attributes.position.count)
-    const preserve=blue?armVolume(mesh):null
-    mesh.material.customProgramCacheKey=()=>JSON.stringify([blue,ids])
+    const volume=bodyVolume(mesh),muscle=flesh.shader(mesh)
+    const preserve=shader=>{muscle(shader);volume(shader)}
+    mesh.material.customProgramCacheKey=()=>JSON.stringify(['flesh',blue,ids])
     mesh.material.onBeforeCompile=shader=>{
       shader.uniforms.ripples={value:x}
       if(blue){
@@ -217,6 +220,7 @@ function shirt(model){
         styleBlue(shader,gust)
         return preserve(shader)
       }
+      preserve(shader)
       const mask=ids.map(i=>'dot(skinWeight,1.0-step(vec4(0.5),abs(skinIndex-vec4('+i+'.0))))').join('+')
       shader.vertexShader='uniform float ripples[16];\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
@@ -228,8 +232,9 @@ function shirt(model){
     }
   })
   let t=0
-  return {x,update(dt,speed,wind){
+  return {x,flesh,update(dt,speed,wind){
     t+=dt
+    flesh.update(dt)
     const flow=clamp(wind+.12*speed,-1.4,1.4)
     const pulse=.67+.29*Math.sin(t*3.4)+.18*Math.sin(t*7.3)
     gust.set(.034*flow*pulse,.008*flow*pulse,t)
@@ -303,7 +308,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : shuffle>.1?shuffle:0,footing?{...condition,hurry:footing.hurry}:undefined)
       modified.forEach((b,i)=>rest[i].copy(b.quaternion))
       model.position.copy(origin)
-      model.position.y=baseY-.015-.012*animation.weights[1]
+      model.position.y=baseY-.015+.012*animation.weights[0]-.012*animation.weights[1]
       const {x,z}=actor.axes
       const yaw=Math.atan2(x,z)-model.rotation.y
       const error=x||z?Math.atan2(Math.sin(yaw),Math.cos(yaw)):0
@@ -341,7 +346,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         bones.Neck.rotateY(clamp(error*.16,-.24,.24))
         bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
       }
-      bones.Head.rotateX(-lean*.6)
+      // The recorded runner looks up at the ceiling cameras. Look at the road.
+      bones.Head.rotateX(-lean*.6+(rig?.17*animation.weights[2]:0))
       if(climb<.05&&speed-actor.speed>1.6&&actor.grounded)rag.push(new T.Vector3(0,0,-6).applyQuaternion(model.quaternion))
       speed=actor.speed
       const forward=new T.Vector3(0,0,1).applyQuaternion(model.quaternion)

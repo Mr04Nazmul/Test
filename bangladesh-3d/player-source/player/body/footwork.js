@@ -5,7 +5,7 @@ import {R} from '../rge/physics.js'
 import {reach,pos} from './reach.js'
 const V=T.Vector3,Y=new V(0,1,0),{clamp,damp,smootherstep:ease}=T.MathUtils
 export function createFootwork({rig,model,group,legs,actor,world,origin}){
-  let halt=null,sink=0,sinkRate=0,drop=0,grade=0,lastY=null,off=0,strength=0,seat=null
+  let halt=null,sink=0,sinkRate=0,drop=0,grade=0,lastY=null,off=0,strength=0,seat=null,leap=null,air=0
   const pose=[],{bones,joints}=rig
   const local=v=>v.applyQuaternion(model.quaternion)
   const front=()=>{ // positive when the left foot leads
@@ -20,24 +20,65 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     const now=pos(bones.Hips)
     model.position.addScaledVector(goal.sub(now),w)
   }
+  // Seconds into the recorded jumps: feet leaving, feet touching, finished.
+  const jumps={LeapStand:{off:.42,touch:1.03,end:1.72},LeapRun:{off:.10,touch:.67,end:1.0}}
+  const PUSH=4.3 // The controller's take-off speed.
+  function jumping(dt,wish,animation){
+    const {momentum}=actor
+    air=actor.grounded?0:air+dt
+    if(!actor.grounded&&(!leap||leap.down)){
+      const name=momentum.speed>1.7?'LeapRun':'LeapStand'
+      // The recorded runner leaves from the right foot.
+      const p=animation.phase
+      leap={name,mirror:name==='LeapRun'&&p>.25&&p<.72,t:jumps[name].off,w:0,down:0,out:0,jumped:actor.rise>2,from:leap?.w||0}
+    }
+    if(!leap)return
+    const j=jumps[leap.name],clip=rig.clips[leap.name]
+    if(!actor.grounded){
+      // Follow the real flight: rising, floating at the top, reaching down.
+      const u=clamp((PUSH-actor.rise)/(2*PUSH),0,1)
+      leap.t=Math.max(leap.t,j.off+(j.touch-.03-j.off)*u)
+      leap.w=Math.max(leap.from*(1-ease(air,0,.2)),ease(air,0,leap.jumped?.13:.34))
+    }else{
+      if(!leap.down){
+        leap.top=leap.w;leap.t=Math.max(leap.t,j.touch-.02)
+        if(leap.name==='LeapRun'&&leap.w>.5)animation.phase=leap.mirror?.84:.34
+      }
+      leap.down+=dt;leap.t+=dt*(leap.name==='LeapStand'?1.12:1)
+      if(wish>.05||leap.name==='LeapRun'||leap.t>j.end-.35||leap.top<.6)leap.out+=dt
+      leap.w=leap.top*(1-ease(leap.out,0,leap.name==='LeapRun'?.26:.34))
+      if(leap.w<=.001){leap=null;return}
+    }
+    rig.sample(leap.name,Math.min(leap.t,clip.duration),pose,leap.mirror)
+    joints.forEach((b,i)=>b.quaternion.slerp(pose[i],leap.w))
+    bones.Head.rotateX(.2*leap.w) // Eyes on the landing.
+    model.updateMatrixWorld(true)
+    if(leap.down){
+      const y=group.position.y-.85+pose.hips.y-.012-pos(bones.Hips).y
+      model.position.y+=clamp(y,-.36,.03)*leap.w
+      model.updateMatrixWorld(true)
+    }
+  }
   return {
+    get leaping(){return leap?.w||0},
     get lean(){return clamp(.42*grade,-.09,.13)},
     get hurry(){return 1+.55*off*strength},
     get halting(){return !!halt},
     get seat(){return seat?.stage||null},
     get offBalance(){return off},
-    reset(){halt=null;actor.axes.drive=null;sink=sinkRate=drop=grade=off=0;lastY=null;seat=null},
+    reset(){halt=null;actor.axes.drive=null;sink=sinkRate=drop=grade=off=0;lastY=null;seat=leap=null},
     // Knees and hips absorb the measured touchdown speed.
-    land(v){sinkRate+=clamp(v,0,9)*.62},
+    land(v){sinkRate+=clamp(v,0,9)*(leap?.w>.5?.16:.62)},
     stagger(k){off=1;strength=k},
     support(i){
+      if(leap?.down&&leap.name==='LeapStand'&&leap.w>.5)return 1
       if(!halt||halt.w<.5)return undefined
       return halt.contact>>(halt.mirror?1-i:i)&1
     },
     update(dt,forward,settle,animation){
       const {momentum,axes}=actor,wish=Math.hypot(axes.x,axes.z)
       // Take over the stop with recorded steps while the shoes grip.
-      if(!halt&&actor.grounded&&wish<.05&&momentum.speed>2.6&&momentum.state.mu>.56&&off<.1){
+      if(!halt&&!leap&&actor.grounded&&wish<.05&&momentum.speed>2.6&&momentum.state.mu>.56&&off<.1){
         rig.sample('Halt',0,pose)
         const lead=rig.halt??=(()=>{
           const a=new V(0,-1,0),l=rig.axis('Halt',0,a.clone(),'LeftUpLeg').z,r=rig.axis('Halt',0,a.clone(),'RightUpLeg').z
@@ -59,10 +100,11 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
           halt.contact=pose.contact
           joints.forEach((b,i)=>b.quaternion.slerp(pose[i],halt.w))
           model.updateMatrixWorld(true)
-          const y=group.position.y-.85+pose.hips.y-.03-pos(bones.Hips).y
+          const y=group.position.y-.85+pose.hips.y-.012-pos(bones.Hips).y
           model.position.y+=clamp(y,-.3,.03)*halt.w
         }
       }
+      jumping(dt,wish,animation)
       // Spring from the landing, on top of any deliberate bend.
       sinkRate+=dt*(-150*sink-17*sinkRate);sink+=sinkRate*dt
       sink=clamp(sink,-.01,.21)

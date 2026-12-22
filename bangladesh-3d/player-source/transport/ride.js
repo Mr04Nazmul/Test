@@ -1,3 +1,4 @@
+import { barGrip } from "../player/body/grip.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import rideURL from "./ride.glb?url";
@@ -238,7 +239,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     root.quaternion.slerp(model.quaternion, sit);
     root.updateMatrixWorld(true);
     const pelvis = bones.Pelvis;
-    const seatHeight = 0.965 - 0.06 * stopWeight;
+    const seatHeight = 0.99 - 0.075 * stopWeight;
     root.position.add(
       local(-0.057 * stopWeight, seatHeight, -0.168)
         .sub(pelvis.getWorldPosition(new V()))
@@ -267,12 +268,23 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     );
     root.updateMatrixWorld(true);
     handError = footError = 0;
+    s.grips = {};
+    const across = new V(1, 0, 0).transformDirection(fork.matrixWorld);
+    const bar = new V(0, 0, 1).transformDirection(fork.matrixWorld);
+    const above = new V(0, 1, 0).transformDirection(fork.matrixWorld);
     for (const a of [1, -1]) {
       const k = a === 1 ? "L" : "R",
         h = bones["Hand" + k],
         ankle = bones["Foot" + k];
       const wrist = fork.localToWorld(new V(0.268 * a, 0.797, -0.315));
       const contact = smooth(t, a > 0 ? 0.28 : 0, a > 0 ? 0.8 : 0.25);
+      s.grips[k] = barGrip(
+        fork.localToWorld(new V(0.27 * a, 0.769, -0.274)),
+        bar,
+        across.clone().multiplyScalar(a),
+        above,
+        contact,
+      );
       solve(
         bones["Arm" + k],
         bones["Forearm" + k],

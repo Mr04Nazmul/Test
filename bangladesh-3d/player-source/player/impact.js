@@ -1,37 +1,17 @@
 import {createRise} from './body/rise.js'
+import {segments,range,middle,middlePose,limbDirection,towards,vector,link} from './body/skeleton.js'
 import R from '@dimforge/rapier3d-compat'
-import {Vector3 as V, Quaternion as Q} from 'three'
+import {Vector3 as V, Quaternion as Q, MathUtils as M} from 'three'
 import profile from './impact.json'
 
-// Each rigid body starts in world axes so both sides of a hinge share its axis.
-const segments=[
-  ['Hips','Spine','pelvis'],['Spine','Spine2','spine',0],
-  ['Spine2','Neck','chest',1],['Head','HeadTop_End','head',2]
-]
-for(const side of ['Left','Right']){
-  const i=segments.length
-  segments.push([side+'Arm',side+'ForeArm','upperarm',2],
-    [side+'ForeArm',side+'Hand','lowerarm',i,'elbow'],
-    [side+'UpLeg',side+'Leg','thigh',0],
-    [side+'Leg',side+'Foot','calf',i+2,'knee'],
-    [side+'Foot',side+'ToeBase','foot',i+3],
-    [side+'Hand',side+'HandMiddle1','hand',i+1])
-}
 const total=segments.reduce((n,[,,part])=>n+profile.boneMassesKg[part],0)
-// Rotation ranges relative to the pose at contact. Keep the axial skeleton
-// together and let the hips, knees and elbows absorb the fall independently.
-const limits={
-  spine:[-12,16],chest:[-12,18],head:[-25,26],
-  upperarm:[-105,55],lowerarm:[-116,0],hand:[-32,30],
-  thigh:[-85,24],calf:[0,118],foot:[-24,32]
-}
 const up=new V(0,1,0)
 // How the first moments differ. Multipliers on the entry velocity by region,
 // and the pitch rate: tripping stops the feet, slipping sends them ahead.
 const kinds={
   hit:{upper:1,legs:.5,pitch:1.45},
   trip:{upper:1.12,legs:.32,pitch:3.1},
-  slip:{upper:.62,legs:1.25,pitch:-3.0},
+  slip:{upper:.50,legs:1.55,pitch:-3.0},
   crash:{upper:.55,legs:.8,pitch:-1.7},
   thrown:{upper:1.1,legs:.82,pitch:2.2},
   drop:{upper:1,legs:.9,pitch:1.2}
@@ -56,50 +36,126 @@ export function impact(a,world,direction,kind='hit'){
   const face=axis.clone().cross(up).normalize()
   const fore=(direction.dot(face)>=0?1:-1)*Math.sign(style.pitch)
   const muscles=[]
-  for(const [i,[,,part,parent]] of segments.entries()){
-    const [bone,tip]=bones[i]
+  const middles=middlePose(),facing=new Q().setFromAxisAngle(up,Math.atan2(face.x,face.z))
+  const index=a.rig&&Object.fromEntries(a.rig.names.map((n,i)=>[n,i]))
+  const loose=()=>1+.5*(Math.random()-.5)
+  for(const [i,[name,,part,parent]] of segments.entries()){
+    const [bone,tip]=bones[i],s=name.startsWith('Right')?-1:1
     const start=bone.getWorldPosition(new V()),end=tip.getWorldPosition(new V())
     const center=start.clone().lerp(end,.5)
-    const length=start.distanceTo(end)
+    const length=start.distanceTo(end),along=end.clone().sub(start).normalize()
     const radius=profile.colliderHalfExtents[part][0]
-    const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...center.toArray())
-      .setLinearDamping(.38).setAngularDamping(2.4).setAdditionalSolverIterations(5)
-      .setCcdEnabled(true))
-    const rot=new Q().setFromUnitVectors(up,end.sub(start).normalize())
-    // Exclude the other limb proxies from self-contact.
+    const seen=bone.getWorldQuaternion(new Q())
+    // How far the segment has turned from the T-pose.
+    const own=index?.[name]
+    const delta=own===undefined?new Q().setFromUnitVectors(limbDirection(part,s).applyQuaternion(facing),along).multiply(facing)
+      :seen.clone().multiply(a.rig.rest[own].clone().invert())
+    const frame=delta.clone().multiply(middles[i].clone().invert())
+    const base=parts[parent]
+    let hinge=null,angle=null
+    if(base){
+      const relative=base.frame.clone().invert().multiply(frame)
+      if(part==='calf'||part==='lowerarm'){
+        // The bend already present shows the true axis of an elbow or a knee.
+        const seenAxis=base.along.clone().cross(along)
+        const usual=(part==='calf'?new V(1,0,0):new V(0,-s,0)).applyQuaternion(base.delta)
+        hinge=seenAxis.length()>.3&&seenAxis.normalize().dot(usual)>.35?seenAxis:usual
+        hinge.applyQuaternion(base.frame.clone().invert()).normalize()
+        const w=hinge.x*relative.x+hinge.y*relative.y+hinge.z*relative.z
+        const pure=new Q(hinge.x*w,hinge.y*w,hinge.z*w,relative.w).normalize()
+        frame.copy(base.frame).multiply(pure)
+        angle=[2*Math.atan2(w,relative.w)*180/Math.PI]
+        if(angle[0]>180)angle[0]-=360;if(angle[0]<-180)angle[0]+=360
+      }else angle=vector(relative)
+    }
+    const inverse=frame.clone().invert()
     const torso=['pelvis','spine','chest'].includes(part)
+    const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...center.toArray()).setRotation(frame)
+      .setLinearDamping(.12).setAngularDamping(torso?1.1:.7).setAdditionalSolverIterations(8)
+      .setCcdEnabled(true))
     const shape=torso?R.ColliderDesc.capsule(radius*.48,radius*.66)
-      .setRotation(new Q().setFromUnitVectors(up,axis)):
-      R.ColliderDesc.capsule(Math.max(.001,length/2-radius),radius).setRotation(rot)
-    world.createCollider(shape.setCollisionGroups(0x0002fffd).setFriction(.85)
+      .setRotation(new Q().setFromUnitVectors(up,axis.clone().applyQuaternion(inverse))):
+      R.ColliderDesc.capsule(Math.max(.001,length/2-radius*(part==='thigh'||part==='upperarm'?.8:.55)),radius)
+        .setRotation(new Q().setFromUnitVectors(up,along.clone().applyQuaternion(inverse)))
+    // Arms and legs meet the rest of the body instead of passing through it.
+    // The waist overlaps its neighbours in a deep bend, so it stays out.
+    world.createCollider(shape.setCollisionGroups(part==='spine'?0x0002fffd:0x0002ffff).setFriction(part==='foot'||part==='hand'?.95:.7)
       .setMass(a.cfg.mass*profile.boneMassesKg[part]/total),body)
-    if(parent!==undefined){
-      const base=parts[parent]
-      const l=start.clone().sub(base.center),r=start.clone().sub(center)
-      const data=R.JointData.revolute(l,r,axis)
-      const joint=world.createImpulseJoint(data,base.body,body,true)
-      const [lo,hi]=limits[part]
-      joint.setLimits(lo*Math.PI/180,hi*Math.PI/180)
-      muscles.push({joint,part,torso})
+    if(base){
+      const l=start.clone().sub(base.center).applyQuaternion(base.frame.clone().invert())
+      const r=start.clone().sub(center).applyQuaternion(inverse)
+      const reach=hinge?[range[part]]:range[part]
+      const muscle=link(world,base.body,body,l,r,part,hinge)
+      muscles.push(Object.assign(muscle,{torso,side:s,reach,start:angle,slack:reach.map(()=>40*(Math.random()-.5)),
+        aim:d=>towards(part,s,middles[i],middles[parent],d)}))
     }
     const low=['foot','calf'].includes(part)?1:part==='thigh'?.62:0
     const impulse=style.upper+(style.legs-style.upper)*low
     body.setLinvel(direction.clone().multiplyScalar(impulse),true)
     body.setAngvel(tumble.clone().multiplyScalar(style.pitch*(torso?1:.5)),true)
-    parts.push({body,center,bone,part,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
+    parts.push({name,body,center,bone,part,along,delta,frame,hinge:!!hinge,
+      skin:frame.clone().invert().multiply(seen),rest:bone.quaternion.clone()})
   }
+  // Bones between two simulated segments share the bend, so that the back and
+  // the neck curve instead of folding at a single place.
+  const by=n=>parts.find(p=>p.name===n)
+  const between=[['Spine1','Spine','Spine2',.5],['Neck','Spine2','Head',.42]].flatMap(([name,p,q,k])=>{
+    const bone=model.getObjectByName('mixamorig'+name)
+    if(!bone)return []
+    const from=by(p),to=by(q),w=bone.getWorldQuaternion(new Q())
+    return [{bone,from,to,k,a:from.frame.clone().invert().multiply(w),b:to.frame.clone().invert().multiply(w)}]
+  })
+  parts[0].offset=bones[0][0].getWorldPosition(new V()).sub(parts[0].center)
   a.body.setEnabled(false)
   a.wave=0;a.vx=a.vz=a.vy=0
   let time=0,blend=0,target,rise=null,quiet=0,retry=0
   // Protective reflex: hands towards the ground, knees giving way, chin away
   // from it. The muscles let go once the body has landed.
+  const looseness=loose()
+  let landed=null
+  const facesUp=()=>new V(0,0,1).applyQuaternion(new Q().copy(parts[2].body.rotation())).y
   function brace(){
-    const alarm=Math.min(1,time/.10),hold=1-Math.min(1,Math.max(0,(time-.75)/.45))
-    const k=alarm*hold
-    const goal=fore>0?{upperarm:-1.32,lowerarm:-.42,head:-.30,chest:-.05,spine:-.04,thigh:-.42,calf:.86,foot:.1,hand:-.35}
-      :{upperarm:.62,lowerarm:-.30,head:.42,chest:.24,spine:.18,thigh:-.72,calf:.70,foot:0,hand:-.4}
-    for(const {joint,part,torso} of muscles)
-      joint.configureMotorPosition(goal[part]*k,(torso?60:part==='head'?22:part==='upperarm'?34:18)*(.18+.82*k),torso?8:4.5)
+    // The trunk has reached the ground: stop fighting and let it settle.
+    if(landed===null&&time>.12){
+      const c=parts[2].body.translation(),h=parts[0].body.translation()
+      const hit=world.castRay(new R.Ray({x:c.x,y:c.y,z:c.z},{x:0,y:-1,z:0}),2.5,true,R.QueryFilterFlags.ONLY_FIXED)
+      if(hit&&hit.timeOfImpact<(fore>0?.36:.42)||time>1.5&&Math.abs(parts[2].body.linvel().y)<.4&&h.y<base+.6){
+        landed=time
+        // Flesh soaks up the blow: a body does not spring back off the ground.
+        for(const {body,part} of parts){
+          const soft=!/hand|foot|lowerarm|calf/.test(part)
+          body.setLinearDamping(soft?1.5:.25);body.setAngularDamping(soft?5:.9)
+        }
+      }
+    }
+    if(landed!==null&&time<landed+.7)for(const {body,part} of parts)if(/pelvis|spine|chest|head/.test(part)){
+      const v=body.linvel();if(v.y>.25)body.setLinvel({x:v.x,y:.25+(v.y-.25)*.5,z:v.z},true)
+    }
+    const alarm=Math.min(1,time/.12),hold=landed===null?1:1-M.smoothstep(time,landed,landed+.16)
+    const k=alarm*hold,settled=M.smoothstep(time,.12,.8)
+    const guard=fore>0?{upperarm:[.34,-.30,.89],lowerarm:38,head:-26,spine:-1,chest:-1,thigh:26,calf:42,foot:8,hand:0}
+      :{upperarm:[.62,-.66,-.42],lowerarm:34,head:30,spine:20,chest:20,thigh:74,calf:kind==='slip'?18:52,foot:0,hand:0}
+    const fz=facesUp(),lie={upperarm:null,lowerarm:46,head:4,spine:4,chest:4,thigh:18,calf:24,foot:14,hand:0}
+    // The upper arm of someone on their side drops across the chest.
+    const leftUp=new V(1,0,0).applyQuaternion(new Q().copy(parts[2].body.rotation())).y
+    for(const m of muscles){
+      const {part,torso}=m,high=Math.max(0,m.side*leftUp)
+      if(part==='upperarm')lie.upperarm=[.72-.95*high,-.62,-.14-.42*fz+.8*high]
+      const want=(set,wander)=>part==='upperarm'?m.aim(set.upperarm).map((x,i)=>x+wander*m.slack[i])
+        :m.hinge?[set[part]-middle[part]+wander*m.slack[0]]
+        :part==='thigh'?[middle.thigh-set.thigh+wander*m.slack[0],0,m.side*4]:[set[part]-(middle[part]||0)+wander*.3*m.slack[0],wander*.4*(m.slack[1]||0),0]
+      const g=want(guard,.25),l=want(lie,1)
+      // From the posture at contact, through the reflex, to a relaxed body.
+      const goal=g.map((x,i)=>{
+        const y=M.lerp(m.start[i],M.lerp(l[i],x,hold),alarm)
+        return M.clamp(y,-m.reach[i]*.94,m.reach[i]*.94)
+      })
+      const strong=torso?190:part==='head'?130:part==='upperarm'?88:part==='thigh'?(kind==='slip'?170:95):part==='calf'?(kind==='slip'?150:80):part==='lowerarm'?62:50
+      const tone=torso?44:part==='head'?26:part==='calf'?(fz<-.3?260:60)*looseness:part==='thigh'?26*looseness:15*looseness
+      m.hold(goal,M.lerp(tone,strong,Math.max(k,1-alarm)),torso?17:part==='head'?11:part==='calf'&&fz<-.3?24*(1-k)+11*k:M.lerp(7.5,11,k))
+      const room=1-settled
+      m.limit(m.reach.map((r,i)=>-Math.max(r,room*(3-m.start[i]))),m.reach.map((r,i)=>Math.max(r,room*(3+m.start[i]))))
+    }
   }
   brace()
   function dispose(){
@@ -108,10 +164,21 @@ export function impact(a,world,direction,kind='hit'){
   }
   function pose(){
     if(target)return
+    model.position.copy(origin).add(parts[0].body.translation()).sub(parts[0].center)
+    const seen=new Q(),other=new Q()
+    const set=(bone,q)=>bone.quaternion.copy(bone.parent.getWorldQuaternion(new Q())).invert().multiply(q)
+    // Keep the hips on their joint: the bone turns about its own origin.
     for(const p of parts){
-      const q=new Q().copy(p.body.rotation())
-      if(p===parts[0])model.position.copy(origin).add(p.body.translation()).sub(p.center)
-      p.bone.quaternion.copy(p.bone.parent.getWorldQuaternion(new Q())).invert().multiply(q).multiply(p.rotation)
+      for(const m of between)if(m.to===p)set(m.bone,seen.copy(m.from.body.rotation()).multiply(m.a)
+        .slerp(other.copy(m.to.body.rotation()).multiply(m.b),m.k))
+      set(p.bone,seen.copy(p.body.rotation()).multiply(p.skin))
+      if(p===parts[0]){
+        model.updateMatrixWorld(true)
+        const q=other.copy(p.body.rotation()).multiply(p.frame.clone().invert())
+        const hip=p.offset.clone().applyQuaternion(q).add(p.body.translation())
+        model.position.add(hip.sub(p.bone.getWorldPosition(new V())))
+        model.updateMatrixWorld(true)
+      }
     }
   }
   function getUp(){
@@ -137,7 +204,7 @@ export function impact(a,world,direction,kind='hit'){
         if(rise.update(dt)){a.fall=null;a.pause=1;a.coolImpact=2;a.recovered?.()}
         return
       }
-      if(time<1.3)brace()
+      brace()
       const v=parts[0].body.linvel(),w=parts[0].body.angvel()
       quiet=Math.hypot(v.x,v.y,v.z)<.32&&Math.hypot(w.x,w.y,w.z)<.9?quiet+dt:0
       // Stay down longer after a harder knock.
@@ -184,5 +251,5 @@ export function impact(a,world,direction,kind='hit'){
     }
     if(blend===1){a.fall=null;a.pause=1;a.coolImpact=2}
   }
-  a.fall={kind,pose:()=>{if(!rise)pose()},tick,get rising(){return !!rise},dispose:()=>{if(!target)dispose()}}
+  a.fall={kind,muscles,parts,pose:()=>{if(!rise)pose()},tick,get rising(){return !!rise},dispose:()=>{if(!target)dispose()}}
 }

@@ -30,6 +30,7 @@ export function createCharacter(physics, object, {
       controller.enableSnapToGround(.22)
     },
     get grounded(){return grounded},
+    get rise(){return y},
     get speed(){return speed},
     fixedUpdate(dt,speedLimit=Infinity){
       if(momentum){

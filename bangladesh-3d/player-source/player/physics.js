@@ -118,8 +118,10 @@ export async function physics(scene,p){
   body.setTranslation(new V(p.x,p.y+h/2,p.z),true);capsule=world.createCollider(R.ColliderDesc.capsule(h/2-radius,radius).setCollisionGroups(0x0004fffd),body)
  }
  function advanceRide(){region();doors();simulation.beforeStep?.(dt);runtime.fixedUpdate(dt)}
- function cast(origin,dir,length){
-  return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,mounted||body,excludePuppet)
+ // `through` is one body the ray ignores, such as the cycle being led.
+ function cast(origin,dir,length,through){
+  const open=through?c=>excludePuppet(c)&&c.parent()?.handle!==through.handle:excludePuppet
+  return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,mounted||body,open)
  }
  function floor(at,lift=.36,range=.9){
   const h=cast(at.clone().addScaledVector(up,lift),down,range)

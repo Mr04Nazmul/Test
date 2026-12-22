@@ -1,3 +1,4 @@
+import { barGrip } from "../player/body/grip.js";
 import { parking, streamParking } from "./parking";
 import { riding } from "./ride.js";
 import * as T from "three";
@@ -194,8 +195,8 @@ async function unit(scene, s, ph, man, id, offset) {
     );
     const axis = shoulders.sub(spine.getWorldPosition(new V())).normalize();
     const want = facing()
-      .multiplyScalar(pushing ? 0.68 : 0.16)
-      .addScaledVector(Y, pushing ? 0.73 : 0.99)
+      .multiplyScalar(pushing ? 0.2 : 0.05)
+      .addScaledVector(Y, pushing ? 0.98 : 1)
       .normalize();
     const bend = new T.Quaternion().setFromUnitVectors(axis, want);
     const parent = spine.parent.getWorldQuaternion(new T.Quaternion());
@@ -208,15 +209,20 @@ async function unit(scene, s, ph, man, id, offset) {
     );
     man.root.updateMatrixWorld(true);
     error = 0;
+    s.grips = {};
+    const turned = (x, y, z) => new V(x, y, z).applyQuaternion(cart.body.rotation());
     for (const a of pushing ? [1, -1] : [1]) {
       const k = a === 1 ? "L" : "R",
         b = man.bones,
         h = b["Hand" + k];
       const point = pushing
-        ? local(0.32 * a, 0.773, -1.525)
+        ? local(0.32 * a, 0.782, -1.5)
         : model
             .getObjectByName("Fork")
-            .localToWorld(new V(-0.315, 0.814, -0.27));
+            .localToWorld(new V(-0.27, 0.769, -0.274));
+      s.grips[k] = pushing
+        ? barGrip(point, turned(0, 0, 1), turned(a, 0, 0), Y, grip)
+        : barGrip(point, turned(0, 0, 1), turned(-a, 0, 0), Y, grip);
       const goal = h.getWorldPosition(new V()).lerp(point, grip);
       solve(
         b["Arm" + k],

@@ -3,7 +3,7 @@ import {impact} from './impact.js'
 import {Vector3,Quaternion,MathUtils} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {prepareHumanoid} from './rge/prepare.js'
-import {spawnHumanoid} from './rge/motion.js'
+import {spawnHumanoid,shirt} from './rge/motion.js'
 import {attachDrivePlayer} from './drive-player.js'
 import {loadCaptures} from './body/captures.js'
 
@@ -22,7 +22,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   human.model.traverse(m=>{
     if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}
   })
-  const interact=attachDrivePlayer(root,bones,skin,[],solve)
+  const cloth=shirt(skin)
+  const interact=attachDrivePlayer(root,bones,skin,animations,solve,ph.runtime.world)
   const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015},rig:human.rig,stand:.85,
     setYaw:y=>{human.model.rotation.y=y},
     recovered(){
@@ -109,6 +110,6 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   return {rge:human,syncAppearance(state,dt){
     skin.visible=!player.fall&&!!special()
     human.group.visible=root.visible&&!skin.visible
-    if(skin.visible)interact(state,dt)
+    if(skin.visible){interact(state,dt);cloth.update(dt,s.speed,.55)}
   }}
 }

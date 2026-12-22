@@ -51,6 +51,18 @@ export function prepareHumanoid(model,animations,captures){
     let height=0
     for(let i=1;i<track.length;i+=3)height+=track[i]*3/track.length
     const hands=find('Idle').tracks.filter(t=>/Hand(Thumb|Index|Middle|Ring|Pinky).*\.quaternion$/.test(t.name))
+    // Hips ride at their recorded height over the ground, so the supporting
+    // knee straightens as it does in the recording.
+    model.updateMatrixWorld(true)
+    for(const name of ['Walk','Run']){
+      const c=captures.clips[name]
+      const foot=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y+.85
+      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+(name==='Walk'?.016:.006),0)).y
+      const clip=rig.clip(name,level,name==='Walk'?.12:0)
+      clip.stride=c.stride*rig.leg
+      clip.tracks.push(...hands)
+      animations[animations.indexOf(find(name))]=clip
+    }
     for(const [name,drop,calm] of [['Sprint',-.03,0],['Limp',-.02,.5],['Tired',-.012,0]]){
       const clip=rig.clip(name,height+drop,calm)
       clip.stride=captures.clips[name].stride*rig.leg

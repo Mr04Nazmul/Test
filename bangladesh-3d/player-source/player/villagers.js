@@ -2,6 +2,7 @@ import {impact} from './impact.js'
 import {loadCaptures,createRig,poseBlend} from './body/captures.js'
 import {createLiving} from './body/living.js'
 import {residentMotion} from './resident-motion.js'
+import {softBody} from './body/flesh.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
 import {prepare,velocity} from './crowd'
@@ -72,7 +73,7 @@ export function villagers(scene,ph,s,tell){
     a.mixer.stopAllAction()
     a.mixer.uncacheRoot(a.model)
     release(a.model)
-    a.model=null;a.pose=a.rig=a.living=null
+    a.model=null;a.pose=a.rig=a.living=a.flesh=null
   }
   function spot(a){
     // Terrain and road trimeshes are streamed by the same player physics world.
@@ -121,13 +122,24 @@ export function villagers(scene,ph,s,tell){
       // joints keeps the simpler recovery.
       let rig=null
       try{rig=createRig(model,captures)}catch(e){console.info('Basic movement for',a.id)}
+      // Their gait is the recorded one too, at each villager's own leg length.
+      const gait={}
+      if(rig){
+        model.updateMatrixWorld(true)
+        const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y
+        for(const key of ['Walk','Run']){
+          const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(key,ankle),0)).y
+          gait[key]=rig.clip(key,level,key==='Walk'?.12+.08*(a.i%4):0)
+          gait[key].pace=captures.clips[key].stride*rig.leg/gait[key].duration
+        }
+      }
       const mixer=new T.AnimationMixer(model)
       const actions={}
       for(const key of ['Idle','Walk','Run','Wave']){
         const clip=T.AnimationClip.findByName(file.animations,key)
         if(!clip&&a.appearance&&key==='Wave')continue
         if(!clip&&key!=='Idle')throw Error('Missing '+key)
-        actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):(key==='Walk'||key==='Run')?relaxedWalk(clip):clip)
+        actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):gait[key]||((key==='Walk'||key==='Run')?relaxedWalk(clip):clip))
       }
       if(actions.Wave)actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
       actions.Idle.play().time=a.i*.31
@@ -139,6 +151,7 @@ export function villagers(scene,ph,s,tell){
         a.recovered=()=>{a.blend.start(.4);a.pose?.settle();a.living.play('dust')}
       }
       a.rig=rig
+      if(rig)a.flesh=softBody(model)
       a.pose=residentMotion(model,world)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
@@ -166,10 +179,11 @@ export function villagers(scene,ph,s,tell){
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
-      if(a.fall){a.fall.pose();continue}
+      if(a.fall){a.fall.pose();a.flesh?.update(dt);continue}
       const p=a.body.translation()
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       a.pose(a,s,dt)
+      a.flesh?.update(dt)
     }
   }
   // Run into by the cycle or van the player is riding.
@@ -226,8 +240,8 @@ export function villagers(scene,ph,s,tell){
         a.actions[action].reset().fadeIn(.21).play()
         a.action=action
       }
-      if(action==='Run')a.actions.Run.timeScale=speed/a.cfg.runSpeed
-      if(action==='Walk')a.actions.Walk.timeScale=speed/1.22
+      if(action==='Run')a.actions.Run.timeScale=speed/(a.actions.Run.getClip().pace||a.cfg.runSpeed)
+      if(action==='Walk')a.actions.Walk.timeScale=speed/(a.actions.Walk.getClip().pace||1.22)
     }
   }
   return {update,tick,residents,officer,dismiss}

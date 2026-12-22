@@ -56,6 +56,9 @@ export function createRig(model,pack){
   // Fixed rotation between the model and the hip joint's own parent.
   const base=spin(bones.Hips.parent).invert()
   const leg=at(bones.Hips).y-(at(bones.LeftFoot).y+at(bones.RightFoot).y)/2
+  // Standing hip height over the sole. The captured performer stands 1.065 of
+  // their own leg lengths tall there, whatever this figure's proportions are.
+  const tall=(at(bones.Hips).y-(at(bones.LeftToeBase).y+at(bones.RightToeBase).y)/2+.03)/1.065
   const world=names.map(()=>new Q()),a=new Q(),b=new Q()
   // Fills out with local rotations. Returns hips in metres over the floor.
   function sample(name,time,out,mirror=false){
@@ -76,13 +79,13 @@ export function createRig(model,pack){
       ;(out[j]??=new Q()).copy(parent).multiply(world[j])
     })
     const mix=k=>T.MathUtils.lerp(d[p+k],d[q+k],u)/8192*leg
-    out.hips=(out.hips||new V()).set(mix(0)*(mirror?-1:1),mix(1),mix(2))
+    out.hips=(out.hips||new V()).set(mix(0)*(mirror?-1:1),mix(1)*tall/leg,mix(2))
     out.contact=d[(u<.5?p:q)+3]
     return out
   }
   const bind=names.map(n=>bones[n].quaternion.clone())
   return {
-    names,bones,rest,leg,bind,clips:pack.clips,sample,joints:names.map(n=>bones[n]),
+    names,bones,rest,leg,tall,bind,clips:pack.clips,sample,joints:names.map(n=>bones[n]),
     upper:names.map(n=>UPPER.test(n)),
     // The direction of a joint's local "up" (or any T-pose axis) in the model.
     axis(name,time,v,joint='Hips'){
@@ -99,6 +102,31 @@ export function createRig(model,pack){
       const c=pack.clips[name],i=T.MathUtils.clamp(Math.floor(time*c.fps),2,c.n-4)
       const z=k=>c.data[c.at+k*c.width+2]
       return Math.max(0,(z(i+3)-z(i-2))/5*c.fps/8192*leg)
+    },
+    // Hip height over the floor at which this rig's own feet meet the ground
+    // in a gait, whatever the proportions of its thigh, shin and pelvis.
+    stand(name,ankle){
+      const c=pack.clips[name],keep=names.map(n=>bones[n].quaternion.clone())
+      const pads=['Left','Right'].map(s=>{
+        const foot=bones[s+'Foot'],toe=bones[s+'ToeBase'],p=at(foot),t=at(toe),y=p.y-ankle
+        return [foot.worldToLocal(new V(p.x,y,p.z).lerp(new V(t.x,y,t.z),-.25)),foot.worldToLocal(new V(t.x,y,t.z))].map(v=>[foot,v])
+      })
+      let sum=0,n=0
+      for(let i=0;i<c.n-1;i++){
+        const s=sample(name,i/c.fps,[])
+        s.forEach((q,j)=>bones[names[j]].quaternion.copy(q))
+        model.updateMatrixWorld(true)
+        const hip=at(bones.Hips).y
+        pads.forEach((pad,k)=>{
+          if(!(s.contact>>k&1))return
+          const low=Math.min(...pad.map(([foot,v])=>foot.localToWorld(v.clone()).y))
+          sum+=hip-low-s.hips.y;n++
+        })
+      }
+      names.forEach((m,j)=>bones[m].quaternion.copy(keep[j]));model.updateMatrixWorld(true)
+      let mean=0
+      for(let i=0;i<c.n;i++)mean+=sample(name,i/c.fps,[]).hips.y/c.n
+      return mean+sum/Math.max(1,n)
     },
     // Standard clip for the mixer, in the rig's own local units.
     clip(name,hipHeight,calmArms=0){
