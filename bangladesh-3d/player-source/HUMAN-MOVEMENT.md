@@ -31,7 +31,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
 | 2 | Walking | Done: motion matching over the whole takes of one recorded man (ACCAD Male 2): his own starts, stops, turns and uneven steps, 1.4 m/s (`player/body/locomotion.js`). His whole body is used, not one man's legs under another's chest. `bake-locomotion.mjs` then gives him the bearing of a tough man without touching the timing: hips swing at 60%, chest and shoulders at 120 to 170%, chest up, arms 8 degrees further from the ribs, feet about 13 cm apart with toes out. The toes bend, so the ball of the foot stays down while the heel lifts and the leg pushes off (`player/body/sole.js`). The hips ride as high as the carrying leg holds them and settle from leg to leg like a mass on a spring; the head swings into a turn with its own weight. Shoulders, back, arms and head hang on springs thrown by the real acceleration of their joints (`player/body/bones.js`). Stairs and steep ground, very slow steps, limp and strafing use the earlier loops; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
-| 3 | Jog, run, sprint | Done: the same man's running, turning and speeding up; at full speed whole strides of a recorded sprinter (CMU 127_06, 127_07, 127_08), joined into one long run, with 16% longer strides, played up to 25% quicker and a trunk raised by about 9 degrees, because this figure sprints faster for its size than he did; gradual build-up, stamina, hands-on-knees recovery |
+| 3 | Jog, run, sprint | Done: all running, with its starts, turns and stops, comes from the faster of the two ACCAD men (Male 1), whose steady run at 4.8 m/s has a real flight phase. Two whole strides of it are joined end to end, the two legs brought closer to each other because his markers sat unevenly, and for full speed the steps are 13% longer and played about 10% quicker, since this figure is a fifth smaller than he is. Trunk 5 to 7 degrees further forward and elbows 13 degrees more bent than recorded. In the game at 5.3 m/s: 3.5 steps a second, neither sole on the ground 60% of the time, hips rising and falling 9 cm; gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. Turns of 45 to 180 degrees come from recorded ones |
 | 6 | Active ragdoll | Done with motors, protective arms, limits. Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
@@ -67,11 +67,11 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 ## Sources and licences
 
 - **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 43, 49, 69, 74, 79, 80, 81, 104, 105, 111, 113, 127 and 140
-  (`bake-captures.mjs` and `bake-locomotion.mjs` list each take). Free to use, also in commercial products; the data itself may not be resold.
+  (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
-- **ACCAD Open Motion Project, The Ohio State University** (Male 2): walking and running in `locomotion.bin`, converted by
-  `bake-locomotion.mjs` (new skeleton, gaze lifted, longer strides for the sprint). Creative Commons Attribution 3.0 Unported,
+- **ACCAD Open Motion Project, The Ohio State University** (Male 2 walks, Male 1 runs): walking and running in `locomotion.bin`, converted by
+  `bake-locomotion.mjs` (new skeleton, gaze lifted, bearing changed, strides joined and lengthened for the sprint). Creative Commons Attribution 3.0 Unported,
   https://creativecommons.org/licenses/by/3.0/, from https://accad.osu.edu/research/motion-lab/system-data. The credit must stay.
 - **`drive-motion.glb`, `player/drive-tuning.json`**: derived from Grand Theft Auto V files (see `readclip.py`, `retarget.py`).
   `DRIVE-LOCOMOTION.md` records that no redistribution licence was verified. The game no longer loads the clips or uses the numbers;

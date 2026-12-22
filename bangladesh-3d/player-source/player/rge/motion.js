@@ -352,6 +352,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     }
     const was=give
     const fast=actor.speed>2.6,w0=need>give?(fast?22+22*T.MathUtils.smoothstep(actor.speed,3.8,4.8):20):fast?16:9
+    // At a run the heel comes up instead of the hips being held down.
+    if(fast)need*=.3
     giving+=dt*(w0*w0*(clamp(need,0,.06)-give)-2*w0*giving);give=Math.max(0,give+dt*giving)
     if(give<.0002&&!need){give=giving=0}
     if(!give&&!was)return

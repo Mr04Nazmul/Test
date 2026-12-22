@@ -133,7 +133,8 @@ export function createRig(model,pack){
         return Math.max(y,v[1])
       })
       // Bodies do not drop from one leg onto the other; the knees take it up.
-      const wide=take.run?1.1:1.9,span=Math.ceil(wide*2.6)
+      // A runner's hips fly the arc that was recorded, equally high over both legs.
+      const wide=take.run?6:1.9,span=Math.ceil(wide*2.6)
       return line.map((_,i)=>{
         let sum=0,all=0
         for(let k=-span;k<=span;k++){const w=Math.exp(-k*k/2/wide/wide);sum+=w*line[Math.max(0,Math.min(take.n-1,i+k))];all+=w}

@@ -1,7 +1,8 @@
-// Walking and running by motion matching. The takes of one recorded man stay
-// whole, with his own starts, stops and turns. Several times a second the game
-// looks for the moment in them whose feet are where ours are now and whose next
-// second goes where the player wants to go, and carries on from there.
+// Walking and running by motion matching. The takes stay whole, one man's for
+// walking and one man's for running, with their own starts, stops and turns.
+// Several times a second the game looks for the moment in them whose feet are
+// where ours are now and whose next second goes where the player wants to go,
+// and carries on from there.
 import * as T from 'three'
 import {solePoint,flattenToes} from './sole.js'
 import url from './locomotion.bin?url'
@@ -88,15 +89,21 @@ export function createLocomotion(rig,pack,legs,floor){
   let lift=null
   lift=takes.map(t=>rig.height(t,(i,out)=>read(t.first+i,false,out),pack,legs))
   function read(frame,mirrored,out){
-    const f=frames[Math.min(frames.length-1,Math.floor(frame))],t=takes[f.take],i=Math.min(t.n-1,frame-t.first),j=Math.min(t.n-1,Math.floor(i)+1),u=i-Math.floor(i)
-    const p=t.at+Math.floor(i)*width,o=t.at+j*width
+    const f=frames[Math.min(frames.length-1,Math.floor(frame))],t=takes[f.take],i=Math.min(t.n-1,frame-t.first),k0=Math.floor(i),u=i-k0
+    // A smooth curve through four recorded frames. Straight lines between two
+    // would change speed thirty times a second, and a fast run shows that.
+    const w=[u*(-.5+u*(1-.5*u)),1+u*u*(1.5*u-2.5),u*(.5+u*(2-1.5*u)),u*u*(.5*u-.5)]
+    const at=[-1,0,1,2].map(d=>clamp(k0+d,0,t.n-1)),p=at.map(k=>t.at+k*width)
     rig.arrange((m,q)=>{
-      const k=7+4*m
-      q.set(data[p+k],data[p+k+1],data[p+k+2],data[p+k+3]).normalize()
-      return q.slerp(b.set(data[o+k],data[o+k+1],data[o+k+2],data[o+k+3]).normalize(),u)
+      const k=7+4*m,o=p[1]+k;let x=0,y=0,z=0,r=0
+      for(let d=0;d<4;d++){
+        const e=p[d]+k,g=data[e]*data[o]+data[e+1]*data[o+1]+data[e+2]*data[o+2]+data[e+3]*data[o+3]<0?-w[d]:w[d]
+        x+=g*data[e];y+=g*data[e+1];z+=g*data[e+2];r+=g*data[e+3]
+      }
+      return q.set(x,y,z,r).normalize()
     },out,mirrored)
-    const mix=k=>T.MathUtils.lerp(data[p+k],data[o+k],u)/8192
-    spot.set(mix(0)*(mirrored?-1:1)*rig.leg,mix(1)*rig.leg+(lift?.[f.take]?T.MathUtils.lerp(lift[f.take][Math.floor(i)],lift[f.take][j],u):0),mix(2)*rig.leg)
+    const mix=(c,h=0)=>p.reduce((n,e,d)=>n+w[d]*(data[e+c]/8192*rig.leg+(h?h[at[d]]:0)),0)
+    spot.set(mix(0)*(mirrored?-1:1),mix(1,lift?.[f.take]),mix(2))
     return out
   }
   function search(bias){
@@ -191,7 +198,7 @@ export function createLocomotion(rig,pack,legs,floor){
         gap=clamp(gap/all,-.05,.08)*load
       }
       // It settles like a mass on a spring, never with a knock.
-      const quick=this.speed,w0=quick>2.6?22+22*T.MathUtils.smoothstep(quick,3.8,4.8):13
+      const quick=this.speed,w0=quick>2.6?22:13
       sink+=dt*(w0*w0*(gap-sunk)-2*w0*sink);sunk+=dt*sink
       hips.position.y-=sunk*w/unit
       // His shoes were shorter: lift the toes of the foot that swings through.

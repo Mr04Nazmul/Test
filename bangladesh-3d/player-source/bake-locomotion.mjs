@@ -1,5 +1,5 @@
-// Bake one man's walking and running into player/body/locomotion.bin.
-// node bake-locomotion.mjs <folder with the Male2_*.bvh files> <folder with CMU NN_NN.bvh files>
+// Bake one man's walking and another's running into player/body/locomotion.bin.
+// node bake-locomotion.mjs <folder with the Male2_*.bvh files> <folder with the Male1_*.bvh files>
 //
 // Motion capture data from the ACCAD Open Motion Project, The Ohio State
 // University (CC BY 3.0). Whole takes are kept, not loops: the game picks the
@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import * as T from "three";
 import { BVHLoader } from "three/addons/loaders/BVHLoader.js";
-const V = T.Vector3, Q = T.Quaternion, FPS = 30, dir = process.argv[2];
+const V = T.Vector3, Q = T.Quaternion, FPS = 30, dirs = { 2: process.argv[2], 1: process.argv[3] };
 const joints = { Hips: "Hips", Spine: "ToSpine", Spine1: "Spine", Spine2: "Spine1", Neck: "Neck", Head: "Head" };
 for (const s of ["Left", "Right"])
   for (const j of ["Shoulder", "Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase"]) joints[s + j] = s + j;
@@ -20,48 +20,19 @@ const takes = [
   ["B1_StandToWalk"], ["B2_WalkToStand"], ["B3_Walk"],
   ["B9_WalkTurnLeft90"], ["B10_WalkTurnLeft45"], ["B11_WalkTurnLeft135"], ["B12_WalkTurnRight90"],
   ["B13_WalkTurnRight135"], ["B14_WalkTurnRight45"], ["B15_WalkTurnAround"], ["B16_WalkTurnChange"],
-  ["C1_StandToRun"], ["C2_RunToStand"], ["C3_Run"], ["C4_RunToWalk"], ["C5_WalkToRun"],
-  ["C11_RunTurnLeft90"], ["C12_RunTurnLeft45"], ["C13_RunTurnLeft135"], ["C14_RunTurnRight90"],
-  ["C15_RunTurnRight45"], ["C16_RunTurnRight135"], ["C16_RunTurnAround"], ["C17_RunChangeDirection"],
   // More of his plain steps, from takes that end in something else.
   ["B17_WalkToHopToWalk", [0, 1.5]], ["B19_WalkToPickUpBox", [0, 2]], ["B26_WalkToSkip", [0, 1.3]],
   ["D7_WalkToBow", [0, 2.2]], ["D5_ReadyToWalkAway", [1.8, 9]], ["C18_RunToHopToWalk", [1.4, 3.7]],
-  // He never sprinted. A man of the CMU collection did (subject 127).
-  ["127_03", [1.3, 9]], ["127_04", [2, 9]], ["127_05", [0, 1.9]], ["127_06"], ["127_07"], ["127_08"],
-  ["C11_RunTurnLeft90", null, 1.2], ["C12_RunTurnLeft45", null, 1.2], ["C14_RunTurnRight90", null, 1.2], ["C15_RunTurnRight45", null, 1.2],
+  // The first man of the same collection runs faster and freer: at 4.8 m/s, with
+  // an even speed, both feet are off the ground 40% of the time.
+  ["1/C01_StandToRun"], ["1/C02_RunToStand"], ["1/C03_Run"], ["1/C04_RunToWalk"], ["1/C05_WalkToRun"],
+  ["1/C11_RunTurnLeft90"], ["1/C12_RunTurnLeft45"], ["1/C13_RunTurnLeft135"], ["1/C14_RunTurnRight90"],
+  ["1/C15_RunTurnRight45"], ["1/C16_RunTurnRight135"], ["1/C17_RunTurnAround"], ["1/C18_RunTurnChangeDirection"],
 ];
 
-// CMU's skeletons begin with a T-pose of their own. Everything is brought to
-// the size and the joints of the first man.
-function sprinter(take) {
-  const { skeleton, clip } = new BVHLoader().parse(fs.readFileSync(`${process.argv[3]}/${take}.bvh`, "utf8"));
-  const root = skeleton.bones[0], mixer = new T.AnimationMixer(root), B = Object.fromEntries(skeleton.bones.map((b) => [b.name, b]));
-  const map = { ...Object.fromEntries(names.map((n) => [n, n])), Spine: "LowerBack", Spine1: "Spine", Spine2: "Spine1" };
-  mixer.clipAction(clip).play();
-  const look = (t) => { mixer.setTime(t); root.updateMatrixWorld(true); }, at = (n) => B[map[n]].getWorldPosition(new V());
-  look(0);
-  const T0 = names.map((n) => B[map[n]].getWorldQuaternion(new Q()).invert()), size = leg / (at("Hips").y - (at("LeftFoot").y + at("RightFoot").y) / 2);
-  const frames = [];
-  for (let t = 0.04; t < clip.duration - 0.02; t += 1 / FPS) {
-    look(t);
-    frames.push({ p: Object.fromEntries(names.map((n) => [n, at(n).multiplyScalar(size)])), q: names.map((n, i) => B[map[n]].getWorldQuaternion(new Q()).multiply(T0[i]).multiply(bind[i].clone().invert())) });
-  }
-  // The floor of this hall climbs a little in his data. Level it by the
-  // height of the toes that stand still.
-  const still = [];
-  for (const j of ["LeftToeBase", "RightToeBase"]) for (let i = 1; i < frames.length - 1; i++) {
-    const a = frames[i - 1].p[j], b = frames[i + 1].p[j];
-    if ((Math.hypot(b.x - a.x, b.z - a.z) * FPS) / 2 / leg < 0.35) still.push([i, frames[i].p[j].y]);
-  }
-  const mx = still.reduce((n, p) => n + p[0], 0) / still.length, my = still.reduce((n, p) => n + p[1], 0) / still.length;
-  const climb = still.reduce((n, p) => n + (p[0] - mx) * (p[1] - my), 0) / still.reduce((n, p) => n + (p[0] - mx) ** 2, 0);
-  console.log(take, "floor climbs", (climb * FPS / leg * 100).toFixed(1), "% of a leg a second");
-  frames.forEach((f, i) => { for (const n of names) f.p[n].y -= climb * (i - mx); });
-  return frames;
-}
+const man = (take) => (take.startsWith("1/") ? 1 : 2);
 function read(take) {
-  if (/^\d/.test(take)) return sprinter(take);
-  const { skeleton, clip } = new BVHLoader().parse(fs.readFileSync(`${dir}/Male2_${take}.bvh`, "utf8"));
+  const { skeleton, clip } = new BVHLoader().parse(fs.readFileSync(`${dirs[man(take)]}/Male${man(take)}_${take.replace("1/", "")}.bvh`, "utf8"));
   const root = skeleton.bones[0], mixer = new T.AnimationMixer(root), B = Object.fromEntries(skeleton.bones.map((b) => [b.name, b]));
   mixer.clipAction(clip).play();
   const frames = [];
@@ -80,10 +51,11 @@ const swing = (from, to) => new Q().setFromUnitVectors(from.clone().normalize(),
 
 // This skeleton has no T-pose. Standing at ease gives one: each bone's measured
 // direction there says how far it is turned away from the T-pose.
-const stand = read("A1_Stand"), pose = stand[Math.floor(stand.length / 2)];
+const child = { Arm: "ForeArm", ForeArm: "Hand", UpLeg: "Leg", Leg: "Foot" };
+function fit(take) {
+const stand = read(take), pose = stand[Math.floor(stand.length / 2)];
 const across = pose.p.LeftUpLeg.clone().sub(pose.p.RightUpLeg).setY(0).normalize();
 const face = Math.atan2(-across.z, across.x), upright = turnY(-face);
-const child = { Arm: "ForeArm", ForeArm: "Hand", UpLeg: "Leg", Leg: "Foot" };
 const bind = names.map((n, i) => {
   const [, s, part] = n.match(/^(Left|Right)(.*)$/) || [], sign = s === "Left" ? 1 : -1;
   const line = (a, b) => pose.p[b].clone().sub(pose.p[a]).applyQuaternion(upright);
@@ -104,7 +76,9 @@ const bind = names.map((n, i) => {
   }
   return upright.clone().multiply(pose.q[i]).invert().multiply(away);
 });
-const leg = pose.p.Hips.y - (pose.p.LeftFoot.y + pose.p.RightFoot.y) / 2;
+return { bind, leg: pose.p.Hips.y - (pose.p.LeftFoot.y + pose.p.RightFoot.y) / 2 };
+}
+const men = { 1: fit("1/A1_Stand"), 2: fit("A1_Stand") };
 const bell = (list, i, sigma) => {
   let sum = 0, out = list[0] * 0;
   for (let k = -Math.ceil(sigma * 3); k <= sigma * 3; k++) {
@@ -158,6 +132,22 @@ function carry(rel, hips, speed) {
   });
 }
 
+// Running he puts his chest into it, eyes level, elbows bent. The faster the more.
+const INTO = { Hips: 0.05, Spine: 0.08, Spine1: 0.11, Spine2: 0.13, Neck: 0.08, Head: 0.03 };
+function drive(rel, hips, speed) {
+  rel.forEach((f, i) => {
+    const on = T.MathUtils.smoothstep(speed[i], 1.8, 4);
+    for (const k in INTO) f[names.indexOf(k)].premultiply(new Q().setFromAxisAngle(X, INTO[k] * on));
+    for (const [side, sign] of [["Left", 1], ["Right", -1]]) {
+      const at = (k) => names.indexOf(side + k), out = new V(sign * 0.99, -0.14, 0);
+      const elbow = out.clone().applyQuaternion(f[at("Arm")]).cross(out.clone().applyQuaternion(f[at("ForeArm")]));
+      if (elbow.length() < 0.15) continue;
+      const bend = new Q().setFromAxisAngle(elbow.normalize(), 0.22 * on);
+      for (const k of ["ForeArm", "Hand"]) f[at(k)].premultiply(bend);
+    }
+  });
+}
+
 // Swing the limbs further about their own average over a stride.
 function longer(rel, by) {
   const gain = { UpLeg: by, Leg: 1 + (by - 1) * 0.55, Foot: 1 + (by - 1) * 0.4, ToeBase: 1 + (by - 1) * 0.4, Arm: 1 + (by - 1) * 0.6, ForeArm: 1 + (by - 1) * 0.5, Hand: 1 + (by - 1) * 0.5 };
@@ -170,12 +160,29 @@ function longer(rel, by) {
   });
 }
 
-// The sprints last hardly a second each. Whole strides of them, from one
-// landing of the right foot to the next, are joined into one long run: where
-// two meet, each gives way by half, and the difference fades over half a stride.
+// The hall was a second and a half long at his full speed. Two whole strides,
+// from one landing of the left foot to the same landing two strides on, are
+// joined end to end. What differs between the ends is spread over the whole length.
 const kept = {};
-const STRIDES = [["127_08", 11, 30], ["127_07", 9, 31], ["127_08", 11, 30], ["127_06", 5, 26]], ROUNDS = 3, LONGER = 1.16;
-function sprints() {
+const STRIDES = [["1/C03_Run", 0, 38]], ROUNDS = 5;
+// His markers sat a little differently on the two legs, which looks like a limp
+// when the same strides come round. Each step is brought most of the way to the
+// mean of itself and the mirrored step of the other leg, half a stride later.
+function even(rel, hips, contact, half, by = 0.42) {
+  const n = rel.length, was = rel.map((f) => f.map((q) => q.clone())), h = hips.map((v) => v.clone()), c = contact.map((k) => [...k]);
+  const other = names.map((k) => names.indexOf(k.startsWith("Left") ? k.replace("Left", "Right") : k.replace("Right", "Left")));
+  for (let i = 0; i < n; i++) {
+    const at = i + half, a = Math.floor(at) % n, b = (a + 1) % n, u = at - Math.floor(at);
+    names.forEach((_, m) => {
+      const q = was[a][other[m]].clone().slerp(was[b][other[m]], u);
+      rel[i][m].slerp(new Q(q.x, -q.y, -q.z, q.w), by);
+    });
+    const o = h[a].clone().lerp(h[b], u);
+    hips[i].lerp(o.setX(-o.x), by);
+    contact[i] = [0, 1].map((s) => (c[i][s] || c[a][1 - s] || c[b][1 - s] ? 1 : 0));
+  }
+}
+function sprints(name, by) {
   const at = (k) => STRIDES[(k + STRIDES.length) % STRIDES.length], half = 0.5;
   const pose = (k, x) => {
     const [take, a] = at(k), { rel, hips } = kept[take], i = a + x;
@@ -190,15 +197,14 @@ function sprints() {
     const [take, a, b] = at(k), n = b - a, before = seam(k), after = seam(k + 1);
     for (let x = 0; x < n; x++) {
       const { q, h } = pose(k, x), u = x / n;
-      const early = half * (1 - T.MathUtils.smoothstep(u, 0, 0.5)), late = half * T.MathUtils.smoothstep(u, 0.5, 1);
+      const early = half * (1 - u), late = half * u;
       rel.push(q.map((o, m) => new Q().slerp(before.q[m].clone().invert(), early).multiply(new Q().slerp(after.q[m], late)).multiply(o)));
       hips.push(h.clone().addScaledVector(before.h, -early).addScaledVector(after.h, late));
       contact.push(kept[take].contact[a + x]);
     }
   }
-  longer(rel, LONGER);
-  // He is still speeding up and leans into it. At full speed men run taller.
-  for (const f of rel) for (const [k, a] of [["Hips", -0.1], ["Spine", -0.15], ["Spine1", -0.17], ["Spine2", -0.17], ["Neck", 0.04], ["Head", 0.1]]) f[names.indexOf(k)].premultiply(new Q().setFromAxisAngle(X, a));
+  even(rel, hips, contact, (STRIDES[0][2] - STRIDES[0][1]) / 4);
+  if (by !== 1) longer(rel, by);
   // The ground passes as fast as the feet that stand on it go back.
   const toe = (i, s) => {
     const o = hips[i].clone();
@@ -211,7 +217,7 @@ function sprints() {
   });
   const mean = back.reduce((n, b) => n + b[1], 0) / back.length;
   console.log("sprint: feet go back at", (mean * FPS).toFixed(2), "legs/s, spread", (Math.sqrt(back.reduce((n, b) => n + (b[1] - mean) ** 2, 0) / back.length) * FPS).toFixed(2));
-  emit({ take: "Sprint", stretch: LONGER, run: true }, rel, hips, contact, rel.map(() => 0), rel.map((_, i) => i * mean), rel.map(() => 0));
+  emit({ take: name, stretch: by, run: true }, rel, hips, contact, rel.map(() => 0), rel.map((_, i) => i * mean), rel.map(() => 0));
 }
 
 function emit(info, rel, hips, contact, rx, rz, way) {
@@ -233,9 +239,10 @@ function emit(info, rel, hips, contact, rx, rz, way) {
     "\n L", contact.map((c) => c[0]).join(""), "\n R", contact.map((c) => c[1]).join(""));
 }
 
-const header = { fps: FPS, joints: names, takes: [], source: "ACCAD Open Motion Project, The Ohio State University (CC BY 3.0), Male 2; mocap.cs.cmu.edu, subject 127" }, values = [];
+const header = { fps: FPS, joints: names, takes: [], source: "ACCAD Open Motion Project, The Ohio State University (CC BY 3.0), Male 1 and Male 2" }, values = [];
 let floor0 = null;
 for (const [take, range, stretch = 1] of takes) {
+  const { bind, leg } = men[man(take)];
   let frames = read(take);
   if (range) frames = frames.slice(range[0] * FPS, range[1] * FPS);
   const n = frames.length;
@@ -248,25 +255,29 @@ for (const [take, range, stretch = 1] of takes) {
     if (i) a = yaw[i - 1] + Math.atan2(Math.sin(a - yaw[i - 1]), Math.cos(a - yaw[i - 1]));
     yaw.push(a);
   });
-  const run = /^\d/.test(take) || (take[0] === "C" && !range), soft = (run ? 0.26 : 0.36) * FPS;
+  const run = man(take) === 1, soft = (run ? 0.26 : 0.36) * FPS;
   const way = yaw.map((_, i) => bell(yaw, i, soft));
   const hx = frames.map((f) => f.p.Hips.x / leg), hz = frames.map((f) => f.p.Hips.z / leg), hy = frames.map((f) => f.p.Hips.y / leg);
   let rx = hx.map((_, i) => bell(hx, i, soft)), rz = hz.map((_, i) => bell(hz, i, soft));
-  const toe = (f) => Math.min(f.p.LeftToeBase.y, f.p.RightToeBase.y) / leg;
-  const low = frames.map(toe).sort((a, b) => a - b)[Math.floor(n * 0.04)];
+  // The markers of one foot may sit higher than the other's: a floor for each.
+  const floors = Object.fromEntries(["Left", "Right"].map((s) => [s, frames.map((f) => f.p[s + "ToeBase"].y / leg).sort((a, b) => a - b)[Math.floor(n * 0.04)]]));
+  const low = run ? (floors.Left + floors.Right) / 2 : Math.min(floors.Left, floors.Right);
   // Relative to the root.
   let rel = q.map((f, i) => f.map((a) => turnY(-way[i]).multiply(a)));
   const hips = frames.map((_, i) => new V(hx[i] - rx[i], hy[i] - low, hz[i] - rz[i]).applyQuaternion(turnY(-way[i])));
   // He watches the floor of the hall. Look where one is going instead.
   for (const f of rel) for (const [k, a] of [["Neck", -0.1], ["Head", -0.2]]) f[names.indexOf(k)].premultiply(new Q().setFromAxisAngle(new V(1, 0, 0), a));
-  if (!run) carry(rel, hips, frames.map((_, i) => {
+  (run ? drive : carry)(rel, hips, frames.map((_, i) => {
     const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4);
     return (Math.hypot(rx[b] - rx[a], rz[b] - rz[a]) * 0.903 * FPS) / (b - a);
   }));
   const contact = frames.map((f, i) => ["Left", "Right"].map((s) => {
     const a = frames[Math.max(0, i - 1)].p, b = frames[Math.min(n - 1, i + 1)].p, dt = (Math.min(n - 1, i + 1) - Math.max(0, i - 1)) / FPS;
-    const v = (k) => Math.hypot(b[s + k].x - a[s + k].x, b[s + k].z - a[s + k].z) / leg / dt;
-    const y = f.p[s + "ToeBase"].y / leg - low;
+    const move = (k, a, b) => Math.hypot(b[s + k].x - a[s + k].x, b[s + k].z - a[s + k].z) / leg;
+    // A running foot stands for five frames only. It counts from the frame it
+    // lands on to the frame it leaves from: still on one side is enough.
+    const v = (k) => (run ? Math.min(...[[a, f.p], [f.p, b]].filter(([x, y]) => x !== y).map(([x, y]) => move(k, x, y) * FPS)) : move(k, a, b) / dt);
+    const y = f.p[s + "ToeBase"].y / leg - (run ? floors[s] : low);
     return y < (run ? 0.045 : 0.055) && Math.min(v("ToeBase"), v("Foot")) < (run ? 0.85 : 0.55) ? 1 : 0;
   }));
   // Fill one-frame holes.
@@ -278,7 +289,10 @@ for (const [take, range, stretch = 1] of takes) {
   kept[take] ??= { rel, hips, contact, rx, rz };
   emit({ take, stretch, run }, rel, hips, contact, rx, rz, way);
 }
-sprints();
+// This figure is a fifth smaller than he was and still runs 5.3 m/s. So at full
+// speed it takes longer steps, as men do, not only quicker ones.
+sprints("Run", 1);
+sprints("Sprint", 1.13);
 let json = JSON.stringify(header);
 while ((json.length + 4) % 4) json += " ";
 const out = Buffer.alloc(4 + json.length + values.length * 2);
@@ -286,4 +300,4 @@ out.writeUInt32LE(json.length, 0);
 out.write(json, 4, "latin1");
 values.forEach((v, i) => out.writeInt16LE(Math.max(-32768, Math.min(32767, v)), 4 + json.length + 2 * i));
 fs.writeFileSync("player/body/locomotion.bin", out);
-console.log("locomotion.bin", (out.length / 1024).toFixed(0) + " KB, leg", leg.toFixed(1));
+console.log("locomotion.bin", (out.length / 1024).toFixed(0) + " KB, legs", men[1].leg.toFixed(1), men[2].leg.toFixed(1));
