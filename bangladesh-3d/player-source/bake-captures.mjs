@@ -46,6 +46,14 @@ const takes = [
   ["Call", "80_25", [1.7, 8.5], {}],
   ["Shake", "80_73", [0.3, 2.35], {}],
   ["Bench", "14_31", [1.25, 8.1], {}],
+  // Obstacles. `yaw` is the heading in the take; `level` takes out slow turning
+  // of the whole body; `reverse` turns a slow climb down into a climb up.
+  ["StepOver", "40_07", [1.7, 3.6], { yaw: -92 }],
+  ["HopOver", "40_07", [52.7, 54.35], { level: 0.5 }],
+  ["Hurdle", "127_26", [0.33, 1.3], { yaw: -161 }],
+  ["Scramble", "01_06", [3.2, 4.8], { level: 0.35 }],
+  ["ClimbUp", "81_15", [9.6, 15.3], { level: 0.3, reverse: true }],
+  ["StepUp", "40_07", [33.1, 35.0], { yaw: -92 }],
   ["Limp", "105_16", [3.6, 7.2], { gait: true }],
   ["Tired", "105_13", [5.0, 11.5], { gait: true }],
 ];
@@ -205,10 +213,22 @@ for (const [name, take, range, opt] of takes) {
     floor = opt.rise ? toes(frames.at(-1)) : sole(frames.slice(lo, hi));
     const yaw = heading(frames[ref].q[0]);
     const origin = flat(frames[ref].p.Hips);
-    rows = frames.slice(lo, hi + 1).map((f) => {
-      const g = turned(f, yaw, origin);
+    const near = (i) => {
+      // Average heading around frame i, weighted by a bell of `level` seconds.
+      let x = 0, z = 0;
+      frames.forEach((f, k) => {
+        const w = Math.exp(-(((k - i) / FPS / opt.level) ** 2) / 2);
+        if (w < 0.01) return;
+        const a = heading(f.q[0]); x += Math.sin(a) * w; z += Math.cos(a) * w;
+      });
+      return Math.atan2(x, z);
+    };
+    rows = frames.slice(lo, hi + 1).map((f, k) => {
+      const way = opt.level ? near(lo + k) : opt.yaw != null ? (opt.yaw * Math.PI) / 180 : yaw;
+      const g = turned(f, way, origin);
       return { q: g.q, hips: g.p.Hips, contact: ["Left", "Right"].map((s) => +(g.p[s + "ToeBase"].y - floor < 0.09)) };
     });
+    if (opt.reverse) rows.reverse();
     console.log(name, rows.length, "frames, hips", rows[0].hips.y - floor, "to", rows.at(-1).hips.y - floor);
   }
   // Remove marker jitter while keeping the timing of contacts.

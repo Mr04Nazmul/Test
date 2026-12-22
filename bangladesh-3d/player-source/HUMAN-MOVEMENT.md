@@ -10,7 +10,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/body/captures.js`, `captures.bin` | Recorded motion as rotations from the T-pose, so any Mixamo-named rig can play it |
 | `player/body/momentum.js` | Friction-limited starting, turning and stopping; surface grip dry and wet |
 | `player/body/footwork.js` | Captured hard stop, jump wind-up, landing compression, slope pelvis, stagger, sitting on the ground and on benches |
-| `player/body/scale.js` | Stepping over, vaulting, climbing over and climbing up: hips on a path, hands and feet on real points of the obstacle, knees kept outside it |
+| `player/body/scale.js` | Stepping over, hopping, hurdling, climbing over and climbing up: recordings fitted to the obstacle, limbs that bear weight on real points, hips carried by them, free fall in the air, joint speed limited |
 | `player/vault.js` | Measures the obstacle ahead and the way past it; finds something to sit on |
 | `player/body/skeleton.js` | Ragdoll segments, joint ranges, ball joints and hinges |
 | `player/body/flesh.js`, `player/rge/volume.js` | Skinning that keeps limb volume; muscles that swell and settle |
@@ -63,7 +63,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Sources and licences
 
-- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 07, 09, 13, 14, 16, 49, 69, 79, 80, 105, 111, 113, 127 and 140
+- **CMU Graphics Lab Motion Capture Database**: the clips come from subjects 01, 07, 09, 13, 14, 16, 40, 49, 69, 79, 80, 81, 105, 111, 113, 127 and 140
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
@@ -73,7 +73,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Obstacles and seats
 
-- Jump in front of an obstacle: below 0.56 m it is stepped over, up to 1.42 m vaulted with a hand on top, up to 1.95 m climbed over. Tops wide enough to stand on are climbed. Higher walls, and walls with no free ground or headroom behind them, stay walls. At a run the player keeps most of the pace.
+- Jump in front of an obstacle: below 0.56 m it is stepped over, up to 0.8 m hopped over (at a run up to 0.88 m hurdled), up to 1.95 m climbed: hands, knee, feet, hop down. Tops wide enough to stand on are climbed. Higher walls, and walls with no free ground or headroom behind them, stay walls. At a run the player keeps most of the pace.
 - Sit beside a bench, stool or low wall (0.34-0.68 m high): the player walks to it, turns round and sits down. Elsewhere it is the ground as before.
-- `check-movement.mjs climb` covers seven obstacles, one too high, and a bench: no ankle or knee inside the obstacle, hands on top of it.
-- The climbing paths are authored and solved with inverse kinematics; they are not a recording. The bench is recording 14_31.
+- `check-movement.mjs climb` covers nine obstacles, one too high, and a bench: no ankle, shin or knee deeper than 9 cm in the obstacle, hands on top, knees, elbows, wrists and hips within human range, no joint turning more than 22 degrees in 1/60 s.
+- Crossings are recordings 01_06, 40_07, 81_15 and 127_26 fitted to the obstacle with inverse kinematics. The bench is recording 14_31.

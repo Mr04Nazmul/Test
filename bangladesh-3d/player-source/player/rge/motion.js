@@ -157,8 +157,10 @@ function puppet(world,bones){
     world.createImpulseJoint(R.JointData.spherical(pivot,vec()),base,body,true)
     parts.set(name,{bone,body})
   }
-  let shock=0
+  let shock=0,stale=false
   return {
+    // Another motion has the body; start afresh from its pose afterwards.
+    skip(){stale=true;shock=0},
     enable(active){
       root.setEnabled(active)
       root.setTranslation(pos(bones.Spine),true)
@@ -185,6 +187,14 @@ function puppet(world,bones){
       root.setNextKinematicTranslation(pos(bones.Spine))
       shock*=Math.exp(-3*dt)
       const targets=[...parts.values()].map(({bone})=>rot(bone))
+      if(stale){
+        stale=false
+        root.setTranslation(pos(bones.Spine),true)
+        for(const {body,bone} of parts.values()){
+          body.setTranslation(pos(bone),true);body.setRotation(rot(bone),true)
+          body.setLinvel(vec(),true);body.setAngvel(vec(),true)
+        }
+      }
       let i=0
       for(const {body,bone} of parts.values()){
         const goal=targets[i++],actual=quat().copy(body.rotation())
@@ -274,6 +284,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const rest=modified.map(b=>b.quaternion.clone())
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
+  let slack=null
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   let hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
@@ -312,6 +323,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     },
     push:rag.push,
     fixedUpdate(dt){
+      // Hand over from the pose on screen, before the joints are put back.
+      if(rig&&!!this.vault!==scaling.active){
+        handover.start(this.vault?(this.vault.fast?.24:this.vault.h>1.28?.5:this.vault.kind==='mount'?.2:.34):.3)
+        slack=this.vault?null:{time:0,hips:pos(bones.Hips)}
+      }
       modified.forEach((b,i)=>b.quaternion.copy(rest[i]))
       const here=actor.body.translation()
       const approach=stairs&&Math.abs(here.x)<stairs.halfWidth-.18&&here.z>stairs.front-.72&&here.z<stairs.front+stairs.count*stairs.depth+.2&&actor.axes.z>.95
@@ -319,22 +335,24 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       group.position.copy(actor.body.translation())
       group.position.y+=actor.raise||0
       if(this.vault&&rig){
-        if(!scaling.active){living.stop();acting.cancel();handover.start(.2);scaling.begin(this.vault)}
+        if(!scaling.active){living.stop();acting.cancel();scaling.begin(this.vault)}
         model.position.copy(origin)
         scaling.update()
         handover.apply(dt)
         model.updateMatrixWorld(true)
         cloth.update(dt,1,this.wind)
         for(const leg of legs)leg.pin=null
+        rag.skip()
         return
       }
-      if(scaling?.active){scaling.end();handover.start(.24);animation.rest();footing.reset();speed=actor.speed;rate=0}
+      if(scaling?.active){scaling.end();animation.rest();footing.reset();speed=actor.speed;rate=0}
       if(footing?.sitting(dt)){
         model.updateMatrixWorld(true)
         acting.update(dt,.35)
         handover.apply(dt)
         model.updateMatrixWorld(true)
         cloth.update(dt,0,this.wind)
+        rag.skip()
         return
       }
       const face=rig?sidestep(dt):null
@@ -454,6 +472,14 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         footing.arms()
         acting.update(dt,idle)
         handover.apply(dt)
+        if(slack){
+          // The hips drift into place instead of jumping there.
+          model.updateMatrixWorld(true)
+          if(!slack.time)slack.gap=slack.hips.sub(pos(bones.Hips))
+          slack.time+=dt
+          const k=1-T.MathUtils.smootherstep(slack.time,0,.34)
+          if(k>0)model.position.addScaledVector(slack.gap,k);else slack=null
+        }
       }else gesture(dt,actor.grounded&&animation.state==='Idle'&&rag.shock<.1,idle)
       cloth.update(dt,speed,this.wind)
     },

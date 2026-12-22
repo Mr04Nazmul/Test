@@ -94,18 +94,27 @@ const groups={
   // Obstacles 0.75 m ahead of a standing player, one met at a run, and a bench.
   const {s,c,ph,h,go,reset,out,V,R}=K
   const wall=(x,high,deep)=>{const col=ph.world.createCollider(R.ColliderDesc.cuboid(deep/2,high/2,1).setTranslation(x+deep/2,s.p.y-.028+high/2,100));return()=>ph.world.removeCollider(col,true)}
-  for(const [name,high,deep,run] of [['step',.42,.12],['over',1.05,.1],['scale',1.75,.12],['mount',.6,1.4],['climb',1.1,1.6],['haul',1.8,1.6],['vault',.95,.1,true],['tooHigh',2.4,.2]]){
-   reset();const y=s.p.y,near=run?-52:-59.25,undo=wall(near,high,deep);let kind=null,sunk=0,palm=9,jerk=0,last=null
+  for(const [name,high,deep,run] of [['step',.42,.12],['hop',.7,.12],['over',1.05,.1],['scale',1.75,.12],['mount',.6,1.4],['climb',1.1,1.6],['haul',1.8,1.6],['hurdle',.8,.1,true],['vault',1,.1,true],['tooHigh',2.4,.2]]){
+   reset();const y=s.p.y,near=run?-52:-59.25,undo=wall(near,high,deep);let kind=null,sunk=0,palm=9,jerk=0,last=null,snap=0,knee=[180,0],elbow=[180,0],wide=0,wrist=0,was=null
    go(2);if(run)for(let i=0;i<400&&s.p.x<near-1.9;i++)go(1,0,1,true)
    c.act('jump');go(330,0,run?1:0,!!run,0,()=>{
     kind||=s.vault?.kind;h.model.updateMatrixWorld(true)
     const hip=h.bones.Hips.getWorldPosition(new V())
     if(last)jerk=Math.max(jerk,hip.distanceTo(last)*60);last=hip
     if(!s.vault)return
+    // Joints within what a body can do, and none of them jumping.
+    const at=n=>h.bones[n].getWorldPosition(new V()),bend=(a,b,c)=>at(a).sub(at(b)).angleTo(at(c).sub(at(b)))*57.3
+    for(const S of ['Left','Right']){
+     const k=bend(S+'UpLeg',S+'Leg',S+'Foot'),e=bend(S+'Arm',S+'ForeArm',S+'Hand');knee=[Math.min(knee[0],k),Math.max(knee[1],k)];elbow=[Math.min(elbow[0],e),Math.max(elbow[1],e)]
+     // How far the thigh is spread sideways from the pelvis.
+     const side=h.rig.live('Hips',new V(S==='Left'?1:-1,0,0)),leg=at(S+'Leg').sub(at(S+'UpLeg')).normalize();wide=Math.max(wide,Math.asin(leg.dot(side))*57.3)
+     const fore=at(S+'Hand').sub(at(S+'ForeArm')).normalize();wrist=Math.max(wrist,fore.angleTo(h.rig.live(S+'Hand',new V(S==='Left'?1:-1,0,0)))*57.3)
+    }
+    const now=Object.keys(h.bones).filter(n=>/Arm|Leg|Spine|Hips|Foot$/.test(n)).map(n=>h.bones[n].quaternion.clone());if(was)now.forEach((q,i)=>snap=Math.max(snap,q.angleTo(was[i])*57.3));was=now
     // No ankle or knee inside the obstacle; a hand on top of it.
-    for(const l of h.legs)for(const b of [l.foot,l.knee]){const p=b.getWorldPosition(new V());if(p.x>near+.01&&p.x<near+deep-.01)sunk=Math.max(sunk,y+high-p.y)}
+    for(const l of h.legs)for(const b of [l.foot,l.knee]){for(const p of b===l.knee?[b.getWorldPosition(new V())]:[0,.25,.5,.75].map(t=>l.foot.getWorldPosition(new V()).lerp(l.knee.getWorldPosition(new V()),t)))if(p.x>near+.01&&p.x<near+deep-.01)sunk=Math.max(sunk,y+high-p.y)}
     for(const n of ['LeftHand','RightHand']){const p=h.bones[n].getWorldPosition(new V());if(p.x>near-.12&&p.x<near+deep+.12)palm=Math.min(palm,Math.abs(p.y-y-high))}})
-   out[name]={kind,past:s.p.x-near-deep,rise:s.p.y-y,sunk,palm,fastest:jerk,free:!s.vault&&s.ground&&!s.fall};undo()
+   out[name]={kind,past:s.p.x-near-deep,rise:s.p.y-y,sunk,palm,knee,elbow,wide,wrist,snap,fastest:jerk,free:!s.vault&&s.ground&&!s.fall};undo()
   }
   reset();const y=s.p.y,undo=wall(-59.3,.5,.45);go(2);c.act('ground');go(400)
   h.model.updateMatrixWorld(true)
@@ -175,11 +184,13 @@ try{
   assert.ok(r.thrown.recovered&&r.thrown.far<8&&r.thrown.upright>1.3&&r.thrown.ground,'thrown rider recovers')
  }
  if(r.vault){
-  for(const k of ['step','over','scale','vault'])assert.ok(r[k].past>.15&&Math.abs(r[k].rise)<.06,k+' gets across')
+  const kinds={step:'step',hop:'hop',over:'climb',scale:'climb',mount:'mount',climb:'climb',haul:'climb',hurdle:'hurdle',vault:'climb'},all=Object.keys(kinds)
+  for(const k of ['step','hop','over','scale','hurdle','vault'])assert.ok(r[k].past>.15&&Math.abs(r[k].rise)<.06,k+' gets across')
   for(const [k,v] of [['mount',.6],['climb',1.1],['haul',1.8]])assert.ok(Math.abs(r[k].rise-v)<.06,k+' stands on top')
-  for(const k of ['step','over','scale','mount','climb','haul'])assert.equal(r[k].kind,k)
-  assert.equal(r.vault.kind,'over');assert.ok(!r.tooHigh.kind&&r.tooHigh.past<0,'a high wall stays a wall')
-  for(const k of ['step','over','scale','mount','climb','haul','vault'])assert.ok(r[k].free&&r[k].sunk<.09&&r[k].fastest<7,k+' stays outside and steady')
+  for(const k of all)assert.equal(r[k].kind,kinds[k])
+  for(const k of all){const j=r[k];assert.ok(j.knee[0]>25&&j.knee[1]<=180&&j.elbow[0]>25&&j.wide<62&&j.wrist<72&&j.snap<22,k+' joints')}
+  assert.ok(!r.tooHigh.kind&&r.tooHigh.past<0,'a high wall stays a wall')
+  for(const k of all)assert.ok(r[k].free&&r[k].sunk<.09&&r[k].fastest<7,k+' stays outside and steady')
   for(const k of ['over','scale','climb','haul','vault'])assert.ok(r[k].palm<.07,k+' uses the hands')
   assert.ok(r.bench.seat==='sit'&&r.bench.hip>.5&&r.bench.hip<.72&&r.bench.soles<.05&&r.bench.after>.8&&!r.bench.rest,'bench')
  }

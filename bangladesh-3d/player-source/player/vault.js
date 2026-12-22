@@ -15,7 +15,6 @@ export function inspectRail(ph, s, near = false) {
     d = Math.min(d, hit.timeOfImpact);
   }
   if (d < 0.12 || d > range) return;
-  if (near && d > (fast ? 0.8 : 0.52)) return { far: d, dir };
   // The surface under a point, measured from the player's feet.
   const TOP = 2.15;
   const surface = (x, from = TOP, reach = from + 1.2) => {
@@ -24,6 +23,7 @@ export function inspectRail(ph, s, near = false) {
   };
   const h = surface(d + 0.03);
   if (h == null || h < 0.3 || h > 1.95) return;
+  if (near && d > (fast ? 0.95 : h < 0.62 ? 0.34 : 0.5)) return { far: d, dir };
   let w = 0.03;
   while (w < 1.2) {
     const y = surface(d + w + 0.04);
@@ -36,18 +36,18 @@ export function inspectRail(ph, s, near = false) {
   const base = { dir, start: s.p.clone(), angle: s.angle, d, w, h, time: 0, fast, speed: s.speed };
   // Over: narrow, with somewhere to put the feet beyond it.
   if (w < 0.66) {
-    const length = d + w + 0.46, y = surface(length, h + 0.15);
+    const kind = h < 0.56 ? "step" : fast && h < 0.88 ? "hurdle" : h < 0.8 ? "hop" : "climb";
+    const length = Math.max(d + w + (kind === "climb" ? 0.55 : kind === "hurdle" ? 0.75 : kind === "step" ? 0.31 : 0.42), 0);
+    const y = surface(length, h + 0.15);
     if (y != null && y > -1.1 && y < h - 0.22 && open(length, y, 1.6) && ph.footing(at(length, y)) &&
-        through(h + 0.3, length) && through(h + 0.85, length) && open(d + w / 2, h, 0.95))
-      return { ...base, kind: h < 0.56 ? "step" : h < 1.42 ? "over" : "scale", length, end: y,
-        span: (h < 0.56 ? 1.0 : h < 1.42 ? 1.55 : 2.2) * (fast && h < 1.42 ? 0.68 : 1) };
+        through(h + 0.3, length) && through(h + 0.85, length) && open(d + w / 2, h, 1.2))
+      return { ...base, kind, length, end: y, span: 9 };
   }
   // Up: wide enough to stand on.
   if (w > 0.3) {
     const length = d + Math.min(0.42, w / 2 + 0.02);
     if (open(length, h, 1.55) && open(d + 0.05, h, 1.3))
-      return { ...base, kind: h < 0.8 ? "mount" : h < 1.4 ? "climb" : "haul", length, end: h,
-        span: h < 0.8 ? 1.0 : h < 1.4 ? 1.6 : 2.2 };
+      return { ...base, kind: h < 0.62 ? "mount" : "climb", length, end: h, span: 9 };
   }
 }
 
@@ -56,17 +56,21 @@ export function crossRail(ph, s, dt) {
   const a = s.vault, smooth = MathUtils.smoothstep;
   a.time += dt;
   const u = Math.min(1, a.time / a.span);
-  const over = a.end < a.h - 0.1;
-  s.p.copy(a.start).addScaledVector(a.dir, a.length * smooth(u, 0.08, 0.96));
-  s.p.y += a.end * smooth(u, 0.2, a.end > 0.2 ? 0.72 : 0.95) + (over ? 0.3 * a.h * Math.sin(Math.PI * smooth(u, 0.1, 0.95)) : 0);
+  // The figure plans the way (body/scale.js); the player goes where its hips go.
+  const hips = a.path?.(a.time), rest = a.path?.(a.span);
+  if (hips) {
+    s.p.copy(a.start).addScaledVector(a.dir, hips.z * smooth(u, 0, 0.1));
+    s.p.y += hips.y - rest.y + a.end + (rest.y - a.end - a.path(0).y) * (1 - smooth(u, 0, 0.6));
+  }
   if (u >= 1) s.p.copy(a.start).addScaledVector(a.dir, a.length).addScaledVector(up, a.end);
   ph.step(new V(), false);
   s.angle = a.angle;
   s.ground = true; s.short = false; s.speed = 0; s.verticalSpeed = 0;
   if (u >= 1) {
     s.vault = null; s.jumpStage = null; s.jumpTime = 0;
+    ph.actor.keep = { x: 0, z: 0 };
     // A runner keeps most of the pace.
-    if (a.fast) { const v = a.speed * 0.72; ph.actor.keep = { x: a.dir.x * v, z: a.dir.z * v }; s.speed = v; }
+    if (a.fast) { const v = a.speed * (a.kind === "hurdle" ? 0.8 : 0.45); ph.actor.keep = { x: a.dir.x * v, z: a.dir.z * v }; s.speed = v; }
   }
 }
 
