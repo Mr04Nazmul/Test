@@ -5,32 +5,32 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import rideURL from "./ride.glb?url";
 import { solve } from "../player/pose.js";
 import { profile } from "../player/profile.js";
+import { gettingOff, gettingOn, neutral, posture } from "./mount.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0);
-const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
 let clipPack;
 // m/s, and m/s lost within one physics step.
 const THROW = { speed: 2.4, jolt: 1.5 };
-export async function riding(s, ph, man, cart, model, id, local, near, panel) {
+export async function riding(s, ph, man, cart, model, id, local, near, panel, sides) {
   clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
-  const animations = (await clipPack).animations.map((a) => a.clone());
+  const clip = (await clipPack).animations[1];
   const mixer = new T.AnimationMixer(man.root);
-  const actions = animations.map((clip) => {
-    clip.tracks = clip.tracks.filter((t) => !t.name.endsWith(".position"));
-    const a = mixer.clipAction(clip).play();
-    a.paused = true;
-    return a;
-  });
-  const [step, saddle] = actions;
-  const bones = man.bones;
+  const seated = clip.clone();
+  seated.tracks = seated.tracks.filter((t) => !t.name.endsWith(".position"));
+  const saddle = mixer.clipAction(seated).play();
+  saddle.paused = true;
+  const bones = man.bones,
+    wide = id !== "roadster";
+  const trunk = ["Pelvis", "Spine", "Chest", "UpperChest", "Neck", "Head"];
   const saved = [
-    ...new Set(
-      animations.flatMap((c) =>
-        c.tracks.map((t) => bones[t.name.split(".")[0]]),
-      ),
-    ),
+    ...new Set([
+      ...seated.tracks.map((t) => bones[t.name.split(".")[0]]),
+      ...[...trunk, "FootL", "FootR"].map((n) => bones[n]),
+    ]),
   ].map((b) => [b, b.quaternion.clone()]);
+  const straight = neutral(man.root, bones),
+    upright = Object.fromEntries([...trunk, "FootL", "FootR"].map((n) => [n, straight(n)]));
   const fork = model.getObjectByName("Fork");
   const feet = ["PedalL", "PedalR"].map((k) => model.getObjectByName(k));
   const button = document.createElement("button");
@@ -40,27 +40,67 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
   panel.firstElementChild.after(button);
   let state = "walk",
     t = 0,
-    from = new V(),
     brake = false,
     stopWeight = 1,
-    blocked = false,
-    heading = 0;
-  const time = step.getClip().duration;
+    blocked = false;
+  // The movement under way, and the crank angle it began at.
+  let moves = null,
+    crank0 = 0;
   const forward = () => new V(0, 0, 1).applyQuaternion(cart.body.rotation());
-  const exit = () => ph.footing(local(-0.63, 0, 0.01), cart.body);
+  // Down beside the saddle, on the side he got on from if there is room.
+  const exit = () => {
+    for (const k of [sides.k, -sides.k]) {
+      const stand = ph.footing(local(k * 0.555, 0, -0.12), cart.body);
+      if (stand) return { k, stand };
+    }
+  };
+  const inside = (p) =>
+    p.clone().sub(cart.body.translation()).applyQuaternion(new Q().copy(cart.body.rotation()).invert());
+  // Height of the ground beside the vehicle, in the vehicle's own frame.
+  const floor = (u, z) => {
+    const at = local(sides.k * u, 0, z),
+      hit = ph.floor(at, 0.3, 0.7);
+    return hit ? T.MathUtils.clamp(hit.y - at.y, -0.14, 0.14) : 0;
+  };
+  const yawOf = () => {
+    const f = forward();
+    return Math.atan2(f.x, f.z);
+  };
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // Foot of the given side at the bottom of its circle.
+  function pedalDown(w) {
+    const goal = sides.k > 0 ? Math.PI : 0;
+    cart.crank = crank0 + wrap(goal - crank0) * w;
+  }
   const active = () => state !== "walk";
   const atRest = () =>
     Math.abs(cart.speed) < 0.16 && cart.axles.every((w) => w.ground);
   function toggle() {
     if (state === "walk") {
-      if (s.pushing || !near() || !atRest() || !exit()) return false;
-      const stand = exit();
-      if (stand.distanceTo(s.p) > 0.38) return false;
-      from
-        .copy(s.p)
-        .sub(cart.body.translation())
-        .applyQuaternion(new Q().copy(cart.body.rotation()).invert());
-      heading = s.angle;
+      if (s.pushing || !near() || !atRest()) return false;
+      if (!ph.footing(sides.stand(sides.k), cart.body)) return false;
+      const k = sides.k,
+        at = inside(s.p),
+        turn = -k * wrap(s.angle - yawOf());
+      // Begin from the feet he is standing on.
+      const own = man.rge?.group.visible && man.rge.bones;
+      const foot = (name, u) => {
+        const p = own ? inside(own[name].getWorldPosition(new V())) : new V(k * (at.x * k + u), at.y + 0.1, at.z);
+        return [p.x * k, p.y, p.z];
+      };
+      const hip = own ? inside(own.Hips.getWorldPosition(new V())) : new V(at.x, at.y + 0.9, at.z);
+      moves = gettingOn({
+        wide,
+        floor,
+        start: {
+          hips: [hip.x * k, hip.y - 0.02, hip.z + 0.036],
+          inner: foot(k > 0 ? "RightFoot" : "LeftFoot", -0.1),
+          outer: foot(k > 0 ? "LeftFoot" : "RightFoot", 0.1),
+          turn: turn / (Math.PI / 180),
+        },
+      });
+      crank0 = cart.crank;
+      stopWeight = 0;
       state = "mount";
       t = 0;
       s.riding = true;
@@ -77,6 +117,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
   }
   button.onclick = toggle;
   function thrown(v) {
+    s.poles = null;
     const speed = v.length();
     s.p.copy(local(0, 0.12, 0.1));
     ph.offBoard();
@@ -132,55 +173,47 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
       return true;
     }
     if (state === "braking" && atRest()) {
-      const stand = exit();
-      if (!stand) {
+      const way = exit();
+      if (!way) {
         state = "ride";
         blocked = true;
       } else {
         state = "dismount";
-        const dir = forward();
-        heading = Math.atan2(dir.x, dir.z);
-        from
-          .copy(stand)
-          .sub(cart.body.translation())
-          .applyQuaternion(new Q().copy(cart.body.rotation()).invert());
+        sides.k = way.k;
+        moves = gettingOff({ wide, floor });
+        crank0 = cart.crank;
+        t = 0;
       }
     }
     if (state === "mount") {
-      t = Math.min(1, t + dt / time);
-      if (t === 1) {
+      t = Math.min(moves.time, t + dt);
+      pedalDown(moves.crank(t));
+      if (t === moves.time) {
         state = "ride";
         cart.load(profile.vehicleLoad);
       }
     } else if (state === "dismount") {
-      t = Math.max(0, t - dt / time);
-      if (t === 0) {
-        const stand = exit();
-        if (!stand) {
-          state = "mount";
-          blocked = true;
-        } else {
-          s.p.copy(stand);
-          ph.offBoard();
-          cart.load(0);
-          state = "walk";
-          s.riding = false;
-          s.ground = true;
-          s.speed = 0;
-          brake = false;
-          return true;
-        }
+      t = Math.min(moves.time, t + dt);
+      pedalDown(moves.crank(t));
+      if (t === moves.time) {
+        const way = exit();
+        s.p.copy(way ? way.stand : local(sides.k * 0.555, 0.03, -0.12));
+        ph.offBoard();
+        cart.load(0);
+        state = "walk";
+        s.riding = false;
+        s.ground = true;
+        s.speed = 0;
+        s.poles = null;
+        brake = false;
+        return true;
       }
     }
-    const weight = smooth(t, 0.08, 0.93);
-    const seat = local(0, 0, -0.17);
-    s.p.copy(local(from.x, from.y, from.z)).lerp(seat, weight);
-    const f = forward(),
-      angle = Math.atan2(f.x, f.z);
-    s.angle =
-      heading +
-      Math.atan2(Math.sin(angle - heading), Math.cos(angle - heading)) *
-        smooth(t, 0, 0.34);
+    // He is wherever his hips are, over the ground.
+    const moving = state === "mount" || state === "dismount";
+    const [u, , z] = moving ? moves.hips(t) : [0, 0, -0.17];
+    s.p.copy(local(sides.k * u, 0, z));
+    s.angle = yawOf() - (moving ? (sides.k * moves.pelvis(t)[0] * Math.PI) / 180 : 0);
     const diff = Math.PI - s.angle - s.yaw;
     s.yaw +=
       Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 3));
@@ -194,8 +227,9 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     );
     stopWeight = T.MathUtils.damp(
       stopWeight,
-      Math.abs(cart.speed) < 0.26 && !power ? 1 : 0,
-      9,
+      // Three wheels stand by themselves. On two he puts a foot down.
+      !wide && state !== "dismount" && (state !== "mount" || t > 1.36) && Math.abs(cart.speed) < 0.26 && !power ? 1 : 0,
+      state === "ride" && !power ? 7 : 9,
       dt,
     );
     return true;
@@ -225,73 +259,106 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
       : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h");
     for (const [b, q] of saved) q.copy(b.quaternion);
     applied = true;
-    const sit = smooth(t, 0.49, 0.93),
-      reach = smooth(t, 0, 0.32);
-    step.time = Math.min(time - 0.001, t * time);
+    const k = sides.k,
+      moving = state === "mount" || state === "dismount",
+      ride = moving ? moves.ride(t) : 1,
+      at = (u, y, z) => local(k * u, y, z);
+    // A cycle leans to the side of the foot on the ground.
+    if (!wide) {
+      const tilt = (moving ? moves.tilt(t)[0] : 0) + 9 * stopWeight;
+      model.quaternion.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), (-k * tilt * Math.PI) / 180));
+      model.updateMatrixWorld(true);
+    }
+    const on = (x, y, z) => model.localToWorld(new V(x, y, z));
     saddle.time =
       saddle.getClip().duration *
       (0.5 - Math.abs(((s.t * 0.42) % 1) - 0.5)) *
       1.98;
-    step.setEffectiveWeight(1 - sit);
-    saddle.setEffectiveWeight(sit);
     mixer.update(0);
-    for (const [b, q] of saved) b.quaternion.slerp(q, 1 - reach);
-    const root = man.root;
-    root.quaternion.slerp(model.quaternion, sit);
+    const root = man.root,
+      frame = new Q().copy(cart.body.rotation());
+    root.quaternion.setFromAxisAngle(up, s.angle).slerp(model.quaternion, ride);
     root.updateMatrixWorld(true);
-    const pelvis = bones.Pelvis;
-    const seatHeight = 0.99 - 0.075 * stopWeight;
-    root.position.add(
-      local(-0.057 * stopWeight, seatHeight, -0.168)
-        .sub(pelvis.getWorldPosition(new V()))
-        .multiplyScalar(sit),
-    );
-    root.updateMatrixWorld(true);
-    const axis = forward().normalize();
+    // Riding: bent towards the bars from the waist.
     const pivot = bones.Spine;
     const chest = bones.ArmL.getWorldPosition(new V())
       .lerp(bones.ArmR.getWorldPosition(new V()), 0.5)
       .sub(pivot.getWorldPosition(new V()))
       .normalize();
-    const goal = axis
-      .clone()
+    const goal = forward()
       .multiplyScalar(0.46)
       .addScaledVector(up, 0.89)
       .normalize();
     const worldQ = pivot.parent.getWorldQuaternion(new Q());
-    const lean = new Q().setFromUnitVectors(chest, goal);
     pivot.quaternion.premultiply(
       worldQ
         .clone()
         .invert()
-        .multiply(new Q().slerp(lean, reach * 0.83))
+        .multiply(new Q().slerp(new Q().setFromUnitVectors(chest, goal), 0.83))
         .multiply(worldQ),
     );
     root.updateMatrixWorld(true);
+    const seatQ = trunk.map((n) => bones[n].getWorldQuaternion(new Q()));
+    // Foot down: off the saddle to that side, hip dropped, on the toes.
+    const settle = new Q().setFromAxisAngle(new V(0, 0, 1), -k * 0.13 * stopWeight);
+    seatQ[0].premultiply(frame.clone().multiply(settle).multiply(frame.clone().invert()));
+    const hips = on(k * 0.04 * stopWeight, 0.99 - 0.06 * stopWeight, -0.168 + 0.02 * stopWeight);
+    if (moving) {
+      const low = posture(k, moves.pelvis(t)),
+        high = posture(k, moves.chest(t)),
+        [turn, down] = moves.look(t),
+        head = posture(k, [turn, down, 0]);
+      const parts = [low, low.clone().slerp(high, 0.36), low.clone().slerp(high, 0.72), high, high.clone().slerp(head, 0.5), head];
+      trunk.forEach((n, i) => seatQ[i].slerp(frame.clone().multiply(parts[i]).multiply(upright[n]), 1 - ride));
+      hips.lerp(at(...moves.hips(t)), 1 - ride);
+    }
+    trunk.forEach((n, i) => {
+      const b = bones[n];
+      b.quaternion.copy(b.parent.getWorldQuaternion(new Q()).invert().multiply(seatQ[i]));
+      b.updateMatrixWorld(true);
+    });
+    root.position.add(hips.sub(bones.Pelvis.getWorldPosition(new V())));
+    root.updateMatrixWorld(true);
     handError = footError = 0;
     s.grips = {};
+    s.poles = {};
+    s.elbows = {};
     const across = new V(1, 0, 0).transformDirection(fork.matrixWorld);
     const bar = new V(0, 0, 1).transformDirection(fork.matrixWorld);
     const above = new V(0, 1, 0).transformDirection(fork.matrixWorld);
+    const facing = root.quaternion;
     for (const a of [1, -1]) {
-      const k = a === 1 ? "L" : "R",
-        h = bones["Hand" + k],
-        ankle = bones["Foot" + k];
+      const n = a === 1 ? "L" : "R",
+        outer = a === k,
+        h = bones["Hand" + n],
+        ankle = bones["Foot" + n];
       const wrist = fork.localToWorld(new V(0.268 * a, 0.797, -0.315));
-      const contact = smooth(t, a > 0 ? 0.28 : 0, a > 0 ? 0.8 : 0.25);
-      s.grips[k] = barGrip(
+      const contact = moving ? (outer ? moves.outerHand : moves.innerHand)(t) : 1;
+      s.grips[n] = barGrip(
         fork.localToWorld(new V(0.27 * a, 0.769, -0.274)),
         bar,
         across.clone().multiplyScalar(a),
         above,
         contact,
       );
+      if (moving)
+        s.grips[n].free = {
+          fingers: new V(a * 0.06, -1, 0.2).applyQuaternion(facing),
+          palm: new V(-a, -0.1, -0.2).applyQuaternion(facing),
+        };
+      // An idle arm hangs from the shoulder. On its way to the bar it is
+      // carried a little higher than the straight line.
+      const hang = bones["Arm" + n]
+        .getWorldPosition(new V())
+        .add(new V(a * 0.07, -0.46, 0.1).applyQuaternion(facing));
+      hang.lerp(wrist, contact).addScaledVector(up, 0.09 * Math.sin(Math.PI * contact));
       solve(
-        bones["Arm" + k],
-        bones["Forearm" + k],
+        bones["Arm" + n],
+        bones["Forearm" + n],
         h,
-        h.getWorldPosition(new V()).lerp(wrist, contact),
-        new V(a, -0.8, -0.42).applyQuaternion(model.quaternion),
+        hang,
+        // The elbow of a hanging arm points back, on the bar out and down.
+        (s.elbows[n] = new V(a * 0.55, -0.1, -1).lerp(new V(a, -0.8, -0.42), contact).applyQuaternion(facing)).clone(),
       );
       if (contact === 1)
         handError = Math.max(
@@ -299,50 +366,42 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
           h.getWorldPosition(new V()).distanceTo(wrist),
         );
       const pedal = feet[a > 0 ? 0 : 1].localToWorld(new V(0, 0.099, -0.066));
-      if (a < 0) pedal.lerp(local(-0.247, 0.084, -0.19), stopWeight);
-      // Guide the leading leg over the top tube, then plant on the actual pedal.
-      const route =
-        a > 0
-          ? [
-              [0, -0.53, 0.09, 0],
-              [0.19, -0.42, 0.42, 0.1],
-              [0.4, -0.2, 0.9, 0.15],
-              [0.55, 0.13, 0.92, 0.15],
-              [0.76, 0.27, 0.58, 0.1],
-              [1, 0.16, 0.45, -0.1],
-            ]
-          : [
-              [0, -0.72, 0.086, 0.01],
-              [0.55, -0.46, 0.09, -0.13],
-              [1, -0.25, 0.085, -0.19],
-            ];
-      let j = 1;
-      while (route[j][0] < t) j++;
-      const a0 = route[j - 1][0],
-        a1 = route[j][0];
-      // One flowing curve through the marks, not a halt at each of them.
-      const at = (i) => new V(...route[Math.min(route.length - 1, Math.max(0, i))].slice(1));
-      const target = local(
-        ...new T.CatmullRomCurve3([at(j - 2), at(j - 1), at(j), at(j + 1)].map((v, i, all) =>
-          i === 0 && j < 2 ? v.multiplyScalar(2).sub(all[2]) : i === 3 && j + 1 >= route.length ? v.multiplyScalar(2).sub(all[1]) : v,
-        ), false, "catmullrom", 0.5).getPoint((1 + (j === 1 ? smooth(t, a0, a1) : j === route.length - 1 ? smooth(t, a0, a1) : (t - a0) / (a1 - a0))) / 3),
-      )
-        .lerp(pedal, smooth(t, 0.73, 0.99));
-      const orientation = ankle.getWorldQuaternion(new Q());
-      solve(
-        bones["Thigh" + k],
-        bones["Shin" + k],
-        ankle,
-        ankle.getWorldPosition(new V()).lerp(target, reach),
-        new V(0.31 * a, 0.25, 1).applyQuaternion(model.quaternion),
-      );
+      const foot = pedal.clone(),
+        sole = new V(),
+        knee = new V(0.31 * a, 0.25, 1);
+      let toes = [4, 4];
+      if (outer && stopWeight > 0) {
+        // Off the pedal, out and down to the ground, not straight through it.
+        const ground = at(0.36, 0.135 + floor(0.36, -0.13), -0.15);
+        foot.lerp(ground, stopWeight).add(new V(k * 0.07 * Math.sin(Math.PI * stopWeight), 0, 0).applyQuaternion(frame));
+        toes = [4 + 16 * stopWeight, 4 + 8 * stopWeight];
+      }
+      if (moving) {
+        const w = (outer ? moves.outerRide : moves.innerRide)(t);
+        foot.lerp(at(...(outer ? moves.outer : moves.inner)(t)), 1 - w);
+        toes = (outer ? moves.outerFoot : moves.innerFoot)(t);
+        // Up on the ball of the foot: the pedal stays under it, the heel rises.
+        if (outer) foot.y += w * 0.13 * Math.sin((Math.max(0, toes[0] - 4) * Math.PI) / 180);
+        if (!outer) {
+          const [x, y, z] = moves.knee(t);
+          knee.set(-k * x, y, z);
+        } else knee.set(0.16 * a, 0.2, 1);
+      }
+      const turned = moving ? moves.pelvis(t)[0] * (outer ? 0.55 : 1) : 0;
+      const orientation = frame
+        .clone()
+        .multiply(posture(k, [turned + (outer ? -toes[1] : toes[1]), toes[0], 0]))
+        .multiply(upright["Foot" + n]);
+      s.poles[n] = knee.applyQuaternion(moving ? frame : facing);
+      solve(bones["Thigh" + n], bones["Shin" + n], ankle, foot, s.poles[n].clone());
+      sole.copy(foot);
       ankle.quaternion.copy(
         ankle.parent.getWorldQuaternion(new Q()).invert().multiply(orientation),
       );
-      if (sit === 1 && t === 1 && stopWeight < 0.01)
+      if (!moving && stopWeight < 0.01)
         footError = Math.max(
           footError,
-          ankle.getWorldPosition(new V()).distanceTo(pedal),
+          ankle.getWorldPosition(new V()).distanceTo(sole),
         );
     }
     return true;
@@ -354,7 +413,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     restore,
     toggle,
     get metrics() {
-      return { state, t, handError, footError };
+      return { state, t: state === "walk" ? 0 : moves && (state === "mount" || state === "dismount") ? t / moves.time : 1, side: sides.k, handError, footError };
     },
   };
 }

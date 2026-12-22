@@ -259,7 +259,7 @@ export function shirt(model){
     const blue=[33490,148092].includes(mesh.geometry.attributes.position.count)
     const volume=bodyVolume(mesh),muscle=flesh.shader(mesh)
     const preserve=shader=>{muscle(shader);volume(shader)}
-    mesh.material.customProgramCacheKey=()=>JSON.stringify(['flesh',blue,ids])
+    mesh.material.customProgramCacheKey=()=>JSON.stringify(['flesh',blue,ids,!!mesh.geometry.attributes.centre])
     mesh.material.onBeforeCompile=shader=>{
       shader.uniforms.ripples={value:x}
       if(blue){

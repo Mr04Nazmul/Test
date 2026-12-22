@@ -204,7 +204,9 @@ export function running(
             ? 98
             : cart
               ? 128
-              : Math.min(202, 450 / Math.max(1, Math.abs(speed)))) *
+              : // Pulling away, the rider puts his weight into it only bit by bit.
+                Math.min(202, 450 / Math.max(1, Math.abs(speed))) *
+                (0.67 + 0.33 * Math.min(1, Math.abs(speed) / 4.2) ** 3)) *
           motor *
           Math.max(0, 1 - (Math.abs(speed) / (walking ? 1.42 : top)) ** 4);
         drive = w.name === "Front" ? 0 : push / (track ? 2 : 1);
@@ -218,6 +220,15 @@ export function running(
         .multiplyScalar(drive - resistance)
         .addScaledVector(side, -velocity.dot(side) * supported * 15)
         .clampLength(0, traction);
+      if (!track) {
+        // On two wheels the balance is kept separately. Acting at the ground,
+        // this force rocked the light frame harder than it steadied it, and a
+        // standing cycle crept away sideways.
+        const hold = side.clone().multiplyScalar(tyre.dot(side));
+        tyre.sub(hold);
+        const high = new V().copy(body.worldCom()).sub(a).dot(normal);
+        body.applyImpulseAtPoint(hold.multiplyScalar(dt), a.clone().addScaledVector(normal, high), true);
+      }
       body.applyImpulseAtPoint(
         tyre.addScaledVector(n, spring).multiplyScalar(dt),
         a,
@@ -286,6 +297,10 @@ export function running(
     },
     get crank() {
       return crank;
+    },
+    // Turned backwards or forwards by a foot, the wheel running free.
+    set crank(a) {
+      crank = a;
     },
   };
 }

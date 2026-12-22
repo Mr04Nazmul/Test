@@ -9,13 +9,15 @@ import {attachDrivePlayer} from './drive-player.js'
 import {createRig,loadCaptures} from './body/captures.js'
 import {createAnatomy} from './body/anatomy.js'
 import {loadLocomotion} from './body/locomotion.js'
+import {loadJoints,fitJoints} from './body/joints.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
   const mobile='./characters/rge-mobile.glb'
-  const [{scene:skin,animations},captures,walker]=await Promise.all([hd
+  const [{scene:skin,animations},captures,walker,joints]=await Promise.all([hd
     ? loader.loadAsync('./characters/rge-blue.glb').catch(()=>loader.loadAsync(mobile))
-    : loader.loadAsync(mobile),loadCaptures(),loadLocomotion()])
+    : loader.loadAsync(mobile),loadCaptures(),loadLocomotion(),loadJoints()])
+  fitJoints(skin,joints)
   skin.name='RGE Blue'
   const template=clone(skin)
   prepareHumanoid(template,animations,captures)
@@ -48,7 +50,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     human.group.position.add(hips[0].getWorldPosition(new Vector3()).sub(hips[1].getWorldPosition(new Vector3())))
     human.group.updateMatrixWorld(true)
   }
-  let enabled=true
+  let enabled=true,entry=null
   const lying=human.model.position.clone()
   ph.recover=dt=>{
     if(!player.fall)return false
@@ -95,6 +97,9 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     }
     const active=!special()
     if(enabled!==active){
+      // And the other way: what he does next begins in the pose he is in now.
+      if(!active&&human.group.visible)entry={time:0,hips:human.bones.Hips.getWorldPosition(new Vector3()),
+        turns:Object.keys(figure.bones).filter(n=>human.bones[n]).map(n=>[figure.bones[n],human.bones[n].quaternion.clone()])}
       enabled=active
       human.group.position.copy(ph.actor.body.translation())
       human.model.rotation.y=s.angle
@@ -144,8 +149,18 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   return {rge:human,syncAppearance(state,dt){
     skin.visible=!player.fall&&!!special()
     human.group.visible=root.visible&&!skin.visible
+    if(!skin.visible)entry=null
     if(skin.visible){
       interact(state,dt)
+      if(entry){
+        entry.time+=dt
+        const w=1-MathUtils.smootherstep(entry.time,0,.3),{Hips}=figure.bones
+        if(w>0){
+          for(const [b,q] of entry.turns)b.quaternion.slerp(q,w)
+          root.updateMatrixWorld(true)
+          Hips.position.copy(Hips.parent.worldToLocal(Hips.getWorldPosition(new Vector3()).lerp(entry.hips,w)))
+        }else entry=null
+      }
       const h=Math.min(.05,Math.max(0,dt))
       if(h&&captures){
         root.updateMatrixWorld(true);folds.update()

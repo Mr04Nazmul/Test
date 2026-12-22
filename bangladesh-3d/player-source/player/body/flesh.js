@@ -11,7 +11,7 @@ const table=['Left','Right'].flatMap(s=>[
   [s+'Calf',s+'Leg',s+'Foot',.27,.23,-1,.0080],
   [s+'Glute',s+'UpLeg',s+'Leg',.02,.28,-1,.0100],
   // The sleeve head of a lowered arm falls in against the shoulder.
-  [s+'Sleeve',s+'Arm',s+'ForeArm',.20,.42,0,.026]
+  [s+'Sleeve',s+'Arm',s+'ForeArm',.17,.30,0,.020]
 ]).concat([['Belly','Spine','Spine1',.35,1.1,1,.0085],['Chest','Spine2','Neck',.15,.8,1,.0045]])
 const index=Object.fromEntries(table.map(([n],i)=>[n,i])),clamp=M.clamp
 
@@ -21,9 +21,9 @@ function weigh(mesh,names,sleeves=true){
   const n=g.attributes.position.count,out=new Float32Array(n*3),p=new V()
   const {position,skinIndex,skinWeight}=g.attributes
   const bind=Object.fromEntries(names.map((name,i)=>[name,new V().setFromMatrixPosition(new Matrix4().copy(mesh.skeleton.boneInverses[i]).invert())]))
-  const list=table.map(([,bone,tip,mid,spread,face,size])=>{
+  const list=table.map(([part,bone,tip,mid,spread,face,size])=>{
     // The villagers' sleeves are cut into pieces and would come apart.
-    const a=bind[bone],b=bind[tip];if(!a||!b||!sleeves&&size===.026)return null
+    const a=bind[bone],b=bind[tip];if(!a||!b||!sleeves&&part.endsWith('Sleeve'))return null
     const d=b.clone().sub(a),l=d.length()
     // Around an arm the front is where the elbow folds to, in a T-pose.
     return {id:names.indexOf(bone),a,d:d.normalize(),l,mid,spread,face,size,up:Math.abs(d.x)>.7}

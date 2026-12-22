@@ -14,6 +14,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/vault.js` | Measures the obstacle ahead and the way past it; finds something to sit on |
 | `player/body/skeleton.js` | Ragdoll segments, joint ranges, ball joints and hinges |
 | `player/body/flesh.js`, `player/rge/volume.js` | Skinning that keeps limb volume; muscles that swell and settle |
+| `player/body/joints.js`, `joints.bin` | How the bones hold the player's skin and shirt, worked out by `bake-joints.mjs`; drawn by `volume.js` |
 | `player/body/anatomy.js` | Last word on every pose: elbows and knees fold to their own side only, wrists, forearms, feet and shins stay inside human ranges |
 | `player/body/inertia.js` | Limbs have mass: no joint changes speed at once or turns faster than a man can turn it, the hips never sink faster than gravity |
 | `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools; every finger joint has its own hinge; a fist that closes on the palm |
@@ -22,6 +23,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/body/rise.js` | Getting up from front, back or side at a place with standing room |
 | `player/impact.js` | Ragdoll with protective reflexes, for the player and villagers |
 | `player/controller.js` | Paces, trips, slips, collisions, limp, ground rest |
+| `transport/mount.js` | Getting on and off cycles, rickshaw and van, step by step |
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
@@ -41,7 +43,7 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 | 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
 | 10 | Foot and hand IK | Feet done on ramps and steps. Stairs are run up without tripping. Hands: own body, handlebars, handcart, oars, box, tools, thighs while sitting on a bench. Missing: hands on walls and rails |
-| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting, rowing and swimming have been gone over: the leading foot clears the frame, palms push the water. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
+| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting are described below. Rowing and swimming have been gone over: palms push the water. Missing: walking up to and climbing into the boat and the police car. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
 | 12 | Face and lip-sync | Not possible yet: no character has facial shapes or eyelid bones. Needs model work |
 | 13 | Bangladeshi body language | Partly: ground sitting and squatting, eating by hand, stall tea, salam, hand to the chest after a handshake; women are greeted with a salam from a distance |
 | 14 | Cloth | Shirt spring effect; torn sleeves of the villagers fixed. NOT finished: lungi, panjabi and gamcha (work in `unfinished/dress.js`, not in the game) |
@@ -72,6 +74,20 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 - Two views only: Character View and Third Person View. The third-person camera stays 3.6 m behind him (7 m for the boat and the police car). There is no pinch, wheel or speed zoom. A wall behind him is cut away with the near plane instead of pushing the camera in (`player/index.js`); close to a wall it comes in by up to about 20 cm so the ground in the picture stays whole.
 - `node check-controls.mjs <url>` presses all this with one, two and three fingers on a phone-sized screen and checks the distance, the overlaps and the sizes.
 - The parcel, house and work activities behind the older menus are untouched.
+
+- Getting on: he uses the side he stands on, and walks round the vehicle to it with real steps if he has to (`transport/cart.js`, `s.walkTo` in `controller.js`). One foot on the near pedal, the other leg swings behind over the saddle; getting off is the reverse. No recording of a man mounting a cycle was found, so this is drawn by hand on the measured frame, pedals and grips, with both hands and feet solved to them. When the cycle stands still he puts a foot down.
+- The parked or standing cycle no longer creeps sideways: the sideways hold of the tyre acts at the height of the centre of mass (`transport/running.js`). That also freed its drive, so the push from standing is eased to keep the earlier pace.
+
+## Skin and shirt
+
+`node bake-joints.mjs` prepares the player's body (`rge-mobile.glb`, which is not changed) and writes `player/body/joints.bin`:
+
+- The shirt was modelled with its cloth lapped over itself at the armhole and across the sleeve, with a ragged edge. It looked like torn paper and showed black gaps when an arm was lifted. The laps are laid flat; the hem is left as it was.
+- The model had been bound to its skeleton by distance only: the inside of each thigh hung on the other leg, the lower back on the thighs, and two face bones that never move took up places at the throat. Each point is now held only by bones it grows on, evened out over the joint.
+- Every point turns about its own centre (Le and Hodgins, "Real-time Skeletal Skinning with Optimized Centers of Rotation", 2016), one rule for the whole body instead of two that met along a visible line.
+
+Measured over 270 poses taken from the game (kick, punch, fall and getting up, crouch, climbing, vault, sitting, cycle, rickshaw, sharp turns), the over-stretching of the surface fell to about a fifth of what the first version of this skinning gave. In the deepest folds, such as rising from a squat, single edges at the inner thigh still stretch by up to 9 cm.
+The villagers and `rge-blue.glb` (`?hd`) keep the earlier skinning.
 
 ## Sources and licences
 

@@ -202,6 +202,8 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
           tip.getWorldQuaternion(footRotation)
           if(held){
             const turned=hands[k].turn(held)
+            // Before it takes hold and after it lets go: how the free hand hangs.
+            if(held.free)footRotation.copy(hands[k].turn(held.free))
             footRotation.slerp(turned,held.w)
             end3.lerp(hands[k].wrist(held,turned),held.w)
           }
@@ -217,10 +219,13 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
               aim(shoulder,arm,direction)
             }
           }
+          // Getting on and off, the knee points where the movement takes it.
+          const way=state.riding&&state.poles&&(a==='UpLeg'?state.poles:state.elbows)?.[k]
           solve(target[side+a],target[side+b],tip,
-            end3,pole.applyQuaternion(root.quaternion))
+            end3,way?way.clone():pole.applyQuaternion(root.quaternion))
           tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(footRotation))
-          if(held)hands[k].close(held.curl,held.w)
+          if(held?.free)hands[k].close(MathUtils.lerp(.34,held.curl,held.w),1)
+          else if(held)hands[k].close(held.curl,held.w)
           if(a==='Arm'&&state.swim){
             // Flat hands in line with the forearm: palms down as they reach,
             // turned back against the water as they pull.

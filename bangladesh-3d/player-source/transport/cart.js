@@ -67,8 +67,20 @@ async function unit(scene, s, ph, man, id, offset) {
     new V(x, y, z)
       .applyQuaternion(cart.body.rotation())
       .add(cart.body.translation());
+  // A cycle is taken from whichever side he is on: 1 is its left, -1 its right.
+  // Only where there is no room to stand does he go to the other one.
+  const sides = {
+    k: -1,
+    stand: (k) => local(k * 0.63, 0.01, 0.01),
+    choose() {
+      if (pushing || s.riding || s.pushing) return;
+      const x = s.p.clone().sub(cart.body.translation()).applyQuaternion(new T.Quaternion().copy(cart.body.rotation()).invert()).x;
+      if (Math.abs(x) > 0.12) sides.k = Math.sign(x);
+      if (!ph.footing(sides.stand(sides.k), cart.body) && ph.footing(sides.stand(-sides.k), cart.body)) sides.k *= -1;
+    },
+  };
   const target = () =>
-    pushing ? local(0, 0.02, -1.84) : local(-0.63, 0.01, 0.01);
+    pushing ? local(0, 0.02, -1.84) : (sides.choose(), sides.stand(sides.k));
   const facing = () =>
     new V(0, 0, 1).applyQuaternion(cart.body.rotation()).setY(0).normalize();
   let parked = 0,
@@ -93,7 +105,7 @@ async function unit(scene, s, ph, man, id, offset) {
   }
   const ride = pushing
     ? null
-    : await riding(s, ph, man, cart, model, id, local, near, panel);
+    : await riding(s, ph, man, cart, model, id, local, near, panel, sides);
   function toggle() {
     if (s.riding || s.boating) return;
     if (s.pushing) {
@@ -212,7 +224,8 @@ async function unit(scene, s, ph, man, id, offset) {
     error = 0;
     s.grips = {};
     const turned = (x, y, z) => new V(x, y, z).applyQuaternion(cart.body.rotation());
-    for (const a of pushing ? [1, -1] : [1]) {
+    // Leading a cycle: the hand next to it on the grip next to him.
+    for (const a of pushing ? [1, -1] : [-sides.k]) {
       const k = a === 1 ? "L" : "R",
         b = man.bones,
         h = b["Hand" + k];
@@ -220,7 +233,7 @@ async function unit(scene, s, ph, man, id, offset) {
         ? local(0.32 * a, 0.782, -1.5)
         : model
             .getObjectByName("Fork")
-            .localToWorld(new V(-0.27, 0.769, -0.274));
+            .localToWorld(new V(0.27 * sides.k, 0.769, -0.274));
       s.grips[k] = pushing
         ? barGrip(point, turned(0, 0, 1), turned(a, 0, 0), Y, grip)
         : barGrip(point, turned(0, 0, 1), turned(-a, 0, 0), Y, grip);
@@ -258,6 +271,7 @@ async function unit(scene, s, ph, man, id, offset) {
   return {
     id,
     label,
+    sides,
     target,
     panel,
     near,
@@ -324,17 +338,46 @@ export async function manual(scene, s, ph, man, id) {
     select();
     if (!available() || distance(current) > 2.15) return;
     if (current.ride.toggle()) return true;
-    // Reach the mounting side via the front wheel when starting opposite it.
-    const model = current.model;
-    const start = model.worldToLocal(s.p.clone());
-    path = [];
-    if (start.x > -0.19) {
-      if (start.z < 1.25) path.push(model.localToWorld(new V(0.78, 0, 1.44)));
-      path.push(model.localToWorld(new V(-0.69, 0, 1.44)));
-    } else if (start.z < -0.46) {
-      path.push(model.localToWorld(new V(-1.08, 0, -0.06)));
+    path = route(current);
+    approach = 9;
+  }
+  // The way on foot to the side he gets on from, round the ends of the vehicle.
+  function route(u) {
+    const goal = u.model.worldToLocal(u.target()).setY(0),
+      from = u.model.worldToLocal(s.p.clone()).setY(0);
+    const w = u.id === "roadster" ? 0.2 : 0.66,
+      back = u.id === "roadster" ? -1 : -1.75;
+    // [half width, back, front]: the cycle itself, and what it carries behind.
+    const solid = [[0.3, -0.45, 0.98], [w, back, -0.42]];
+    const clear = (a, b) => {
+      const n = Math.ceil(a.distanceTo(b) / 0.06);
+      for (let i = 0; i <= n; i++) {
+        const p = a.clone().lerp(b, i / Math.max(1, n));
+        if (p.distanceTo(from) > 0.2 && p.distanceTo(goal) > 0.12 && solid.some(([x, z0, z1]) => Math.abs(p.x) < x + 0.27 && p.z > z0 - 0.27 && p.z < z1 + 0.27)) return false;
+      }
+      return true;
+    };
+    const spots = [from, goal];
+    for (const k of [1, -1])
+      for (const [x, z] of [[0.72, 1.38], [w + 0.36, -0.1], [w + 0.36, back - 0.36]]) {
+        const p = new V(k * x, 0, z);
+        if (ph.footing(u.model.localToWorld(p.clone()).setY(s.p.y), u.cart.body)) spots.push(p);
+      }
+    const far = spots.map((_, i) => (i ? Infinity : 0)),
+      via = [],
+      open = new Set(spots.keys());
+    while (open.size) {
+      const i = [...open].reduce((a, b) => (far[b] < far[a] ? b : a));
+      open.delete(i);
+      if (i === 1 || far[i] === Infinity) break;
+      for (const j of open) {
+        const d = far[i] + spots[i].distanceTo(spots[j]) + 0.15;
+        if (d < far[j] && clear(spots[i], spots[j])) (far[j] = d), (via[j] = i);
+      }
     }
-    approach = 6;
+    const way = [];
+    for (let i = via[1]; i; i = via[i]) way.unshift(u.model.localToWorld(spots[i].clone()));
+    return way;
   }
   for (const u of all) {
     u.panel.hidden = true;
@@ -361,25 +404,24 @@ export async function manual(scene, s, ph, man, id) {
       approach = 0;
       return speed;
     }
-    const d = (path[0]?.clone() || current.target()).sub(s.p);
-    d.y = 0;
-    if (path.length && d.length() < 0.23) {
-      path.shift();
-      return new V();
+    const last = !path.length,
+      d = (path[0]?.clone() || current.target()).sub(s.p).setY(0),
+      l = d.length();
+    if (!last && l < 0.32) path.shift();
+    // Beside it: half turned to the vehicle, and on without a pause.
+    const f = new V(0, 0, 1).applyQuaternion(current.cart.body.rotation()),
+      face = Math.atan2(f.x, f.z) - current.sides.k * 0.5,
+      off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
+    if (last && l < 0.2 && Math.abs(off) < 0.6 && s.speed < 0.44 && current.ride.toggle()) {
+      approach = 0;
+      return speed;
     }
-    if (!path.length && d.length() < 0.21) {
-      if (s.speed < 0.3 && current.ride.toggle()) approach = 0;
-      return new V();
-    }
-    s.angle += T.MathUtils.clamp(
-      Math.atan2(
-        Math.sin(Math.atan2(d.x, d.z) - s.angle),
-        Math.cos(Math.atan2(d.x, d.z) - s.angle),
-      ),
-      -5 * dt,
-      5 * dt,
-    );
-    return d.multiplyScalar(5).clampLength(0, 1.3);
+    // On his own legs: the walk he always has, steered from here.
+    s.walkTo = {
+      go: d.multiplyScalar((last ? T.MathUtils.clamp(l * 2.6, l > 0.05 ? 0.26 : 0, 1.35) : 1.35) / Math.max(0.01, l)),
+      face: last && l < 0.55 ? face : null,
+    };
+    return speed;
   }
   let previous = current;
   return {

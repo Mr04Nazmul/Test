@@ -263,12 +263,13 @@ export function controller(s,ph,bank){
   if(!review&&(s.hunger>96||s.thirst>96))s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
+  s.walkTo=null
   if(ph.police?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.boats?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.transport?.ride?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   const push=ph.transport?.tick(dt,input)
   if(s.riding){jump=false;v.setScalar(0);vy=0;return}
-  if(push)jump=false
+  if(push||s.walkTo)jump=false
   if(jump&&review&&!locked&&s.ground&&!s.swim){
    const wall=inspectRail(ph,s)
    if(wall){s.approach={time:0,angle:s.angle};jump=false}
@@ -309,7 +310,7 @@ export function controller(s,ph,bank){
   s.gear=sprint?min(1,(s.gear||0)+dt/1.3):max(0,(s.gear||0)-dt*2)
   const gearSpeed=n=>T.MathUtils.lerp(PACE.run,PACE.sprint,T.MathUtils.smoothstep(s.gear,.25,1))*(.72+.28*T.MathUtils.smoothstep(s.stamina,4,38))
   // Keep facing where the camera looks, and step back or aside from there.
-  const strafing=review&&(s.strafe||s.first)&&!push&&!s.swim&&!s.carry&&!locked
+  const strafing=review&&(s.strafe||s.first)&&!push&&!s.walkTo&&!s.swim&&!s.carry&&!locked
   const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
   const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
@@ -336,6 +337,8 @@ export function controller(s,ph,bank){
   const close=s.strike?.go
   if(close)desired.copy(close).multiplyScalar(2.3*(s.strike.slow??1))
   else if(s.strike?.hold)desired.set(s.strike.hold.x,0,s.strike.hold.z)
+  // On his way to something he is about to use.
+  if(s.walkTo)desired.copy(s.walkTo.go)
   if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
   if(s.seek){
    const to=s.seek.p.clone().sub(p).setY(0),l=to.length()
@@ -345,7 +348,7 @@ export function controller(s,ph,bank){
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
-  const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:face,ground:s.ground,grace:grace>0,jump:false}
+  const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)
   else if(s.swim){
