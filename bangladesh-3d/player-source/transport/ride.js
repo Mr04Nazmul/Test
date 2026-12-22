@@ -304,10 +304,10 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
         a > 0
           ? [
               [0, -0.53, 0.09, 0],
-              [0.17, -0.34, 0.28, 0.05],
-              [0.39, -0.15, 1.01, 0.07],
-              [0.54, 0.12, 1.05, 0.04],
-              [0.75, 0.27, 0.62, 0.04],
+              [0.19, -0.42, 0.42, 0.1],
+              [0.4, -0.2, 0.9, 0.15],
+              [0.55, 0.13, 0.92, 0.15],
+              [0.76, 0.27, 0.58, 0.1],
               [1, 0.16, 0.45, -0.1],
             ]
           : [
@@ -317,10 +317,15 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
             ];
       let j = 1;
       while (route[j][0] < t) j++;
-      const [a0, ...p] = route[j - 1],
-        [a1, ...q] = route[j];
-      const target = local(...p)
-        .lerp(local(...q), smooth(t, a0, a1))
+      const a0 = route[j - 1][0],
+        a1 = route[j][0];
+      // One flowing curve through the marks, not a halt at each of them.
+      const at = (i) => new V(...route[Math.min(route.length - 1, Math.max(0, i))].slice(1));
+      const target = local(
+        ...new T.CatmullRomCurve3([at(j - 2), at(j - 1), at(j), at(j + 1)].map((v, i, all) =>
+          i === 0 && j < 2 ? v.multiplyScalar(2).sub(all[2]) : i === 3 && j + 1 >= route.length ? v.multiplyScalar(2).sub(all[1]) : v,
+        ), false, "catmullrom", 0.5).getPoint((1 + (j === 1 ? smooth(t, a0, a1) : j === route.length - 1 ? smooth(t, a0, a1) : (t - a0) / (a1 - a0))) / 3),
+      )
         .lerp(pedal, smooth(t, 0.73, 0.99));
       const orientation = ankle.getWorldQuaternion(new Q());
       solve(

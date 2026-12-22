@@ -154,7 +154,7 @@ export function villagers(scene,ph,s,tell,sound){
       mixer.update(0)
       if(rig){
         a.living=createLiving(rig,model);a.blend=poseBlend(rig.joints)
-        a.fighter=createFighter(rig,model);a.flinch=createFlinch(rig,model);a.strike=a.knock=null;a.stun=a.guard=0
+        a.fighter=createFighter(rig,model,acting?.hands);a.flinch=createFlinch(rig,model);a.strike=a.knock=null;a.stun=a.guard=0
         a.setYaw=y=>{model.rotation.y=y};a.stand=0
         a.vigor=[1.18,1.4,1.28,1.32,1.55,1.24][a.i%6]
         a.recovered=()=>{a.fighter.reset();brawl.up(a);a.blend.start(.4);a.pose?.settle();a.living.play('dust')}

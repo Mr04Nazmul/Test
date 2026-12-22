@@ -6,7 +6,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {prepareHumanoid} from './rge/prepare.js'
 import {spawnHumanoid,shirt} from './rge/motion.js'
 import {attachDrivePlayer} from './drive-player.js'
-import {loadCaptures} from './body/captures.js'
+import {createRig,loadCaptures} from './body/captures.js'
+import {createAnatomy} from './body/anatomy.js'
 import {loadLocomotion} from './body/locomotion.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
@@ -24,7 +25,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   human.model.traverse(m=>{
     if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}
   })
-  const cloth=shirt(skin)
+  const cloth=shirt(skin),figure=createRig(skin,captures),folds=createAnatomy(figure)
   const interact=attachDrivePlayer(root,bones,skin,animations,solve,ph.runtime.world)
   const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015},rig:human.rig,stand:.85,
     setYaw:y=>{human.model.rotation.y=y},
@@ -48,12 +49,18 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     human.group.updateMatrixWorld(true)
   }
   let enabled=true
+  const lying=human.model.position.clone()
   ph.recover=dt=>{
     if(!player.fall)return false
     ph.beforeStep?.(dt)
     ph.runtime.fixedUpdate(dt)
-    player.fall.tick(dt)
+    human.model.position.copy(lying)
+    const fall=player.fall
+    fall.tick(dt)
     player.fall?.pose()
+    // Getting up is his own doing again, starting at the speed the body has.
+    if(fall.rising){human.finish(dt,1,false);fall.settle()}
+    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.inertia.hold(human.bones);human.cloth.update(dt,0,human.wind)}
     s.p.copy(human.group.position)
     s.p.y-=.85
     if(!player.fall){
@@ -70,7 +77,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const special=()=>s.short&&!ph.actor?.low||s.riding||s.pushing||s.boating||s.swim||s.seat||
     s.action||s.carry||s.sleep||s.fall||ph.police?.driving
   ph.playerRig=()=>enabled?human.rig:null
-  const fighter=createFighter(human.rig,human.model),flinch=createFlinch(human.rig,human.model)
+  const fighter=createFighter(human.rig,human.model,human.acting.hands),flinch=createFlinch(human.rig,human.model)
   ph.updateHuman=dt=>{
     if(player.fall)return
     if(s.fall>0&&(enabled||s.tumble?.kind==='thrown')&&!s.swim&&!s.riding){
@@ -91,6 +98,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       enabled=active
       human.group.position.copy(ph.actor.body.translation())
       human.model.rotation.y=s.angle
+      // The figure of the vehicle and this one are the same man in the same pose.
+      if(enabled)for(const n in human.bones)if(figure.bones[n])human.bones[n].quaternion.copy(figure.bones[n].quaternion)
       human.group.updateMatrixWorld(true)
       human.enable(enabled)
     }
@@ -128,12 +137,23 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
     if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
     flinch.update(dt,!s.strike)
+    human.finish(dt,s.strike?2.2:1)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle
   return {rge:human,syncAppearance(state,dt){
     skin.visible=!player.fall&&!!special()
     human.group.visible=root.visible&&!skin.visible
-    if(skin.visible){interact(state,dt);cloth.update(dt,s.speed,.55)}
+    if(skin.visible){
+      interact(state,dt)
+      const h=Math.min(.05,Math.max(0,dt))
+      if(h&&captures){
+        root.updateMatrixWorld(true);folds.update()
+        const {Hips}=figure.bones
+        human.inertia.update(h,figure.bones,skin,by=>Hips.position.copy(Hips.parent.worldToLocal(Hips.getWorldPosition(new Vector3()).add(by))))
+        skin.updateMatrixWorld(true)
+      }
+      cloth.update(dt,s.speed,.55)
+    }
   }}
 }

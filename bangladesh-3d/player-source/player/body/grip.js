@@ -30,10 +30,46 @@ export function createHand(bones,side){
   const hold=y.clone().multiplyScalar(reach*.86).addScaledVector(palm,reach*.27)
   const rest=[]
   for(const d of [...digits,'Thumb'])for(let i=1;i<=3;i++){
-    const bone=bones[side+'Hand'+d+i];if(bone)rest.push([bone,d,i,bone.quaternion.clone()])
+    const bone=bones[side+'Hand'+d+i];if(!bone)continue
+    // A finger folds towards the palm, the thumb across it, whichever way the
+    // bone itself was drawn.
+    const way=palm.clone();if(d==='Thumb')way.multiplyScalar(.62).addScaledVector(thumb,-.78)
+    for(let b=bone,chain=[];;b=b.parent){if(b===hand){chain.reverse().forEach(q=>way.applyQuaternion(q.clone().invert()));break}chain.push(b.quaternion)}
+    const end=bones[side+'Hand'+d+(i+1)]||bone.children.find(c=>c.isBone),along=end?end.position.clone().normalize():y.clone()
+    rest.push([bone,d,i,bone.quaternion.clone(),along.cross(way).normalize()])
   }
   const scale=new V()
+  // An empty fist, tighter than one round a bar: fingertips against the palm,
+  // the thumb laid over the outside of the first two fingers.
+  let fist=null
+  function clench(){
+    const was=rest.map(r=>r[0].quaternion.clone()),bone=(d,i)=>bones[side+'Hand'+d+i]
+    const place=b=>hand.worldToLocal(b.getWorldPosition(new V()))
+    for(const d of [...digits,'Thumb']){
+      const own=rest.filter(r=>r[1]===d),end=own.at(-1)?.[0].children.find(c=>c.isBone)||own.at(-1)?.[0]
+      // Each finger folds until its tip lies on the palm.
+      for(let more=0;more<1;more+=.05){
+        for(const [b,,i,q,hinge] of own)b.quaternion.copy(q).multiply(new Q().setFromAxisAngle(hinge,d==='Thumb'?0:[1.14,1.18+more*.9,.62+more*.3][i-1]))
+        hand.updateWorldMatrix(true,true)
+        if(d==='Thumb'||!end||place(end).dot(palm)<reach*.27&&place(end).y<place(own[0][0]).y)break
+      }
+    }
+    const tip=bone('Thumb',3)?.children.find(c=>c.isBone)||bone('Thumb',3)
+    const mid=[place(bone('Index',2)),place(bone('Index',3)),place(bone('Middle',2)),place(bone('Middle',3))].reduce((n,p)=>n.add(p),new V()).multiplyScalar(.25)
+    const over=mid.addScaledVector(palm,reach*.20)
+    if(tip)for(let k=0;k<24;k++)for(const i of [3,2,1]){
+      const b=bone('Thumb',i),r=rest.find(r=>r[0]===b),at=place(b),turn=new Q().setFromUnitVectors(place(tip).sub(at).normalize(),over.clone().sub(at).normalize())
+      // Hand space to the joint's own, within what a thumb can do.
+      const up=b.parent.getWorldQuaternion(new Q()).premultiply(hand.getWorldQuaternion(new Q()).invert())
+      b.quaternion.premultiply(up.clone().invert().multiply(turn).multiply(up))
+      const far=b.quaternion.angleTo(r[3]),most=[1.0,.75,1.15][i-1];if(far>most)b.quaternion.copy(r[3].clone().slerp(b.quaternion,most/far))
+      b.updateWorldMatrix(false,true)
+    }
+    fist=rest.map(r=>r[0].quaternion.clone())
+    rest.forEach((r,i)=>r[0].quaternion.copy(was[i]));hand.updateWorldMatrix(false,true)
+  }
   return {
+    clench(w=1){if(!fist)clench();rest.forEach((r,i)=>r[0].quaternion.slerp(fist[i],w))},
     hand,sign:s,hold,palm,thumb,
     turn:g=>basis(g.fingers,g.palm).multiply(own),
     wrist(g,q){
@@ -42,11 +78,9 @@ export function createHand(bones,side){
     },
     // 0 is an open hand, 1 a fist round a handlebar.
     close(k,w=1){
-      for(const [bone,d,i,q] of rest){
-        const full=d==='Thumb'?[.30,.55,.62][i-1]:[1.02,1.36,.80][i-1]+(d==='Index'?-.10:d==='Pinky'?.08:0)
-        const bent=q.clone().multiply(new Q().setFromAxisAngle(new V(0,0,1),-s*full*k))
-        // The thumb comes across to meet the fingers.
-        if(d==='Thumb'&&i===1)bent.premultiply(new Q().setFromAxisAngle(y,-s*.42*k))
+      for(const [bone,d,i,q,hinge] of rest){
+        const full=d==='Thumb'?[.34,.52,.70][i-1]:[1.02,1.36,.80][i-1]+(d==='Index'?-.10:d==='Pinky'?.08:0)
+        const bent=q.clone().multiply(new Q().setFromAxisAngle(hinge,full*k))
         bone.quaternion.slerp(bent,w)
       }
     }

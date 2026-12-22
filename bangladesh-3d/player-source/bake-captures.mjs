@@ -22,7 +22,9 @@ const takes = [
   ["RiseFront", "140_01", [1.2, 5.0], { rise: true }],
   ["RiseSide", "140_03", [1.0, 6.7], { rise: true }],
   ["RiseBack", "140_09", [0.6, 5.2], { rise: true }],
-  ["SitRise", "111_06", [5.3, 11.0], { rise: true }],
+  // The markers of the folded leg were lost here and there: `steady` limits how far
+  // a joint turns from one frame to the next, `curl` how far the back is bent.
+  ["SitRise", "111_06", [5.3, 11.0], { rise: true, steady: 7, curl: 52 }],
   ["SitGround", "111_06", [3.7, 5.3], { rise: true }],
   ["LeapStand", "13_13", [1.2, 3.0], {}],
   ["LeapRun", "49_05", [0.25, 1.33], {}],
@@ -71,6 +73,9 @@ const takes = [
   ["Kick", "113_13", [7.55, 9.3], { yaw: -90 }],
   ["Boot", "74_04", [0.95, 2.1], { yaw: 180 }],
   ["Limp", "105_16", [3.6, 7.2], { gait: true }],
+  // Down on bent knees: standing still there, and walking on.
+  ["LowStand", "136_09", [1.75, 2.35], {}],
+  ["Low", "136_09", [3.3, 8.9], { gait: true, even: true }],
   ["Tired", "105_13", [5.0, 11.5], { gait: true }],
 ];
 const dir = process.argv[2];
@@ -323,6 +328,24 @@ for (const [name, take, range, opt] of takes) {
       return { q: g.q, hips: g.p.Hips, contact: ["Left", "Right"].map((s) => +(g.p[s + "ToeBase"].y - floor < 0.09)) };
     });
     if (opt.reverse) rows.reverse();
+    if (opt.curl) for (const r of rows) {
+      const up = (q) => new V(0, 1, 0).applyQuaternion(q), [hip, low, mid, high] = r.q, bend = (up(hip).angleTo(up(high)) * 180) / Math.PI;
+      const over = Math.max(0, bend - opt.curl) / Math.max(bend, 1);
+      const turn = new Q().setFromUnitVectors(up(hip), up(high));
+      hip.premultiply(new Q().slerp(turn, over));
+      low.slerp(hip.clone().slerp(high, 0.35), over); mid.slerp(hip.clone().slerp(high, 0.7), over);
+    }
+    if (opt.steady) {
+      const most = (opt.steady * Math.PI) / 180;
+      for (let m = 0; m < rows[0].q.length; m++) for (let pass = 0; pass < 400; pass++) {
+        let fast = 0;
+        for (let k = 1; k < rows.length; k++) if (rows[k - 1].q[m].angleTo(rows[k].q[m]) > most) {
+          fast++;
+          for (const i of [k - 1, k]) if (i > 0 && i < rows.length - 1) rows[i].q[m].slerp(rows[i - 1].q[m].clone().slerp(rows[i + 1].q[m], 0.5), 0.5);
+        }
+        if (!fast) break;
+      }
+    }
     console.log(name, rows.length, "frames, hips", rows[0].hips.y - floor, "to", rows.at(-1).hips.y - floor);
   }
   // Remove marker jitter while keeping the timing of contacts.

@@ -84,8 +84,24 @@ export function prepareHumanoid(model,animations,captures){
       clip.tracks.push(...hands)
       animations.push(clip)
     }
+    // Down on bent knees, still and walking.
+    for(const name of ['Low','LowStand']){
+      const foot=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y+.85
+      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+.012,0)).y
+      const clip=rig.clip(name,level)
+      clip.stride=(captures.clips[name].stride||0)*rig.leg
+      clip.tracks.push(...curled)
+      animations.push(clip)
+    }
     for(const [name,drop,calm] of [['Limp',-.02,.5],['Tired',-.012,0]]){
       const clip=rig.clip(name,height+drop,calm)
+      // Sore legs, but the arms hang and swing like any man's, only less.
+      const easy=rig.clip('Stride',height,.45),swings=/(Shoulder|Arm|Hand)\.quaternion$/
+      for(const t of clip.tracks){
+        if(!swings.test(t.name))continue
+        const o=easy.tracks.find(x=>x.name===t.name).createInterpolant(),q=new T.Quaternion()
+        t.times.forEach((x,i)=>q.fromArray(t.values,4*i).slerp(new T.Quaternion().fromArray(o.evaluate(x/clip.duration*easy.duration)),.92).toArray(t.values,4*i))
+      }
       clip.stride=captures.clips[name].stride*rig.leg
       clip.tracks.push(...hands)
       animations.push(clip)

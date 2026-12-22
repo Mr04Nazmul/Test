@@ -74,17 +74,29 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
   // Boxed in: go back to where the body stood before the fall.
   if(!spot&&home&&clear(home.clone()))spot=home.clone()
   if(!spot)return null
-  const start=rig.joints.map(b=>b.quaternion.clone()),low=ground(hips.x,hips.z)??spot.y
+  // From the fallen pose to the recorded one each joint keeps to the way round
+  // it set out on, even where the other way has become the shorter.
+  const start=rig.joints.map(b=>b.quaternion.clone()),back=start.map(q=>q.clone().invert()),way=start.map(()=>null),part=new Q()
+  function cross(b,i,blend){
+    part.copy(back[i]).multiply(pose[i])
+    if(way[i]?way[i].dot(part)<0:part.w<0)part.set(-part.x,-part.y,-part.z,-part.w)
+    way[i]=(way[i]??new Q()).copy(part)
+    const half=Math.acos(M.clamp(part.w,-1,1)),sin=Math.sin(half)
+    if(Math.abs(sin)<1e-5||blend>=1)return b.quaternion.copy(pose[i])
+    const k=Math.sin(half*blend)/sin
+    b.quaternion.copy(start[i]).multiply(part.set(part.x*k,part.y*k,part.z*k,Math.cos(half*blend)))
+  }
+  const low=ground(hips.x,hips.z)??spot.y
   const span=rig.clips[pick.name].duration
   const ahead=new V(Math.sin(pick.yaw),0,Math.cos(pick.yaw))
   let t=0,time=0
   setYaw(pick.yaw)
-  return {pick,spot,get progress(){return t/span},update(dt){
+  return {pick,spot,get progress(){return t/span},settle:()=>restOnGround(rig,ground,ahead),update(dt){
     time+=dt
     const blend=M.smootherstep(time,0,.6)
     t=Math.min(span,t+dt*rate*M.lerp(.25,1,blend))
     rig.sample(pick.name,t,pose,pick.mirror)
-    rig.joints.forEach((b,i)=>b.quaternion.slerpQuaternions(start[i],pose[i],blend))
+    rig.joints.forEach((b,i)=>cross(b,i,blend))
     const u=t/span,warp=M.smoothstep(u,.15,.8)
     const goal=pose.hips.clone().setY(0).applyQuaternion(turn).add(natural)
     goal.x+=(spot.x-natural.x)*warp;goal.z+=(spot.z-natural.z)*warp

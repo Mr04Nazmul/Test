@@ -23,6 +23,12 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
   // Seconds into the recorded jumps: feet leaving, feet touching, finished.
   const jumps={LeapStand:{off:.42,touch:1.03,end:1.72},LeapRun:{off:.10,touch:.67,end:1.0}}
   let PUSH=4.3 // The controller's take-off speed.
+  // Which of a take and its mirror image is closer to the legs as they are now.
+  const swing=joints.map((b,i)=>/Leg$/.test(rig.names[i])?i:-1).filter(i=>i>=0)
+  function nearer(name,time,otherwise){
+    const cost=[false,true].map(m=>{rig.sample(name,time,pose,m);return swing.reduce((n,i)=>n+pose[i].angleTo(joints[i].quaternion),0)})
+    return Math.abs(cost[0]-cost[1])<.05?otherwise:cost[1]<cost[0]
+  }
   function jumping(dt,wish,animation){
     const {momentum}=actor
     air=actor.grounded?0:air+dt
@@ -30,7 +36,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
       const name=momentum.speed>1.7?'LeapRun':'LeapStand'
       // The recorded runner leaves from the right foot.
       const p=animation.phase
-      leap={name,mirror:name==='LeapRun'&&p>.25&&p<.72,t:jumps[name].off,w:0,down:0,out:0,jumped:actor.rise>2,from:leap?.w||0}
+      leap={name,mirror:name==='LeapRun'&&nearer(name,jumps[name].off,p>.25&&p<.72),t:jumps[name].off,w:0,down:0,out:0,jumped:actor.rise>2,from:leap?.w||0}
     }
     // Knees bend and arms swing back before the feet leave.
     if(actor.windup!=null&&actor.grounded&&(!leap||leap.down)){
@@ -56,7 +62,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
       // Follow the real flight: rising, floating at the top, reaching down.
       const u=clamp((PUSH-actor.rise)/(2*PUSH),0,1)
       leap.t=Math.max(leap.t,j.off+(j.touch-.03-j.off)*u)
-      leap.w=Math.max(leap.from*(1-ease(air,0,.2)),ease(air,0,leap.jumped?.13:.34))
+      leap.w=Math.max(leap.from*(1-ease(air,0,.2)),ease(air,0,leap.name==='LeapRun'?.21:leap.jumped?.13:.34))
     }else{
       if(!leap.down){
         leap.top=leap.w;leap.t=Math.max(leap.t,j.touch-.02)
@@ -131,6 +137,8 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     get hurry(){return 1+.55*off*strength},
     get halting(){return !!halt},
     get seat(){return seat?.stage||null},
+    // How far the hands may rest on the thighs, on a bench.
+    get lap(){return seat?.bench?ease(seat.t,.95,1.6)*(1-ease(seat.t,BENCH.up,BENCH.up+.45)):0},
     get offBalance(){return off},
     reset(){halt=null;actor.axes.drive=null;sink=sinkRate=drop=grade=off=0;lastY=null;seat=leap=null},
     // Knees and hips absorb the measured touchdown speed.

@@ -9,6 +9,8 @@ import {createFootwork} from '../body/footwork.js'
 import {stairPose} from './stairs.js'
 import {bodyVolume} from './volume.js'
 import {createFlesh} from '../body/flesh.js'
+import {createAnatomy} from '../body/anatomy.js'
+import {createInertia} from '../body/inertia.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
 import {styleBlue} from './breeze.js'
@@ -316,6 +318,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   let slack=null
+  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   const wishing=new T.Vector3(),moving=new T.Vector3()
@@ -367,7 +370,16 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
     support:carries,
-    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,
+    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,
+    // Last of all, once every movement has had its say: joints fold the right
+    // way, the mass of the limbs is felt, and flesh and shirt follow.
+    finish(dt,quick=1,planted=true){
+      model.updateMatrixWorld(true)
+      anatomy.update()
+      inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted)
+      model.updateMatrixWorld(true)
+      cloth.update(dt,this.vault?1:footing.seat?0:speed,this.wind)
+    },
     // Knocked off balance without going down.
     stagger(x,z,strength){
       rate+=2.6*strength
@@ -391,11 +403,18 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       }
       if(this.vault)modified.forEach((b,i)=>shown[i].copy(b.quaternion))
       modified.forEach((b,i)=>b.quaternion.copy(rest[i]))
+      if(rig)bones.Hips.position.copy(stood)
       const here=actor.body.translation()
       const approach=stairs&&Math.abs(here.x)<stairs.halfWidth-.18&&here.z>stairs.front-.72&&here.z<stairs.front+stairs.count*stairs.depth+.2&&actor.axes.z>.95
       if(!character)actor.fixedUpdate(dt,approach?1.04:Infinity)
       group.position.copy(actor.body.translation())
       group.position.y+=actor.raise||0
+      // Set down somewhere else: nothing swings after him from the old place.
+      if(rig&&before.distanceTo(group.position)>.5){
+        rag.skip();sprung?.reset();inertia.forget()
+        for(const leg of legs)leg.pin=leg.held=null
+      }
+      before.copy(group.position)
       if(this.vault&&rig){
         if(!scaling.active){living.stop();acting.cancel();scaling.begin(this.vault)}
         model.position.copy(origin)
@@ -404,7 +423,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         // Leaving the run and entering the leap add up. No joint is that quick.
         modified.forEach((b,i)=>{const a=shown[i].angleTo(b.quaternion),most=20/57.3*dt*60;if(a>most)b.quaternion.copy(shown[i].slerp(b.quaternion,most/a))})
         model.updateMatrixWorld(true)
-        cloth.update(dt,1,this.wind)
+        if(!rig)cloth.update(dt,1,this.wind)
         for(const leg of legs)leg.pin=null
         rag.skip()
         return
@@ -412,10 +431,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       if(scaling?.active){scaling.end();animation.rest();footing.reset();speed=actor.speed;rate=0}
       if(footing?.sitting(dt)){
         model.updateMatrixWorld(true)
+        if(footing.lap>.01)acting.lap(footing.lap)
         acting.update(dt,.35)
         handover.apply(dt)
         model.updateMatrixWorld(true)
-        cloth.update(dt,0,this.wind)
+        if(!rig)cloth.update(dt,0,this.wind)
         rag.skip()
         return
       }
@@ -424,7 +444,14 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       condition.still=actor.grounded&&animation.state==='Idle'&&rag.shock<.1
       const shuffle=rig&&actor.speed<.3?Math.min(.75,Math.abs(turnRate)*.24):0
       if(shuffle>.1)condition.still=false
-      animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : shuffle>.1?shuffle:0,footing?{...condition,hurry:footing.hurry}:undefined)
+      // Going down on bent knees takes a man about half a second.
+      const under=actor.low&&actor.grounded&&!footing?.leaping?1:0
+      low=under>low?Math.min(1,low+dt/.42):Math.max(0,low-dt/.36)
+      animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : shuffle>.1?shuffle:0,footing?{...condition,low:T.MathUtils.smootherstep(low,0,1),hurry:footing.hurry}:undefined)
+      // Kept as the gaits left it. They only write what changed, so anything put
+      // on top must not be left behind in the joints.
+      modified.forEach((b,i)=>rest[i].copy(b.quaternion))
+      if(rig)stood.copy(bones.Hips.position)
       // Going ahead at a man's own pace is played from his recordings.
       let own=0
       if(steps){
@@ -436,7 +463,6 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         moving.set(v.x,0,v.z)
         own=steps.update(dt,fit,moving,to,model.rotation.y)
       }
-      modified.forEach((b,i)=>rest[i].copy(b.quaternion))
       model.position.copy(origin)
       model.position.y=baseY-.015*(1-own)+.012*animation.weights[0]-(rig?0:.012)*animation.weights[1]
       const {x,z}=actor.axes
@@ -492,25 +518,6 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       if(rig){
         const sink=living.before(dt,condition)
         footing.update(dt,forward,sink,animation)
-        low=T.MathUtils.damp(low,actor.low&&actor.grounded?1:0,7,dt)
-        if(low>.002){
-          // Go down on bent knees: the hips sink and sit back, the chest comes
-          // forward over the feet and the feet keep their steps.
-          const ends=legs.map(l=>[pos(l.foot),rot(l.foot)]),k=T.MathUtils.smoothstep(low,0,1)
-          model.position.y-=.27*k
-          model.position.addScaledVector(forward,-.10*k)
-          bones.Spine.rotateX(.34*k);bones.Spine1.rotateX(.16*k);bones.Spine2.rotateX(.10*k)
-          // Arms hang ahead of the thighs, elbows loosely bent.
-          const across=new T.Vector3(forward.z,0,-forward.x)
-          for(const s of sides){
-            const arm=bones[s+'Arm'],fore=bones[s+'ForeArm']
-            setWorld(arm,quat().setFromAxisAngle(across,-.78*k).multiply(rot(arm)))
-            setWorld(fore,quat().setFromAxisAngle(across,-.45*k).multiply(rot(fore)))
-          }
-          bones.Neck.rotateX(-.16*k);bones.Head.rotateX(-.30*k)
-          model.updateMatrixWorld(true)
-          legs.forEach((l,i)=>{solveLeg(l,ends[i][0],forward);setWorld(l.foot,ends[i][1])})
-        }
       }
       if(steps)settleHips(dt,own)
       legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
@@ -562,7 +569,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
           if(k>0)model.position.addScaledVector(slack.gap,k);else slack=null
         }
       }else gesture(dt,actor.grounded&&animation.state==='Idle'&&rag.shock<.1,idle)
-      cloth.update(dt,speed,this.wind)
+      if(!rig)cloth.update(dt,speed,this.wind)
     },
     dispose(){
       rag.dispose();cloth.dispose();animation.dispose();if(!character)actor.dispose();scene.remove(group)

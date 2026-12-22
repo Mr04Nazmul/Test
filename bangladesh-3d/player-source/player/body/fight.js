@@ -27,10 +27,32 @@ export function mark(rig,name){
   return rig.live(bone,new V(x,y,z)).add(pos(rig.bones[bone]))
 }
 
-export function createFighter(rig,model){
+export function createFighter(rig,model,hands){
   const {bones,joints}=rig,out=[],goal=[],held=[],from=[]
   const pins={Left:null,Right:null}
-  const fingers=['Left','Right'].flatMap(s=>['Index','Middle','Ring','Pinky'].flatMap(d=>[1,2,3].map(i=>[model.getObjectByName('mixamorig'+s+'Hand'+d+i)||bones[s+'Hand'+d+i],s==='Left'?1:-1]))).filter(x=>x[0])
+  const free={Left:0,Right:0},turned=v=>v.applyQuaternion(model.quaternion)
+  // Fists before the chin, the leading one further out, elbows down over the
+  // ribs. The recorded hands were open and wide: nobody boxes like that here.
+  function fists(dt,limb){
+    // The fist on the side of the shoulder that is ahead goes further out.
+    const lead=Math.tanh(pos(bones.LeftArm).sub(pos(bones.RightArm)).dot(turned(new V(0,0,1)))/.10)
+    for(const [s,n] of [['Left',1],['Right',-1]]){
+      free[s]=damp(free[s],limb===s+'Hand'?1:0,limb===s+'Hand'?26:9,dt)
+      const arm=bones[s+'Arm'],fore=bones[s+'ForeArm'],hand=bones[s+'Hand'],k=w*(1-free[s])
+      if(k>.01){
+        const chin=pos(bones.Head).lerp(pos(bones.Neck),.35)
+        const sway=.008*Math.sin(clock*4.6+n),at=turned(new V(n*.085,-.02+sway,.245+n*lead*.07)).add(chin)
+        reach(arm,fore,hand,at,turned(new V(n*.42,-1,-.12)),k)
+        fore.updateMatrixWorld(true)
+      }
+      // Straight wrists. The palm looks inwards and turns down as the arm shoots out.
+      const along=pos(hand).sub(pos(fore)).normalize(),out=ss(pos(hand).distanceTo(pos(arm))/(pos(arm).distanceTo(pos(fore))+pos(fore).distanceTo(pos(hand))),.72,.97)
+      const palm=turned(new V(-n*(1-out),-out,-.35*(1-out)))
+      hand.quaternion.slerp(rot(fore).invert().multiply(hands[s].turn({fingers:along,palm})),w)
+      hands[s].clench(ss(w,0,.7))
+      hand.updateMatrixWorld(true)
+    }
+  }
   let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0,lunge=0,low0=0,bow=0
   // strike: {move,time,target()} or null. guard 0..1. ground: height underfoot.
   function update(dt,strike,guard,ground,moving=0){
@@ -97,6 +119,7 @@ export function createFighter(rig,model){
       turn.slerp(new Q(),1-share*w*Math.min(1,most/Math.max(angle*share,.001)))
       setRot(bones[bone],turn.multiply(rot(bones[bone])));bones[bone].updateMatrixWorld(true)
     }
+    if(hands)fists(dt,move?.limb)
     // Guide the blow home.
     if(move?.limb&&strike.target){
       const t=strike.time,g=ss(t,move.at-.10,move.at)*(1-ss(t,move.at+.03,move.at+.19))
@@ -112,7 +135,6 @@ export function createFighter(rig,model){
         }
       }
     }
-    for(const [b,side] of fingers)b.rotateZ(-side*(.55+.4*strikeWeight)*w)
     return true
   }
   return {update,reset(){w=0;last=null;held.length=0},get weight(){return w}}

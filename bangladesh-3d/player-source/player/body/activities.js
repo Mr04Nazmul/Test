@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {reach,pos,rot,setRot} from './reach.js'
 import {createHand} from './grip.js'
+import {createAnatomy} from './anatomy.js'
 const V=T.Vector3,Q=T.Quaternion,{smootherstep:ease,smoothstep:step,clamp,lerp}=T.MathUtils
 const Y=new V(0,1,0)
 const bell=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d))
@@ -66,7 +67,7 @@ const plans={
 
 export function createActivities(rig,model,holder){
   const {bones}=rig,hands={Left:createHand(bones,'Left'),Right:createHand(bones,'Right')}
-  const pose=[],props={}
+  const pose=[],props={},folds=createAnatomy(rig)
   const size=rig.leg/.8 // Figures are of different heights.
   let now=null,held=0
   const dir=(x,y,z)=>new V(x,y,z).normalize().applyQuaternion(model.getWorldQuaternion(new Q()))
@@ -91,13 +92,10 @@ export function createActivities(rig,model,holder){
     const line=from.clone().sub(shoulder).normalize(),bend=pos(fore).sub(shoulder).projectOnPlane(line)
     const aside=dir(...(pole||[s*.7,-1,-.15])).lerp(bend.lengthSq()>1e-6?bend.normalize():dir(0,0,-1),1-w)
     reach(arm,fore,h.hand,from.lerp(goal,w).addScaledVector(dir(0,0,1),.07*size*Math.sin(Math.PI*w)),aside)
-    // Part of a wrist turn belongs to the forearm.
-    const axis=pos(h.hand).sub(pos(fore)).normalize()
-    const need=q.clone().multiply(rot(h.hand).invert()),k=need.x*axis.x+need.y*axis.y+need.z*axis.z
-    const roll=clamp(2*Math.atan2(k,need.w)-(Math.abs(2*Math.atan2(k,need.w))>Math.PI?Math.sign(k)*2*Math.PI:0),-1.5,1.5)
-    setRot(fore,new Q().setFromAxisAngle(axis,roll*.55*w).multiply(rot(fore)))
+    // Turned against the forearm, not against the world: the wrist stays
+    // within its range all the way there and back.
     fore.updateMatrixWorld(true)
-    setRot(h.hand,was.slerp(q,w))
+    h.hand.quaternion.slerp(rot(fore).invert().multiply(q),w)
     h.hand.updateMatrixWorld(true)
   }
   const grasp=side=>hands[side].hand.localToWorld(hands[side].hold.clone())
@@ -197,7 +195,15 @@ export function createActivities(rig,model,holder){
     if(!plans[id])return false
     hide();now={id,plan:plans[id],t:plans[id].from,age:0,out:0,meet,dt:1/60};return true
   }
-  return {
+  // Sitting on a bench the hands lie on the thighs, a little above the knees.
+  function lap(w){
+    for(const [side,s] of [['Left',1],['Right',-1]]){
+      const hip=pos(bones[side+'UpLeg']),knee=pos(bones[side+'Leg']),along=knee.clone().sub(hip).normalize()
+      place(side,g(hip.lerp(knee,.70).addScaledVector(dir(s*.12,1,0),.094*size),along.clone().multiplyScalar(.9).addScaledVector(dir(-s,0,0),.34),dir(1,0,0).cross(along).normalize()),w,[s*.85,-.45,-.55])
+      hands[side].close(.16,w)
+    }
+  }
+  return {hands,lap,
     get id(){return now?.id||null},get weight(){return held},get leaving(){return !!now?.out},
     get progress(){return now?clamp((now.t-now.plan.from)/(now.plan.to-now.plan.from),0,1):0},
     start,
@@ -223,6 +229,7 @@ export function createActivities(rig,model,holder){
       }
       model.updateMatrixWorld(true)
       act[n.id](n.t,w)
+      folds.update(w)
       if(n.out>=.55||n.t>=p.to){
         const id=n.id
         hide();now=null;held=0
