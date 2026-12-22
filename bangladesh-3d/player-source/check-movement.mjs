@@ -16,7 +16,7 @@ const groups={
    go(80,0,mag,run,analog,()=>{if(limp)s.limp=1;if(gear)s.gear=gear
     const f=feet(),on=h.legs.map((l,i)=>h.support(i)>.98)
     // The part of the sole on the ground must stay put while the ankle rolls over it.
-    const soles=h.legs.map(l=>l.markers.map(m=>m.clone().applyMatrix4(l.foot.matrixWorld)))
+    const soles=h.legs.map(l=>l.markers.map(m=>m.toe?m.toe.clone().applyMatrix4(l.toe.matrixWorld):m.clone().applyMatrix4(l.foot.matrixWorld)))
     if(prev)f.forEach((_,i)=>{if(!on[i]||!prev.on[i])return
      const a=prev.soles[i],b=soles[i],k=a.reduce((k,p,j)=>p.y+b[j].y<a[k].y+b[k].y?j:k,0)
      slide.push(Math.hypot(b[k].x-a[k].x,b[k].z-a[k].z)*60)})
@@ -86,7 +86,7 @@ const groups={
     h.model.updateMatrixWorld(true)
     h.legs.forEach((l,i)=>{if(h.support(i)<.98)return
      const f=l.foot.getWorldPosition(new V())
-     const low=Math.min(...l.markers.map(m=>m.clone().applyMatrix4(l.foot.matrixWorld)).filter(m=>Math.hypot(m.x-f.x,m.z-f.z)<.07).map(m=>m.y))
+     const low=Math.min(...l.markers.map(m=>m.toe?m.toe.clone().applyMatrix4(l.toe.matrixWorld):m.clone().applyMatrix4(l.foot.matrixWorld)).filter(m=>Math.hypot(m.x-f.x,m.z-f.z)<.07).map(m=>m.y))
      const hit=ph.world.castRay(new R.Ray({x:f.x,y:low+.3,z:f.z},{x:0,y:-1,z:0}),1,true,R.QueryFilterFlags.ONLY_FIXED)
      if(hit)gaps.push(hit.timeOfImpact-.3)})})
    gaps.sort((a,b)=>a-b);out[kind]={rise:s.p.y-y,low:gaps[Math.floor(gaps.length*.05)],median:gaps[gaps.length>>1]}

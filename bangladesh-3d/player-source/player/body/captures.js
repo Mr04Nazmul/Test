@@ -2,6 +2,7 @@
 // bake-captures.mjs writes the clips as rotations away from the T-pose in model
 // space, so a rig only has to describe its own T-pose to play any of them.
 import * as T from 'three'
+import {solePoint,flattenToes} from './sole.js'
 import url from './captures.bin?url'
 const V=T.Vector3,Q=T.Quaternion,X=new V(1,0,0)
 let pack
@@ -95,11 +96,10 @@ export function createRig(model,pack){
   }
   const bind=names.map(n=>bones[n].quaternion.clone())
   // Any pose given as rotations away from the T-pose in model space.
-  function arrange(get,out,mirror=false,style=null){
+  function arrange(get,out,mirror=false){
     names.forEach((n,j)=>{
       get(mirror?index[other(n)]:j,world[j])
       if(mirror)flip(world[j])
-      style?.(j,world[j])
       world[j].multiply(rest[j])
     })
     names.forEach((n,j)=>{
@@ -118,7 +118,7 @@ export function createRig(model,pack){
       for(let i=0;i<take.n;i++){
         const p=take.at+i*pack.width,c=pack.data[p+3]
         read(i,[]).forEach((q,j)=>bones[names[j]].quaternion.copy(q));model.updateMatrixWorld(true)
-        const hip=at(bones.Hips).y,down=legs.map(l=>Math.max(...l.markers.map(m=>hip-l.foot.localToWorld(m.clone()).y)))
+        const hip=at(bones.Hips).y,down=legs.map((l,k)=>{flattenToes(l,c>>k&1);return Math.max(...l.markers.map(m=>hip-solePoint(l,m,new V()).y))})
         const own=pack.data[p+1]/8192*leg
         on.push(c>0);need.push([(c?Math.max(...down.filter((_,k)=>c>>k&1)):Math.max(...down))-own,Math.max(...down)-own])
       }
@@ -133,7 +133,7 @@ export function createRig(model,pack){
         return Math.max(y,v[1])
       })
       // Bodies do not drop from one leg onto the other; the knees take it up.
-      const wide=take.run?1.1:2.6,span=Math.ceil(wide*2.6)
+      const wide=take.run?1.1:1.9,span=Math.ceil(wide*2.6)
       return line.map((_,i)=>{
         let sum=0,all=0
         for(let k=-span;k<=span;k++){const w=Math.exp(-k*k/2/wide/wide);sum+=w*line[Math.max(0,Math.min(take.n-1,i+k))];all+=w}

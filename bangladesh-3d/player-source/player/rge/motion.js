@@ -2,6 +2,7 @@ import {createActivities} from '../body/activities.js'
 import {createRig,poseBlend} from '../body/captures.js'
 import {createLocomotion} from '../body/locomotion.js'
 import {createBones} from '../body/bones.js'
+import {solePoint,hingeToes} from '../body/sole.js'
 import {createLiving} from '../body/living.js'
 import {createScaling} from '../body/scale.js'
 import {createFootwork} from '../body/footwork.js'
@@ -50,6 +51,7 @@ export function soleMarkers(model,legs){
     }
     leg.markers=[...bins.values()].map(p=>leg.foot.worldToLocal(p))
     if(!leg.markers.length)leg.markers=[leg.foot.worldToLocal(ankles[i].clone().add(new T.Vector3(0,-.09,0)))]
+    hingeToes(leg)
   })
 }
 
@@ -57,7 +59,8 @@ export function soleMarkers(model,legs){
 export function plant(world,leg,forward,dt,grounded,walk,support=0,straight=.982){
   const {thigh,knee,foot}=leg
   const a=pos(thigh),b=pos(knee),c=pos(foot),q=rot(foot)
-  const sole=leg.markers.reduce((y,p)=>Math.min(y,p.clone().applyMatrix4(foot.matrixWorld).y),Infinity)
+  leg.toe?.updateWorldMatrix(true,false)
+  const sole=leg.markers.reduce((y,p)=>Math.min(y,solePoint(leg,p,vec()).y),Infinity)
   const hit=grounded&&world.castRayAndGetNormal(new R.Ray({x:c.x,y:sole+.32,z:c.z},{x:0,y:-1,z:0}),.65,true,R.QueryFilterFlags.ONLY_FIXED)
   if(!hit){leg.offset=0;leg.pin=leg.held=null;return}
   const gap=hit.timeOfImpact-.32
@@ -78,10 +81,11 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0,straight=.982
   leg.offset=T.MathUtils.damp(leg.offset,correction,45,dt)
   // Soften the last part of the forward swing before heel strike.
   const reach=c.clone().sub(a).dot(forward)
-  const soften=walk*(1-contact)*T.MathUtils.smoothstep(reach,.15,.36)
+  // Recorded steps on this ground bring their own.
+  const soften=(straight>.99?.2:1)*walk*(1-contact)*T.MathUtils.smoothstep(reach,.15,.36)
   // The planted foot rolls from heel to toe: the ankle travels over whichever
   // part of the sole is on the ground, and only that part stays put.
-  const spots=leg.markers.map(m=>m.clone().applyMatrix4(foot.matrixWorld).sub(c))
+  const spots=leg.markers.map(m=>solePoint(leg,m,vec()).sub(c))
   if(leg.pin&&leg.arm){leg.pin.x-=spots[leg.roll].x-leg.arm.x;leg.pin.z-=spots[leg.roll].z-leg.arm.z}
   leg.roll=spots.reduce((k,p,i)=>p.y<spots[k].y?i:k,0);leg.arm=spots[leg.roll]
   // Keep the supporting ankle in world space until toe-off. Release it on
@@ -296,7 +300,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const acting=rig&&createActivities(rig,model,group)
   const animation=createAnimation(model,clips,actor)
   animation.fixedUpdate(0)
-  const legs=sides.map(s=>({thigh:bones[s+'UpLeg'],knee:bones[s+'Leg'],foot:bones[s+'Foot'],offset:0}))
+  const legs=sides.map(s=>({thigh:bones[s+'UpLeg'],knee:bones[s+'Leg'],foot:bones[s+'Foot'],toe:walker?bones[s+'ToeBase']:null,offset:0}))
   soleMarkers(model,legs)
   const stairs=physics.stairs
   const flats=legs.map(l=>({q:rot(l.foot),height:-Math.min(...l.markers.map(m=>m.clone().applyQuaternion(rot(l.foot)).y))}))
@@ -506,7 +510,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       }
       if(steps)settleHips(dt,own)
       legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
-        rig?animation.moving:animation.weights[1]+animation.weights[2],this.support(i),own>.5?.99:.982))
+        rig?animation.moving:animation.weights[1]+animation.weights[2],this.support(i),own>.5?.998:.982))
       if(stairs){
         const p=group.position
         const end=stairs.front+stairs.count*stairs.depth
