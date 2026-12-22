@@ -48,7 +48,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | 17 | Motion capture sources | Done, see below |
 | 18 | Villagers | Done: shared captures, own get-up speed and gestures, shared fall system. They use the captured walk at their own pace |
 | 19 | Mobile performance | Fixed 60 Hz step and distance loading as before. Not measured on a phone; the muscle and volume skinning adds vertex work |
-| 20 | Camera | Lower while sitting, no longer blocked by a falling body |
+| 20 | Camera | Lower while sitting, no longer blocked by a falling body, looks over low walls, ignores thin posts |
 | 21 | Tests and videos | Automated checks and recordings done in headless Chromium with software rendering |
 
 ## Behaviour that changed

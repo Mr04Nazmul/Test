@@ -74,7 +74,7 @@ export async function start({scene,cam,canvas,bank}){
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
- let d=s.zoom,low=0
+ let d=s.zoom,low=0,rise=0,lift=0
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read()
@@ -88,12 +88,31 @@ export async function start({scene,cam,canvas,bank}){
   // Look lower while sitting. In a fall s.p already follows the body.
   low=T.MathUtils.damp(low,s.first?0:s.seated==='sit'?.42:0,4,dt)
   focus.y-=low
-  if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
-  const pitch=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
-  const dir=new V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+  // Going over something, look at the body above it and not into the wall.
+  const w=s.vault,wanted=w&&!s.first&&w.time/w.span<.8?Math.max(0,w.start.y+w.h+.5-focus.y):0
+  rise=T.MathUtils.damp(rise,wanted,wanted>rise?9:5,dt)
+  focus.y+=rise
+  const aim=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
   const range=s.first?.005:s.boating?7:ph.police.driving?7:s.zoom*(cam.aspect<1?1.28:1)
-  const hit=ph.cast(focus,dir,range+.18,s.pushing?ph.transport?.cart?.body:null)
-  const limit=hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
+  const dir=new V(),look=pitch=>{
+   dir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+   const own=s.pushing?ph.transport?.cart?.body:null
+   let hit=ph.cast(focus,dir,range+.18,own)
+   // A post or a trunk passing through the view is no wall: stay where we are.
+   if(hit&&hit.timeOfImpact>.6&&hit.timeOfImpact<range-.3){
+    const side=new V(Math.cos(yaw)*.24,0,Math.sin(yaw)*.24)
+    if(![1,-1].some(k=>ph.cast(focus.clone().addScaledVector(side,k),dir,range+.18,own)))hit=null
+   }
+   return hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
+  }
+  // With a low wall close behind, look over it instead of from under it.
+  let up=0
+  if(!s.first&&!s.boating&&!s.swim&&!ph.police.driving&&look(aim)<range*.55){
+   let best=look(aim)
+   for(let k=.15;k<1&&aim+k<1.25;k+=.15){const l=look(aim+k);if(l>best+.35){best=l;up=k}if(l>range*.8)break}
+  }
+  lift=T.MathUtils.damp(lift,up,up>lift?7:2.5,dt)
+  const limit=look(aim+lift)
   d=Math.min(limit,T.MathUtils.damp(d,range,9,dt))
   man.root.visible=!ph.police.driving&&d>.47&&!s.first
   man.syncAppearance?.(s,dt)
