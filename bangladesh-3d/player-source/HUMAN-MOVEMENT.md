@@ -24,10 +24,13 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/impact.js` | Ragdoll with protective reflexes, for the player and villagers |
 | `player/controller.js` | Paces, trips, slips, collisions, limp, ground rest |
 | `transport/mount.js` | Getting on and off cycles, rickshaw and van, step by step |
+| `transport/cabin.js` | Into the police car and out: door, running board, seat, wheel, across the seats if there is a wall |
+| `transport/aboard.js`, `transport/boats.js` | Into the boat from the landing or out of the water, taking up the oars, and out again |
+| `transport/figure.js` | Puts the figure into a pose given in the frame of a vehicle; `transport/way.js` finds the way round it on foot |
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
-Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|falls|body|ride]` and `node check-rge.mjs <url>`.
+Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|falls|body|ride|car|boat]` and `node check-rge.mjs <url>`.
 
 ## Checklist
 
@@ -43,7 +46,7 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 | 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
 | 10 | Foot and hand IK | Feet done on ramps and steps. Stairs are run up without tripping. Hands: own body, handlebars, handcart, oars, box, tools, thighs while sitting on a bench. Missing: hands on walls and rails |
-| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting are described below. Rowing and swimming have been gone over: palms push the water. Missing: walking up to and climbing into the boat and the police car. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
+| 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting are described below. Rowing and swimming have been gone over: palms push the water. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
 | 12 | Face and lip-sync | Not possible yet: no character has facial shapes or eyelid bones. Needs model work |
 | 13 | Bangladeshi body language | Partly: ground sitting and squatting, eating by hand, stall tea, salam, hand to the chest after a handshake; women are greeted with a salam from a distance |
 | 14 | Cloth | Shirt spring effect; torn sleeves of the villagers fixed. NOT finished: lungi, panjabi and gamcha (work in `unfinished/dress.js`, not in the game) |
@@ -76,6 +79,10 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 - The parcel, house and work activities behind the older menus are untouched.
 
 - Getting on: he uses the side he stands on, and walks round the vehicle to it with real steps if he has to (`transport/cart.js`, `s.walkTo` in `controller.js`). One foot on the near pedal, the other leg swings behind over the saddle; getting off is the reverse. No recording of a man mounting a cycle was found, so this is drawn by hand on the measured frame, pedals and grips, with both hands and feet solved to them. When the cycle stands still he puts a foot down.
+- Police car (`transport/cabin.js`): he walks to the driver's door from wherever he stands, pulls it open by the handle, takes the wheel, steps up on the running board, sits down and pulls the door shut; the way out is the reverse and he swings the door shut from outside. With a wall at that door he uses the other one and moves across. The seats are 12 cm lower than before, because a man of 1.70 m did not fit under the roof with his feet on a floor, and the car has got a steering wheel, pedals and pulls inside the doors. He is the same figure as on foot now, not a second one; his weight is felt against the car (`inertia.carry`), and his trunk gives in bends and under braking. In Character View the eye is at the wheel.
+- Boat (`transport/aboard.js`): from the landing he strides over the gunwale and turns to the thwart; out of the water he pulls himself up over the side. The boat carries his weight where he is, so it heels under him. The oars lie along the boat until he takes them up. Landing and water are both possible on the way out.
+- These two are drawn by hand like the mounting, with hands and feet solved to the handle, the wheel, the gunwale and the oars. They are not recordings.
+- The view rises and draws back with him while he gets in, instead of jumping (`player/index.js`).
 - The parked or standing cycle no longer creeps sideways: the sideways hold of the tyre acts at the height of the centre of mass (`transport/running.js`). That also freed its drive, so the push from standing is eased to keep the earlier pace.
 
 ## Skin and shirt
@@ -106,6 +113,7 @@ The villagers and `rge-blue.glb` (`?hd`) keep the earlier skinning.
 
 - Jump in front of an obstacle: below 0.56 m it is stepped over, up to 0.8 m hopped over (at a run up to 0.88 m hurdled), up to 1.95 m climbed: hands, knee, feet, hop down. Tops wide enough to stand on are climbed. Higher walls, and walls with no free ground or headroom behind them, stay walls. At a run the player keeps most of the pace.
 - Sit beside a bench, stool or low wall (0.34-0.68 m high): the player walks to it, turns round and sits down. Elsewhere it is the ground as before.
+- `check-movement.mjs car` and `boat` get in and out from every side: no part of the visible figure may go further in 1/60 s than a man can move it, both hands on the wheel or the oars, the door shut, the boat heeling.
 - `check-movement.mjs climb` covers nine obstacles, one too high, and a bench: no ankle, shin or knee deeper than 9 cm in the obstacle, hands on top, knees, elbows, wrists and hips within human range, no joint turning more than 22 degrees in 1/60 s.
 - `check-rge.mjs` measures the back of a fallen villager against his own standing height, since they differ in size.
 - Crossings are recordings 01_06, 40_07, 81_15 and 127_26 fitted to the obstacle with inverse kinematics. The bench is recording 14_31.

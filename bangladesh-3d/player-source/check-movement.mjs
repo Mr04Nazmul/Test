@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, falls, body, ride, climb
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, falls, body, ride, climb, car, boat
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -146,7 +146,49 @@ const groups={
   go(720,0,0,false,0,i=>{far=Math.max(far,Math.hypot(s.p.x-x,s.p.z-z));if(!isFinite(s.p.x))bad++;if(t===null&&!s.fall)t=i/60})
   out.thrown={kind,ragdoll,at,recovered:t,far,bad,mode:ride.metrics.state,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y,ground:s.ground}
   ph.world.removeCollider(col,true)
+ },
+ // Into the police car from the far side of it, a turn of the wheel, and out;
+ // then in with the driver's door against a wall.
+ car(){
+  const {s,ph,go,out,V}=K,{seat,cars:[a]}=ph.police,{watch,grip}=follow()
+  const press=t=>{const b=[...document.querySelectorAll('.station-actions button')].find(b=>!b.hidden&&b.textContent.startsWith(t));if(!b)throw Error('no button '+t);b.click()}
+  const doors=()=>Math.max(...a.doors.map(d=>Math.abs(d.door.rotation.y))),until=(state,most)=>{let n=0;while(seat.state!==state&&n++<most)go(1,0,0,false,0,watch);return n}
+  const beside=k=>{s.p.copy(a.car.body.translation()).add(new V(1.6*k,0,-.7));ph.place();go(40)}
+  beside(1);watch.reset();press('চালান');const walked=until('in',900)
+  const opened=[];for(let i=0;i<230&&seat.state==='in';i++){go(1,0,0,false,0,watch);opened.push(doors())}
+  go(30,0,0,false,0,watch);out.carIn={walked,state:seat.state,most:Math.max(...opened),shut:doors(),...watch.most,grip:grip(),sits:watch.inside(a.g,'Hips')}
+  go(45,1,0,false,1);const speed=a.car.speed;go(20,0,1,false,1);out.carDrive={speed,rim:a.rim.rotation.y,grip:grip(),sits:watch.inside(a.g,'Hips')};go(120)
+  watch.reset();press('নামুন');out.carOut={took:until('out',400),...watch.most,shut:doors(),riding:s.riding,ground:s.ground,stand:watch.inside(a.g,'Hips')};go(30)
+  // No room at the wheel: in by the other door and across the seats.
+  const was=ph.footing,at=a.car.body
+  ph.footing=(p,b)=>b===at&&a.g.worldToLocal(p.clone()).x<0?null:was(p,b)
+  beside(1);watch.reset();press('চালান');until('in-seat',1400);go(20,0,0,false,0,watch);out.carAcross={state:seat.state,...watch.most,sits:watch.inside(a.g,'Hips'),grip:grip()}
+  press('নামুন');until('out',700);out.carBack={state:seat.state,...watch.most,stand:watch.inside(a.g,'Hips')}
+ },
+ // The boat at the landing: from the boards and back, then out of the water.
+ boat(){
+  const {s,ph,go,out,V}=K,{boats}=ph,b=boats.fleet[0],{watch,grip}=follow()
+  const put=(u,y,z)=>{s.p.copy(b.point(u,0,z));s.p.y=y;ph.place()},until=(mode,most)=>{let n=0;while(boats.mode!==mode&&n++<most)go(1,0,0,false,0,watch);return n}
+  let tilt=0;const lean=()=>{const u=new V(0,1,0).applyQuaternion(b.body.rotation());tilt=Math.max(tilt,Math.acos(Math.min(1,u.y))*57.3)}
+  put(-2,1,-.5);go(3);put(-2,1,-.5);go(40)
+  watch.reset();boats.toggle();until('pilot',900);go(20,0,0,false,0,watch);out.boatIn={mode:boats.mode,...watch.most,sits:watch.inside(b.group,'Hips'),grip:grip()}
+  watch.reset();boats.toggle();until('free',900);go(30,0,0,false,0,watch);out.boatOut={mode:boats.mode,...watch.most,swim:!!s.swim,ground:s.ground,y:s.p.y}
+  put(2.2,-1.03,-1.9);s.swim=true;go(80);tilt=0
+  watch.reset();boats.toggle();let n=0;while(boats.mode!=='pilot'&&n++<900){go(1,0,0,false,0,watch);lean()}out.waterIn={mode:boats.mode,...watch.most,tilt,sits:watch.inside(b.group,'Hips'),grip:grip()}
+  const x=b.body.translation().z;go(300,1);out.row={moved:Math.abs(b.body.translation().z-x),grip:grip()}
+  const was=ph.footing;ph.footing=()=>null;go(60);watch.reset();boats.toggle();until('free',1500);go(50,0,0,false,0,watch);ph.footing=was;out.waterOut={mode:boats.mode,...watch.most,swim:!!s.swim}
  }
+}
+// The figure that is seen, whichever rig moves it: how far its parts go within
+// one step, and where they are.
+function follow(){
+ const {s,ph,h,V}=K,{man}=test.game;let skin;man.root.traverse(o=>{if(o.name==='RGE Blue')skin=o})
+ const own={};skin.traverse(o=>{if(o.isBone)own[o.name.replace(/^mixamorig[:_]?/,'')]=o})
+ const bones=()=>h.group.visible?h.bones:own,at=n=>bones()[n].getWorldPosition(new V())
+ const parts={hips:['Hips'],head:['Head'],feet:['LeftFoot','RightFoot'],hands:['LeftHand','RightHand']}
+ let last=null;const watch=()=>{const now={};for(const [k,l] of Object.entries(parts))now[k]=l.map(at);if(last)for(const k in now)now[k].forEach((p,i)=>{watch.most[k]=Math.max(watch.most[k]||0,p.distanceTo(last[k][i]))});last=now}
+ watch.reset=()=>{last=null;watch.most={}};watch.inside=(g,n)=>{g.updateMatrixWorld(true);return g.worldToLocal(at(n)).toArray()}
+ return {watch,grip:()=>Math.max(...['L','R'].map(k=>s.grips?.[k]?own[(k==='L'?'Left':'Right')+'HandMiddle1'].getWorldPosition(new V()).distanceTo(s.grips[k].point):9))}
 }
 async function measure(name){
  const page=await browser.newPage({viewport:{width:480,height:270}}),errors=[]
@@ -164,6 +206,7 @@ async function measure(name){
   const box=(x,height,deep)=>{const col=ph.world.createCollider(R.ColliderDesc.cuboid(deep/2,height/2,3).setTranslation(x,s.p.y+height/2,100));return()=>ph.world.removeCollider(col,true)}
   window.K={R,s,c,ph,h,V,go,reset,box,out:{}}
  })
+ await page.evaluate('window.follow='+follow)
  const out=await page.evaluate('('+groups[name].toString().replace(/^\w+/,'function')+')();K.out')
  assert.deepEqual(errors,[]);await page.close()
  return out
@@ -195,6 +238,23 @@ try{
   assert.equal(r.mounted.mode,'ride');assert.ok(r.riding.speed>2.2&&r.riding.speed<3,'cycle keeps its earlier pace')
   assert.equal(r.thrown.kind,'thrown');assert.ok(r.thrown.ragdoll);assert.equal(r.thrown.bad,0);assert.equal(r.thrown.mode,'walk')
   assert.ok(r.thrown.recovered&&r.thrown.far<8&&r.thrown.upright>1.3&&r.thrown.ground,'thrown rider recovers')
+ }
+ // Nothing on him may be in another place from one moment to the next.
+ const steady=(m,k)=>assert.ok(m.hips<.1&&m.head<.13&&m.feet<.2&&m.hands<.24,k+' moves without a jump: '+JSON.stringify(m))
+ if(r.carIn){
+  for(const k of ['carIn','carOut','carAcross','carBack'])steady(r[k],k)
+  assert.ok(r.carIn.walked>150&&r.carIn.state==='in-seat'&&r.carIn.most>.85&&r.carIn.shut<.02,'walks round, opens the door and shuts it')
+  for(const k of ['carIn','carDrive','carAcross'])assert.ok(r[k].grip<.07&&Math.abs(r[k].sits[0]+.4)<.04,k+' sits at the wheel with both hands on it')
+  assert.ok(r.carDrive.speed>1&&Math.abs(r.carDrive.rim)>.5,'drives and steers')
+  assert.ok(!r.carOut.riding&&r.carOut.ground&&r.carOut.shut<.02&&r.carOut.stand[0]<-1.2,'out at the driver\'s side')
+  assert.ok(r.carAcross.state==='in-seat'&&r.carBack.state==='out'&&r.carBack.stand[0]>1.2,'by the other door if there is a wall')
+ }
+ if(r.boatIn){
+  for(const k of ['boatIn','boatOut','waterIn','waterOut'])steady(r[k],k)
+  for(const k of ['boatIn','waterIn'])assert.ok(r[k].mode==='pilot'&&Math.abs(r[k].sits[0])<.06&&Math.abs(r[k].sits[2]+1.96)<.08&&r[k].grip<.07,k+' sits on the thwart, oars in hand')
+  assert.ok(r.boatOut.mode==='free'&&!r.boatOut.swim&&r.boatOut.ground&&r.boatOut.y>.4,'back on the landing')
+  assert.ok(r.waterIn.tilt>3&&r.waterIn.tilt<16,'the boat gives under his weight');assert.ok(r.row.moved>1.5&&r.row.grip<.07,'rows')
+  assert.ok(r.waterOut.mode==='free'&&r.waterOut.swim,'into the water')
  }
  if(r.vault){
   const kinds={step:'step',hop:'hop',over:'climb',scale:'climb',mount:'mount',climb:'climb',haul:'climb',hurdle:'hurdle',vault:'climb'},all=Object.keys(kinds)

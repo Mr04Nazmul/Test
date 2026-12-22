@@ -1,4 +1,5 @@
 import { key, say, thumb } from "../player/touch.js";
+import { wayRound } from "./way.js";
 import { barGrip } from "../player/body/grip.js";
 import { parking, streamParking } from "./parking";
 import { riding } from "./ride.js";
@@ -341,43 +342,20 @@ export async function manual(scene, s, ph, man, id) {
     path = route(current);
     approach = 9;
   }
-  // The way on foot to the side he gets on from, round the ends of the vehicle.
+  // The way on foot to the side he gets on from, round the ends of the vehicle:
+  // the cycle itself, and what it carries behind.
   function route(u) {
-    const goal = u.model.worldToLocal(u.target()).setY(0),
-      from = u.model.worldToLocal(s.p.clone()).setY(0);
     const w = u.id === "roadster" ? 0.2 : 0.66,
       back = u.id === "roadster" ? -1 : -1.75;
-    // [half width, back, front]: the cycle itself, and what it carries behind.
-    const solid = [[0.3, -0.45, 0.98], [w, back, -0.42]];
-    const clear = (a, b) => {
-      const n = Math.ceil(a.distanceTo(b) / 0.06);
-      for (let i = 0; i <= n; i++) {
-        const p = a.clone().lerp(b, i / Math.max(1, n));
-        if (p.distanceTo(from) > 0.2 && p.distanceTo(goal) > 0.12 && solid.some(([x, z0, z1]) => Math.abs(p.x) < x + 0.27 && p.z > z0 - 0.27 && p.z < z1 + 0.27)) return false;
-      }
-      return true;
-    };
-    const spots = [from, goal];
-    for (const k of [1, -1])
-      for (const [x, z] of [[0.72, 1.38], [w + 0.36, -0.1], [w + 0.36, back - 0.36]]) {
-        const p = new V(k * x, 0, z);
-        if (ph.footing(u.model.localToWorld(p.clone()).setY(s.p.y), u.cart.body)) spots.push(p);
-      }
-    const far = spots.map((_, i) => (i ? Infinity : 0)),
-      via = [],
-      open = new Set(spots.keys());
-    while (open.size) {
-      const i = [...open].reduce((a, b) => (far[b] < far[a] ? b : a));
-      open.delete(i);
-      if (i === 1 || far[i] === Infinity) break;
-      for (const j of open) {
-        const d = far[i] + spots[i].distanceTo(spots[j]) + 0.15;
-        if (d < far[j] && clear(spots[i], spots[j])) (far[j] = d), (via[j] = i);
-      }
-    }
-    const way = [];
-    for (let i = via[1]; i; i = via[i]) way.unshift(u.model.localToWorld(spots[i].clone()));
-    return way;
+    return wayRound(
+      ph,
+      u.model,
+      u.cart.body,
+      s.p,
+      u.target(),
+      [[-0.3, 0.3, -0.45, 0.98], [-w, w, back, -0.42]],
+      [1, -1].flatMap((k) => [[k * 0.72, 1.38], [k * (w + 0.36), -0.1], [k * (w + 0.36), back - 0.36]]),
+    );
   }
   for (const u of all) {
     u.panel.hidden = true;

@@ -12,6 +12,7 @@ with sync_playwright() as w:
  records=p.evaluate("""()=>{
  const {game}=test,{ph,c,s}=game
  const run=(n,y=0)=>{c.input.y=y;for(let i=0;i<n;i++)game.update(1/60,true)}
+ const until=mode=>{for(let i=0;i<1200&&ph.boats.mode!==mode;i++)game.update(1/60,true)}
  const result=[]
  for(const [i,b] of ph.boats.fleet.entries()){
   let ok=false
@@ -20,10 +21,10 @@ with sync_playwright() as w:
    if(!document.querySelector('.marine').hidden){
     const click=()=>document.querySelector('.marine button').click()
     const before=b.point(0,0,0)
-    click();run(99);run(105,1)
+    click();until('pilot');run(105,1)
     const d=before.distanceTo(b.body.translation())
     ok=ph.boats.mode==='pilot'&&d>.5
-    click();run(210)
+    c.input.y=0;click();until('free');run(10)
     result.push([i,d,ok,ph.boats.mode])
     if(ph.boats.mode!=='free')return result
     break

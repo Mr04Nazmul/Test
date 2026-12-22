@@ -27,6 +27,12 @@ function channel(turns,most,stiff,top=Infinity,heavy=false){
     shown,
     get busy(){return live&&(x.lengthSq()>1e-9||v.lengthSq()>1e-7)},
     forget(){live=false},
+    // What he sits in has moved, and he with it.
+    carry(by,from,to){
+      if(!live)return
+      for(const g of [shown,want])turns?g.premultiply(by):g.sub(from).applyQuaternion(by).add(to)
+      if(!turns)for(const g of [x,v,speed,was])g.applyQuaternion(by)
+    },
     // Take the pose as it is, at rest.
     hold(p){shown.copy(p);want.copy(p);x.set(0,0,0);v.set(0,0,0);speed.set(0,0,0);was.set(0,0,0);live=true},
     update(p,dt,quick=1){
@@ -70,6 +76,7 @@ export function createInertia(names){
   return {
     get busy(){return count},
     forget(){all.forEach(c=>c.forget());feet.forEach(f=>f.bent=null)},
+    carry(by,from,to){for(const c of [hips,tip,...feet.flatMap(f=>[f.at,f.turn])])c.carry(by,from,to)},
     // The pose came from elsewhere, such as a body lying on the ground.
     hold(bones){
       remember(bones)

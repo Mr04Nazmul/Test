@@ -78,7 +78,8 @@ export async function start({scene,cam,canvas,bank}){
  // Two views: through his eyes, and from behind at one distance. Nothing brings
  // the second one nearer or takes it further off.
  const BACK=3.6
- let d=BACK,low=0,rise=0,lift=0,hidden=false,crest=0
+ const seen={how:'',at:new V(),off:new V()}
+ let d=BACK,tall=1.02,stand,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read(dt)
@@ -88,7 +89,17 @@ export async function start({scene,cam,canvas,bank}){
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
-  const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?s.first&&!ph.police.driving?1.62:1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
+  const drives=ph.police.driving,height=s.boating?1.48:s.swim?1.35:s.riding?s.first&&!drives?1.62:1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02
+  // Getting on or into something the view rises and draws back with him.
+  tall=s.first||!(dt>0)?height:T.MathUtils.damp(tall,height,7,dt)
+  const focus=s.p.clone().add(new V(0,tall,0))
+  if(s.first&&drives)focus.copy(ph.police.seat.eyes)
+  // Through his eyes there is no jump either when he changes from walking to
+  // riding, rowing or driving: what is left over fades out.
+  const how=s.first?drives?'car':s.boating?'boat':s.riding?'ride':s.swim?'swim':'foot':''
+  if(how&&seen.how&&how!==seen.how&&seen.at.distanceTo(focus)<1.6)seen.off.add(seen.at).sub(focus)
+  if(!how)seen.off.set(0,0,0)
+  seen.how=how;seen.at.copy(focus);seen.off.multiplyScalar(Math.exp(-5*dt));focus.add(seen.off)
   // The camera has weight: he moves off first and it follows, and it swings
   // on a little when he stops. Jumps of place are not followed.
   if(!s.first&&!s.riding&&!s.boating&&!s.swim&&!ph.police.driving&&!s.vault){
@@ -109,9 +120,13 @@ export async function start({scene,cam,canvas,bank}){
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const range=s.first?.005:s.boating?7:ph.police.driving?7:BACK*(cam.aspect<1?1.28:1)
+  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):back
+  stand=T.MathUtils.damp(stand??away,away,drives?12:3.2,dt)
+  const range=s.first?.005:stand
   // Looking up, the camera stops above the ground and only its head tilts back.
-  const wish=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
+  const floor=s.first?null:s.boating?.48:s.swim?.19:null
+  least=floor!==null?T.MathUtils.damp(Math.max(least,Math.min(s.pitch,floor)),floor,2.6,dt):!s.first&&least>s.pitch+.002?T.MathUtils.damp(least,s.pitch,2.6,dt):-1.2
+  const wish=Math.max(least,s.pitch)
   const aim=s.first?wish:Math.max(wish,Math.asin(T.MathUtils.clamp((.34-(focus.y-s.p.y))/range,-1,1)))
   const dir=new V(),look=(pitch,from=focus)=>{
    dir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
@@ -151,7 +166,7 @@ export async function start({scene,cam,canvas,bank}){
   }
   d=T.MathUtils.damp(d,goal,9,dt)
   if(gap<d)near=T.MathUtils.clamp(d-gap+.1,near,Math.max(near,d-.42))
-  man.root.visible=!ph.police.driving&&d>.47&&!s.first
+  man.root.visible=d>.47&&!s.first
   man.syncAppearance?.(s,dt)
   cam.position.copy(focus).addScaledVector(dir,d)
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)

@@ -14,7 +14,8 @@ with sync_playwright() as w:
  const run=(n,y=0)=>{Object.assign(c.input,{x:0,y});for(let i=0;i<n;i++)game.update(1/60,true);return [s.p.toArray(),s.swim,s.ground,s.depth]}
  const report=[]
  run(45)
- ph.boats.toggle();report.push(run(102));ph.boats.toggle();report.push(run(175))
+ const until=mode=>{for(let i=0;i<1200&&ph.boats.mode!==mode;i++)game.update(1/60,true)}
+ ph.boats.toggle();until('pilot');report.push(run(2));ph.boats.toggle();until('free');report.push(run(10))
  for(const [x,z] of [[230,76],[-43,-126]]){
  s.p.set(x,2.15,z);s.yaw=s.angle=Math.PI/2;ph.place();run(70)
  let trace=[]

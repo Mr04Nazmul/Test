@@ -220,7 +220,7 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
             }
           }
           // Getting on and off, the knee points where the movement takes it.
-          const way=state.riding&&state.poles&&(a==='UpLeg'?state.poles:state.elbows)?.[k]
+          const way=(state.riding||state.boating)&&state.poles&&(a==='UpLeg'?state.poles:state.elbows)?.[k]
           solve(target[side+a],target[side+b],tip,
             end3,way?way.clone():pole.applyQuaternion(root.quaternion))
           tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(footRotation))

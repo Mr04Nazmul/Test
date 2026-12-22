@@ -3,6 +3,9 @@ import {surface} from '../player/water-motion.js'
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { flotilla, launches, move, bank } from "../world";
+import { createFigure } from "./figure.js";
+import { fromLand, fromWater, toLand, toWater, RIM } from "./aboard.js";
+import { swing } from "./swing.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0),
@@ -49,13 +52,14 @@ function hull(group, world) {
   body.sleep();
   const point = (x, y, z) =>
     new V(x, y, z).applyQuaternion(body.rotation()).add(body.translation());
-  function float(dt, t, aboard, anchor) {
+  // `load` is how much of a man the boat carries, and `place` where he is.
+  function float(dt, t, load, anchor, place = [0, -1.94]) {
     const v = new V().copy(body.linvel());
     const f = new V(0, 0, 1).applyQuaternion(body.rotation()),
       right = new V(f.z, 0, -f.x);
     const apply = (force, at) =>
       body.applyImpulseAtPoint(force.multiplyScalar(dt), at, true);
-    if (aboard) apply(new V(0, -72 * 9.81, 0), point(0, 0.24, -1.94));
+    if (load) apply(new V(0, -72 * 9.81 * load, 0), point(place[0], 0.24, place[1]));
     for (const a of samples) {
       const at = point(a.x, 0, a.z),
         velocity = body.velocityAtPoint(at);
@@ -114,11 +118,28 @@ export function boats(scene, ph, s, man) {
     blocked = false;
   let boat = null,
     mode = "free",
-    progress = 0,
-    phase = 0,
-    exit = null,
-    from = null,
-    startAngle = 0;
+    round = swing(),
+    phase = 0;
+  // The movement under way: its marks and time, the side he is on, and the shore
+  // as it lay when he began, which does not rock with the boat.
+  const figure = createFigure(man);
+  let clip = null,
+    t = 0,
+    k = 1,
+    shore = null,
+    going = 0,
+    spot = null,
+    fade = 0,
+    last = null;
+  const level = (b) => {
+    const f = new V(0, 0, 1).applyQuaternion(b.body.rotation());
+    return new Q().setFromAxisAngle(up, Math.atan2(f.x, f.z));
+  };
+  const at = (u, y, z) => {
+    const p = new V(k * u, y, z).applyQuaternion(shore.q).add(shore.p);
+    return boat ? p.lerp(boat.point(k * u, y, z), 1 - smooth(u, 0.95, 1.2)) : p;
+  };
+  const ashore = (b) => (shore = { p: new V().copy(b.body.translation()), q: level(b) });
   const speed = (b) => {
     const v = b.body.linvel();
     return Math.hypot(v.x, v.z);
@@ -132,7 +153,7 @@ export function boats(scene, ph, s, man) {
       (!s.ground && !s.swim)
     )
       return;
-    let best = 2.65,
+    let best = 3.5,
       found;
     for (const b of fleet) {
       if (speed(b) > 0.65) continue;
@@ -141,7 +162,7 @@ export function boats(scene, ph, s, man) {
         .clone()
         .sub(b.body.translation())
         .applyQuaternion(new Q().copy(b.body.rotation()).invert());
-      if (rel.z > 1.2 || rel.z < -4.5 || Math.abs(rel.x) > 2.6) continue;
+      if (rel.z > 1.4 || rel.z < -4.8 || Math.abs(rel.x) > 3.3) continue;
       const distance = Math.hypot(rel.x, rel.z + 1.94);
       if (distance >= best || s.p.y > 1.2) continue;
       const origin = s.p.clone();
@@ -155,41 +176,103 @@ export function boats(scene, ph, s, man) {
     }
     return found;
   }
-  function landing() {
-    for (const z of [-1.7, -0.87, 0])
-      for (const side of [-1, 1]) {
-        const p = boat.point(side * 1.72, 0, z);
-        p.y = 0.55;
-        const stand = ph.footing(p, boat.body);
-        if (stand) return { p: stand, swim: false };
-      }
-    for (const side of [-1, 1]) {
-      const p = boat.point(side * 1.6, 0, -1.96);
-      if (
-        bank(p.x, p.z) > -3 ||
-        ph.cast(new V(p.x, 1.9, p.z), new V(0, -1, 0), 3)
-      )
-        continue;
+  // A place to stand beside the boat, in its own frame: near the open part, a
+  // stride from the boards. `from` is where he is, when he is not aboard.
+  function standing(b, from) {
+    let best = null;
+    const here = from && from.clone().sub(b.body.translation()).applyQuaternion(level(b).invert());
+    for (const side of [1, -1])
+      for (let z = -2.6; z <= 0.1; z += 0.15)
+        for (let u = 1.15; u <= 2.3; u += 0.11) {
+          const p = new V(side * u, 0, z).applyQuaternion(level(b)).add(b.body.translation());
+          let cost = Math.abs(u - 1.25) + 0.75 * Math.abs(z + 1.5);
+          if (here) cost += 0.45 * Math.hypot(here.x - side * u, here.z - z) + (here.x * side < 0 ? 3 : 0);
+          if (best && cost >= best.cost) continue;
+          p.y = b.body.translation().y + 0.55;
+          const stand = ph.footing(p, b.body) || ph.footing(p.setY(p.y - 0.6), b.body);
+          if (stand) best = { cost, k: side, u, z, p: stand };
+        }
+    return best;
+  }
+  function water(b, sides) {
+    for (const side of sides) {
+      const p = b.point(side * 1.6, 0, -1.5);
+      if (bank(p.x, p.z) > -3 || ph.cast(new V(p.x, 1.9, p.z), new V(0, -1, 0), 3)) continue;
       p.y = -1.03;
-      return { p, swim: true };
+      return { k: side, u: 1.6, z: -1.5, p, swim: true };
     }
+  }
+  function board() {
+    k = spot.k;
+    ashore(boat);
+    const yaw = Math.atan2(...((f) => [f.x, f.z])(new V(0, 0, 1).applyQuaternion(shore.q)));
+    const inside = (p) => p.clone().sub(shore.p).applyQuaternion(shore.q.clone().invert());
+    const start = figure.stance(s, inside, yaw, k),
+      here = inside(s.p);
+    spot.y = here.y;
+    clip = s.swim ? fromWater({ start }) : fromLand({ start, stand: [Math.max(1.1, here.x * k), here.y - 0.028, here.z] });
+    t = 0;
+    mode = "enter";
+    s.boating = true;
+    ph.onBoard(boat.body, -1.94);
+    s.swim = false;
+    boat.anchor = true;
+  }
+  function leave() {
+    const land = standing(boat);
+    spot = land || water(boat, [k, -k]);
+    if (!spot) return false;
+    k = spot.k;
+    ashore(boat);
+    spot.y = spot.p.y - shore.p.y;
+    clip = spot.swim ? toWater() : toLand({ stand: [spot.u, spot.y - 0.028, spot.z] });
+    t = 0;
+    mode = "exit";
+    return true;
   }
   function toggle() {
     if (mode === "free") {
       boat = nearby();
       if (!boat) return;
-      from = s.p.clone();
-      startAngle = s.angle;
-      mode = "enter";
-      s.boating = true;
-      ph.onBoard(boat.body, -1.94);
-      s.swim = false;
+      const rel = s.p.clone().sub(boat.body.translation()).applyQuaternion(level(boat).invert());
+      spot = s.swim ? { k: Math.sign(rel.x) || 1, u: 1.4, z: -1.5 } : standing(boat, s.p) || { k: Math.sign(rel.x) || 1, u: Math.abs(rel.x), z: rel.z };
+      going = s.swim ? 4 : 5;
+      mode = "going";
       boat.anchor = true;
+    } else if (mode === "going") {
+      boat = null;
+      mode = "free";
     } else if (mode === "pilot") {
       hold = true;
       boat.anchor = true;
       mode = "stop";
     }
+  }
+  // On his own legs, or swimming, to the place he gets in from.
+  function approach(dt, input) {
+    going -= dt;
+    if (s.jumpStage || s.fall || s.action || s.riding || s.pushing || Math.hypot(input.x, input.y) > 0.2 || s.p.distanceTo(boat.body.translation()) > 6) {
+      boat = null;
+      mode = "free";
+      return;
+    }
+    const goal = new V(spot.k * spot.u, 0, spot.z).applyQuaternion(level(boat)).add(boat.body.translation()),
+      d = goal.sub(s.p).setY(0),
+      l = d.length();
+    const f = new V(-spot.k, 0, 0).applyQuaternion(level(boat)),
+      face = Math.atan2(f.x, f.z),
+      off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
+    // Something is in the way: he gives it up rather than slide there.
+    if (going <= 0 && l > 0.7) {
+      boat = null;
+      mode = "free";
+      return;
+    }
+    if ((l < (s.swim ? 0.3 : 0.16) && (s.swim || (Math.abs(off) < 0.6 && s.speed < 0.44))) || going <= 0) return board();
+    s.walkTo = {
+      go: d.multiplyScalar(clamp(l * 2.6, l > 0.05 ? 0.26 : 0, 1.35) / Math.max(0.01, l)),
+      face: l < 0.6 && !s.swim ? face : null,
+    };
   }
   button.onclick = toggle;
   stop.onclick = () => {
@@ -206,43 +289,49 @@ export function boats(scene, ph, s, man) {
     return b.point(side*1.92,.22-.42*s.rowWet,-1.25-1.3*s.rowReach)
   }
   function tick(dt, input) {
+    figure.restore();
+    fade = Math.max(0, fade - dt / 0.5);
+    const seated = mode === "pilot" || mode === "stop",
+      moving = mode === "enter" || mode === "exit";
     for (const b of fleet) {
       if (b !== boat && s.p.distanceToSquared(b.body.translation()) > 28 ** 2) {
         if (!b.body.isSleeping()) b.body.sleep();
         continue;
       }
-      b.float(dt, s.t, b === boat, b.anchor);
+      const [u, , z] = b === boat && moving ? clip.hips(t) : [0, 0, -1.94];
+      b.float(dt, s.t, b !== boat ? 0 : seated ? 1 : moving ? clip.load(t) : 0, b.anchor, [k * Math.min(u, 0.9), z]);
     }
-    if (!boat) return false;
+    if (mode === "going") approach(dt, input);
+    if (!boat || mode === "going") return false;
     ph.transport?.park?.(dt, input);
     const b = boat;
-    if (mode === "stop" && speed(b) < 0.22) {
-      exit = landing();
-      if (exit) mode = "exit";
-      else {
-        mode = "pilot";
-        blocked = true;
-      }
+    if (mode === "stop" && speed(b) < 0.22 && s.rowWeight < 0.08 && !leave()) {
+      mode = "pilot";
+      blocked = true;
     }
     if (mode === "enter" || mode === "exit") {
-      progress = clamp(
-        progress + (dt * (mode === "enter" ? 1 : -1)) / 1.35,
-        0,
-        1,
-      );
-      if (progress === 1) mode = "pilot";
-      if (!progress) {
-        s.p.copy(exit.p);
-        s.swim = exit.swim;
-        s.ground = !s.swim;
-        s.boating = false;
-        s.rowWeight = 0;
-        s.speed = 0;
-        mode = "free";
-        boat = null;
-        ph.offBoard();
-        ph.advanceRide();
-        return true;
+      t += dt;
+      if (t >= clip.time) {
+        if (mode === "enter") mode = "pilot";
+        else {
+          const { u, z, turn } = clip.end;
+          s.p.copy(spot.p);
+          if (spot.swim) s.p.copy(at(u, 0, z)).setY(-1.03);
+          s.angle = Math.atan2(...((f) => [f.x, f.z])(new V(0, 0, 1).applyQuaternion(shore.q))) - (k * turn * Math.PI) / 180;
+          s.swim = !!spot.swim;
+          s.ground = !s.swim;
+          s.boating = false;
+          s.rowWeight = 0;
+          s.speed = 0;
+          s.poles = null;
+          mode = "free";
+          last = boat;
+          boat = null;
+          fade = s.swim ? 1 : 0;
+          ph.offBoard();
+          ph.advanceRide();
+          return true;
+        }
       }
     }
     if (input.y <= 0.12) hold = false;
@@ -281,25 +370,24 @@ export function boats(scene, ph, s, man) {
       );
     s.stamina = clamp(s.stamina + dt * (power ? -1.9 : 3), 0, 100);
     ph.advanceRide();
-    const t = smooth(progress, 0, 1),
-      goal = b.point(0, 0.24, -1.94);
-    s.boardBlend=smooth(progress,.28,1)
-    s.boatRotation=new Q().copy(b.body.rotation())
-    s.seatPoint=b.point(0,.67,-1.94)
-    s.p.copy(mode === "exit" ? exit.p : from).lerp(goal, t);
-    s.p.y += (mode === "exit" ? exit.swim : from.y < -0.4)
-      ? 1.02 * 4 * t * (1 - t)
-      : 0.49 * 4 * t * (1 - t);
+    const now = mode === "enter" || mode === "exit";
+    s.boardBlend = 1;
+    s.boatRotation = new Q().copy(b.body.rotation());
+    s.seatPoint = b.point(0, 0.67, -1.94);
     const axis = new V(0, 0, 1).applyQuaternion(b.body.rotation()),
       yaw = Math.atan2(axis.x, axis.z);
-    s.angle =
-      startAngle +
-      Math.atan2(Math.sin(yaw - startAngle), Math.cos(yaw - startAngle)) * t;
-    s.yaw +=
-      Math.atan2(Math.sin(-yaw - s.yaw), Math.cos(-yaw - s.yaw)) *
-      (1 - Math.exp(-dt * 4));
-    s.speed = mode === "pilot" || mode === "stop" ? 0 : 1.2;
-    s.phase = (s.phase + (dt * s.speed) / 1.4) % 2;
+    if (now) {
+      const [u, , z] = clip.hips(t);
+      s.p.copy(at(u, 0, z));
+      s.p.y = T.MathUtils.lerp(shore.p.y + spot.y, b.point(k * u, 0.24, z).y, clip.load(t));
+      s.angle = yaw - (k * clip.pelvis(t)[0] * Math.PI) / 180;
+    } else {
+      s.p.copy(b.point(0, 0.24, -1.94));
+      s.angle = yaw;
+    }
+    // The view comes round behind the boat as he sits down.
+    if (mode !== "exit") round(s, -yaw, dt, mode === "enter" ? 1.8 : 4, mode === "enter" ? 1.7 : 4);
+    s.speed = 0;
     s.ground = true;
     s.short = false;
     s.verticalSpeed = 0;
@@ -351,6 +439,7 @@ export function boats(scene, ph, s, man) {
     stop.hidden = mode !== "pilot";
     say(button, {
       free: "নৌকায় উঠুন" + key("B"),
+      going: "বাতিল",
       enter: "উঠছেন…",
       exit: "নামছেন…",
       pilot: "নামুন" + key("B"),
@@ -361,25 +450,97 @@ export function boats(scene, ph, s, man) {
         : boat
           ? (speed(boat) * 3.6).toFixed(1) + " km/h"
           : "");
-    if (boat) s.grips = {};
-    for (const [i, o] of oars.entries()) {
-      o.visible = !!boat && s.boardBlend > .65;
-      if (!o.visible) continue;
+    const now = mode === "enter" || mode === "exit";
+    if (boat && mode !== "going") {
+      s.grips = {};
+      s.poles = s.elbows = null;
+    }
+    // The oars lie along the boat until he takes them up. Before that they are in
+    // the boat he is nearest to.
+    const home = boat || (last = [...fleet].sort((a, b) => s.p.distanceToSquared(a.body.translation()) - s.p.distanceToSquared(b.body.translation()))[0]);
+    const lift = now ? clip.lift(t) : boat && mode !== "going" ? 1 : 0;
+    const looms = oars.map((o, i) => {
       const side = i ? 1 : -1;
-      const hand = man.bones[i ? "HandL" : "HandR"].getWorldPosition(new V());
-      const tip=blade(boat,side);
-      if (tip.y < 0 && s.t - lastStroke > 0.19) {
-        ripple(tip);
-        if (i === 1) lastStroke = s.t;
-      }
-      const shaft = tip.sub(hand);
+      o.visible = s.p.distanceToSquared(home.body.translation()) < 45 ** 2;
+      const rest = home.point(side * 0.56, 0.615, -1.77),
+        along = home.point(side * 0.3, 0.5, -3.4).sub(rest);
+      if (!lift) return { hand: rest, along };
+      const hand = now
+        ? home.point(side * 0.29, 0.88 + 0.09 * s.rowWet, -1.7 + 0.39 * s.rowReach)
+        : man.bones[i ? "HandL" : "HandR"].getWorldPosition(new V());
+      const shaft = blade(home, side).sub(hand);
+      if (lift === 1) return { hand, along: shaft };
+      const size = T.MathUtils.lerp(along.length(), shaft.length(), lift),
+        turn = new Q().setFromUnitVectors(along.clone().normalize(), shaft.clone().normalize());
+      along.normalize().applyQuaternion(new Q().slerp(turn, lift)).addScaledVector(up, 0.5 * Math.sin(Math.PI * lift));
+      return { hand: rest.lerp(hand, lift).addScaledVector(up, 0.07 * Math.sin(Math.PI * lift)), along: along.normalize().multiplyScalar(size) };
+    });
+    const grasp = (i) => {
       // The fist lies over the loom with the knuckles ahead.
-      const along = shaft.clone().normalize();
-      const ahead = new V(0, -0.25, 1).applyQuaternion(boat.body.rotation()).projectOnPlane(along);
-      s.grips[i ? "L" : "R"] = { point: hand, fingers: ahead, palm: new V(0, -1, 0).projectOnPlane(ahead), w: 1, curl: 1 };
+      const { hand, along } = looms[i],
+        ahead = new V(0, -0.25, 1).applyQuaternion(home.body.rotation()).projectOnPlane(along.clone().normalize());
+      return { point: hand, fingers: ahead, palm: new V(0, -1, 0).projectOnPlane(ahead), curl: 1 };
+    };
+    if (now || fade) {
+      const T0 = t,
+        turned = (x, y, z) => new V(x, y, z).applyQuaternion(home.body.rotation());
+      const blend = now ? clip.blend(T0) : fade;
+      const arm = (which) => {
+        const a = which === "outer" ? k : -k,
+          i = a > 0 ? 1 : 0,
+          out = mode === "exit" || !now ? 1 : -1;
+        const holds = [
+          [clip.oar(T0), () => grasp(i)],
+          [clip.bench(T0), () => ({ point: home.point(a * 0.42, 0.575, -1.8), fingers: turned(a * 0.25, -0.45, 0.8), palm: turned(0, -0.85, -0.5), curl: 0.45 })],
+          [
+            now ? clip.rim[which](T0) : 0,
+            () => ({
+              point: home.point(k * RIM.u, RIM.y, -1.51 + (which === "outer" ? -out : out) * 0.24),
+              fingers: turned(k * out * 0.85, 0.12, 0),
+              palm: turned(k * out * 0.1, -1, 0),
+              curl: 0.75,
+            }),
+          ],
+        ];
+        const [w, make] = holds.reduce((m, h) => (h[0] > m[0] ? h : m));
+        return { grip: w > 0 ? make() : null, w, out: clip.arms(T0) };
+      };
+      const foot = (which) => {
+        const [pitch, face] = clip[which + "Foot"](T0);
+        return { at: clip[which](T0), pitch, face };
+      };
+      const f = new V(0, 0, 1).applyQuaternion(shore.q);
+      const frame = (boat ? level(boat) : shore.q.clone()).slerp(new Q().copy(home.body.rotation()), boat ? 1 - blend : 0);
+      figure.pose(s, {
+        k,
+        frame,
+        at,
+        body: new Q().setFromAxisAngle(up, now ? s.angle : Math.atan2(f.x, f.z) - (k * clip.end.turn * Math.PI) / 180),
+        hips: clip.hips(T0),
+        pelvis: clip.pelvis(T0),
+        chest: clip.chest(T0),
+        look: clip.look(T0),
+        feet: { inner: foot("inner"), outer: foot("outer") },
+        hands: { inner: arm("inner"), outer: arm("outer") },
+        blend,
+      });
+      if (!now) s.poles = s.elbows = null;
+      else if (blend < 0.5) s.poles = s.elbows = null;
+    }
+    for (const [i, o] of oars.entries()) {
+      if (!o.visible) continue;
+      const { hand, along } = looms[i];
+      if (boat && lift === 1) {
+        s.grips[i ? "L" : "R"] = { ...grasp(i), w: 1 };
+        const tip = blade(boat, i ? 1 : -1);
+        if (tip.y < 0 && s.t - lastStroke > 0.19) {
+          ripple(tip);
+          if (i === 1) lastStroke = s.t;
+        }
+      }
       o.position.copy(hand);
-      o.scale.y = shaft.length();
-      o.quaternion.setFromUnitVectors(up, shaft.normalize());
+      o.scale.y = along.length();
+      o.quaternion.setFromUnitVectors(up, along.clone().normalize());
     }
   }
   return {
@@ -389,6 +550,9 @@ export function boats(scene, ph, s, man) {
     toggle,
     get mode() {
       return mode;
+    },
+    get metrics() {
+      return { mode, t, side: k, boat, spot };
     },
   };
 }

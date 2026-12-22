@@ -102,6 +102,8 @@ export function station(scene,world){
   }
  }
 }
+// Radius of the steering wheel.
+export const HELM=.175
 export function vehicle(scene,van,kit){
  const g=new T.Group(),doors=[],wheels=[],lights={}
  // A soft chassis contact shadow complements the directional shadow map.
@@ -193,9 +195,10 @@ export function vehicle(scene,van,kit){
   bar(g,dark,[[side*.06,1.297,1.095],[side*.362,1.316,1.081],[side*.694,1.348,1.002]],.011)
   bar(g,lacquer,[[side*.863,1.227,1.012],[side*.82,1.52,.795],[side*.742,1.851,.55]],.052)
   bar(g,lacquer,[[side*.864,1.193,-1],[side*.758,1.844,-1]],.064)
-  box(g,0x30383d,side*.401,.958,-.162,.601,.194,.596,.09)
-  box(g,0x242932,side*.401,1.227,-.421,.585,.69,.179,.086).rotation.x=-.14
-  box(g,rubber,side*.401,1.642,-.465,.328,.227,.169,.078)
+  // Low enough for a grown man to sit under the roof with his feet on the pedals.
+  box(g,0x30383d,side*.401,.838,-.162,.601,.194,.596,.09)
+  box(g,0x242932,side*.401,1.107,-.421,.585,.69,.179,.086).rotation.x=-.14
+  box(g,rubber,side*.401,1.542,-.465,.328,.227,.169,.078)
   box(g,chrome,side*.941,.399,.03,.141,.052,1.62,.022)
   for(let i=0;i<15;i++)box(g,dark,side*.954,.43,-.65+i*.093,.119,.012,.038)
   const door=new T.Group();door.position.set(side*.913,0,.87);g.add(door)
@@ -230,6 +233,7 @@ export function vehicle(scene,van,kit){
   box(door,dark,side*.081,1.327,-.12,.238,.055,.084,.025)
   box(door,forest,side*.206,1.414,-.128,.226,.163,.136,.064)
   box(door,bright,side*.206,1.416,-.196,.183,.117,.018,.008)
+  bar(door,dark,[[side*-.02,1.08,-.84],[side*-.085,1.08,-.81],[side*-.085,1.08,-.55],[side*-.02,1.08,-.52]],.011)
   sign(door,'পুলিশ',side*.042,1.14,-.643,.708,.197,side*Math.PI/2)
   batch(door);doors.push({door,side})
   surface(g,glass,4,3,(u,v)=>[side*(.864-.105*v),1.267+.547*v,-.953+u*.413])
@@ -326,11 +330,23 @@ export function vehicle(scene,van,kit){
   box(g,chrome,side*.49,1.12,-2.299,.175,.034,.022,.008)
  }
  box(g,dark,0,1.272,-2.32,.29,.053,.032,.015)
+ // What the driver holds and treads on. The rim turns on its own column.
+ const helm=new T.Group();helm.position.set(-.401,1.29,.235);helm.rotation.x=-.98
+ helm.rotation.order='YXZ';g.add(helm)
+ const rim=new T.Group();helm.add(rim)
+ mesh(rim,new T.TorusGeometry(HELM,.0125,10,40),bezel,0,0,0).rotation.x=Math.PI/2
+ for(const a of [Math.PI/2,Math.PI*7/6,Math.PI*11/6]){
+  const spoke=box(rim,bright,Math.cos(a)*HELM*.52,-.004,-Math.sin(a)*HELM*.52,HELM*.96,.007,.021,.003);spoke.rotation.y=a
+ }
+ mesh(rim,new T.CylinderGeometry(.036,.041,.026,24),bezel,0,0,0)
+ mesh(helm,new T.CylinderGeometry(.021,.024,.31,12),dark,0,-.16,0)
+ batch(rim)
+ for(const [x,y] of [[-.505,.735],[-.415,.745],[-.305,.745]])box(g,rubber,x,y,.545,.062,.085,.02,.006).rotation.x=-.5
  const beams=[]
  for(const x of [-.68,.68]){
   const l=new T.SpotLight(0xffefcb,0,26,.43,.55)
   l.position.set(x,1.05,2.4);l.target.position.set(x,.25,11);g.add(l,l.target);beams.push(l)
  }
  batch(g)
- return {g,doors,wheels,lights,beams}
+ return {g,doors,wheels,lights,beams,rim}
 }

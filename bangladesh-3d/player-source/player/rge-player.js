@@ -50,7 +50,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     human.group.position.add(hips[0].getWorldPosition(new Vector3()).sub(hips[1].getWorldPosition(new Vector3())))
     human.group.updateMatrixWorld(true)
   }
-  let enabled=true,entry=null
+  let enabled=true,entry=null,carried=null
   const lying=human.model.position.clone()
   ph.recover=dt=>{
     if(!player.fall)return false
@@ -164,7 +164,10 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       const h=Math.min(.05,Math.max(0,dt))
       if(h&&captures){
         root.updateMatrixWorld(true);folds.update()
-        const {Hips}=figure.bones
+        const {Hips}=figure.bones,to=state.carrier
+        // In a car his own weight is felt against the car, not against the road.
+        if(to&&carried)human.inertia.carry(to.q.clone().multiply(carried.q.clone().invert()),carried.p,to.p)
+        carried=to
         human.inertia.update(h,figure.bones,skin,by=>Hips.position.copy(Hips.parent.worldToLocal(Hips.getWorldPosition(new Vector3()).add(by))))
         skin.updateMatrixWorld(true)
       }

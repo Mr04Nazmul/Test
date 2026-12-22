@@ -177,9 +177,10 @@ loop. No native orientation lock is required. Desktop remains resizable.
 Near the open end of a slow boat, tap নৌকায় উঠুন or press B. Push forward to
 row, apply lateral input while moving to turn, release to coast, tap থামুন
 or Space to brake. Release forward before restarting. Tap নামুন or B for
-a braking exit to nearby footing or clear deep water. Boarding and exit are
-assisted transfers using the moving deck reference. They do not have
-dedicated climbing capture or full limb contact. The simulation uses an
+a braking exit to nearby footing or clear deep water. He walks or swims to
+the open part and climbs in and out himself (`aboard.js`), with hands and feet
+solved to the gunwale, the thwart and the oars; drawn by hand, not a recording.
+The simulation uses an
 approximate hull, six displaced-water samples, wave height, drag, roll,
 pitch, rider loading, rudder assistance, and paired impulses at submerged
 blade positions over a capture-timed pull. Oar shaft length adapts to the

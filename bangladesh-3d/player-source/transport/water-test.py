@@ -20,7 +20,7 @@ with sync_playwright() as w:
  for(let i=0;i<n;i++)game.update(1/60,true)
  return [ph.boats.mode,s.p.toArray(),s.ground,s.swim,s.depth,man.bones.Head.getWorldPosition(s.p.clone()).y,b.translation(),b.linvel(),b.rotation(),document.querySelector('.marine').hidden]
  }
- window.board=()=>ph.boats.toggle()
+ window.board=mode=>{Object.assign(c.input,{x:0,y:0});ph.boats.toggle();for(let i=0;i<1200&&ph.boats.mode!==mode;i++)game.update(1/60,true)}
  return r(65)
  }"""))
  def snap(name):
@@ -29,10 +29,10 @@ with sync_playwright() as w:
   game.update=()=>{};test.draw(performance.now());game.update=old
   return renderer.domElement.toDataURL('image/jpeg',.95)}""")
   open(sys.argv[2]+name+'.jpg','wb').write(base64.b64decode(data.split(',')[1]))
- board=p.evaluate('board();r(100)');print(board);assert board[0]=='pilot'
+ board=p.evaluate('board("pilot");r(2)');print(board);assert board[0]=='pilot'
  row=p.evaluate('r(140,1,.26)');print(row);assert row[7]['z'] < -1 and abs(row[8]['y'])>.1
  snap('boat')
- exit_state=p.evaluate('board();r(240)');print(exit_state);assert exit_state[3] and exit_state[0]=='free'
+ exit_state=p.evaluate('board("free");r(10)');print(exit_state);assert exit_state[3] and exit_state[0]=='free'
  swim=p.evaluate('r(95,1)');print(swim);assert swim[3] and swim[5]>0
  snap('swim')
  print(p.evaluate('r(120)'))
