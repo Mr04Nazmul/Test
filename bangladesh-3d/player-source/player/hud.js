@@ -97,7 +97,7 @@ export function hud(s,c,canvas){
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
-  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map','shove','punch'].includes(k)){
+  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','crouch','map','shove','punch'].includes(k)){
    if(k==='sit')c.act('ground');else if(k==='wave'||k==='strafe')c.act(k)
    else if(k==='talk')show('কী করবেন',s.using?btn('do-'+s.using,null,'শেষ করুন'):Object.entries(everyday).map(([id,t])=>btn('do-'+id,null,t)).join(''))
    else if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3))}

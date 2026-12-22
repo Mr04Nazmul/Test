@@ -65,7 +65,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     }
     return true
   }
-  const special=()=>s.short||s.riding||s.pushing||s.boating||s.swim||s.seat||
+  const special=()=>s.short&&!ph.actor?.low||s.riding||s.pushing||s.boating||s.swim||s.seat||
     s.action||s.carry||s.sleep||s.fall||s.vault||ph.police?.driving
   ph.updateHuman=dt=>{
     if(player.fall)return

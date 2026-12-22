@@ -84,7 +84,9 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
           const a=new V(0,-1,0),l=rig.axis('Halt',0,a.clone(),'LeftUpLeg').z,r=rig.axis('Halt',0,a.clone(),'RightUpLeg').z
           return l-r
         })()
-        halt={t:0,w:0,mirror:front()*lead<0,k:momentum.speed/Math.max(1,rig.speed('Halt',0)),contact:0,out:0}
+        halt={t:0,w:0,mirror:front()*lead<0,k:momentum.speed/Math.max(1,rig.speed('Halt',0)),contact:0,out:0,
+          // A jog needs a shallow brake, a sprint a deeper one.
+          deep:T.MathUtils.lerp(.42,.62,T.MathUtils.smoothstep(momentum.speed,3,5.3))}
       }
       if(halt){
         const c=rig.clips.Halt
@@ -98,10 +100,13 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
         else{
           rig.sample('Halt',halt.t,pose,halt.mirror)
           halt.contact=pose.contact
-          joints.forEach((b,i)=>b.quaternion.slerp(pose[i],halt.w))
+          const w=halt.w*halt.deep
+          joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w))
+          // Brake with the legs; keep the chest up and the eyes ahead.
+          const up=halt.w*T.MathUtils.smoothstep(momentum.speed,.6,3.2);bones.Spine1.rotateX(-.10*up);bones.Spine2.rotateX(-.08*up);bones.Head.rotateX(-.08*up)
           model.updateMatrixWorld(true)
           const y=group.position.y-.85+pose.hips.y-.012-pos(bones.Hips).y
-          model.position.y+=clamp(y,-.3,.03)*halt.w
+          model.position.y+=clamp(y,-.3,.03)*w
         }
       }
       jumping(dt,wish,animation)

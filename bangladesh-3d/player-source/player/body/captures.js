@@ -30,7 +30,11 @@ export const UPPER=/^(Spine|Neck|Head|.*(Shoulder|Arm|Hand)$)/
 
 // The performer walked with the pelvis tipped forwards. On these figures that
 // pushes the belly out, so the trunk is set upright again (radians, nose down).
-const trim={Walk:{Hips:-.075,Spine:-.018}}
+// Their run and sprint were leaning into a short dash; steady running is upright.
+const trim={Walk:{Hips:-.075,Spine:-.018},
+  Run:{Hips:-.06,Spine:-.10,Spine1:-.10,Spine2:-.09,Neck:-.03},
+  Sprint:{Hips:-.20,Spine:-.25,Spine1:-.25,Spine2:-.23,Neck:-.10},
+  Limp:{Hips:.05,Spine:.08,Spine1:.08,Spine2:.08,Neck:.07,Head:.08}}
 
 // Call while the model is still in its bind pose.
 export function createRig(model,pack){

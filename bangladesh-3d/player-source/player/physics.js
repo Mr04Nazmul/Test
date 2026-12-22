@@ -152,6 +152,8 @@ export async function physics(scene,p){
    capsule.setHalfHeight(h/2-radius);capsule.setRadius(radius)
    body.setTranslation(new V(p.x,p.y+h/2,p.z),true)
   }
+  // The drawn figure hangs from the middle of a full-height capsule.
+  actor.raise=(cfg.height-h)/2
   let result
   if(intent){
    if(!onFoot)actor.reset(capsule,intent.ground)

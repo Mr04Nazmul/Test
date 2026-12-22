@@ -275,7 +275,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   const handover=poseBlend(modified)
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
-  let hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
+  let hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
   // Facing one way and walking another: which gait, and how far the hips turn
   // towards the path. Oblique directions are walked with turned hips.
   const heading=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -316,6 +316,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       const approach=stairs&&Math.abs(here.x)<stairs.halfWidth-.18&&here.z>stairs.front-.72&&here.z<stairs.front+stairs.count*stairs.depth+.2&&actor.axes.z>.95
       if(!character)actor.fixedUpdate(dt,approach?1.04:Infinity)
       group.position.copy(actor.body.translation())
+      group.position.y+=actor.raise||0
       if(footing?.sitting(dt)){
         model.updateMatrixWorld(true)
         acting.update(dt,.35)
@@ -358,7 +359,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         footing?.land(actor.impact)
       }
       wasGrounded=actor.grounded
-      const target=actor.speed*.012+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14+(footing?.lean||0)
+      const target=actor.speed*(rig?.005:.012)+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14+(footing?.lean||0)
       rate+=dt*(130*(target-lean)-17*rate)
       lean+=dt*rate
       bones.Spine.rotateX(lean+(rig?0:.009*(1-animation.weights[0])*Math.sin(t*3)))
@@ -375,13 +376,32 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         if(face==null)bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
       }
       // The recorded runner looks up at the ceiling cameras. Look at the road.
-      bones.Head.rotateX(-lean*.6+(rig?.17*animation.weights[2]:0))
+      bones.Head.rotateX(-lean*.6+(rig?.27*animation.weights[2]:0))
       if(climb<.05&&speed-actor.speed>1.6&&actor.grounded)rag.push(new T.Vector3(0,0,-6).applyQuaternion(model.quaternion))
       speed=actor.speed
       const forward=new T.Vector3(0,0,1).applyQuaternion(model.quaternion)
       if(rig){
         const sink=living.before(dt,condition)
         footing.update(dt,forward,sink,animation)
+        low=T.MathUtils.damp(low,actor.low&&actor.grounded?1:0,7,dt)
+        if(low>.002){
+          // Go down on bent knees: the hips sink and sit back, the chest comes
+          // forward over the feet and the feet keep their steps.
+          const ends=legs.map(l=>[pos(l.foot),rot(l.foot)]),k=T.MathUtils.smoothstep(low,0,1)
+          model.position.y-=.27*k
+          model.position.addScaledVector(forward,-.10*k)
+          bones.Spine.rotateX(.34*k);bones.Spine1.rotateX(.16*k);bones.Spine2.rotateX(.10*k)
+          // Arms hang ahead of the thighs, elbows loosely bent.
+          const across=new T.Vector3(forward.z,0,-forward.x)
+          for(const s of sides){
+            const arm=bones[s+'Arm'],fore=bones[s+'ForeArm']
+            setWorld(arm,quat().setFromAxisAngle(across,-.78*k).multiply(rot(arm)))
+            setWorld(fore,quat().setFromAxisAngle(across,-.45*k).multiply(rot(fore)))
+          }
+          bones.Neck.rotateX(-.16*k);bones.Head.rotateX(-.30*k)
+          model.updateMatrixWorld(true)
+          legs.forEach((l,i)=>{solveLeg(l,ends[i][0],forward);setWorld(l.foot,ends[i][1])})
+        }
       }
       legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
         rig?animation.moving:animation.weights[1]+animation.weights[2],footing?.support(i)??animation.support(i)))

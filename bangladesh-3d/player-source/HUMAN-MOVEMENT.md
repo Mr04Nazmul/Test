@@ -51,6 +51,9 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 
 ## Behaviour that changed
 
+- Running is upright: the trunk leans about 9° at a run and 13° at a sprint (15° and 28° before). Hard stops bend the knees, not the back.
+- The crouch button and key C work on foot. Running or jumping stands up again.
+- Punch and shove use a step, the hips and the shoulders. Open: the struck villager is thrown further than a person would be.
 - Losing your feet costs about 4 to 9 seconds, since the get-up is recorded motion.
 - Falls cost some health. In rain, reversing at a sprint on grass ended in a slip in all four places tried; soil and mud grip even less.
 - On-screen buttons: sit and wave. Keys: F and T.

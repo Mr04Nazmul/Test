@@ -89,6 +89,10 @@ export function controller(s,ph,bank){
    if(id==='greet')return !s.rest&&(ph.greet?.()??false)
    s.use=id;return true
   }
+  if(review&&id==='crouch'){
+   if(s.rest||s.fall||s.swim||s.carry||s.using||s.meet||!s.ground)return false
+   crouched=!crouched;return true
+  }
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
@@ -96,6 +100,7 @@ export function controller(s,ph,bank){
    s.action=null;s.expression=null;s.pulse=0;a.stop();return true
   }
   if(s.jumpStage||s.action||s.fall>0)return deny('কাজ চলছে')
+  if(id==='jump'&&review&&crouched){crouched=false;return true}
   if(id==='jump'){if(!jump&&!s.jumpStage&&!s.seat&&!s.carry&&(s.ground||grace>0)&&!s.short&&s.stamina>=8&&!s.swim){jump=true;return true}return false}
   if(id==='crouch'&&!s.seat&&!s.swim){crouched=!crouched;return true}
   if(!s.ground&&!s.seat||s.swim)return false
@@ -254,6 +259,9 @@ export function controller(s,ph,bank){
   }
   const x=locked||s.meet?0:input.x,y=locked||s.meet?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>(review?46:24))s.winded=false
+  // Running, jumping or losing the ground ends a crouch.
+  if(review&&crouched&&(input.run&&n>.15||jump||s.fall||s.swim||s.rest||s.verticalSpeed<-1.5))crouched=false
+  if(ph.actor)ph.actor.low=review&&(crouched||s.short&&!s.jumpStage)?1:0
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
   // Only Shift or the shoe button makes him run; the stick alone always walks.
   // It builds from a run into a sprint.

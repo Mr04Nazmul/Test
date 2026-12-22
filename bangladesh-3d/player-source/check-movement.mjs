@@ -17,15 +17,20 @@ const groups={
     const f=feet(),on=h.legs.map((l,i)=>(h.footing.support(i)??h.animation.support(i))>.98)
     if(prev)f.forEach((p,i)=>{if(on[i]&&prev.on[i])slide.push(Math.hypot(p.x-prev.f[i].x,p.z-prev.f[i].z)*60)})
     prev={f,on}})
+   h.model.updateMatrixWorld(true)
+   const up=h.bones.Neck.getWorldPosition(new V()).sub(h.bones.Hips.getWorldPosition(new V())).applyQuaternion(h.model.quaternion.clone().invert())
    slide.sort((a,b)=>a-b)
    const speed=s.speed,x=s.p.clone();let time=null
    go(120,0,0,false,0,i=>{if(time===null&&s.speed<.06)time=(i+1)/60})
-   out[name]={speed,slide95:slide[Math.floor(slide.length*.95)],stopDistance:s.p.distanceTo(x),stopTime:time}
+   out[name]={speed,trunk:Math.atan2(up.z,up.y)*57.3,slide95:slide[Math.floor(slide.length*.95)],stopDistance:s.p.distanceTo(x),stopTime:time}
   }
   reset();go(150,0,1,true)
   let last=h.model.rotation.y,rate=0;const slow=[]
   go(90,0,-1,true,0,()=>{rate=Math.max(rate,Math.abs(h.model.rotation.y-last)*60);last=h.model.rotation.y;slow.push(s.speed)})
   out.reverse={turnRate:rate,slowest:Math.min(...slow),facing:Math.sin(h.model.rotation.y)}
+  reset();go(30);const tall=h.bones.Head.getWorldPosition(new V()).y;c.act('crouch');go(60)
+  const head=tall-h.bones.Head.getWorldPosition(new V()).y,soles=Math.max(...feet().map(p=>p.y-s.p.y));go(60,0,1)
+  out.crouch={head,soles,speed:s.speed};go(30,0,1,true);out.crouch.stands=s.short===false;reset()
  },
  hold(){
   // Leading the cycle: the camera must keep the walker in view from every side.
@@ -129,6 +134,8 @@ try{
   speeds.reduce((a,b)=>{assert.ok(b>a,'gaits in order');return b})
   assert.ok(Math.abs(r.stick.speed-r.walk.speed)<.05,'the stick alone never runs')
   for(const k of ['walk','stroll','stick','run','sprint','limp'])assert.ok(r[k].slide95<.25,k+' foot slide')
+  assert.ok(Math.abs(r.walk.trunk)<6&&r.run.trunk<13&&r.sprint.trunk<18,'upright trunk')
+  assert.ok(r.crouch.head>.2&&r.crouch.head<.6&&r.crouch.soles<.16&&r.crouch.speed<.9&&r.crouch.stands,'crouch')
   assert.ok(r.walk.stopDistance<r.run.stopDistance&&r.run.stopDistance<r.sprint.stopDistance,'momentum')
   assert.ok(r.sprint.stopDistance>1&&r.sprint.stopDistance<4,'sprint stop')
   assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')
