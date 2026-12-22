@@ -60,7 +60,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     player.fall?.pose()
     // Getting up is his own doing again, starting at the speed the body has.
     if(fall.rising){human.finish(dt,1,false);fall.settle()}
-    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.inertia.hold(human.bones);human.cloth.update(dt,0,human.wind)}
+    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.inertia.fling(dt,human.bones);human.model.updateMatrixWorld(true);human.cloth.update(dt,0,human.wind)}
     s.p.copy(human.group.position)
     s.p.y-=.85
     if(!player.fall){
@@ -137,7 +137,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
     if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
     flinch.update(dt,!s.strike)
-    human.finish(dt,s.strike?2.2:1)
+    human.finish(dt,s.strike?2.2:1,true,s.vault?3:1)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle

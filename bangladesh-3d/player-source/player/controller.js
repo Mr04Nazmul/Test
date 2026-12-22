@@ -160,7 +160,15 @@ export function controller(s,ph,bank){
   // Low and hard at shin height, open above the knee.
   if(result.lost>1.1&&result.lost>.4*fast&&fast>2.1){
    const at=h=>{const o=p.clone();o.y+=h;const hit=ph.cast(o,new V(dir.x,0,dir.z),.72);return !!hit}
-   const shin=at(.16)||at(.30),chest=at(1.05)
+   // A flight of steps is run up, not tripped over.
+   let level=p.y,steps=0
+   for(const d of [.2,.4,.6,.8]){
+    const y=ph.floor(p.clone().addScaledVector(new V(dir.x,0,dir.z),d),.95,1.4)?.y
+    if(y===undefined||y-level>.23){steps=-1;break}
+    if(y-level>.05)steps++
+    level=y
+   }
+   const shin=steps<2&&(at(.16)||at(.30)),chest=at(1.05)
    if(shin&&!chest){
     s.unsteady=1.4
     if(fast>3.3||s.fatigue>80)falls('trip',fast,before.x,before.z)

@@ -11,6 +11,7 @@ import {bodyVolume} from './volume.js'
 import {createFlesh} from '../body/flesh.js'
 import {createAnatomy} from '../body/anatomy.js'
 import {createInertia} from '../body/inertia.js'
+import {pos as joint,rot as turned,setRot as turn,reach as bend} from '../body/reach.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
 import {styleBlue} from './breeze.js'
@@ -128,9 +129,12 @@ function solveLeg({thigh,knee,foot},end,forward,ahead=0){
   axis.normalize()
   const along=(l*l+d*d-m*m)/(2*d)
   const pole=b.clone().sub(a).projectOnPlane(axis)
-  if(pole.length()<.015||pole.dot(forward)<0)pole.copy(forward).projectOnPlane(axis)
   // A foot held well aside of the recorded step must not twist the knee outwards.
-  else if(ahead>0)pole.normalize().lerp(vec().copy(forward).projectOnPlane(axis).normalize(),ahead)
+  // A nearly straight leg says little about where its knee points: the less it
+  // is bent, the more the knee simply looks ahead.
+  const front=vec().copy(forward).projectOnPlane(axis).normalize(),out=pole.dot(front)
+  ahead=Math.max(ahead,1-T.MathUtils.smoothstep(out,.012,.07))
+  if(out>0)pole.normalize().lerp(front,ahead);else pole.copy(front)
   const bend=a.clone().addScaledVector(axis,along).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,l*l-along*along)))
   aim(thigh,knee,bend);aim(knee,foot,end)
 }
@@ -322,7 +326,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   const wishing=new T.Vector3(),moving=new T.Vector3()
-  let steep=false,hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
+  let land=0,steep=false,hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
   // Facing one way and walking another: which gait, and how far the hips turn
   // towards the path. Oblique directions are walked with turned hips.
   const heading=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -373,10 +377,24 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,
     // Last of all, once every movement has had its say: joints fold the right
     // way, the mass of the limbs is felt, and flesh and shirt follow.
-    finish(dt,quick=1,planted=true){
+    finish(dt,quick=1,planted=true,nimble=1){
       model.updateMatrixWorld(true)
+      // Nobody lands on straight legs: coming down the knees are already a
+      // little bent, and they give on from there.
+      const falling=!actor.grounded&&(actor.rise??0)<-.4
+      land=falling?Math.min(1,land+dt/.16):Math.max(0,land-dt/(actor.grounded?.42:.2))
+      if(land>0&&!this.vault){
+        for(const s of ['Left','Right']){
+          const thigh=bones[s+'UpLeg'],knee=bones[s+'Leg'],foot=bones[s+'Foot'],a=joint(thigh),k=joint(knee),f=joint(foot)
+          const full=a.distanceTo(k)+k.distanceTo(f),most=full*(1-.05*T.MathUtils.smoothstep(land,0,1)),far=a.distanceTo(f)
+          if(far<=most)continue
+          const held=turned(foot)
+          bend(thigh,knee,foot,f.clone().sub(a).multiplyScalar(most/far).add(a),k.clone().sub(a).addScaledVector(rig.live(s+'UpLeg',new T.Vector3(0,0,1)),.2))
+          turn(foot,held);foot.updateMatrixWorld(true)
+        }
+      }
       anatomy.update()
-      inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted)
+      inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted,nimble)
       model.updateMatrixWorld(true)
       cloth.update(dt,this.vault?1:footing.seat?0:speed,this.wind)
     },
@@ -401,7 +419,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         handover.start(this.vault?(this.vault.fast?.24:this.vault.h>1.28?.5:this.vault.kind==='mount'?.2:.34):.3)
         slack=this.vault?null:{time:0,hips:pos(bones.Hips)}
       }
-      if(this.vault)modified.forEach((b,i)=>shown[i].copy(b.quaternion))
+      if(this.vault&&!scaling?.active)modified.forEach((b,i)=>shown[i].copy(b.quaternion))
       modified.forEach((b,i)=>b.quaternion.copy(rest[i]))
       if(rig)bones.Hips.position.copy(stood)
       const here=actor.body.translation()
@@ -421,7 +439,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         scaling.update()
         handover.apply(dt)
         // Leaving the run and entering the leap add up. No joint is that quick.
-        modified.forEach((b,i)=>{const a=shown[i].angleTo(b.quaternion),most=20/57.3*dt*60;if(a>most)b.quaternion.copy(shown[i].slerp(b.quaternion,most/a))})
+        modified.forEach((b,i)=>{const a=shown[i].angleTo(b.quaternion),most=20/57.3*dt*60;if(a>most)b.quaternion.copy(shown[i].slerp(b.quaternion,most/a));shown[i].copy(b.quaternion)})
         model.updateMatrixWorld(true)
         if(!rig)cloth.update(dt,1,this.wind)
         for(const leg of legs)leg.pin=null

@@ -193,7 +193,8 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
       for(const [side,k,sign] of [['Left','L',1],['Right','R',-1]]){
         for(const [a,b,c,end,pole] of [
           ['Arm','ForeArm','Hand','Hand',new Vector3(sign,-.8,-.42)],
-          ['UpLeg','Leg','Foot','Foot',new Vector3(.31*sign,.25,1)]
+          // A swimmer's knees go out and down, not up in front of him.
+          ['UpLeg','Leg','Foot','Foot',state.swim?new Vector3(.65*sign,-1,.08):new Vector3(.31*sign,.25,1)]
         ]){
           if(upright&&(a==='UpLeg'||state.pushing&&!grips[k]))continue
           const tip=target[side+c],held=a==='Arm'&&grips[k]
@@ -220,6 +221,16 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
             end3,pole.applyQuaternion(root.quaternion))
           tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(footRotation))
           if(held)hands[k].close(held.curl,held.w)
+          if(a==='Arm'&&state.swim){
+            // Flat hands in line with the forearm: palms down as they reach,
+            // turned back against the water as they pull.
+            tip.updateWorldMatrix(true,false)
+            const fingers=tip.getWorldPosition(new Vector3()).sub(target[side+b].getWorldPosition(new Vector3())).normalize()
+            const pull=Math.sin(Math.PI*MathUtils.clamp(((state.stroke||0)-.04)/.41,0,1))**2
+            const palm=new Vector3(.25*sign*pull,pull-1.05,-pull).applyQuaternion(root.quaternion)
+            tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(hands[k].turn({fingers,palm})))
+            hands[k].close(.12)
+          }
         }
       }
     }

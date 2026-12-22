@@ -33,16 +33,18 @@ export function waterPose(s,root,b,solve){
   const vector=(x,y,z)=>new Vector3(x,y,z).applyQuaternion(q)
   const hip=()=>pos(b.Pelvis)
   const weight=s.boating?s.boardBlend:1
+  // Just off the boat no stroke has begun yet.
+  const stroke=s.stroke||0,lift=s.breathLift||0
   if(s.boating){
     root.quaternion.slerp(q,weight)
     root.position.add(s.seatPoint.clone().sub(hip()).multiplyScalar(weight))
     b.Spine.rotateX(weight*(.11+.18*s.rowReach))
     b.Head.rotateX(-weight*.09)
   }else{
-    const roll=.042*sin(tau*s.stroke)
+    const roll=.042*sin(tau*stroke)
     b.Spine.rotateZ(roll)
-    b.Head.rotateX(-.19*s.breathLift)
-    const height=surface(s.p.x,s.p.z,s.t)+.12+.094*s.breathLift
+    b.Head.rotateX(-.19*lift)
+    const height=surface(s.p.x,s.p.z,s.t)+.12+.094*lift
     root.position.y+=clamp(height-pos(b.Head).y,-.16,.18)
   }
   for(const [k,side] of [['L',1],['R',-1]]){
@@ -52,7 +54,7 @@ export function waterPose(s,root,b,solve){
       grip=s.seatPoint.clone().add(vector(side*.29,.21+.09*s.rowWet,.24+.39*s.rowReach))
       ankle=s.seatPoint.clone().add(vector(side*.185,-.365,.59))
     }else{
-      const t=s.stroke
+      const t=stroke
       const spread=sin(PI*clamp(t/.53,0,1))
       const fold=sin(PI*clamp((t-.19)/.53,0,1))**2
       const sweep=sin(PI*clamp((t-.4)/.43,0,1))**2
