@@ -34,7 +34,7 @@ const takes = [
   // How the men walk: weight on the heels, shoulders rolling, arms clear of the
   // body, feet apart. A performed "macho walk", halfway to an ordinary one.
   ["Macho", "91_33", [13.7, 19.4], { gait: true, even: true, source: true }],
-  ["Stride", "07_01", null, { gait: true, even: true, wide: 1.8, manner: ["Macho", 0.28, 0.5, 0.52], elbow: 15, inward: 34 }],
+  ["Stride", "07_01", null, { gait: true, even: true, wide: 5, out: 9, soft: 6, calm: 0.35, hang: 5, manner: ["Macho", 0.28, 0.5, 0.52], elbow: 9, inward: 26, wrist: 0.8 }],
   // A bigger runner: arms open and driving from the shoulder, on the legs of
   // the steadier one.
   ["Drive", "09_11", null, { gait: true, mirror: true, even: true, source: true }],
@@ -246,6 +246,31 @@ for (const [name, take, range, opt] of takes) {
         for (const part of ["ForeArm", "Hand"]) at(part).premultiply(bend).premultiply(across);
       }
     }
+    // A heavy man's walk: the pelvis hardly rolls or swings, the knees and the
+    // toes point outwards, the legs never quite straighten.
+    if (opt.calm) {
+      const mean = loop[0].q[0].clone();
+      for (let k = 1; k < n; k++) mean.slerp(loop[k].q[0], 1 / (k + 1));
+      const mid = loop.reduce((x, f) => x + f.hips.x, 0) / n;
+      for (const f of loop) { f.q[0].slerp(mean, 1 - opt.calm); f.hips.x = mid + (f.hips.x - mid) * 0.6; }
+    }
+    if (opt.out || opt.soft) for (const f of loop) {
+      for (const [s, sign] of [["Left", 1], ["Right", -1]]) {
+        const about = (part, x, y) => {
+          const q = f.q[list0.indexOf(s + part)];
+          q.multiply(new Q().setFromAxisAngle(new V(0, 1, 0), (sign * y * Math.PI) / 180));
+          q.premultiply(new Q().setFromAxisAngle(new V(1, 0, 0), (x * Math.PI) / 180));
+        };
+        about("UpLeg", -(opt.soft || 0), opt.out || 0); about("Leg", opt.soft || 0, opt.out || 0);
+        about("Foot", 0, opt.out || 0); about("ToeBase", 0, opt.out || 0);
+      }
+      f.hips.y -= 0.012;
+    }
+    // The hand carries on the line of the forearm; a slack wrist looks limp.
+    if (opt.wrist) for (const f of loop) for (const s of ["Left", "Right"])
+      f.q[list0.indexOf(s + "Hand")].slerp(f.q[list0.indexOf(s + "ForeArm")], opt.wrist);
+    if (opt.hang) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]]) for (const part of ["Arm", "ForeArm", "Hand"])
+      f.q[list0.indexOf(s + part)].premultiply(new Q().setFromAxisAngle(new V(0, 0, 1), (sign * opt.hang * Math.PI) / 180));
     // Feet further apart: open the whole leg from the hip, keep the soles flat.
     if (opt.wide) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]])
       for (const part of ["UpLeg", "Leg"]) {

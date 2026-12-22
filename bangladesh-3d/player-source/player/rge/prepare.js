@@ -59,7 +59,7 @@ export function prepareHumanoid(model,animations,captures){
       for(let i=0;i<v.length;i+=4)q.fromArray(v,i).multiply(turn).toArray(v,i)
       return c
     })
-    const rolled=curl(.62,.1),curled=curl(.30,.05)
+    const rolled=curl(.62,.1),curled=curl(.62,.12)
     // Hips ride at their recorded height over the ground, so the supporting
     // knee straightens as it does in the recording.
     model.updateMatrixWorld(true)

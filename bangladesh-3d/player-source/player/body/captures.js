@@ -31,7 +31,7 @@ export const UPPER=/^(Spine|Neck|Head|.*(Shoulder|Arm|Hand)$)/
 // The performer walked with the pelvis tipped forwards. On these figures that
 // pushes the belly out, so the trunk is set upright again (radians, nose down).
 // Their run and sprint were leaning into a short dash; steady running is upright.
-const trim={Walk:{Hips:-.075,Spine:-.018},Stride:{Hips:-.075,Spine:-.03,Spine1:-.03,Spine2:-.03},
+const trim={Walk:{Hips:-.075,Spine:-.018},Stride:{Hips:-.065,Spine:.02,Spine1:.055,Spine2:.095,Neck:.05,Head:.01},
   Run:{Hips:-.04,Spine:-.07,Spine1:-.07,Spine2:-.06,Neck:-.02},
   Sprint:{Hips:.01,Spine:.01,Spine1:.01,Neck:-.05,Head:-.06},
   Limp:{Hips:.05,Spine:.08,Spine1:.08,Spine2:.08,Neck:.07,Head:.08}}

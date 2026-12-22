@@ -30,7 +30,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | # | Area | State |
 |---|---|---|
 | 1 | Idle body language | Done: breathing, weight shift, looking round, hair, shirt, sweat, hands on hips, yawn, stretch. Missing: blinking (see 12), reacting to sounds |
-| 2 | Walking | Done: a broad, heavy walk (recording 07_01 with the shoulders and arms of 91_33, feet 11 cm apart, arms clear of the ribs, forearm swinging in front), the same with an empty energy bar; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
+| 2 | Walking | Done: a broad, heavy walk (recording 07_01 with the shoulders and arms of 91_33, feet about 20 cm apart with toes and knees outwards, pelvis rolling 2 instead of 5.5 degrees, firm wrists, arms clear of the ribs, forearm swinging in front), the same with an empty energy bar; slow, normal, limping, backwards and sideways (⇆ button or X), planted feet. The supporting knee is nearly straight and the trunk upright. The stick alone always walks; only the shoe button or Shift runs. Missing: a separate heavy-load gait. Side steps still slip a little |
 | 3 | Jog, run, sprint | Done: arms driving wide from the shoulder (upper body of 09_11 on the legs of 16_46), gradual build-up, stamina, hands-on-knees recovery |
 | 4 | Stopping | Done: distance grows with speed, captured braking steps, wet slip |
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
