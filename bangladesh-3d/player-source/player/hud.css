@@ -120,7 +120,8 @@ body.swimming #game [data-k="jump"]{visibility:hidden}
 .station-actions > [hidden],
 body:has(#game .panel:not([hidden])) .station-actions,
 body:has(#game .panel:not([hidden])) .cart-panel {display:none!important}
-#game .controls :is([data-k=punch],[data-k=shove]){left:22px;font:700 16px system-ui;color:#fff;background:#182729d9}
+#game .controls :is([data-k=punch],[data-k=shove],[data-k=kick]){left:22px;font:700 16px system-ui;color:#fff;background:#182729d9}
 #game .controls [data-k=shove]{top:78px}
 #game .controls [data-k=punch]{top:149px}
+#game .controls [data-k=kick]{top:7px}
 #game .controls button[hidden]{display:none!important}

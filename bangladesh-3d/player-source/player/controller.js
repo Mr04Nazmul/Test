@@ -79,7 +79,7 @@ export function controller(s,ph,bank){
  function act(id){
   if(s.boating||s.pushing||s.riding)return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
-  if(id==='punch'||id==='shove')return s.rest?false:ph.strike?.(id)??false
+  if(id==='punch'||id==='shove'||id==='kick')return s.rest?false:ph.strike?.(id)??false
   if(review&&id==='ground')return rest()
   if(review&&id==='wave'&&!s.rest&&!s.fall&&s.ground&&!s.swim){s.gesture='Wave';return true}
   if(review&&id==='strafe'){s.strafe=!s.strafe;tell(s.strafe?'সামনে তাকিয়ে পাশে ও পেছনে হাঁটা':'স্বাভাবিক হাঁটা');return true}
@@ -169,7 +169,7 @@ export function controller(s,ph,bank){
    }
    if(chest&&fast>3.2){
     s.unsteady=1.2
-    if(fast>4.6)falls('crash',fast,-before.x*.38,-before.z*.38)
+    if(fast>4.6)falls('crash',fast,-before.x*.52,-before.z*.52)
     else s.stumble={x:-dir.x,z:-dir.z,k:.8}
     a.play('land');return
    }
@@ -229,13 +229,15 @@ export function controller(s,ph,bank){
    if(s.rest==='down'&&s.seated==='sit'&&Math.hypot(input.x,input.y)>.3||jump)s.rest='up'
    jump=false
   }
+  s.reel=max(0,(s.reel||0)-dt*12)
+  if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
   if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.06:.022))
   s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
   s.hunger=min(100,s.hunger+dt*.014);s.thirst=min(100,s.thirst+dt*.021)
   s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='sit'?-.6:.009),0,100)
-  s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='sit'?.47:-.004),0,100)
-  if(s.hunger>96||s.thirst>96)s.energy=max(0,s.energy-dt*.12)
+  s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='sit'?.47:(review&&s.speed<2?.05:-.004)),0,100)
+  if(!review&&(s.hunger>96||s.thirst>96))s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
   if(ph.police?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
@@ -287,7 +289,7 @@ export function controller(s,ph,bank){
   const strafing=review&&(s.strafe||s.first)&&!push&&!s.swim&&!s.carry&&!locked
   const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
-  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
+  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
   s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(4,10,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
@@ -308,6 +310,8 @@ export function controller(s,ph,bank){
    const m=desired.length();desired.set(sin(s.steer)*m,0,cos(s.steer)*m)
   }else s.steer=null
   if(s.meet)desired.copy(s.meet.go)
+  const close=s.strike?.go
+  if(close)desired.copy(close).multiplyScalar(2.3)
   if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
   if(s.seek){
    const to=s.seek.p.clone().sub(p).setY(0),l=to.length()
@@ -317,9 +321,9 @@ export function controller(s,ph,bank){
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
-  const intent=push||s.swim?null:{x:desired.x/pace,z:desired.z/pace,limit:pace,run:sprint&&aside<.5,face:s.meet?s.meet.face:s.seek?s.seek.face:face,ground:s.ground,grace:grace>0,jump:false}
+  const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
-  else if(locked)v.setScalar(0)
+  else if(locked&&!close)v.setScalar(0)
   else if(s.swim){
     if(n>.08){
       const d=Math.atan2(desired.x,desired.z)-s.angle
@@ -392,5 +396,5 @@ export function controller(s,ph,bank){
  }
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
- return {canStrike:()=>ph.contactAvailable?.(),a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
+ return {canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
 }

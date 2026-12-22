@@ -67,19 +67,35 @@ try{
      for(let n=0;n<12;n++){approach();if(ph.contactAvailable())break}
      if(a.fall)throw Error('Fall without explicit contact')
      if(!c.act(kind))throw Error('No target '+JSON.stringify([kind,s.p,a.body.translation(),s.ground,s.angle,a.coolImpact]))
-     run(25)
-     if(!a.fall)throw Error('No impact '+kind)
-     run(54)
+     // One blow staggers. Several, one after the other, bring them down.
+     let staggered=false,blows=1
+     for(let i=0;i<90&&!staggered;i++){run(1);staggered=!!a.knock}
+     if(!staggered||a.fall)throw Error('No stagger '+kind)
+     const stood=[]
+     while(!a.fall&&blows<9){
+       if(!s.strike){approach();if(c.act(kind))blows++}
+       const q=a.body.translation();stood[0]=q.x;stood[1]=q.z
+       run(1)
+     }
+     if(!a.fall)throw Error('Never went down '+kind)
+     let highest=0
+     const from=a.model.getObjectByName('mixamorigHips').getWorldPosition(s.p.clone())
+     for(let i=0;i<54;i++){run(1);highest=Math.max(highest,a.model.getObjectByName('mixamorigHips').getWorldPosition(s.p.clone()).y-from.y)}
+     const end=a.model.getObjectByName('mixamorigHips').getWorldPosition(s.p.clone()),thrown=Math.hypot(end.x-from.x,end.z-from.z)
      const pos=n=>a.model.getObjectByName('mixamorig'+n).getWorldPosition(s.p.clone())
      const torso=pos('Head').distanceTo(pos('Hips'))
-     records.push({kind,torso})
+     records.push({kind,torso,blows,thrown,highest})
      run(620)
      if(a.fall||!a.body.isEnabled())throw Error('NPC recovery')
    }
    return records
  })
  console.table(npc)
- for(const {torso} of npc)assert.ok(torso>.39&&torso<.94)
+ for(const {torso,blows,thrown,highest} of npc){
+   assert.ok(torso>.39&&torso<.94)
+   // They crumple where they stand: no flying through the air.
+   assert.ok(blows>1&&thrown<1.7&&highest<.12,JSON.stringify(npc))
+ }
  if(process.env.RENDER)await page.evaluate(()=>{test.draw(performance.now())})
  assert.deepEqual(errors,[])
  const {idle,mount,straight,turn,exit,walk,sprint,jump,land}=results

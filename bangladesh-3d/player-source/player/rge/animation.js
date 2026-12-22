@@ -33,7 +33,7 @@ export function createAnimation(model,clips,character){
     get moving(){return Math.min(1,actions.reduce((n,a,i)=>i===0||i===3?n:n+a.weight,0))},
     rest(){actions.forEach((a,i)=>a.setEffectiveWeight(i?0:1));state='Idle'},
     get weights(){return actions.map(a=>a.weight)},
-    fixedUpdate(dt,minSpeed=0,{limp=0,tired=0,hurry=1,way=null}={}){
+    fixedUpdate(dt,minSpeed=0,{limp=0,weary:tired=0,hurry=1,way=null}={}){
       const s=Math.max(minSpeed,character.speed)
       stepping=minSpeed>character.speed
       const back=way&&full?way.back:0,left=way&&full?way.left:0,right=way&&full?way.right:0,ahead=1-back-left-right

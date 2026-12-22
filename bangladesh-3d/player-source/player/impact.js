@@ -10,6 +10,8 @@ const up=new V(0,1,0)
 // and the pitch rate: tripping stops the feet, slipping sends them ahead.
 const kinds={
   hit:{upper:1,legs:.5,pitch:1.45},
+  // Knocked out: the head goes first and the knees fold.
+  ko:{upper:1.25,legs:.1,pitch:1.5},
   trip:{upper:1.12,legs:.32,pitch:3.1},
   slip:{upper:.50,legs:1.55,pitch:-3.0},
   crash:{upper:.55,legs:.8,pitch:-1.7},
@@ -81,6 +83,9 @@ export function impact(a,world,direction,kind='hit'){
     // The waist overlaps its neighbours in a deep bend, so it stays out.
     world.createCollider(shape.setCollisionGroups(part==='spine'?0x0002fffd:0x0002ffff).setFriction(part==='foot'||part==='hand'?.95:.7)
       .setMass(a.cfg.mass*profile.boneMassesKg[part]/total),body)
+    // Whoever knocked them down stands closer than the shapes allow. Ignore
+    // standing people until each limb is clear of them, or it is flung away.
+    if(kind==='ko')body.collider(0).setCollisionGroups(part==='spine'?0x0002fff9:0x0002fffb)
     if(base){
       const l=start.clone().sub(base.center).applyQuaternion(base.frame.clone().invert())
       const r=start.clone().sub(center).applyQuaternion(inverse)
@@ -106,6 +111,10 @@ export function impact(a,world,direction,kind='hit'){
     return [{bone,from,to,k,a:from.frame.clone().invert().multiply(w),b:to.frame.clone().invert().multiply(w)}]
   })
   parts[0].offset=bones[0][0].getWorldPosition(new V()).sub(parts[0].center)
+  // A disabled capsule still pushes for a step or two, and it stands exactly
+  // where the falling body is. Take it out of all contact as well.
+  const own=a.collider?.collisionGroups()
+  a.collider?.setCollisionGroups(0)
   a.body.setEnabled(false)
   a.wave=0;a.vx=a.vz=a.vy=0
   let time=0,blend=0,target,rise=null,quiet=0,retry=0
@@ -206,11 +215,22 @@ export function impact(a,world,direction,kind='hit'){
     if(!rise)return
     target=rise.spot.clone();target.y+=a.h/2+a.cfg.skinWidth
     for(const p of parts)world.removeRigidBody(p.body)
-    a.body.setTranslation(target,true);a.body.setEnabled(true)
+    a.body.setTranslation(target,true);a.body.setEnabled(true);a.collider?.setCollisionGroups(own)
     a.lastRise=rise.pick
+  }
+  let apart=kind!=='ko'
+  function clearOf(){
+    apart=true
+    for(const {body,part} of parts){
+      const c=body.collider(0),to=part==='spine'?0x0002fffd:0x0002ffff
+      if(c.collisionGroups()===to)continue
+      if(world.intersectionWithShape(c.translation(),c.rotation(),c.shape,R.QueryFilterFlags.EXCLUDE_FIXED,0xffff0004,undefined,undefined,o=>o.collisionGroups()!==0x00020008&&!parts.some(p=>p.body.handle===o.parent()?.handle)))apart=false
+      else c.setCollisionGroups(to)
+    }
   }
   function tick(dt){
     time+=dt
+    if(!apart&&!rise&&!target&&time>.25)clearOf()
     if(a.rig){
       if(rise){
         if(rise.update(dt)){a.fall=null;a.pause=1;a.coolImpact=2;a.recovered?.()}
@@ -237,7 +257,7 @@ export function impact(a,world,direction,kind='hit'){
       }
       if(!target&&a.player&&time>2.4)target=origin.clone()
       if(!target)return
-      a.body.setTranslation(target,true);a.body.setEnabled(true)
+      a.body.setTranslation(target,true);a.body.setEnabled(true);a.collider?.setCollisionGroups(own)
       if(!a.player)target.y-=a.h/2+a.cfg.skinWidth
       origin.copy(model.position)
       for(const p of parts)p.start=p.bone.quaternion.clone()

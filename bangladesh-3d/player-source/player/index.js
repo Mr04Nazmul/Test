@@ -67,14 +67,15 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
- const people=villagers(scene,ph,s,c.tell)
+ const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id))
  ph.beforeStep=people.tick
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
- let d=s.zoom,low=0,rise=0,lift=0,hidden=false,crest=0
+ const trail=new V();let trailing=false
+ let roam=1,d=s.zoom,low=0,rise=0,lift=0,hidden=false,crest=0
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read()
@@ -83,8 +84,18 @@ export async function start({scene,cam,canvas,bank}){
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
   ph.transport?.paint();ph.boats?.paint()
+  // Close behind him at a walk, further off the faster he goes.
+  roam=T.MathUtils.damp(roam,s.riding||s.boating||s.swim||s.pushing||s.vault||s.fall||s.rest?1:T.MathUtils.lerp(.82,1.12,T.MathUtils.smoothstep(s.speed,1.6,5)),1.8,dt)
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
+  // The camera has weight: he moves off first and it follows, and it swings
+  // on a little when he stops. Jumps of place are not followed.
+  if(!s.first&&!s.riding&&!s.boating&&!s.swim&&!ph.police.driving&&!s.vault){
+   if(!trailing||trail.distanceTo(s.p)>1.6)trail.copy(s.p)
+   trail.x=T.MathUtils.damp(trail.x,s.p.x,7.5,dt);trail.z=T.MathUtils.damp(trail.z,s.p.z,7.5,dt)
+   trail.y=T.MathUtils.damp(trail.y,s.p.y,14,dt);trailing=true
+   focus.add(trail).sub(s.p)
+  }else trailing=false
   // Look lower while sitting. In a fall s.p already follows the body.
   low=T.MathUtils.damp(low,s.first?0:s.seated==='sit'?.42:0,4,dt)
   focus.y-=low
@@ -95,7 +106,7 @@ export async function start({scene,cam,canvas,bank}){
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
   const aim=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
-  const range=s.first?.005:s.boating?7:ph.police.driving?7:s.zoom*(cam.aspect<1?1.28:1)
+  const range=s.first?.005:s.boating?7:ph.police.driving?7:s.zoom*(cam.aspect<1?1.28:1)*roam
   const dir=new V(),look=(pitch,from=focus)=>{
    dir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
    const own=s.pushing?ph.transport?.cart?.body:null

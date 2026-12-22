@@ -1,4 +1,5 @@
-import {strikePose} from './contact.js'
+import {strikePose,aimAt} from './contact.js'
+import {createFighter,createFlinch} from './body/fight.js'
 import {impact} from './impact.js'
 import {Vector3,Quaternion,MathUtils} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -67,6 +68,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   }
   const special=()=>s.short&&!ph.actor?.low||s.riding||s.pushing||s.boating||s.swim||s.seat||
     s.action||s.carry||s.sleep||s.fall||ph.police?.driving
+  ph.playerRig=()=>enabled?human.rig:null
+  const fighter=createFighter(human.rig,human.model),flinch=createFlinch(human.rig,human.model)
   ph.updateHuman=dt=>{
     if(player.fall)return
     if(s.fall>0&&(enabled||s.tumble?.kind==='thrown')&&!s.swim&&!s.riding){
@@ -93,7 +96,10 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     if(!enabled)return
     const c=human.condition
     c.limp=Math.max(s.limp||0,MathUtils.smoothstep(s.injury||0,38,80))
-    c.tired=Math.max(MathUtils.smoothstep(s.fatigue||0,55,95),MathUtils.smoothstep(22-(s.energy??100),0,18),.55*MathUtils.smoothstep(s.hunger||0,78,98))
+    // Tiredness shows in the breath and at rest. It does not change his walk:
+    // a saved game with no energy left would otherwise limp along for ever.
+    c.weary=0
+    c.tired=Math.min(.3,Math.max(MathUtils.smoothstep(s.fatigue||0,55,95),MathUtils.smoothstep(22-(s.energy??100),0,18),.55*MathUtils.smoothstep(s.hunger||0,78,98)))
     c.sleepy=MathUtils.smoothstep(s.fatigue||0,40,90)
     c.winded=!!s.winded
     if(s.stumble){human.stagger(s.stumble.x,s.stumble.z,s.stumble.k);s.stumble=null}
@@ -116,6 +122,11 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     s.seated=human.footing.seat
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
     strikePose(human,s,solve)
+    const calm=s.rest||s.vault||s.jumpStage||s.using||s.meet||!s.ground
+    fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,target:()=>aimAt(s.strike)},
+      s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
+    if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
+    flinch.update(dt,!s.strike)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle

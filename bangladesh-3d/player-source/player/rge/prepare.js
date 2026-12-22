@@ -52,23 +52,25 @@ export function prepareHumanoid(model,animations,captures){
     for(let i=1;i<track.length;i+=3)height+=track[i]*3/track.length
     const hands=find('Idle').tracks.filter(t=>/Hand(Thumb|Index|Middle|Ring|Pinky).*\.quaternion$/.test(t.name))
     // Runners carry the fingers rolled in, not stretched out.
-    const rolled=hands.map(t=>{
+    const curl=(most,thumb)=>hands.map(t=>{
       const [,side,digit]=t.name.match(/(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)/)
-      const q=new T.Quaternion(),turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),(side==='Left'?-1:1)*(digit==='Thumb'?.1:.62))
+      const q=new T.Quaternion(),turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),(side==='Left'?-1:1)*(digit==='Thumb'?thumb:most))
       const c=t.clone(),v=c.values=c.values.slice()
       for(let i=0;i<v.length;i+=4)q.fromArray(v,i).multiply(turn).toArray(v,i)
       return c
     })
+    const rolled=curl(.62,.1),curled=curl(.30,.05)
     // Hips ride at their recorded height over the ground, so the supporting
     // knee straightens as it does in the recording.
     model.updateMatrixWorld(true)
     for(const name of ['Walk','Run','Sprint']){
-      const c=captures.clips[name]
+      // He walks like a man of the village street, not like a model.
+      const take=name==='Walk'?'Stride':name,c=captures.clips[take]
       const foot=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y+.85
-      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(name,foot)+({Walk:.030,Run:.024,Sprint:.012}[name]),0)).y
-      const clip=rig.clip(name,level,name==='Walk'?.12:0)
+      const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,-.85+rig.stand(take,foot)+({Walk:.030,Run:.024,Sprint:.012}[name]),0)).y
+      const clip=rig.clip(take,level,0,{as:name})
       clip.stride=c.stride*rig.leg
-      clip.tracks.push(...name==='Walk'?hands:rolled)
+      clip.tracks.push(...name==='Walk'?curled:rolled)
       if(find(name))animations[animations.indexOf(find(name))]=clip
       else animations.push(clip)
     }

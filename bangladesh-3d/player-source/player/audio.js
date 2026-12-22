@@ -5,7 +5,7 @@ export function sound(s){
  const resume=()=>{if(!window.AudioContext)return;ctx??=new AudioContext();ctx.resume()}
  function play(id){
   if(!ctx||!s.volume)return
-  let [f,d,amp]=({grass:[190,.16,.48],soil:[280,.13,.5],concrete:[510,.09,.38],wood:[345,.12,.55],jump:[230,.17,.42],land:[142,.22,.88],door:[710,.31,.22],pickup:[1200,.08,.15],rice:[2600,.22,.11],water:[802,.24,.2],breath:[900,.48,.085],cloth:[2400,.13,.04],hoe:[440,.23,.42]})[id]||[640,.15,.18]
+  let [f,d,amp]=({grass:[190,.16,.48],soil:[280,.13,.5],concrete:[510,.09,.38],wood:[345,.12,.55],jump:[230,.17,.42],land:[142,.22,.88],door:[710,.31,.22],pickup:[1200,.08,.15],rice:[2600,.22,.11],water:[802,.24,.2],breath:[900,.48,.085],cloth:[2400,.13,.04],hoe:[440,.23,.42],jab:[420,.09,.7],cross:[330,.11,.85],hook:[270,.13,.95],kick:[170,.17,1]})[id]||[640,.15,.18]
   const n=ctx.createBufferSource(),g=ctx.createGain(),lp=ctx.createBiquadFilter()
   if(!buf){buf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);let a=buf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
   n.buffer=buf;lp.frequency.value=f;lp.Q.value=2

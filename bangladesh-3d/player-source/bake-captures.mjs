@@ -31,11 +31,18 @@ const takes = [
   ["Wave", "111_37", [0.2, 2.65], {}],
   ["Halt", "127_05", [0.35, 2.1], {}],
   ["Walk", "07_01", null, { gait: true, even: true }],
-  ["Run", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43 }],
+  // How the men walk: weight on the heels, shoulders rolling, arms clear of the
+  // body, feet apart. A performed "macho walk", halfway to an ordinary one.
+  ["Macho", "91_33", [13.7, 19.4], { gait: true, even: true, source: true }],
+  ["Stride", "07_01", null, { gait: true, even: true, wide: 1.8, manner: ["Macho", 0.28, 0.5, 0.52], elbow: 15, inward: 34 }],
+  // A bigger runner: arms open and driving from the shoulder, on the legs of
+  // the steadier one.
+  ["Drive", "09_11", null, { gait: true, mirror: true, even: true, source: true }],
+  ["Run", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, wide: 0.8, open: 9, manner: ["Drive", 0, 0.75] }],
   // The database holds no true sprint. People run faster at nearly the same
   // cadence with longer steps, so the same runner swings further from the hip
   // and shoulder. `reach` scales each limb's swing about its mean direction.
-  ["Sprint", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, stride: 1.36,
+  ["Sprint", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, wide: 0.8, open: 17, manner: ["Drive", 0, 0.75], stride: 1.36,
     reach: { UpLeg: 1.3, Leg: 1.16, Foot: 1.12, ToeBase: 1.12, Arm: 1.3, ForeArm: 1.22, Hand: 1.22 } }],
   // Facing one way while going another. `face` is the heading of the body
   // against the direction of travel, in degrees.
@@ -54,6 +61,14 @@ const takes = [
   ["Scramble", "01_06", [3.2, 4.8], { level: 0.35 }],
   ["ClimbUp", "81_15", [9.6, 15.3], { level: 0.3, reverse: true }],
   ["StepUp", "40_07", [33.1, 35.0], { yaw: -92 }],
+  // Fighting. `yaw` is the direction of the blow in the take.
+  ["Guard", "14_01", [4.35, 4.85], { yaw: -90 }],
+  ["Jab", "14_01", [4.75, 5.4], { yaw: -90 }],
+  ["Cross", "14_01", [5.2, 5.95], { yaw: -90 }],
+  ["Body", "14_01", [13.2, 13.95], { yaw: -90 }],
+  ["Hook", "14_01", [37.08, 37.85], { yaw: -90 }],
+  ["Kick", "113_13", [7.55, 9.3], { yaw: -90 }],
+  ["Boot", "74_04", [0.95, 2.1], { yaw: 180 }],
   ["Limp", "105_16", [3.6, 7.2], { gait: true }],
   ["Tired", "105_13", [5.0, 11.5], { gait: true }],
 ];
@@ -130,6 +145,7 @@ function cycle(frames, range, fastest, side) {
   if (!best) throw Error("No cycle; stances at " + under);
   return best;
 }
+const loops = {}, list0 = Object.keys(joints);
 const names = Object.keys(joints), header = { fps: FPS, joints: names, clips: {} }, values = [];
 for (const [name, take, range, opt] of takes) {
   const { frames } = load(take);
@@ -201,6 +217,43 @@ for (const [name, take, range, opt] of takes) {
         f.q[m].copy(new Q(d.x * k, d.y * k, d.z * k, Math.cos(half * gain)).normalize().multiply(mean));
       }
     });
+    // Mix in the manner of another walker, step for step: both loops start at
+    // the left mid-stance. `rows` of the other clip are already on the shared
+    // phase, so undo that shift.
+    if (opt.manner) {
+      const [who, share, upper = share, arms = upper] = opt.manner, b = loops[who];
+      loop.forEach((f, k) => {
+        const x = (k / n) * b.loop.length, i = Math.floor(x) % b.loop.length, j = (i + 1) % b.loop.length, u = x % 1;
+        list0.forEach((name, m) => {
+          const w = /Arm|Hand/.test(name) ? arms : /Neck/.test(name) ? upper * 0.45 : /Head/.test(name) ? 0 : /Spine|Neck|Head|Shoulder|Arm|Hand/.test(name) ? upper : share;
+          const q = b.loop[i].q[m].clone().slerp(b.loop[j].q[m], u);
+          f.q[m].slerp(q, w);
+        });
+        f.hips.lerp(b.loop[i].hips.clone().lerp(b.loop[j].hips, u), share);
+      });
+      travel.setLength(travel.length() * (1 - share) + b.travel * share);
+    }
+    // Arms carried away from the ribs, and elbows bent more as they swing ahead.
+    for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]]) {
+      const at = (part) => f.q[list0.indexOf(s + part)];
+      if (opt.open) for (const part of ["Arm", "ForeArm", "Hand"])
+        at(part).premultiply(new Q().setFromAxisAngle(new V(0, 0, 1), (sign * opt.open * Math.PI) / 180));
+      if (opt.elbow) {
+        const down = new V(sign, 0, 0).applyQuaternion(at("Arm")), ahead = T.MathUtils.smoothstep(down.z, -0.15, 0.4);
+        const bend = new Q().setFromAxisAngle(new V(1, 0, 0), -((opt.elbow * (0.35 + 1.65 * ahead)) * Math.PI) / 180);
+        // The forearm comes across in front of the body, not out to the side.
+        const across = new Q().setFromAxisAngle(new V(0, 1, 0), (-sign * (opt.inward || 0) * ahead * Math.PI) / 180);
+        for (const part of ["ForeArm", "Hand"]) at(part).premultiply(bend).premultiply(across);
+      }
+    }
+    // Feet further apart: open the whole leg from the hip, keep the soles flat.
+    if (opt.wide) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]])
+      for (const part of ["UpLeg", "Leg"]) {
+        const m = list0.indexOf(s + part);
+        f.q[m].premultiply(new Q().setFromAxisAngle(new V(0, 0, 1), (sign * opt.wide * Math.PI) / 180));
+      }
+    loops[name] = { loop: loop.map((f) => ({ q: f.q.map((q) => q.clone()), hips: f.hips.clone() })), travel: travel.length() };
+    if (opt.source) continue;
     travel.multiplyScalar(opt.stride || 1);
     meta = { loop: true, stride: travel.length(), speed: (travel.length() * FPS) / n };
     console.log(name, "cycle", n, "frames, stride", travel.length().toFixed(2), "legs, seam", cost.toFixed(3),

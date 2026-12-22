@@ -1,0 +1,168 @@
+// Striking and being struck, for the player and the villagers alike. The
+// strikes are recordings; only the last stretch of the hand or the foot is
+// guided to where the other body really is.
+import {MathUtils as M,Vector3 as V,Quaternion as Q} from 'three'
+import {reach,pos,rot,setRot} from './reach.js'
+const {smoothstep:ss,clamp,damp,lerp}=M
+
+// from/to: seconds of the recording. at: contact, seconds after the start.
+// range: distance between the two bodies. stun: how close it brings the end.
+export const moves={
+  jab:{clip:'Jab',from:.12,to:.62,at:.23,limb:'LeftHand',aim:'face',range:.80,stun:15,push:.6,side:-1,head:8,trunk:3},
+  cross:{clip:'Cross',from:0,to:.70,at:.23,limb:'RightHand',aim:'face',range:.80,stun:20,push:.9,side:1,head:12,trunk:5},
+  body:{clip:'Body',from:.02,to:.72,at:.27,limb:'RightHand',aim:'belly',range:.78,stun:22,push:.5,side:1,head:2,trunk:7},
+  hook:{clip:'Hook',from:.02,to:.72,at:.28,limb:'RightHand',aim:'jaw',range:.76,stun:30,push:1.1,side:1,head:15,trunk:7},
+  kick:{clip:'Kick',from:.1,to:1.5,at:.58,limb:'RightFoot',aim:'belly',range:.98,stun:36,push:1.8,side:0,head:2,trunk:9},
+  shove:{clip:null,from:0,to:.8,at:.21,limb:null,aim:'chest',range:.86,stun:30,push:2.3,side:0,head:4,trunk:6}
+}
+export const chain=['jab','cross','body','hook']
+
+const points={face:['Head',0,.07,.10],jaw:['Head',.06,.03,.07],belly:['Spine',0,.05,.12],chest:['Spine2',0,.02,.12]}
+// A point on the front of the body, whatever it is doing at the moment.
+export function mark(rig,name){
+  const [bone,x,y,z]=points[name]
+  return rig.live(bone,new V(x,y,z)).add(pos(rig.bones[bone]))
+}
+
+export function createFighter(rig,model){
+  const {bones,joints}=rig,out=[],goal=[],held=[],from=[]
+  const pins={Left:null,Right:null}
+  const fingers=['Left','Right'].flatMap(s=>['Index','Middle','Ring','Pinky'].flatMap(d=>[1,2,3].map(i=>[model.getObjectByName('mixamorig'+s+'Hand'+d+i)||bones[s+'Hand'+d+i],s==='Left'?1:-1]))).filter(x=>x[0])
+  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0
+  // strike: {move,time,target()} or null. guard 0..1. ground: height underfoot.
+  function update(dt,strike,guard,ground,moving=0){
+    const move=strike&&!strike.go&&moves[strike.move],clip=move?.clip
+    const want=clip?1:guard
+    w=want>w?Math.min(want,w+dt*(clip?11:6)):Math.max(want,w-dt*3.4)
+    strikeWeight=damp(strikeWeight,clip?1:0,clip?20:8,dt)
+    if(w<=0){last=null;pins.Left=pins.Right=null;was=null;return false}
+    clock+=dt
+    const key=clip?strike:'guard'
+    if(key!==last){
+      if(held.length){held.forEach((q,i)=>(from[i]??=new Q()).copy(q));was=hips?.clone()||null;mix=0}
+      last=key
+    }
+    mix=Math.min(1,mix+dt/(clip?.085:.22))
+    const length=rig.clips.Guard.duration,u=clock/length%2
+    rig.sample(clip||'Guard',clip?Math.min(move.to,move.from+strike.time):length*(u>1?2-u:u),out)
+    const k=ss(mix,0,1)
+    out.forEach((q,i)=>{(goal[i]??=new Q()).copy(q);if(mix<1&&from[i])goal[i].copy(from[i]).slerp(q,k);(held[i]??=new Q()).copy(goal[i])})
+    const h=out.hips.clone()
+    if(mix<1&&was)h.lerp(was,1-k)
+    hips=h.clone()
+    const contact=out.contact
+    // Walking keeps its own legs; only the arms and the chest stay on guard.
+    joints.forEach((b,i)=>{const legs=!rig.upper[i];b.quaternion.slerp(goal[i],w*(legs?1-moving:1))})
+    model.updateMatrixWorld(true)
+    const low=w*(1-moving),hip=pos(bones.Hips)
+    model.position.y+=(ground+h.y-hip.y)*low
+    model.position.add(new V(h.x,0,h.z).applyQuaternion(model.quaternion).multiplyScalar(low*.6))
+    model.updateMatrixWorld(true)
+    // Feet that carry weight stay where they are; no foot goes underground.
+    for(const [i,s] of ['Left','Right'].entries()){
+      const foot=bones[s+'Foot'],p=pos(foot),q=rot(foot)
+      const down=contact>>i&1&&low>.85
+      if(!down)pins[s]=null
+      else if(!pins[s]||pins[s].distanceTo(p)>.34)pins[s]=p.clone()
+      const to=p.clone()
+      if(pins[s]){to.x=pins[s].x;to.z=pins[s].z}
+      const toe=pos(bones[s+'ToeBase'])
+      const sunk=Math.max(0,ground+.075-p.y,ground+.022-toe.y)
+      to.y+=sunk*low
+      if(to.distanceTo(p)<.002)continue
+      reach(bones[s+'UpLeg'],bones[s+'Leg'],foot,to,pos(bones[s+'Leg']).sub(pos(bones[s+'UpLeg'])).add(new V(0,0,.12).applyQuaternion(model.quaternion)))
+      setRot(foot,q);foot.updateMatrixWorld(true)
+    }
+    // The eyes stay on the other person however far the trunk leans.
+    for(const [bone,share] of [['Neck',.45],['Head',.95]]){
+      const gaze=rig.live('Head',new V(0,0,1)).normalize()
+      const turn=new Q().setFromUnitVectors(gaze,new V(0,-.05,1).normalize().applyQuaternion(model.quaternion))
+      const angle=2*Math.acos(Math.min(1,Math.abs(turn.w))),most=bone==='Neck'?.4:.65
+      turn.slerp(new Q(),1-share*w*Math.min(1,most/Math.max(angle*share,.001)))
+      setRot(bones[bone],turn.multiply(rot(bones[bone])));bones[bone].updateMatrixWorld(true)
+    }
+    // Guide the blow home.
+    if(move?.limb&&strike.target){
+      const t=strike.time,g=ss(t,move.at-.10,move.at)*(1-ss(t,move.at+.03,move.at+.19))
+      if(g>.01){
+        const foot=move.limb.endsWith('Foot'),s=move.limb.startsWith('Left')?'Left':'Right'
+        const [a,b,c]=foot?['UpLeg','Leg','Foot']:['Arm','ForeArm','Hand'],tip=bones[s+c],p=pos(tip),at=strike.target()
+        if(at){
+          // The knuckles or the sole arrive, not the wrist or the ankle.
+          const back=pos(bones[s+a]).sub(at).setY(0).normalize().multiplyScalar(foot?.10:.09)
+          const d=at.clone().add(back).sub(p).clampLength(0,foot?.75:.42).multiplyScalar(g),q=rot(tip)
+          reach(bones[s+a],bones[s+b],tip,p.clone().add(d),pos(bones[s+b]).sub(pos(bones[s+a])))
+          setRot(tip,q);tip.updateMatrixWorld(true)
+        }
+      }
+    }
+    for(const [b,side] of fingers)b.rotateZ(-side*(.55+.4*strikeWeight)*w)
+    return true
+  }
+  return {update,reset(){w=0;last=null;held.length=0},get weight(){return w}}
+}
+
+// Head and trunk on springs: a blow throws them, the muscles bring them back.
+export function createFlinch(rig,model){
+  const {bones}=rig
+  const x={hp:0,hy:0,hr:0,tp:0,ty:0,tr:0,sag:0},v={hp:0,hy:0,hr:0,tp:0,ty:0,tr:0,sag:0}
+  let hold=0,where='face',live=false,hunch=0,worn=0
+  return {
+    // force: direction in the world.
+    hit(force,move){
+      const f=force.clone().setY(0).normalize().applyQuaternion(model.quaternion.clone().invert())
+      const facing=f.z<0?1:-1
+      if(move.aim==='belly'){
+        // Folds round the blow, chin down.
+        v.tp+=move.trunk*facing;v.hp+=6;v.sag+=1.5
+      }else{
+        v.hp+=f.z*move.head*(move.aim==='jaw'?.45:1);v.tp+=f.z*move.trunk*.7
+        v.hy-=move.side*facing*move.head*(move.aim==='jaw'?1.1:.55);v.ty-=move.side*facing*move.trunk*.7
+        v.hr-=f.x*move.head*.6+move.side*facing*(move.aim==='jaw'?4:0);v.tr-=f.x*move.trunk*.6
+        v.sag+=.5
+      }
+      hold=move.aim==='belly'?1.5:.95;where=move.aim==='belly'?'belly':move.aim==='chest'?'':'face';live=true
+    },
+    // 0..1: how badly beaten. They fold over and their hands sink.
+    wear(k){worn=k;if(k>.02)live=true},
+    get busy(){return hold>0},
+    update(dt,hands=true){
+      if(!live)return
+      let most=0
+      for(const k in x){
+        const head=k[0]==='h',stiff=head?150:k==='sag'?70:85
+        v[k]+=dt*(-stiff*x[k]-(head?13:k==='sag'?12:11)*v[k]);x[k]+=v[k]*dt
+        most=Math.max(most,Math.abs(x[k]),Math.abs(v[k])*.05)
+      }
+      hunch=damp(hunch,worn,worn>hunch?5:1.2,dt)
+      bones.Spine.rotateX(.26*hunch);bones.Spine1.rotateX(.20*hunch);bones.Spine2.rotateX(.10*hunch);bones.Head.rotateX(-.12*hunch)
+      const lim=(a,m)=>m*Math.tanh(a/m)
+      bones.Spine.rotateX(lim(x.tp,.55)*.4);bones.Spine1.rotateX(lim(x.tp,.55)*.35);bones.Spine2.rotateX(lim(x.tp,.55)*.25)
+      bones.Spine.rotateY(lim(x.ty,.5)*.5);bones.Spine2.rotateY(lim(x.ty,.5)*.5);bones.Spine1.rotateZ(lim(x.tr,.35))
+      bones.Neck.rotateX(lim(x.hp,.75)*.45);bones.Head.rotateX(lim(x.hp,.75)*.55)
+      bones.Neck.rotateY(lim(x.hy,.9)*.45);bones.Head.rotateY(lim(x.hy,.9)*.55)
+      bones.Head.rotateZ(lim(x.hr,.5))
+      model.updateMatrixWorld(true)
+      // The knees give a little while the feet stay down.
+      const sag=clamp(x.sag+.05*hunch,0,.22)
+      if(sag>.003){
+        const ends=['Left','Right'].map(s=>[s,pos(bones[s+'Foot']),rot(bones[s+'Foot'])])
+        model.position.y-=sag;model.updateMatrixWorld(true)
+        for(const [s,p,q] of ends){
+          reach(bones[s+'UpLeg'],bones[s+'Leg'],bones[s+'Foot'],p,new V(0,0,1).applyQuaternion(model.quaternion))
+          setRot(bones[s+'Foot'],q);bones[s+'Foot'].updateMatrixWorld(true)
+        }
+      }
+      hold-=dt
+      if(hands&&hold>0&&where){
+        const k=ss(hold,0,.35)*(1-ss(hold,where==='belly'?1.36:.72,where==='belly'?1.5:.95))
+        const sides=where==='belly'?[['Left',1],['Right',-1]]:[['Left',1]]
+        for(const [s,n] of sides){
+          const at=where==='belly'?rig.live('Spine',new V(n*.055,.03+n*.03,.15)).add(pos(bones.Spine)):rig.live('Head',new V(n*.065,.02,.105)).add(pos(bones.Head))
+          reach(bones[s+'Arm'],bones[s+'ForeArm'],bones[s+'Hand'],at,new V(n,-.9,-.2).applyQuaternion(model.quaternion),k)
+        }
+      }
+      if(hold<=0&&most<.004&&hunch<.01&&!worn)live=false
+    }
+  }
+}

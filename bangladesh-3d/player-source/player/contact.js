@@ -1,51 +1,113 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {impact} from './impact.js'
+import {moves,chain,mark} from './body/fight.js'
 
-// Locomotion alone never starts a knockdown. Recheck the target when the
-// hands extend so a missed strike cannot affect someone who moved away.
-export function contacts(s,ph,residents){
+const flat=(a,b)=>new Vector3(a.x-b.x,0,a.z-b.z)
+const length=m=>m.to-m.from
+
+// A blow lands on someone: they are thrown back a step, or down once they have
+// taken enough. `from` is the direction of the blow.
+export function wound(a,world,dir,name){
+  const move=moves[name]
+  if(a.fall)return
+  a.stun=(a.stun||0)+move.stun;a.sore=2.6;a.wave=0
+  if(!a.rig||a.stun>=100){
+    // The blow goes through the head or the belly, not the whole body: they
+    // crumple about where they stand.
+    const side=new Vector3(dir.z,0,-dir.x).multiplyScalar(-move.side*(name==='hook'?.55:.15))
+    a.daze=.5+Math.random()*.7;a.stun=0;a.strike=null
+    impact(a,world,dir.clone().add(side).normalize().multiplyScalar(name==='kick'||name==='shove'?2.0:1.45),'ko')
+    return
+  }
+  a.flinch?.hit(dir,move)
+  a.knock={x:dir.x*move.push,z:dir.z*move.push,time:0,span:.42+.1*move.push}
+}
+
+// Locomotion alone never starts a fight. Recheck the target when the blow
+// arrives so a missed strike cannot affect someone who moved away.
+export function contacts(s,ph,residents,sound=()=>{}){
   const ready=()=>s.ground&&!s.action&&!s.short&&!s.carry&&!s.swim&&!s.riding&&
-    !s.boating&&!s.pushing&&!s.fall&&!s.seat&&!s.jumpStage&&!s.vault
-  function target(reach){
+    !s.boating&&!s.pushing&&!s.fall&&!s.seat&&!s.jumpStage&&!s.vault&&!s.rest&&!s.meet
+  function target(reach,cone=.55,only=null){
     if(!ready())return
     let best
     const chest=s.p.clone();chest.y+=1.18
     for(const a of residents){
-      if(!a.model||a.fall||a.coolImpact>1)continue
-      const p=a.body.translation()
-      const d=new Vector3(p.x-s.p.x,0,p.z-s.p.z)
-      const distance=d.length()
+      if(!a.model||a.fall||only&&a!==only)continue
+      const p=a.body.translation(),d=flat(p,s.p),distance=d.length()
       if(distance>reach||Math.abs(p.y-s.p.y-a.h/2)>.48)continue
       d.normalize()
-      if(d.x*Math.sin(s.angle)+d.z*Math.cos(s.angle)<.55)continue
+      if(d.x*Math.sin(s.angle)+d.z*Math.cos(s.angle)<cone)continue
       const hit=ph.cast(chest,d,distance)
       if(hit&&hit.collider.handle!==a.collider.handle)continue
-      best={a,d};reach=distance
+      best={a,d,distance};reach=distance
     }
     return best
   }
   ph.contactAvailable=()=>!!target(1.15)
-  ph.strike=kind=>{
-    if(s.strike||!target(1.15))return false
-    s.strike={kind,time:0,hit:false}
+  // The buttons show while someone is near enough to go up to, or in a fight.
+  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)
+  let last='',ago=9
+  function begin(kind){
+    let move=kind
+    if(kind==='punch'){
+      const i=chain.indexOf(last)
+      move=ago<.75&&i>=0?chain[(i+1)%chain.length]:chain[0]
+    }
+    const found=target(2.6,-.2)
+    s.strike={kind,move,time:0,hit:false,a:found?.a||null,go:null,wait:0,face:found?Math.atan2(found.d.x,found.d.z):s.angle}
+    // Too far for the blow: take the steps first.
+    if(found&&found.distance>moves[move].range+.10)s.strike.go=found.d
+    s.fight=3.2
     return true
   }
+  ph.strike=kind=>{
+    if(!ready())return false
+    if(s.strike){
+      // Pressed again during a blow: the next one follows from it.
+      if(!s.strike.go&&s.strike.time>.08)s.strike.next=kind
+      return true
+    }
+    return begin(kind)
+  }
   return dt=>{
-    const move=s.strike
-    if(!move)return
-    move.time+=dt
-    if(!ready()||move.time>.86){s.strike=null;return}
-    if(move.hit||move.time<.21)return
-    move.hit=true
-    const contact=target(1.15)
-    if(contact)impact(contact.a,ph.world,contact.d.multiplyScalar(move.kind==='punch'?3.65:3.05))
+    s.fight=Math.max(0,(s.fight||0)-dt);ago+=dt
+    const strike=s.strike
+    if(!strike)return
+    if(!ready()){s.strike=null;return}
+    const move=moves[strike.move],a=strike.a,there=a?.model&&!a.fall&&a.body.translation()
+    if(there){
+      const d=flat(there,s.p),l=d.length()
+      strike.face=Math.atan2(d.x,d.z)
+      if(strike.go){
+        strike.wait+=dt
+        if(l<=move.range+.08+.10*(s.speed||0)||strike.wait>1.1)strike.go=null
+        else strike.go=d.divideScalar(l)
+        if(strike.go)return
+      }
+    }else strike.go=null
+    strike.time+=dt
+    if(!strike.hit&&strike.time>=move.at){
+      strike.hit=true
+      const contact=target(move.range+.34,.45)
+      if(contact){sound(strike.move);strike.landed=true;wound(contact.a,ph.world,contact.d,strike.move);s.fight=3.2}
+    }
+    if(strike.next&&strike.hit&&strike.time>move.at+(strike.move==='kick'?.55:.17)||strike.time>=length(move)){
+      const next=strike.next
+      last=strike.move;ago=0;s.strike=null
+      if(next)begin(next)
+    }
   }
 }
+export const aimAt=strike=>{
+  const a=strike.a
+  return a?.model&&!a.fall&&a.rig&&moves[strike.move].limb?mark(a.rig,moves[strike.move].aim):null
+}
 
-// The whole body strikes: a short step, hips and shoulders turning behind the
-// hand, knees giving, then a step back to an ordinary stand.
+// A shove: a short step, both arms straightening, knees giving, then a step
+// back to an ordinary stand.
 export function strikePose(human,s,solve){
-  if(!s.strike)return
+  if(s.strike?.move!=='shove'||s.strike.go)return
   const {kind,time:t}=s.strike,{smoothstep:ss}=MathUtils
   const {model,bones}=human,punch=kind==='punch'
   const load=ss(t,0,.09)*(1-ss(t,.1,.2)),hit=ss(t,.1,.21)*(1-ss(t,.27,.5))

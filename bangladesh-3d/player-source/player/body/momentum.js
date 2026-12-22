@@ -10,7 +10,7 @@ export function friction(type,wet){
   const [dry,soaked]=grip[type]||grip.soil
   return M.lerp(dry,soaked,M.clamp(wet,0,1))
 }
-export const PACE={slow:.63,walk:1.3,jog:2.5,run:3.7,sprint:5.3}
+export const PACE={slow:.63,walk:1.26,jog:2.5,run:3.7,sprint:5.3}
 
 export function createMomentum(){
   let x=0,z=0,held=0

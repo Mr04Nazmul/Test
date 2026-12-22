@@ -2,7 +2,7 @@
 // body actually came to rest.
 import R from '@dimforge/rapier3d-compat'
 import {Vector3 as V,Quaternion as Q,MathUtils as M} from 'three'
-import {pos,rot,setRot} from './reach.js'
+import {pos,rot,setRot,reach} from './reach.js'
 const up=new V(0,1,0)
 // Limbs crossing from the fallen pose to the recorded one can swing below the
 // ground. Tilt each segment just enough to rest on it.
@@ -24,6 +24,19 @@ function restOnGround(rig,ground,ahead){
     if(floor===null)continue
     const moved=tilt(a,b,floor+m,ahead),also=tilt(b,c,floor+e,ahead)
     if(moved||also){setRot(c,held);c.updateMatrixWorld(true)}
+  }
+}
+// A hand that would go into a wall is put against it instead.
+function offWalls(rig,world){
+  for(const s of ['Left','Right']){
+    const [a,b,c]=['Arm','ForeArm','Hand'].map(n=>rig.bones[s+n]);if(!a||!b||!c)continue
+    const from=pos(a),to=pos(c).sub(from),l=to.length();if(l<.05)continue
+    to.divideScalar(l)
+    const hit=world.castRayAndGetNormal(new R.Ray(from,to),l+.09,true,R.QueryFilterFlags.ONLY_FIXED)
+    if(!hit||Math.abs(hit.normal.y)>.5||hit.timeOfImpact<.02)continue
+    const held=rot(c)
+    reach(a,b,c,from.clone().addScaledVector(to,Math.max(.12,hit.timeOfImpact-.09)),pos(b).sub(from).add(new V(0,-.05,0)))
+    setRot(c,held);c.updateMatrixWorld(true)
   }
 }
 const heading=v=>Math.atan2(v.x,v.z)
@@ -85,6 +98,7 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
     root.position.lerpVectors(spot.clone().setY(spot.y+height),root.position.clone(),end)
     root.updateMatrixWorld(true)
     restOnGround(rig,ground,ahead)
+    offWalls(rig,world)
     return t>=span
   }}
 }

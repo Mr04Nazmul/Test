@@ -281,7 +281,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const origin=model.position.clone(),baseY=origin.y
   const rag=puppet(physics.world,bones),cloth=shirt(model)
   const modified=[...new Set(Object.values(bones))]
-  const rest=modified.map(b=>b.quaternion.clone())
+  const rest=modified.map(b=>b.quaternion.clone()),shown=rest.map(q=>q.clone())
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   let slack=null
@@ -328,6 +328,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         handover.start(this.vault?(this.vault.fast?.24:this.vault.h>1.28?.5:this.vault.kind==='mount'?.2:.34):.3)
         slack=this.vault?null:{time:0,hips:pos(bones.Hips)}
       }
+      if(this.vault)modified.forEach((b,i)=>shown[i].copy(b.quaternion))
       modified.forEach((b,i)=>b.quaternion.copy(rest[i]))
       const here=actor.body.translation()
       const approach=stairs&&Math.abs(here.x)<stairs.halfWidth-.18&&here.z>stairs.front-.72&&here.z<stairs.front+stairs.count*stairs.depth+.2&&actor.axes.z>.95
@@ -339,6 +340,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         model.position.copy(origin)
         scaling.update()
         handover.apply(dt)
+        // Leaving the run and entering the leap add up. No joint is that quick.
+        modified.forEach((b,i)=>{const a=shown[i].angleTo(b.quaternion),most=20/57.3*dt*60;if(a>most)b.quaternion.copy(shown[i].slerp(b.quaternion,most/a))})
         model.updateMatrixWorld(true)
         cloth.update(dt,1,this.wind)
         for(const leg of legs)leg.pin=null

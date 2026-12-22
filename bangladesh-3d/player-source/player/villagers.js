@@ -7,6 +7,8 @@ import {residentMotion} from './resident-motion.js'
 import {softBody} from './body/flesh.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
+import {createBrawl} from './brawl.js'
+import {createFighter,createFlinch} from './body/fight.js'
 import {prepare,velocity} from './crowd'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
@@ -48,7 +50,7 @@ function release(model) {
   for(const r of resources)r.dispose()
 }
 
-export function villagers(scene,ph,s,tell){
+export function villagers(scene,ph,s,tell,sound){
   const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
   const world=ph.world
   const residents=routes.map(([id,name,role,h,x,z,bx,bz],i)=>{
@@ -76,7 +78,7 @@ export function villagers(scene,ph,s,tell){
     a.mixer.uncacheRoot(a.model)
     release(a.model)
     a.meet=false
-    a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
+    a.fighter=a.flinch=a.strike=a.knock=null;a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
   }
   function spot(a){
     // Terrain and road trimeshes are streamed by the same player physics world.
@@ -131,18 +133,20 @@ export function villagers(scene,ph,s,tell){
       if(rig){
         model.updateMatrixWorld(true)
         const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y
-        for(const key of ['Walk','Run']){
-          const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(key,ankle),0)).y
-          gait[key]=rig.clip(key,level,key==='Walk'?.12+.08*(a.i%4):0)
-          gait[key].pace=captures.clips[key].stride*rig.leg/gait[key].duration
+        const woman=/^0[24]-/.test(a.id)
+        for(const key of ['Walk','Run','Back']){
+          const take=key==='Walk'&&!woman?'Stride':key
+          const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(take,ankle),0)).y
+          gait[key]=rig.clip(take,level,key==='Walk'?.12+.08*(a.i%4):0,{as:key})
+          gait[key].pace=captures.clips[take].stride*rig.leg/gait[key].duration
         }
       }
       const mixer=new T.AnimationMixer(model)
       const actions={}
-      for(const key of ['Idle','Walk','Run','Wave']){
+      for(const key of ['Idle','Walk','Run','Wave',...(rig?['Back']:[])]){
         const clip=T.AnimationClip.findByName(file.animations,key)
         if(!clip&&a.appearance&&key==='Wave')continue
-        if(!clip&&key!=='Idle')throw Error('Missing '+key)
+        if(!clip&&key!=='Idle'&&key!=='Back')throw Error('Missing '+key)
         actions[key]=mixer.clipAction(key==='Idle'?standingArms(model,a.i):gait[key]||((key==='Walk'||key==='Run')?relaxedWalk(clip):clip))
       }
       if(actions.Wave)actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
@@ -150,9 +154,10 @@ export function villagers(scene,ph,s,tell){
       mixer.update(0)
       if(rig){
         a.living=createLiving(rig,model);a.blend=poseBlend(rig.joints)
+        a.fighter=createFighter(rig,model);a.flinch=createFlinch(rig,model);a.strike=a.knock=null;a.stun=a.guard=0
         a.setYaw=y=>{model.rotation.y=y};a.stand=0
         a.vigor=[1.18,1.4,1.28,1.32,1.55,1.24][a.i%6]
-        a.recovered=()=>{a.blend.start(.4);a.pose?.settle();a.living.play('dust')}
+        a.recovered=()=>{a.fighter.reset();brawl.up(a);a.blend.start(.4);a.pose?.settle();a.living.play('dust')}
       }
       a.rig=rig;a.acting=acting;a.meet=false
       if(rig)a.flesh=softBody(model)
@@ -201,7 +206,7 @@ export function villagers(scene,ph,s,tell){
     impact(a,ph.world,v.multiplyScalar(.85),'hit')
     return !!a.fall
   }
-  const strike=contacts(s,ph,residents)
+  const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound)
   createMeeting(s,ph,residents,tell)
   const last=s.p.clone()
   function tick(dt){
@@ -226,26 +231,30 @@ export function villagers(scene,ph,s,tell){
           tell(a.name+' · '+a.role)
         }
       }
-      const {dx,dz,free}=a.brain.decide({actors:residents,p,s,near},dt)
-      const greet=a.meet||!free&&((near&&!a.patrol)||a.wave>0)
+      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=brawl.tick(a,p,range,dt)
+      let {dx,dz,free}=choice
+      if(mood?.dx!==undefined)({dx,dz,free}=mood)
+      const greet=mood?mood.face:a.meet||!free&&((near&&!a.patrol)||a.wave>0)
       const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)
-      const move=!greet&&a.pause<=0&&Math.abs(turn)<.25
+      const move=mood?mood.go&&(mood.face||Math.abs(turn)<.6):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
+      if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
       a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
       const d=a.control.computedMovement()
       if(a.control.computedGrounded())a.vy=0
       const speed=Math.hypot(d.x,d.z)/dt
       a.blocked=move&&speed<.35?a.blocked+dt:0
       a.body.setNextKinematicTranslation({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z})
-      const action=a.wave>0?'Wave':speed>1.8?'Run':speed>.35?'Walk':'Idle'
+      const action=a.wave>0?'Wave':mood?.push&&a.actions.Back?speed>.25?'Back':'Idle':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
         a.actions[a.action].fadeOut(.21)
         a.actions[action].reset().fadeIn(.21).play()
         a.action=action
       }
       if(action==='Run')a.actions.Run.timeScale=speed/(a.actions.Run.getClip().pace||a.cfg.runSpeed)
+      if(action==='Back')a.actions.Back.timeScale=speed/(a.actions.Back.getClip().pace||.9)
       if(action==='Walk')a.actions.Walk.timeScale=speed/(a.actions.Walk.getClip().pace||1.22)
     }
   }
