@@ -15,8 +15,12 @@ const groups={
    const slide=[];let prev
    go(80,0,mag,run,analog,()=>{if(limp)s.limp=1;if(gear)s.gear=gear
     const f=feet(),on=h.legs.map((l,i)=>(h.footing.support(i)??h.animation.support(i))>.98)
-    if(prev)f.forEach((p,i)=>{if(on[i]&&prev.on[i])slide.push(Math.hypot(p.x-prev.f[i].x,p.z-prev.f[i].z)*60)})
-    prev={f,on}})
+    // The part of the sole on the ground must stay put while the ankle rolls over it.
+    const soles=h.legs.map(l=>l.markers.map(m=>m.clone().applyMatrix4(l.foot.matrixWorld)))
+    if(prev)f.forEach((_,i)=>{if(!on[i]||!prev.on[i])return
+     const a=prev.soles[i],b=soles[i],k=a.reduce((k,p,j)=>p.y+b[j].y<a[k].y+b[k].y?j:k,0)
+     slide.push(Math.hypot(b[k].x-a[k].x,b[k].z-a[k].z)*60)})
+    prev={soles,f,on}})
    h.model.updateMatrixWorld(true)
    const up=h.bones.Neck.getWorldPosition(new V()).sub(h.bones.Hips.getWorldPosition(new V())).applyQuaternion(h.model.quaternion.clone().invert())
    slide.sort((a,b)=>a-b)

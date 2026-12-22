@@ -160,7 +160,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
         const v=Math.min(momentum.speed,rig.speed('Halt',halt.t)*halt.k)
         if(go||v<.5||halt.t>c.duration-.06)halt.out+=dt
         axes.drive=halt.out?null:v
-        halt.w=ease(halt.t,0,.16)*(1-ease(halt.out,0,.34))
+        halt.w=ease(halt.t,0,.3)*(1-ease(halt.out,0,.34))
         if(halt.out>.34)halt=null
         else{
           rig.sample('Halt',halt.t,pose,halt.mirror)

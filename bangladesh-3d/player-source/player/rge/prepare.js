@@ -51,15 +51,15 @@ export function prepareHumanoid(model,animations,captures){
     let height=0
     for(let i=1;i<track.length;i+=3)height+=track[i]*3/track.length
     const hands=find('Idle').tracks.filter(t=>/Hand(Thumb|Index|Middle|Ring|Pinky).*\.quaternion$/.test(t.name))
-    // Runners carry the fingers rolled in, not stretched out.
+    // Runners carry the fingers rolled into the palm. The joints hinge on their x axis.
     const curl=(most,thumb)=>hands.map(t=>{
-      const [,side,digit]=t.name.match(/(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)/)
-      const q=new T.Quaternion(),turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),(side==='Left'?-1:1)*(digit==='Thumb'?thumb:most))
+      const [,digit]=t.name.match(/Hand(Thumb|Index|Middle|Ring|Pinky)/)
+      const q=new T.Quaternion(),turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),digit==='Thumb'?thumb:most)
       const c=t.clone(),v=c.values=c.values.slice()
       for(let i=0;i<v.length;i+=4)q.fromArray(v,i).multiply(turn).toArray(v,i)
       return c
     })
-    const rolled=curl(.62,.1),curled=curl(.24,.05)
+    const rolled=curl(.36,.12),curled=curl(.05,0)
     // Hips ride at their recorded height over the ground, so the supporting
     // knee straightens as it does in the recording.
     model.updateMatrixWorld(true)

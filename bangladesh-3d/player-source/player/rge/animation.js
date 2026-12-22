@@ -24,7 +24,7 @@ export function createAnimation(model,clips,character){
       const u=(phase+side*.5)%1
       let start=0,end=0,sum=0
       const add=(i,a,b)=>{const w=actions[i]?.weight||0;start+=a*w;end+=b*w;sum+=w}
-      add(1,...(full?[.30,.83]:[.30,.78]));add(2,...(full?[.335,.62]:[.315,.54]));add(4,.335,.60);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80);add(7,.32,.86);add(8,.05,.585);add(9,.05,.585)
+      add(1,...(full?[.27,.90]:[.30,.78]));add(2,...(full?[.335,.62]:[.315,.54]));add(4,.335,.60);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80);add(7,.32,.86);add(8,.05,.585);add(9,.05,.585)
       if(sum<.01){start=.30;end=.78}else{start/=sum;end/=sum}
       return MathUtils.smoothstep(u,start,start+.045)*(1-MathUtils.smoothstep(u,end-.075,end))
     },
@@ -50,6 +50,9 @@ export function createAnimation(model,clips,character){
       target.push(...state==='Jump'?[0,0,0,0,0,0]:[sprint*(1-sore),moving*sore,walk*weary,moving*back,moving*left,moving*right])
       if(ahead<1&&state!=='Jump')for(const i of [1,2,4,5,6])target[i]*=ahead
       actions.forEach((a,i)=>a.setEffectiveWeight(MathUtils.damp(a.weight,target[i],i===3||state==='Jump'?18:12,dt)))
+      // Once at rest, the next step begins with the weight on one leg and the
+      // other just leaving the ground, never halfway through a stride.
+      if(full&&s<=.035&&actions[0].weight>.96)phase=phase>=.25&&phase<.75?.5:0
       // Advance by horizontal travel. Blending with idle shortens the stride.
       const stride=actions.reduce((n,a,i)=>n+strides[i]*a.weight,0)
       if(character.grounded&&s>.035){

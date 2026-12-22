@@ -31,17 +31,19 @@ const takes = [
   ["Wave", "111_37", [0.2, 2.65], {}],
   ["Halt", "127_05", [0.35, 2.1], {}],
   ["Walk", "07_01", null, { gait: true, even: true }],
-  // How the men walk: a stern, purposeful walk with bent elbows and feet apart,
-  // its step shortened and its bounce halved for an everyday pace.
-  ["Stride", "104_28", [0.5, 4.2], { gait: true, even: true, calm: 0.3, bob: 0.5, wrist: 0.9, hang: 5, wide: -4, out: 4, reach: { UpLeg: 0.78, Leg: 0.8, Foot: 0.85, ToeBase: 0.85, Arm: 0.8, ForeArm: 0.85, Hand: 0.85 }, stride: 0.79 }],
+  // How the men walk: an ordinary man walking (43_01). His hips and legs are left
+  // as recorded, opened 2.9 degrees because these narrower hips would bring the
+  // feet from his 11 cm apart to 4; the arms lean towards a sterner walk (104_28).
+  ["Stern", "104_28", [0.5, 4.2], { gait: true, even: true, source: true }],
+  ["Stride", "43_01", null, { gait: true, even: true, wide: 2.9, wrist: 0.9, manner: ["Stern", 0, 0.3, 0.5] }],
   // A bigger runner: arms open and driving from the shoulder, on the legs of
   // the steadier one.
   ["Drive", "09_11", null, { gait: true, mirror: true, even: true, source: true }],
-  ["Run", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, wide: 0.8, open: 9, manner: ["Drive", 0, 0.75] }],
+  ["Run", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, wide: 0.8, open: 3, fist: 0.9, manner: ["Drive", 0, 0.75] }],
   // The database holds no true sprint. People run faster at nearly the same
   // cadence with longer steps, so the same runner swings further from the hip
   // and shoulder. `reach` scales each limb's swing about its mean direction.
-  ["Sprint", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, wide: 0.8, open: 17, manner: ["Drive", 0, 0.75], stride: 1.36,
+  ["Sprint", "16_46", [0.03, 1.08], { gait: true, mirror: true, even: true, mid: 0.43, wide: 0.8, open: 7, fist: 0.9, manner: ["Drive", 0, 0.75], stride: 1.36,
     reach: { UpLeg: 1.3, Leg: 1.16, Foot: 1.12, ToeBase: 1.12, Arm: 1.3, ForeArm: 1.22, Hand: 1.22 } }],
   // Facing one way while going another. `face` is the heading of the body
   // against the direction of travel, in degrees.
@@ -228,7 +230,7 @@ for (const [name, take, range, opt] of takes) {
           const q = b.loop[i].q[m].clone().slerp(b.loop[j].q[m], u);
           f.q[m].slerp(q, w);
         });
-        f.hips.lerp(b.loop[i].hips.clone().lerp(b.loop[j].hips, u), share);
+        if (share) f.hips.lerp(b.loop[i].hips.clone().lerp(b.loop[j].hips, u), share);
       });
       travel.setLength(travel.length() * (1 - share) + b.travel * share);
     }
@@ -274,6 +276,14 @@ for (const [name, take, range, opt] of takes) {
       const hangs = new Q().setFromUnitVectors(side, side.clone().applyQuaternion(fore));
       hangs.multiply(new Q().setFromAxisAngle(new V(1, 0, 0), -0.55));
       fore.slerp(hangs, opt.wrist * 0.5); hand.slerp(hangs, opt.wrist);
+    }
+    // A runner's hands: straight wrists, palms facing each other and a little down.
+    if (opt.fist) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]]) {
+      const fore = f.q[list0.indexOf(s + "ForeArm")], hand = f.q[list0.indexOf(s + "Hand")], side = new V(sign, 0, 0);
+      const basis = (x, y) => new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+      const along = side.clone().applyQuaternion(fore), back = new V(sign, 0.45, 0).projectOnPlane(along).normalize();
+      const held = basis(along, back).multiply(basis(side, new V(0, 1, 0)).invert());
+      fore.slerp(held, opt.fist * 0.5); hand.slerp(held, opt.fist);
     }
     if (opt.hang) for (const f of loop) for (const [s, sign] of [["Left", 1], ["Right", -1]]) for (const part of ["Arm", "ForeArm", "Hand"])
       f.q[list0.indexOf(s + part)].premultiply(new Q().setFromAxisAngle(new V(0, 0, 1), (sign * opt.hang * Math.PI) / 180));

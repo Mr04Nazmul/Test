@@ -57,7 +57,7 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0){
   const a=pos(thigh),b=pos(knee),c=pos(foot),q=rot(foot)
   const sole=leg.markers.reduce((y,p)=>Math.min(y,p.clone().applyMatrix4(foot.matrixWorld).y),Infinity)
   const hit=grounded&&world.castRayAndGetNormal(new R.Ray({x:c.x,y:sole+.32,z:c.z},{x:0,y:-1,z:0}),.65,true,R.QueryFilterFlags.ONLY_FIXED)
-  if(!hit){leg.offset=0;leg.pin=null;return}
+  if(!hit){leg.offset=0;leg.pin=leg.held=null;return}
   const gap=hit.timeOfImpact-.32
   const contact=1-T.MathUtils.smoothstep(gap,.012,.033)
   // Streamed village stairs have no global forward axis. Sample the next
@@ -77,26 +77,36 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0){
   // Soften the last part of the forward swing before heel strike.
   const reach=c.clone().sub(a).dot(forward)
   const soften=walk*(1-contact)*T.MathUtils.smoothstep(reach,.15,.36)
+  // The planted foot rolls from heel to toe: the ankle travels over whichever
+  // part of the sole is on the ground, and only that part stays put.
+  const spots=leg.markers.map(m=>m.clone().applyMatrix4(foot.matrixWorld).sub(c))
+  if(leg.pin&&leg.arm){leg.pin.x-=spots[leg.roll].x-leg.arm.x;leg.pin.z-=spots[leg.roll].z-leg.arm.z}
+  leg.roll=spots.reduce((k,p,i)=>p.y<spots[k].y?i:k,0);leg.arm=spots[leg.roll]
   // Keep the supporting ankle in world space until toe-off. Release it on
   // a pivot or a sudden change of height rather than stretching the leg.
   // At a run the ankle rolls well ahead of the planted toes, so past the
   // comfortable reach the pin trails the ankle instead of letting go.
   const drift=leg.pin?Math.hypot(leg.pin.x-c.x,leg.pin.z-c.z):0
   if(!support||gap>.055||drift>.36||leg.pin&&Math.abs(leg.pin.y-c.y)>.15)leg.pin=null
-  else if(!leg.pin)leg.pin=c.clone()
+  else if(!leg.pin)leg.pin=leg.held?c.clone().add(leg.held):c.clone()
   else if(drift>.17){
     leg.pin.x=c.x+(leg.pin.x-c.x)*.17/drift
     leg.pin.z=c.z+(leg.pin.z-c.z)*.17/drift
   }
-  if(!leg.pin&&Math.abs(leg.offset)<.0002&&contact===0&&!soften)return
+  // A released foot eases back onto the recorded step instead of jumping.
+  const held=leg.held??=vec(),lock=leg.pin?support*(1-T.MathUtils.smoothstep(gap,.02,.055)):0
+  const free=Math.exp(-16*dt),fx=leg.pin?lock*(leg.pin.x-c.x):0,fz=leg.pin?lock*(leg.pin.z-c.z):0
+  const ex=fx-held.x*free,ez=fz-held.z*free,e=Math.hypot(ex,ez),most=leg.pin&&support>.9?1:Math.min(1,.022*dt*60/Math.max(e,1e-6))
+  held.set(held.x*free+ex*most,0,held.z*free+ez*most)
+  if(!leg.pin&&held.length()<.0005&&Math.abs(leg.offset)<.0002&&contact===0&&!soften)return
   const end=c.clone()
   end.addScaledVector(forward,-.021*soften)
-  if(leg.pin){
-    const lock=support*(1-T.MathUtils.smoothstep(gap,.02,.055))
-    end.x+=lock*(leg.pin.x-end.x)
-    end.z+=lock*(leg.pin.z-end.z)
-  }
+  end.x+=held.x;end.z+=held.z
   end.y+=leg.offset-.005*soften
+  // A planted foot may not pull the leg straighter than the recorded step did,
+  // or the knee would snap when it lets go. The heel comes up instead.
+  const full=a.distanceTo(b)+b.distanceTo(c),far=end.distanceTo(a),taut=Math.max(a.distanceTo(c),.982*full)
+  if(far>taut)end.sub(a).multiplyScalar(taut/far).add(a)
   solveLeg(leg,end,forward)
   setWorld(foot,quat().slerp(quat().setFromUnitVectors(new T.Vector3(0,1,0),vec().copy(hit.normal)),contact).multiply(q))
 }
