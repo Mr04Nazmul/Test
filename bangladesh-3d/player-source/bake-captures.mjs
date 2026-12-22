@@ -1,0 +1,190 @@
+// Bake CMU BVH takes into player/body/captures.bin.
+// node bake-captures.mjs <folder containing NN_NN.bvh files>
+//
+// Each joint is stored as its rotation away from the T-pose in model space, so
+// one clip drives every character in the village whatever its bind axes are.
+import fs from "node:fs";
+import * as T from "three";
+import { BVHLoader } from "three/addons/loaders/BVHLoader.js";
+const V = T.Vector3,
+  Q = T.Quaternion;
+const FPS = 30;
+export const joints = {
+  Hips: "Hips", Spine: "LowerBack", Spine1: "Spine", Spine2: "Spine1",
+  Neck: "Neck", Head: "Head",
+};
+for (const s of ["Left", "Right"])
+  for (const j of ["Shoulder", "Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase"])
+    joints[s + j] = s + j;
+
+// name, take, [start, end] seconds, options
+const takes = [
+  ["RiseFront", "140_01", [1.2, 5.0], { rise: true }],
+  ["RiseSide", "140_03", [1.0, 6.7], { rise: true }],
+  ["RiseBack", "140_09", [0.6, 5.2], { rise: true }],
+  ["SitRise", "111_06", [5.3, 11.0], { rise: true }],
+  ["SitGround", "111_06", [3.7, 5.3], { rise: true }],
+  ["Yawn", "111_32", [0.25, 5.2], {}],
+  ["Stretch", "113_23", [0.6, 7.0], {}],
+  ["Wave", "111_37", [0.2, 2.65], {}],
+  ["Halt", "127_05", [0.35, 2.1], {}],
+  ["Sprint", "127_06", null, { gait: true, fastest: true, mid: 0.33, even: true }],
+  ["Limp", "105_16", [3.6, 7.2], { gait: true }],
+  ["Tired", "105_13", [5.0, 11.5], { gait: true }],
+];
+const dir = process.argv[2];
+function load(take) {
+  const { skeleton, clip } = new BVHLoader().parse(fs.readFileSync(`${dir}/${take}.bvh`, "utf8"));
+  const root = skeleton.bones[0], mixer = new T.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const B = Object.fromEntries(skeleton.bones.map((b) => [b.name, b]));
+  const world = (n) => B[n].getWorldQuaternion(new Q());
+  const at = (n) => B[n].getWorldPosition(new V());
+  mixer.setTime(0);
+  root.updateMatrixWorld(true);
+  const bind = Object.fromEntries(Object.values(joints).map((n) => [n, world(n).invert()]));
+  // Hip height over the ankle in the T-pose gives the scale.
+  const leg = at("Hips").y - at("LeftFoot").y;
+  const frames = [];
+  for (let i = 1; i / FPS < clip.duration - 1e-3; i++) {
+    mixer.setTime(i / FPS);
+    root.updateMatrixWorld(true);
+    const p = {};
+    for (const n of ["Hips", "Head", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"])
+      p[n] = at(n).divideScalar(leg);
+    frames.push({ p, q: Object.values(joints).map((n) => world(n).multiply(bind[n])) });
+  }
+  return { frames };
+}
+const toes = (f) => Math.min(f.p.LeftToeBase.y, f.p.RightToeBase.y);
+function sole(frames) {
+  return frames.reduce((y, f) => Math.min(y, toes(f)), Infinity);
+}
+const flat = (v) => new V(v.x, 0, v.z);
+const heading = (q) => {
+  const f = new V(0, 0, 1).applyQuaternion(q);
+  return Math.atan2(f.x, f.z);
+};
+const turnY = (a) => new Q().setFromAxisAngle(new V(0, 1, 0), a);
+function turned(frame, angle, origin) {
+  const r = turnY(-angle);
+  return {
+    q: frame.q.map((q) => r.clone().multiply(q)),
+    p: Object.fromEntries(Object.entries(frame.p).map(([k, v]) => [k, v.clone().sub(origin).applyQuaternion(r)])),
+  };
+}
+const distance = (a, b) => a.q.reduce((s, q, i) => s + q.angleTo(b.q[i]) ** 2, 0);
+
+// A cycle runs from one left mid-stance to the next. The runtime walk has its
+// left mid-stance at MID (.43 at a run), so every gait shares one phase clock.
+const MID = 0.54;
+function cycle(frames, range, fastest) {
+  const lo = range ? Math.round(range[0] * FPS) : 4, hi = range ? Math.round(range[1] * FPS) : frames.length - 2;
+  const travel = flat(frames[hi].p.Hips).sub(flat(frames[lo].p.Hips));
+  const ahead = travel.clone().normalize();
+  const pace = (i, j) => flat(frames[j].p.Hips).distanceTo(flat(frames[i].p.Hips)) / (j - i);
+  const lead = (i, s) => frames[i].p[s + "Foot"].clone().sub(frames[i].p.Hips).dot(ahead);
+  const under = [];
+  for (let i = lo; i < hi; i++)
+    if (lead(i, "Left") > 0 && lead(i + 1, "Left") <= 0 && frames[i].p.LeftFoot.y < frames[i].p.RightFoot.y + 0.03) under.push(i);
+  let best;
+  for (let a = 0; a < under.length; a++)
+    for (const s of [0]) {
+      const i = under[a] + s, j = under[a + 1] + s;
+      if (!(j < frames.length)) continue;
+      const cost = distance(frames[i], frames[j]) - (fastest ? 40 * pace(i, j) : 0);
+      if (!best || cost < best.cost) best = { i, j, cost };
+    }
+  if (!best) throw Error("No cycle; stances at " + under);
+  return best;
+}
+const names = Object.keys(joints), header = { fps: FPS, joints: names, clips: {} }, values = [];
+for (const [name, take, range, opt] of takes) {
+  const { frames } = load(take);
+  let rows, floor, meta = {};
+  if (opt.gait) {
+    const { i, j, cost } = cycle(frames, range, opt.fastest);
+    const n = j - i;
+    floor = sole(frames.slice(i, j));
+    const travel = flat(frames[j].p.Hips).sub(flat(frames[i].p.Hips));
+    const yaw = Math.atan2(travel.x, travel.z);
+    const src = frames.slice(i, j + 1).map((f, k) =>
+      turned(f, yaw, flat(frames[i].p.Hips).addScaledVector(travel, k / n)));
+    // Spread the seam over the cycle, then rotate it onto the shared phase.
+    const seam = src[0].q.map((q, k) => q.clone().multiply(src[n].q[k].clone().invert()));
+    const lift = src[0].p.Hips.clone().sub(src[n].p.Hips);
+    const loop = src.slice(0, n).map((f, k) => {
+      const u = k / n - 0.5;
+      const dq = f.q.map((q, m) => new Q().slerp(seam[m].w < 0 ? seam[m].set(-seam[m].x, -seam[m].y, -seam[m].z, -seam[m].w) : seam[m], Math.abs(u) ).normalize());
+      const signed = f.q.map((q, m) => (u > 0 ? dq[m] : dq[m].invert()).multiply(q));
+      return { q: signed, hips: f.p.Hips.clone().addScaledVector(lift, u), p: f.p };
+    });
+    if (opt.even) {
+      // Average each step with the mirror image of the opposite one.
+      const list = Object.keys(joints), other = (n) => n.replace(/^(Left|Right)/, (s) => (s === "Left" ? "Right" : "Left"));
+      const pair = list.map((n) => list.indexOf(other(n))), half = n / 2;
+      const old = loop.map((f) => ({ q: f.q.map((q) => q.clone()), hips: f.hips.clone() }));
+      loop.forEach((f, k) => {
+        const a = (k + Math.floor(half)) % n, b = (k + Math.ceil(half)) % n;
+        f.q.forEach((q, m) => {
+          const r = old[a].q[pair[m]].clone().slerp(old[b].q[pair[m]], 0.5);
+          q.slerp(r.set(r.x, -r.y, -r.z, r.w), 0.5);
+        });
+        f.hips.y = (old[k].hips.y + (old[a].hips.y + old[b].hips.y) / 2) / 2;
+        f.hips.x = (old[k].hips.x - (old[a].hips.x + old[b].hips.x) / 2) / 2;
+      });
+    }
+    // Contact: sole low and nearly still over the ground.
+    const speed = travel.length() / n;
+    const contact = loop.map((f, k) => ["Left", "Right"].map((s) => {
+      const a = loop[(k + n - 1) % n].p[s + "Foot"], b = loop[(k + 1) % n].p[s + "Foot"];
+      const slide = Math.abs((b.z - a.z) / 2 + speed);
+      return f.p[s + "ToeBase"].y - floor < 0.075 && slide < 0.55 * speed ? 1 : 0;
+    }));
+    rows = Array.from({ length: n + 1 }, (_, k) => {
+      const m = (((k - Math.round((opt.mid || MID) * n)) % n) + n) % n;
+      return { q: loop[m].q, hips: loop[m].hips, contact: contact[m] };
+    });
+    meta = { loop: true, stride: travel.length(), speed: (travel.length() * FPS) / n };
+    console.log(name, "cycle", n, "frames, stride", travel.length().toFixed(2), "legs, seam", cost.toFixed(3),
+      "\n  L", contact.map((c) => c[0]).join(""), "\n  R", contact.map((c) => c[1]).join(""));
+  } else {
+    const lo = Math.round(range[0] * FPS), hi = Math.round(range[1] * FPS);
+    // Face +Z when standing (at the end of a rise, at the start otherwise).
+    const ref = opt.rise ? hi : lo;
+    // Lying takes put the T-pose on the floor, so use the standing end.
+    floor = opt.rise ? toes(frames.at(-1)) : sole(frames.slice(lo, hi));
+    const yaw = heading(frames[ref].q[0]);
+    const origin = flat(frames[ref].p.Hips);
+    rows = frames.slice(lo, hi + 1).map((f) => {
+      const g = turned(f, yaw, origin);
+      return { q: g.q, hips: g.p.Hips, contact: ["Left", "Right"].map((s) => +(g.p[s + "ToeBase"].y - floor < 0.09)) };
+    });
+    console.log(name, rows.length, "frames, hips", rows[0].hips.y - floor, "to", rows.at(-1).hips.y - floor);
+  }
+  // Remove marker jitter while keeping the timing of contacts.
+  const last = rows.length - 1;
+  const smooth = rows.map((r, k) => {
+    const a = rows[k ? k - 1 : meta.loop ? last - 1 : 0], b = rows[k < last ? k + 1 : meta.loop ? 1 : last];
+    return {
+      contact: r.contact,
+      hips: r.hips.clone().multiplyScalar(0.5).addScaledVector(a.hips, 0.25).addScaledVector(b.hips, 0.25),
+      q: r.q.map((q, m) => q.clone().slerp(a.q[m].clone().slerp(b.q[m], 0.5), 0.4)),
+    };
+  });
+  header.clips[name] = { take, at: values.length, n: rows.length, ...meta };
+  for (const r of smooth) {
+    // Hips are in leg lengths above the floor, at 1/8192.
+    values.push(...[r.hips.x, r.hips.y - floor, r.hips.z].map((v) => Math.round(v * 8192)), r.contact[0] + 2 * r.contact[1]);
+    for (const q of r.q) values.push(...q.normalize().toArray().map((v) => Math.round(v * 32767)));
+  }
+}
+let json = JSON.stringify(header);
+while ((json.length + 4) % 4) json += " ";
+const out = Buffer.alloc(4 + json.length + values.length * 2);
+out.writeUInt32LE(json.length, 0);
+out.write(json, 4, "latin1");
+values.forEach((v, i) => out.writeInt16LE(Math.max(-32768, Math.min(32767, v)), 4 + json.length + 2 * i));
+fs.mkdirSync("player/body", { recursive: true });
+fs.writeFileSync("player/body/captures.bin", out);
+console.log("captures.bin", (out.length / 1024).toFixed(0) + " KB");

@@ -9,12 +9,18 @@ export function residentMotion(model,world){
   }))
   soleMarkers(model,legs)
   const links=[bones.Spine,bones.Head,...legs.flatMap(l=>[l.thigh,l.knee,l.foot])]
-  const base=links.map(b=>b.quaternion.clone())
+  const base=links.map(b=>b.quaternion.clone()),bind=base.map(q=>q.clone())
+  const state={limp:0,tired:0,sleepy:.1,winded:false,still:true,speed:0}
+  let quiet=0
   let lean=0,rate=0,look=0,speed=0
-  return (a,s,elapsed)=>{
+  const clean=[]
+  const move=(a,s,elapsed)=>{
     const dt=Math.min(.05,elapsed)
     links.forEach((b,i)=>b.quaternion.copy(base[i]))
+    // Joints without a track in the current clip return to the bind pose.
+    if(a.rig)a.rig.joints.forEach((b,i)=>{if(!links.includes(b))b.quaternion.copy(clean[i]??=a.rig.bind[i].clone())})
     a.mixer.update(elapsed)
+    if(a.rig)a.rig.joints.forEach((b,i)=>(clean[i]??=b.quaternion.clone()).copy(b.quaternion))
     links.forEach((b,i)=>base[i].copy(b.quaternion))
     const forward=new Vector3(0,0,1).applyQuaternion(model.quaternion)
     const next=Math.hypot(a.vx,a.vz)
@@ -29,6 +35,20 @@ export function residentMotion(model,world){
     look=MathUtils.damp(look,MathUtils.clamp(yaw,-.56,.56),6,dt)
     bones.Head.rotateY(look)
     bones.Head.rotateX(-.65*lean)
+    if(a.living){
+      state.speed=next;state.still=a.action==='Idle'
+      a.living.before(dt,state)
+    }
     for(const leg of legs)plant(world,leg,forward,dt,a.control.computedGrounded(),Math.min(1,speed))
+    if(a.living){
+      quiet=MathUtils.damp(quiet,state.still?1:0,9,dt)
+      a.living.after(dt,state,quiet)
+      a.blend.apply(dt)
+    }
   }
+  move.settle=()=>{
+    links.forEach((b,i)=>base[i].copy(bind[i]));clean.length=0
+    lean=rate=0
+  }
+  return move
 }

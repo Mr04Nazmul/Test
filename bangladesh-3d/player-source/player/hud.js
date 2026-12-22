@@ -38,12 +38,12 @@ export function hud(s,c,canvas){
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
- <div class="controls">${btn('shove',null,'ধাক্কা')}${btn('punch',null,'ঘুষি')}${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
+ <div class="controls">${btn('shove',null,'ধাক্কা')}${btn('punch',null,'ঘুষি')}${btn('run',Footprints,'',54)}${btn('jump',ArrowUpFromDot)}${btn('crouch',PersonStanding)}${btn('sit',Armchair)}${btn('interact',Hand)}${review?btn('wave',Hand):''}${btn('talk',MessagesSquare)}${btn('look',Eye)}${btn('camera',Camera,'<small></small>',26)}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=run],[data-k=jump],[data-k=camera],[data-k=look]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=run],[data-k=jump],[data-k=camera],[data-k=look],[data-k=sit],[data-k=wave]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let jid=null,jx=0,jy=0,run=false,look=false,scale=1,stamp=0,summary='',previous,renderT=-1
  function config(){
   const portrait=innerWidth<innerHeight
@@ -96,7 +96,10 @@ export function hud(s,c,canvas){
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
-  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map','shove','punch'].includes(k))return
+  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','map','shove','punch'].includes(k)){
+   if(k==='sit')c.act('ground');else if(k==='talk'||k==='wave')c.act('wave')
+   return
+  }
   const item=s.slots[s.slot],near=c.nearby()
   if(k.startsWith('do-')){panel.hidden=true;c.act(k.slice(3));return}
   if(k.startsWith('equip-')){s.slots[s.slot]=k.slice(6);panel.hidden=true;return}

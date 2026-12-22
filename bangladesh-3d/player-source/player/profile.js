@@ -1,14 +1,13 @@
-import tune from './drive-tuning.json'
-// Adapted from main_player_physics.json v1 (SI units). Preserve Amar's height.
+// Metres, seconds and kilograms for a 1.70 m villager.
 export const profile = {
   "height": 1.7,
-  // Clearance references measured in the supplied male player bounds.
-  capsuleRadius: tune.Radius,
-  runRadius: tune.RadiusRunning,
-  radiusRate: tune.RadiusGrowSpeed,
-  probeRadius: tune.ProbeRadius,
-  headRadius: tune.RadiusFPSHeadBlocker,
-  mass: tune.Mass,
+  // Half the elbow width standing, and with the arms pumping at a run.
+  capsuleRadius: .26,
+  runRadius: .36,
+  radiusRate: .35,
+  probeRadius: .1,
+  headRadius: .12,
+  mass: 68,
   "skinWidth": 0.02,
   "acceleration": 10,
   "airControl": 0.35,
@@ -16,7 +15,7 @@ export const profile = {
   "deceleration": 12,
   "fallRagdollDropHeight": 2.2,
   "fallRagdollImpactSpeed": 7.5,
-  footSnapDistance: tune.GroundOffsetExtend,
+  footSnapDistance: .28,
   "jumpVelocity": 3.35,
   "maxFallSpeed": 20,
   "runCycle": {

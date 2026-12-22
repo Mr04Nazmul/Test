@@ -74,7 +74,7 @@ export async function start({scene,cam,canvas,bank}){
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
- let d=s.zoom
+ let d=s.zoom,low=0
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read()
@@ -85,6 +85,9 @@ export async function start({scene,cam,canvas,bank}){
   ph.transport?.paint();ph.boats?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const focus=s.p.clone().add(new V(0,s.boating?1.48:s.swim?1.35:s.riding?1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02,0))
+  // Look lower while sitting. In a fall s.p already follows the body.
+  low=T.MathUtils.damp(low,s.first?0:s.seated==='sit'?.42:0,4,dt)
+  focus.y-=low
   if(s.vault)focus.y-=.50*(s.p.y-s.vault.start.y)
   const pitch=s.boating?Math.max(.48,s.pitch):s.swim?Math.max(.19,s.pitch):s.pitch
   const dir=new V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))

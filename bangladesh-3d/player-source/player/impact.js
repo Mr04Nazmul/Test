@@ -1,3 +1,4 @@
+import {createRise} from './body/rise.js'
 import R from '@dimforge/rapier3d-compat'
 import {Vector3 as V, Quaternion as Q} from 'three'
 import profile from './impact.json'
@@ -25,8 +26,20 @@ const limits={
   thigh:[-85,24],calf:[0,118],foot:[-24,32]
 }
 const up=new V(0,1,0)
-export function impact(a,world,direction){
+// How the first moments differ. Multipliers on the entry velocity by region,
+// and the pitch rate: tripping stops the feet, slipping sends them ahead.
+const kinds={
+  hit:{upper:1,legs:.5,pitch:1.45},
+  trip:{upper:1.12,legs:.32,pitch:3.1},
+  slip:{upper:.62,legs:1.25,pitch:-3.0},
+  crash:{upper:.55,legs:.8,pitch:-1.7},
+  thrown:{upper:1.1,legs:.82,pitch:2.2},
+  drop:{upper:1,legs:.9,pitch:1.2}
+}
+export function impact(a,world,direction,kind='hit'){
   if(a.fall)return
+  const base=a.body.translation().y-a.h/2
+  const style=kinds[kind]||kinds.hit
   const model=a.model
   model.updateMatrixWorld(true)
   const bones=segments.map(([start,end])=>[start,end].map(n=>model.getObjectByName('mixamorig'+n)))
@@ -37,7 +50,11 @@ export function impact(a,world,direction){
   // Resolve left/right from hip positions even on rigs with rotated bind axes.
   const hip=name=>bones[segments.findIndex(([bone])=>bone===name)][0].getWorldPosition(new V())
   axis.copy(hip('LeftUpLeg')).sub(hip('RightUpLeg')).normalize()
-  const tumble=up.clone().cross(direction).normalize()
+  const tumble=up.clone().cross(direction).setY(0).normalize()
+  // Which way the body goes over, seen from its own front.
+  const face=axis.clone().cross(up).normalize()
+  const fore=(direction.dot(face)>=0?1:-1)*Math.sign(style.pitch)
+  const muscles=[]
   for(const [i,[,,part,parent]] of segments.entries()){
     const [bone,tip]=bones[i]
     const start=bone.getWorldPosition(new V()),end=tip.getWorldPosition(new V())
@@ -62,16 +79,28 @@ export function impact(a,world,direction){
       const joint=world.createImpulseJoint(data,base.body,body,true)
       const [lo,hi]=limits[part]
       joint.setLimits(lo*Math.PI/180,hi*Math.PI/180)
-      joint.configureMotorPosition(part==='calf'?.32:part==='lowerarm'?-.42:0,torso?48:14,7)
+      muscles.push({joint,part,torso})
     }
-    const impulse=torso||part==='head'?1:part==='foot'?.08:part==='calf'?.28:.64
+    const low=['foot','calf'].includes(part)?1:part==='thigh'?.62:0
+    const impulse=style.upper+(style.legs-style.upper)*low
     body.setLinvel(direction.clone().multiplyScalar(impulse),true)
-    body.setAngvel(tumble.clone().multiplyScalar(torso?1.45:.65),true)
+    body.setAngvel(tumble.clone().multiplyScalar(style.pitch*(torso?1:.5)),true)
     parts.push({body,center,bone,part,rotation:bone.getWorldQuaternion(new Q()),rest:bone.quaternion.clone()})
   }
   a.body.setEnabled(false)
   a.wave=0;a.vx=a.vz=a.vy=0
-  let time=0,blend=0,target
+  let time=0,blend=0,target,rise=null,quiet=0
+  // Protective reflex: hands towards the ground, knees giving way, chin away
+  // from it. The muscles let go once the body has landed.
+  function brace(){
+    const alarm=Math.min(1,time/.10),hold=1-Math.min(1,Math.max(0,(time-.75)/.45))
+    const k=alarm*hold
+    const goal=fore>0?{upperarm:-1.32,lowerarm:-.42,head:-.30,chest:-.05,spine:-.04,thigh:-.42,calf:.86,foot:.1,hand:-.35}
+      :{upperarm:.62,lowerarm:-.30,head:.42,chest:.24,spine:.18,thigh:-.72,calf:.70,foot:0,hand:-.4}
+    for(const {joint,part,torso} of muscles)
+      joint.configureMotorPosition(goal[part]*k,(torso?60:part==='head'?22:part==='upperarm'?34:18)*(.18+.82*k),torso?8:4.5)
+  }
+  brace()
   function dispose(){
     for(const part of parts)world.removeRigidBody(part.body)
     parts.length=0
@@ -84,8 +113,36 @@ export function impact(a,world,direction){
       p.bone.quaternion.copy(p.bone.parent.getWorldQuaternion(new Q())).invert().multiply(q).multiply(p.rotation)
     }
   }
+  function getUp(){
+    pose()
+    model.updateMatrixWorld(true)
+    const size=a.collider.shape
+    rise=createRise({rig:a.rig,root:model,setYaw:a.setYaw,height:a.stand,world,base,rate:a.vigor??1.4,
+      clear:at=>{
+        at.y+=a.h/2+a.cfg.skinWidth+.01
+        return !world.intersectionWithShape(at,new Q(),size,undefined,undefined,a.collider,a.body,
+          c=>!parts.some(p=>p.body.handle===c.parent()?.handle)&&c.collisionGroups()!==0x00020008)
+      }})
+    if(!rise)return
+    target=rise.spot.clone();target.y+=a.h/2+a.cfg.skinWidth
+    for(const p of parts)world.removeRigidBody(p.body)
+    a.body.setTranslation(target,true);a.body.setEnabled(true)
+    a.lastRise=rise.pick
+  }
   function tick(dt){
     time+=dt
+    if(a.rig){
+      if(rise){
+        if(rise.update(dt)){a.fall=null;a.pause=1;a.coolImpact=2;a.recovered?.()}
+        return
+      }
+      if(time<1.3)brace()
+      const v=parts[0].body.linvel(),w=parts[0].body.angvel()
+      quiet=Math.hypot(v.x,v.y,v.z)<.32&&Math.hypot(w.x,w.y,w.z)<.9?quiet+dt:0
+      // Stay down longer after a harder knock.
+      if(time>1.1&&(quiet>.28+(a.daze||0)||time>4.5))getUp()
+      if(rise||!a.player||time<7)return
+    }
     if(time<1.65)return
     if(!target){
       pose()
@@ -126,5 +183,5 @@ export function impact(a,world,direction){
     }
     if(blend===1){a.fall=null;a.pause=1;a.coolImpact=2}
   }
-  a.fall={pose,tick,dispose:()=>{if(!target)dispose()}}
+  a.fall={kind,pose:()=>{if(!rise)pose()},tick,get rising(){return !!rise},dispose:()=>{if(!target)dispose()}}
 }

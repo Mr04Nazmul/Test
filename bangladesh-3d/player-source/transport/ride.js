@@ -8,6 +8,8 @@ const V = T.Vector3,
   up = new V(0, 1, 0);
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
 let clipPack;
+// m/s, and m/s lost within one physics step.
+const THROW = { speed: 2.9, jolt: 1.7 };
 export async function riding(s, ph, man, cart, model, id, local, near, panel) {
   clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
   const animations = (await clipPack).animations.map((a) => a.clone());
@@ -71,6 +73,23 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     return false;
   }
   button.onclick = toggle;
+  function thrown(v) {
+    const speed = v.length();
+    s.p.copy(local(0, 0.12, 0.1));
+    ph.offBoard();
+    cart.load(0);
+    state = "walk";
+    t = 0;
+    brake = false;
+    s.riding = false;
+    s.ground = false;
+    s.speed = 0;
+    s.fall = 1.62;
+    s.tumble = { kind: "thrown", x: v.x * 0.8, z: v.z * 0.8, y: 0.9, force: speed };
+    s.injury = Math.min(100, s.injury + speed * 2);
+    s.health = Math.max(1, s.health - speed * 1.5);
+    s.limp = Math.min(1, speed * 0.16);
+  }
   const stop = document.createElement("button");
   stop.className = "ride-brake";
   stop.textContent = "ব্রেক";
@@ -99,8 +118,16 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel) {
     const turn = pilot
       ? -input.x * Math.min(1, 3 / Math.max(1, Math.abs(cart.speed)))
       : 0;
+    const before = new V().copy(cart.body.linvel());
     cart.step(dt, { power, turn, brake: slow ? 1 : 0 });
     ph.advanceRide();
+    // Brakes take off about .15 m/s in a tick. Losing far more than that is a
+    // collision, and at speed the rider keeps going.
+    const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0);
+    if ((pilot || state === "braking") && before.length() > THROW.speed && jolt.length() > THROW.jolt) {
+      thrown(before);
+      return true;
+    }
     if (state === "braking" && atRest()) {
       const stand = exit();
       if (!stand) {

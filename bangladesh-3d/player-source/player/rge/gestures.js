@@ -12,19 +12,10 @@ function frame(long,across){
   const normal=long.clone().cross(across).normalize()
   return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(long,normal.clone().cross(long),normal))
 }
-export function gestures(b,model,random=Math.random){
-  let clock=0,next=1+random()*.6,hair=random()<.5,count=0
-  return (dt,standing,weight)=>{
-    if(!standing){
-      if(weight<.01){clock=0;next=1.5+random()*2;count=0}
-    }else clock+=dt
-    const t=clock-next
+// The hand paths on their own, for callers with their own timing.
+export function gesturePose(b,model){
+  return (t,hair,weight)=>{
     if(t<0||weight<.001)return
-    if(t>3.35){
-      next=clock+(count++?6+random()*10:2.1+random()*.6)
-      hair=!hair
-      return
-    }
     const side=hair?'Left':'Right'
     const arm=b[side+'Arm'],elbow=b[side+'ForeArm'],hand=b[side+'Hand']
     const [middle,index,pinky]=['Middle','Index','Pinky'].map(n=>b[side+'Hand'+n+'1'])
@@ -84,5 +75,22 @@ export function gestures(b,model,random=Math.random){
     set(hand,final)
     const blend=weight*smooth(reach,0,.36)
     ;[arm,elbow,hand].forEach((o,i)=>o.quaternion.slerp(old[i],1-blend))
+  }
+}
+export function gestures(b,model,random=Math.random){
+  const pose=gesturePose(b,model)
+  let clock=0,next=1+random()*.6,hair=random()<.5,count=0
+  return (dt,standing,weight)=>{
+    if(!standing){
+      if(weight<.01){clock=0;next=1.5+random()*2;count=0}
+    }else clock+=dt
+    const t=clock-next
+    if(t<0||weight<.001)return
+    if(t>3.35){
+      next=clock+(count++?6+random()*10:2.1+random()*.6)
+      hair=!hair
+      return
+    }
+    pose(t,hair,weight)
   }
 }

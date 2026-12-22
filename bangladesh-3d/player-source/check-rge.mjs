@@ -39,7 +39,8 @@ try{
   s.fall=1.62
   run(15)
   const fell=!ph.actor.body.isEnabled()
-  run(205)
+  // Settling, the captured get-up and the return of control.
+  run(520)
   if(!fell||!ph.actor.body.isEnabled()||s.fall||!s.ground)throw Error("Fall recovery failed")
   return {idle,mount,straight,turn,exit,walk,sprint,jump,land}
  })
@@ -68,7 +69,7 @@ try{
      const pos=n=>a.model.getObjectByName('mixamorig'+n).getWorldPosition(s.p.clone())
      const torso=pos('Head').distanceTo(pos('Hips'))
      records.push({kind,torso})
-     run(240)
+     run(620)
      if(a.fall||!a.body.isEnabled())throw Error('NPC recovery')
    }
    return records

@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+
+// Measures the player's movement in the built game, at the fixed 60 Hz step.
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, falls, body, ride
+const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+const groups={
+ gait(){
+  const {s,c,h,go,reset,out,V}=K
+  const feet=()=>{h.model.updateMatrixWorld(true);return h.legs.map(l=>l.foot.getWorldPosition(new V()))}
+  for(const [name,mag,run,analog,limp] of [['walk',1,false],['jog',.72,false,1],['run',1,false,1],['sprint',1,true],['limp',1,false,0,1]]){
+   reset();s.limp=limp||0
+   go(170,0,mag,run,analog,()=>{if(limp)s.limp=1})
+   const slide=[];let prev
+   go(80,0,mag,run,analog,()=>{if(limp)s.limp=1
+    const f=feet(),on=h.legs.map((l,i)=>(h.footing.support(i)??h.animation.support(i))>.98)
+    if(prev)f.forEach((p,i)=>{if(on[i]&&prev.on[i])slide.push(Math.hypot(p.x-prev.f[i].x,p.z-prev.f[i].z)*60)})
+    prev={f,on}})
+   slide.sort((a,b)=>a-b)
+   const speed=s.speed,x=s.p.clone();let time=null
+   go(120,0,0,false,0,i=>{if(time===null&&s.speed<.06)time=(i+1)/60})
+   out[name]={speed,slide95:slide[Math.floor(slide.length*.95)],stopDistance:s.p.distanceTo(x),stopTime:time}
+  }
+  reset();go(150,0,1,true)
+  let last=h.model.rotation.y,rate=0;const slow=[]
+  go(90,0,-1,true,0,()=>{rate=Math.max(rate,Math.abs(h.model.rotation.y-last)*60);last=h.model.rotation.y;slow.push(s.speed)})
+  out.reverse={turnRate:rate,slowest:Math.min(...slow),facing:Math.sin(h.model.rotation.y)}
+ },
+ falls(){
+  const {s,c,ph,h,go,reset,out,V,box}=K;let lens=9
+  const recover=()=>{let t=null;const cam=test.cam;go(1);if(ph.actor.body.isEnabled())return 'no ragdoll';go(720,0,0,false,0,i=>{const f=ph.world.castRay(new K.R.Ray({x:cam.position.x,y:cam.position.y+1.5,z:cam.position.z},{x:0,y:-1,z:0}),20,true,K.R.QueryFilterFlags.ONLY_FIXED);lens=Math.min(lens,f?f.timeOfImpact-1.5:9);if(t===null&&i>5&&!s.fall&&ph.actor.body.isEnabled())t=i/60});return t}
+  const hit=(name,make,limit=150)=>{
+   reset();const undo=make?.();let kind=null
+   for(let i=0;i<limit&&!s.fall;i++)go(1,0,1,true)
+   kind=s.fall?s.tumble?.kind:null
+   out[name]={kind,recovered:kind?recover():null,ground:s.ground,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y}
+   undo?.()
+  }
+  hit('kerb',()=>box(-52,.38,.16))
+  hit('wall',()=>box(-52,1.6,.2))
+  hit('clear',null,120)
+  // Wet: slips come from a hard change of direction, not from walking.
+  reset();const m=ph.actor.momentum
+  let slipped=0;const wet=()=>{s.damp=1;m.state.mu=Math.min(m.state.mu,.2)}
+  go(110,0,1,false,0,wet);out.wetWalk={fall:s.fall}
+  go(100,0,1,true,0,wet);for(let i=0;i<60&&!s.fall;i++)go(1,1,-1,true,0,wet)
+  out.lens=lens
+  out.wetTurn={kind:s.fall?s.tumble?.kind:null,recovered:s.fall?recover():null}
+ },
+ body(){
+  const {s,c,ph,h,go,reset,out,V}=K,hip=()=>h.bones.Hips.getWorldPosition(new V()).y-s.p.y
+  reset();let low=9;out.stand=hip();c.act('jump');let air=0
+  go(110,0,0,false,0,()=>{if(!s.ground)air++;else if(air)low=Math.min(low,hip())});out.jump={air:air/60,landingHip:low}
+  reset();s.p.y+=3.6;ph.place();go(20);let drop=0;go(700,0,0,false,0,()=>{drop||=s.fall?s.tumble?.kind:0});out.drop={kind:drop,ground:s.ground,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y}
+  reset();c.act('ground');go(260);out.sit={seat:h.footing.seat,hip:hip()};go(4,1);go(280);out.up={rest:s.rest,hip:hip()}
+  reset();const still=h.bones.RightHand.getWorldPosition(new V());c.act('wave');let top=-9;go(150,0,0,false,0,()=>top=Math.max(top,h.bones.RightHand.getWorldPosition(new V()).y-s.p.y,h.bones.LeftHand.getWorldPosition(new V()).y-s.p.y));out.wave={hand:top}
+  reset();s.stamina=1;s.winded=true;go(120);out.winded={bent:h.living.bent}
+  reset();const t=performance.now();go(240,0,1,true);out.cost={msPerTick:(performance.now()-t)/240}
+ },
+ ride(){
+  // From the spawn point, beside the parked roadster.
+  const {s,c,ph,h,go,out,V,R}=K,ride=ph.transport.ride,cart=()=>ph.transport.cart
+  go(40);ride.toggle();go(110);out.mounted={mode:ride.metrics.state}
+  go(300,1);out.riding={speed:cart().speed}
+  const b=cart().body,q=b.rotation(),f=new V(0,0,1).applyQuaternion(q),p=b.translation()
+  const x=p.x+f.x*3.2,z=p.z+f.z*3.2
+  const col=ph.world.createCollider(R.ColliderDesc.cuboid(2,1,.15).setTranslation(x,p.y+.6,z).setRotation(q))
+  let t=null,kind=null,at=0;for(let i=0;i<200&&!s.fall;i++){at=cart().speed;go(1,1)}
+  kind=s.tumble?.kind;go(1);const ragdoll=!ph.actor.body.isEnabled();let far=0,bad=0
+  go(720,0,0,false,0,i=>{far=Math.max(far,Math.hypot(s.p.x-x,s.p.z-z));if(!isFinite(s.p.x))bad++;if(t===null&&!s.fall)t=i/60})
+  out.thrown={kind,ragdoll,at,recovered:t,far,bad,mode:ride.metrics.state,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y,ground:s.ground}
+  ph.world.removeCollider(col,true)
+ }
+}
+async function measure(name){
+ const page=await browser.newPage({viewport:{width:480,height:270}}),errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
+ await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1&eco&capture&logic')
+ await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
+ await page.evaluate(()=>{
+  const g=test.game,{s,c,ph,man}=g,h=man.rge,V=s.p.constructor,R=ph.R
+  g.people.residents.length=0
+  const go=(n,y=0,x=0,run=false,analog=0,each)=>{Object.assign(c.input,{y,x,run,analog:!!analog});for(let i=0;i<n;i++){g.update(1/60,true);each?.(i)}}
+  // An open stretch of the bazaar road, facing east.
+  const reset=()=>{Object.assign(s,{limp:0,injury:0,energy:100,fatigue:0,hunger:0,stamina:100,winded:false,damp:0,health:100,yaw:0,unsteady:0,skid:0})
+   s.p.set(-60,2.3,100);s.angle=h.model.rotation.y=Math.PI/2;ph.place();go(50)}
+  const box=(x,height,deep)=>{const col=ph.world.createCollider(R.ColliderDesc.cuboid(deep/2,height/2,3).setTranslation(x,s.p.y+height/2,100));return()=>ph.world.removeCollider(col,true)}
+  window.K={R,s,c,ph,h,V,go,reset,box,out:{}}
+ })
+ const out=await page.evaluate('('+groups[name].toString().replace(/^\w+/,'function')+')();K.out')
+ assert.deepEqual(errors,[]);await page.close()
+ return out
+}
+try{
+ const names=only?[only]:Object.keys(groups)
+ const r=Object.assign({},...await Promise.all(names.map(measure)))
+ for(const [k,v] of Object.entries(r))console.log(k.padEnd(9),JSON.stringify(v,(q,n)=>typeof n==='number'?+n.toFixed(3):n))
+ if(r.walk){
+  const speeds=['limp','walk','jog','run','sprint'].map(k=>r[k].speed)
+  speeds.reduce((a,b)=>{assert.ok(b>a,'gaits in order');return b})
+  for(const k of ['walk','jog','run','sprint','limp'])assert.ok(r[k].slide95<.25,k+' foot slide')
+  assert.ok(r.walk.stopDistance<r.run.stopDistance&&r.run.stopDistance<r.sprint.stopDistance,'momentum')
+  assert.ok(r.sprint.stopDistance>1&&r.sprint.stopDistance<4,'sprint stop')
+  assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')
+ }
+ if(r.kerb){
+  assert.ok(r.lens>.02,'camera stays above ground')
+  assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)
+  assert.equal(r.wetWalk.fall,0);assert.equal(r.wetTurn.kind,'slip');assert.ok(r.wetTurn.recovered>1)
+  for(const k of ['kerb','wall'])assert.ok(r[k].recovered<8&&r[k].recovered>1&&r[k].upright>1.3,k+' recovery')
+ }
+ if(r.thrown){
+  assert.equal(r.mounted.mode,'ride');assert.ok(r.riding.speed>3)
+  assert.equal(r.thrown.kind,'thrown');assert.ok(r.thrown.ragdoll);assert.equal(r.thrown.bad,0);assert.equal(r.thrown.mode,'walk')
+  assert.ok(r.thrown.recovered&&r.thrown.far<8&&r.thrown.upright>1.3&&r.thrown.ground,'thrown rider recovers')
+ }
+ if(r.jump){
+  assert.ok(r.jump.air>.3&&r.jump.landingHip<r.stand-.02,'landing')
+  assert.equal(r.drop.kind,'drop');assert.ok(r.drop.ground&&r.drop.upright>1.3)
+  assert.ok(r.sit.hip<.35&&r.up.hip>.8&&!r.up.rest,'sit and stand')
+  assert.ok(r.wave.hand>1.2&&r.winded.bent>.8)
+ }
+}finally{await browser.close()}

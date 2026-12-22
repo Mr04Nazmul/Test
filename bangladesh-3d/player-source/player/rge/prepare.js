@@ -1,8 +1,9 @@
+import {createRig} from '../body/captures.js'
 import {capturedGait} from './capture.js'
 import {standingPose} from './stance.js'
 import * as T from 'three'
 // Prepare once per loaded asset before cloning the actor instances.
-export function prepareHumanoid(model,animations){
+export function prepareHumanoid(model,animations,captures){
   for(const clip of animations){
     const hips=clip.tracks.find(t=>t.name.endsWith('Hips.position'))
     if(hips)for(let i=0;i<hips.values.length;i+=3){
@@ -44,5 +45,18 @@ export function prepareHumanoid(model,animations){
 
   model.position.y=-.85-box.min.y*model.scale.y
   capturedGait(animations)
+  if(captures){
+    const rig=createRig(model,captures)
+    const track=find('Walk').tracks.find(t=>t.name.endsWith('Hips.position')).values
+    let height=0
+    for(let i=1;i<track.length;i+=3)height+=track[i]*3/track.length
+    const hands=find('Idle').tracks.filter(t=>/Hand(Thumb|Index|Middle|Ring|Pinky).*\.quaternion$/.test(t.name))
+    for(const [name,drop,calm] of [['Sprint',-.03,0],['Limp',-.02,.5],['Tired',-.012,0]]){
+      const clip=rig.clip(name,height+drop,calm)
+      clip.stride=captures.clips[name].stride*rig.leg
+      clip.tracks.push(...hands)
+      animations.push(clip)
+    }
+  }
 
 }

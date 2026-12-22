@@ -55,6 +55,7 @@
 #game .controls [data-k=talk]{left:0;top:68px}
 #game .controls [data-k=look]{left:51px;top:0}
 #game .controls [data-k=interact]{left:131px;top:0}
+#game .controls [data-k=wave]{left:116px;top:0}
 #game .controls [data-k=interact].lit{color:#ffdc79;border-color:#ffd46a}
 #game .controls [data-k=camera]{bottom:0;right:0;border-radius:25px;width:188px;height:43px}
 #game .bar{display:flex;align-items:center;gap:6px;bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:6px;background:#27231d7d}

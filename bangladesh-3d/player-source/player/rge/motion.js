@@ -1,3 +1,6 @@
+import {createRig,poseBlend} from '../body/captures.js'
+import {createLiving} from '../body/living.js'
+import {createFootwork} from '../body/footwork.js'
 import {stairPose} from './stairs.js'
 import {armVolume} from './volume.js'
 import {gestures} from './gestures.js'
@@ -73,8 +76,15 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0){
   const soften=walk*(1-contact)*T.MathUtils.smoothstep(reach,.15,.36)
   // Keep the supporting ankle in world space until toe-off. Release it on
   // a pivot or a sudden change of height rather than stretching the leg.
-  if(!support||gap>.055||leg.pin?.distanceToSquared(c)>.0225)leg.pin=null
+  // At a run the ankle rolls well ahead of the planted toes, so past the
+  // comfortable reach the pin trails the ankle instead of letting go.
+  const drift=leg.pin?Math.hypot(leg.pin.x-c.x,leg.pin.z-c.z):0
+  if(!support||gap>.055||drift>.36||leg.pin&&Math.abs(leg.pin.y-c.y)>.15)leg.pin=null
   else if(!leg.pin)leg.pin=c.clone()
+  else if(drift>.17){
+    leg.pin.x=c.x+(leg.pin.x-c.x)*.17/drift
+    leg.pin.z=c.z+(leg.pin.z-c.z)*.17/drift
+  }
   if(!leg.pin&&Math.abs(leg.offset)<.0002&&contact===0&&!soften)return
   const end=c.clone()
   end.addScaledVector(forward,-.021*soften)
@@ -232,7 +242,7 @@ function shirt(model){
   },dispose(){materials.forEach(m=>m.dispose())}}
 }
 
-export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},wind=.55,boneMap={},character=null}={}){
+export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},wind=.55,boneMap={},character=null,captures=null}={}){
   const model=clone(template),group=new T.Group(),bones={}
   model.traverse(b=>{if(b.isBone)bones[b.name.replace(/^mixamorig[:_]?/,'')]=b})
   for(const [key,value] of Object.entries(boneMap))bones[key]=model.getObjectByName(value)
@@ -242,6 +252,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   group.add(model);scene.add(group)
   const actor=character||createCharacter(physics,group,{feet,mass:60})
   group.position.copy(actor.body.translation())
+  const rig=captures&&createRig(model,captures)
   const animation=createAnimation(model,clips,actor)
   animation.fixedUpdate(0)
   const legs=sides.map(s=>({thigh:bones[s+'UpLeg'],knee:bones[s+'Leg'],foot:bones[s+'Foot'],offset:0}))
@@ -253,12 +264,23 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const rag=puppet(physics.world,bones),cloth=shirt(model)
   const modified=[...new Set(Object.values(bones))]
   const rest=modified.map(b=>b.quaternion.clone())
-  const still=quietIdle(),gesture=gestures(bones,model)
-  let bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
-  return {actor,model,group,bones,animation,rag,legs,cloth,wind,
+  const still=quietIdle(),gesture=rig?null:gestures(bones,model)
+  const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
+  const handover=poseBlend(modified)
+  const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
+  let spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,lean=0,rate=0,wasGrounded=false
+  return {actor,model,group,bones,animation,rag,legs,cloth,wind,rig,living,condition,handover,footing,
+    // Knocked off balance without going down.
+    stagger(x,z,strength){
+      rate+=2.6*strength
+      footing.stagger(strength)
+      rag.push(new T.Vector3(x,.2,z).multiplyScalar(9*strength))
+    },
     enable(active){
       bank=turnRate=0
       for(const leg of legs)leg.pin=null
+      if(active)handover.start(.32)
+      footing?.reset()
       rag.enable(active)
     },
     push:rag.push,
@@ -268,35 +290,67 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       const approach=stairs&&Math.abs(here.x)<stairs.halfWidth-.18&&here.z>stairs.front-.72&&here.z<stairs.front+stairs.count*stairs.depth+.2&&actor.axes.z>.95
       if(!character)actor.fixedUpdate(dt,approach?1.04:Infinity)
       group.position.copy(actor.body.translation())
-      animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : 0)
+      if(footing?.sitting(dt)){
+        handover.apply(dt)
+        model.updateMatrixWorld(true)
+        cloth.update(dt,0,this.wind)
+        return
+      }
+      condition.speed=actor.speed
+      condition.still=actor.grounded&&animation.state==='Idle'&&rag.shock<.1
+      const shuffle=rig&&actor.speed<.3?Math.min(.75,Math.abs(turnRate)*.24):0
+      if(shuffle>.1)condition.still=false
+      animation.fixedUpdate(dt,approach&&actor.grounded ? .88 : shuffle>.1?shuffle:0,footing?{...condition,hurry:footing.hurry}:undefined)
       modified.forEach((b,i)=>rest[i].copy(b.quaternion))
       model.position.copy(origin)
       model.position.y=baseY-.015-.012*animation.weights[1]
       const {x,z}=actor.axes
       const yaw=Math.atan2(x,z)-model.rotation.y
       const error=x||z?Math.atan2(Math.sin(yaw),Math.cos(yaw)):0
-      const turn=clamp(error*(1-Math.exp(-14*dt)),-8*dt,8*dt)
+      let turn=clamp(error*(1-Math.exp(-14*dt)),-8*dt,8*dt)
+      if(rig){
+        // Above a slow walk the hips follow the path. Otherwise turn on the
+        // spot, easing in while the eyes and shoulders are already there.
+        const v=actor.velocity,pace=Math.hypot(v.x,v.z)
+        const path=Math.atan2(v.x,v.z)-model.rotation.y
+        const along=pace>.9?Math.atan2(Math.sin(path),Math.cos(path)):error
+        const top=pace>.9?7.5:5.6
+        const goal=clamp(along*(pace>.9?13:7),-top,top)
+        spin+=clamp(goal-spin,-46*dt,46*dt)
+        turn=Math.abs(spin*dt)>Math.abs(along)&&spin*along>0?along:spin*dt
+      }
       model.rotation.y+=turn
       turnRate=T.MathUtils.damp(turnRate,turn/dt,12,dt)
       const lateral=actor.grounded?clamp(turnRate*actor.speed*.012,-.19,.19):0
       bank=T.MathUtils.damp(bank,lateral,10,dt)
       t+=dt
-      if(actor.grounded&&!wasGrounded&&t>.2)rate+=1.6
+      if(actor.grounded&&!wasGrounded&&t>.2){
+        rate+=rig?.42*actor.impact:1.6
+        footing?.land(actor.impact)
+      }
       wasGrounded=actor.grounded
-      const target=actor.speed*.012+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14
+      const target=actor.speed*.012+(1-climb)*clamp((actor.speed-speed)*.6,-.08,.08)+rag.shock*.14+(footing?.lean||0)
       rate+=dt*(130*(target-lean)-17*rate)
       lean+=dt*rate
       bones.Spine.rotateX(lean+.009*(1-animation.weights[0])*Math.sin(t*3))
       bones.Spine.rotateZ(-bank)
       bones.Spine2.rotateY(clamp(turnRate*.022,-.12,.12))
       bones.Head.rotateZ(bank*.72)
-      bones.Head.rotateY(clamp(error*.28,-.39,.39))
+      bones.Head.rotateY(clamp(error*(rig?.42:.28),-(rig?.62:.39),rig?.62:.39))
+      if(rig){
+        bones.Neck.rotateY(clamp(error*.16,-.24,.24))
+        bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
+      }
       bones.Head.rotateX(-lean*.6)
       if(climb<.05&&speed-actor.speed>1.6&&actor.grounded)rag.push(new T.Vector3(0,0,-6).applyQuaternion(model.quaternion))
       speed=actor.speed
       const forward=new T.Vector3(0,0,1).applyQuaternion(model.quaternion)
+      if(rig){
+        const sink=living.before(dt,condition)
+        footing.update(dt,forward,sink,animation)
+      }
       legs.forEach((leg,i)=>plant(physics.world,leg,forward,dt,actor.grounded,
-        animation.weights[1]+animation.weights[2],animation.support(i)))
+        rig?animation.moving:animation.weights[1]+animation.weights[2],footing?.support(i)??animation.support(i)))
       if(stairs){
         const p=group.position
         const end=stairs.front+stairs.count*stairs.depth
@@ -324,10 +378,16 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
           })
         }
       }
-      const idle=animation.weights[0]*(1-rag.shock)
+      const idle=animation.weights[0]*(1-rag.shock)*(1-(living?.bent||0))
       const pose=still(dt,actor.grounded&&animation.state==="Idle"&&rag.shock<.1,idle)
       if(actor.grounded&&idle>.001&&climb<.01)idlePose(model,bones,legs,forward,t+Math.abs(feet.x*2+feet.z),idle,pose)
-      rag.update(dt);gesture(dt,actor.grounded&&animation.state==='Idle'&&rag.shock<.1,idle);cloth.update(dt,speed,this.wind)
+      rag.update(dt)
+      if(living){
+        living.after(dt,condition,idle)
+        footing.arms()
+        handover.apply(dt)
+      }else gesture(dt,actor.grounded&&animation.state==='Idle'&&rag.shock<.1,idle)
+      cloth.update(dt,speed,this.wind)
     },
     dispose(){
       rag.dispose();cloth.dispose();animation.dispose();if(!character)actor.dispose();scene.remove(group)

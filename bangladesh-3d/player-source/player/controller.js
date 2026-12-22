@@ -3,7 +3,8 @@ import {inspectRail,crossRail} from './vault'
 import {driveClips,stride} from './gait'
 import {swimStep} from './water-motion.js'
 import {Engine} from './rge/core.js'
-import tune from './drive-tuning.json'
+import {friction,PACE} from './body/momentum.js'
+import {weather} from '../sky'
 import {profile as cfg} from './profile'
 import {review,runWeight} from './capture'
 import * as T from 'three'
@@ -34,7 +35,7 @@ export function state(){
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
  let grace=0,peak=p.y
- let vy=0,crouched=false,jump=false,notice=0,saveT=0,step=0,breath=0,turn=0
+ let surfaceT=0,vy=0,crouched=false,jump=false,notice=0,saveT=0,step=0,breath=0,turn=0
  const clock=new Engine({hz:1/cfg.dt,maxSteps:12})
  const body=ph.crate(s.crate)
  const local=(b,x,y,z)=>new V(x,y,z).applyAxisAngle(Y,b.rotation*PI/180).add(new V(b.x,0,b.z))
@@ -60,7 +61,7 @@ export function controller(s,ph,bank){
  function save(){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   const out={pos:p.toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury money market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }
@@ -78,7 +79,9 @@ export function controller(s,ph,bank){
  function act(id){
   if(s.boating||s.pushing||s.riding)return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
-  if(id==='punch'||id==='shove')return ph.strike?.(id)??false
+  if(id==='punch'||id==='shove')return s.rest?false:ph.strike?.(id)??false
+  if(review&&id==='ground')return rest()
+  if(review&&id==='wave'&&!s.rest&&!s.fall&&s.ground&&!s.swim){s.gesture='Wave';return true}
   if(review&&id!=='jump')return false
   if(id==='cancel'){
    if(['stand','wake','door'].includes(s.action?.id))return false
@@ -115,6 +118,54 @@ export function controller(s,ph,bank){
   if(id==='stand'){s.seat=null;s.seatHeight=0}
   if(['happy','angry','sad','fear','yawn','surprise','cry','pain','tired'].includes(id))s.expression=id
   return true
+ }
+ // Sit down where you stand, or get back up.
+ function rest(){
+  if(s.rest){s.rest='up';return true}
+  if(!s.ground||s.swim||s.speed>.4||s.fall>0||s.jumpStage||s.strike||s.carry)return false
+  s.rest='down';return true
+ }
+ // Leave the feet. Direction and speed come from the actual movement.
+ function knock(kind,force,x=ph.actor.velocity.x,z=ph.actor.velocity.z){
+  s.tumble={kind,x,z,force}
+  s.limp=min(1,max(s.limp||0,(force-1.5)*.17))
+ }
+ function falls(kind,force,x,z){
+  s.fall=1.62;knock(kind,force,x,z)
+  s.injury=min(100,s.injury+force*1.1);s.health=max(1,s.health-force*.8)
+ }
+ // Trips, slips and running into things, after the body has moved.
+ function footingCheck(dt,result,before,sprinting){
+  s.unsteady=max(0,(s.unsteady||0)-dt)
+  const m=ph.actor.momentum,v=ph.actor.velocity,fast=Math.hypot(before.x,before.z)
+  if(!result.ground||s.unsteady||s.fall>0||s.jumpStage)return
+  const dir=fast>.1?{x:before.x/fast,z:before.z/fast}:{x:0,z:0}
+  // Low and hard at shin height, open above the knee.
+  if(result.lost>1.1&&result.lost>.4*fast&&fast>2.1){
+   const at=h=>{const o=p.clone();o.y+=h;const hit=ph.cast(o,new V(dir.x,0,dir.z),.72);return !!hit}
+   const shin=at(.16)||at(.30),chest=at(1.05)
+   if(shin&&!chest){
+    s.unsteady=1.4
+    if(fast>3.3||s.fatigue>80)falls('trip',fast,before.x,before.z)
+    else s.stumble={...dir,k:.55+fast*.14}
+    a.play('land');return
+   }
+   if(chest&&fast>3.2){
+    s.unsteady=1.2
+    if(fast>4.6)falls('crash',fast,-before.x*.38,-before.z*.38)
+    else s.stumble={x:-dir.x,z:-dir.z,k:.8}
+    a.play('land');return
+   }
+  }
+  // Asking the shoes for more than a slick surface can give.
+  const excess=m.state.demand-1
+  s.skid=excess>0&&m.state.mu<.5&&fast>1.9?(s.skid||0)+dt*(.6+excess*2.2)*(fast/3):max(0,(s.skid||0)-dt*2)
+  if(s.skid>.2){
+   s.skid=0;s.unsteady=1.6
+   if(fast>3.2)falls('slip',fast*.8,before.x,before.z)
+   else s.stumble={...dir,k:.75}
+   a.play('land')
+  }
  }
  function complete(t){
   const id=t.id
@@ -157,10 +208,16 @@ export function controller(s,ph,bank){
    if(task.id==='stand')p.lerpVectors(task.start,new V(...s.before),e)
    if(u>=1)complete(task)
   }
-  const locked=s.seat||task||s.fall>0||s.strike
+  if(s.rest){
+   if(s.rest==='down'&&s.seated==='sit'&&Math.hypot(input.x,input.y)>.3||jump)s.rest='up'
+   jump=false
+  }
+  if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.06:.022))
+  s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
+  const locked=s.seat||task||s.fall>0||s.strike||s.rest
   s.hunger=min(100,s.hunger+dt*.014);s.thirst=min(100,s.thirst+dt*.021)
-  s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat?-.6:.009),0,100)
-  s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat?.47:-.004),0,100)
+  s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='sit'?-.6:.009),0,100)
+  s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='sit'?.47:-.004),0,100)
   if(s.hunger>96||s.thirst>96)s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
@@ -183,11 +240,14 @@ export function controller(s,ph,bank){
   }else s.swim=false
   if(s.swim){jump=false;s.jumpStage=null;s.fall=0;peak=p.y}
   const x=locked?0:input.x,y=locked?0:input.y,n=min(1,Math.hypot(x,y))
-  if(s.stamina<3)s.winded=true;else if(s.stamina>24)s.winded=false
+  if(s.stamina<3)s.winded=true;else if(s.stamina>(review?46:24))s.winded=false
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
   const stickRun=!push&&input.analog&&(review?!s.winded:n>.91)
-  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?.63:sprint||stickRun?3.8:1.3)*(s.energy<12?.62:1)*(1-s.injury*.004)
-  s.stamina=clamp(s.stamina+dt*(sprint?-10:s.swim?(n>.1?(input.run?-3:-.65):2):6),0,100)
+  // Shift or the shoe button builds from a run into a sprint.
+  s.gear=sprint?min(1,(s.gear||0)+dt/1.3):max(0,(s.gear||0)-dt*2)
+  const gearSpeed=n=>T.MathUtils.lerp(PACE.run,PACE.sprint,T.MathUtils.smoothstep(s.gear,.25,1))*(n>.9?1/n:1)*(.72+.28*T.MathUtils.smoothstep(s.stamina,4,38))
+  const pace=(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):stickRun&&n>.5?T.MathUtils.lerp(PACE.walk,PACE.run,T.MathUtils.smoothstep(n,.5,1))/n:PACE.walk)*(s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)
+  s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(4,10,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
@@ -219,8 +279,21 @@ export function controller(s,ph,bank){
   if(s.jumpStage==='recover'&&s.jumpTime>=20/30)s.jumpStage=null
 
   if(!s.swim&&!intent)vy=max(-cfg.maxFallSpeed,vy-dt*cfg.gravity)
-  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>cfg.walkSpeed+.4,intent)
-  if(intent)vy=result.vertical
+  const before={...ph.actor.velocity}
+  if(intent){
+   surfaceT-=dt
+   if(surfaceT<=0){
+    surfaceT=.1
+    const under=ph.cast(p.clone().addScaledVector(Y,.36),new V(0,-1,0),.9)
+    let type=under&&ph.surface(under.collider)||'grass'
+    // The river bank below the grass line stays muddy.
+    if(['soil','grass','earth'].includes(type)&&margin<2.2&&p.y<1.6)type='mud'
+    s.ground&&(s.terrain=type)
+    ph.actor.momentum.state.mu=friction(type,s.damp)
+   }
+  }
+  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>PACE.jog,intent)
+  if(intent){vy=result.vertical;footingCheck(dt,result,before,sprint)}
   peak=max(peak,p.y)
   s.verticalSpeed=vy
   if(s.swim)s.jumpStage=null
@@ -230,11 +303,10 @@ export function controller(s,ph,bank){
   }
   if(!s.swim&&result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
-   const heightLimit=landingJump?tune.LandRollHeightFromJump:tune.LandRollHeight
    const hardFall=review
-    ? vy<tune.VelocityZThresholdForSuperHighFall||(vy<tune.VelocityZThresholdForHighHighFall&&peak-p.y>heightLimit)
+    ? vy < -7.2||vy < -5.6&&s.speed>4.2
     : vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight
-   if(hardFall){s.fall=1.62;s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
+   if(hardFall){s.fall=1.62;knock('drop',abs(vy));s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
   }
   if(result.ground)peak=p.y
   grace=result.ground?cfg.coyoteTime:max(0,grace-dt)

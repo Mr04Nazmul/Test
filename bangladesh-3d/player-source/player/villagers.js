@@ -1,3 +1,6 @@
+import {impact} from './impact.js'
+import {loadCaptures,createRig,poseBlend} from './body/captures.js'
+import {createLiving} from './body/living.js'
 import {residentMotion} from './resident-motion.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
@@ -69,7 +72,7 @@ export function villagers(scene,ph,s,tell){
     a.mixer.stopAllAction()
     a.mixer.uncacheRoot(a.model)
     release(a.model)
-    a.model=null;a.pose=null
+    a.model=null;a.pose=a.rig=a.living=null
   }
   function spot(a){
     // Terrain and road trimeshes are streamed by the same player physics world.
@@ -95,7 +98,7 @@ export function villagers(scene,ph,s,tell){
       const url=a.appearance
         ? './characters/village-'+String(a.appearance).padStart(2,'0')+'.glb'
         : './villagers/'+(a.police?'police.glb':a.id+'-NPC.glb')
-      const file=await loader.loadAsync(url)
+      const [file,captures]=await Promise.all([loader.loadAsync(url),loadCaptures()])
       model=file.scene
       if(a.appearance){
         const bounds=new T.Box3().setFromObject(model,true)
@@ -114,6 +117,10 @@ export function villagers(scene,ph,s,tell){
         if(a.face&&o.morphTargetInfluences?.length>=a.face)o.morphTargetInfluences[a.face-1]=1
         if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}
       })
+      // Villagers share the player's captures. A rig without the full set of
+      // joints keeps the simpler recovery.
+      let rig=null
+      try{rig=createRig(model,captures)}catch(e){console.info('Basic movement for',a.id)}
       const mixer=new T.AnimationMixer(model)
       const actions={}
       for(const key of ['Idle','Walk','Run','Wave']){
@@ -125,6 +132,13 @@ export function villagers(scene,ph,s,tell){
       if(actions.Wave)actions.Wave.setLoop(T.LoopOnce,1).clampWhenFinished=true
       actions.Idle.play().time=a.i*.31
       mixer.update(0)
+      if(rig){
+        a.living=createLiving(rig,model);a.blend=poseBlend(rig.joints)
+        a.setYaw=y=>{model.rotation.y=y};a.stand=0
+        a.vigor=[1.18,1.4,1.28,1.32,1.55,1.24][a.i%6]
+        a.recovered=()=>{a.blend.start(.4);a.pose?.settle();a.living.play('dust')}
+      }
+      a.rig=rig
       a.pose=residentMotion(model,world)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
@@ -158,6 +172,17 @@ export function villagers(scene,ph,s,tell){
       a.pose(a,s,dt)
     }
   }
+  // Run into by the cycle or van the player is riding.
+  function struck(a,p,cart){
+    const v=new T.Vector3().copy(cart.linvel()).setY(0),speed=v.length()
+    if(speed<1.6||a.coolImpact>1)return false
+    const c=cart.translation(),d=new T.Vector3(p.x-c.x,0,p.z-c.z),dir=v.clone().divideScalar(speed)
+    const ahead=d.dot(dir),aside=Math.abs(d.x*dir.z-d.z*dir.x)
+    if(ahead<0||ahead>1.3+speed*.03||aside>.52||Math.abs(p.y-a.h/2-c.y)>1.1)return false
+    a.daze=Math.min(1.6,speed*.2)
+    impact(a,ph.world,v.multiplyScalar(.85),'hit')
+    return !!a.fall
+  }
   const strike=contacts(s,ph,residents)
   const last=s.p.clone()
   function tick(dt){
@@ -171,6 +196,8 @@ export function villagers(scene,ph,s,tell){
       a.pause-=dt
       a.cooldown-=dt
       a.wave-=dt
+      const cart=s.riding&&range<3.2&&ph.transport?.cart?.body
+      if(cart&&struck(a,p,cart))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
       if(near&&a.cooldown<=0&&!s.action&&!s.message){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()

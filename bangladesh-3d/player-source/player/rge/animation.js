@@ -1,7 +1,9 @@
 import {AnimationMixer,LoopOnce,MathUtils} from 'three'
 export function createAnimation(model,clips,character){
   const mixer=new AnimationMixer(model)
-  const names=['Idle','Walk','Run','Jump']
+  // Sprint, Limp and Tired exist when the body captures are loaded.
+  const names=['Idle','Walk','Run','Jump',...['Sprint','Limp','Tired'].filter(n=>clips.some(c=>c.name===n))]
+  const full=names.length>4
   const actions=names.map(name=>{
     const clip=clips.find(c=>c.name===name)
     if(!clip)throw Error('Missing '+name)
@@ -10,35 +12,49 @@ export function createAnimation(model,clips,character){
   const jump=actions[3]
   jump.setLoop(LoopOnce,1)
   jump.clampWhenFinished=true
-  let state='Idle',phase=0
+  let state='Idle',phase=0,stepping=false
+  // Metres per cycle.
+  const strides=actions.map((a,i)=>a.getClip().stride||[0,1.19,2.26][i]||0)
   return {
     get state(){return state},
-    // Measured support intervals in the Blue clips, mirrored half a cycle apart.
+    // Measured support intervals of each gait, mirrored half a cycle apart.
+    // The sore right leg of the limp carries weight for less of the cycle.
     support(side){
-      if(!character.grounded||character.speed<.09)return 0
+      if(!character.grounded||character.speed<.09&&!stepping)return 0
       const u=(phase+side*.5)%1
-      const run=actions[2].weight
-      const start=.30+.015*run,end=.78-.24*run
+      let start=0,end=0,sum=0
+      const add=(i,a,b)=>{const w=actions[i]?.weight||0;start+=a*w;end+=b*w;sum+=w}
+      add(1,.30,.78);add(2,.315,.54);add(4,.31,.54);add(5,side?.33:.24,side?.83:.86);add(6,.27,.80)
+      if(sum<.01){start=.30;end=.78}else{start/=sum;end/=sum}
       return MathUtils.smoothstep(u,start,start+.045)*(1-MathUtils.smoothstep(u,end-.075,end))
     },
+    get phase(){return phase},
+    get moving(){return Math.min(1,actions.reduce((n,a,i)=>i===0||i===3?n:n+a.weight,0))},
+    rest(){actions.forEach((a,i)=>a.setEffectiveWeight(i?0:1));state='Idle'},
     get weights(){return actions.map(a=>a.weight)},
-    fixedUpdate(dt,minSpeed=0){
+    fixedUpdate(dt,minSpeed=0,{limp=0,tired=0,hurry=1}={}){
       const s=Math.max(minSpeed,character.speed)
+      stepping=minSpeed>character.speed
       const next=!character.grounded?'Jump':s>2?'Run':s>.12?'Walk':'Idle'
       if(next==='Jump'&&state!==next)jump.reset().play()
       state=next
-      const moving=MathUtils.smoothstep(s,.035,.91),run=MathUtils.smoothstep(s,1.38,3.55)
-      const target=state==='Jump'?[0,0,0,1]:[1-moving,moving-run,run,0]
-      actions.forEach((a,i)=>a.setEffectiveWeight(MathUtils.damp(a.weight,target[i],18,dt)))
+      const moving=MathUtils.smoothstep(s,.035,.91),run=MathUtils.smoothstep(s,1.38,full?3.1:3.55)
+      const sprint=full?MathUtils.smoothstep(s,3.8,5.1):0
+      const sore=full?limp*(1-.75*run):0,weary=full?tired*(1-run)*(1-sore):0
+      const jog=run*(1-sprint)*(1-sore),walk=Math.max(0,moving-run)
+      const target=state==='Jump'?[0,0,0,1]:[1-moving,walk*(1-sore)*(1-weary),jog,0]
+      target.push(...state==='Jump'?[0,0,0]:[sprint*(1-sore),moving*sore,walk*weary])
+      actions.forEach((a,i)=>a.setEffectiveWeight(MathUtils.damp(a.weight,target[i],i===3||state==='Jump'?18:12,dt)))
       // Advance by horizontal travel. Blending with idle shortens the stride.
-      const stride=1.19*actions[1].weight+2.26*actions[2].weight
+      const stride=actions.reduce((n,a,i)=>n+strides[i]*a.weight,0)
       if(character.grounded&&s>.035){
-        phase=(phase+dt*Math.min(1.85,s/Math.max(.68,stride)))%1
+        phase=(phase+dt*Math.min(2.15,hurry*s/Math.max(.68,stride)))%1
       }
-      for(const action of actions.slice(1,3)){
+      actions.forEach((action,i)=>{
+        if(i===0||i===3)return
         action.paused=true
         action.time=phase*action.getClip().duration
-      }
+      })
       mixer.update(dt)
     },
     dispose(){mixer.stopAllAction();mixer.uncacheRoot(model)}

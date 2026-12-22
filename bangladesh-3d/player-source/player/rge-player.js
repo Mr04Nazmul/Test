@@ -1,28 +1,49 @@
 import {strikePose} from './contact.js'
 import {impact} from './impact.js'
-import {Vector3} from 'three'
+import {Vector3,Quaternion,MathUtils} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {prepareHumanoid} from './rge/prepare.js'
 import {spawnHumanoid} from './rge/motion.js'
 import {attachDrivePlayer} from './drive-player.js'
+import {loadCaptures} from './body/captures.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
   const mobile='./characters/rge-mobile.glb'
-  const {scene:skin,animations}=await (hd
+  const [{scene:skin,animations},captures]=await Promise.all([hd
     ? loader.loadAsync('./characters/rge-blue.glb').catch(()=>loader.loadAsync(mobile))
-    : loader.loadAsync(mobile))
+    : loader.loadAsync(mobile),loadCaptures()])
   skin.name='RGE Blue'
   const template=clone(skin)
-  prepareHumanoid(template,animations)
+  prepareHumanoid(template,animations,captures)
   const human=spawnHumanoid(ph.runtime,scene,template,animations,{
-    feet:s.p.clone(),character:ph.actor
+    feet:s.p.clone(),character:ph.actor,captures
   })
   human.model.traverse(m=>{
     if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}
   })
   const interact=attachDrivePlayer(root,bones,skin,[],solve)
-  const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015}}
+  const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015},rig:human.rig,stand:.85,
+    setYaw:y=>{human.model.rotation.y=y},
+    recovered(){
+      human.handover.start(.4)
+      if(s.limp>.12)human.living.play('dust')
+    }}
+  // Start a fall from the pose of the riding figure.
+  function adopt(){
+    root.updateMatrixWorld(true)
+    human.model.rotation.y=s.angle
+    human.group.updateMatrixWorld(true)
+    const bend=[]
+    skin.traverse(b=>{if(b.isBone){const to=human.bones[b.name.replace(/^mixamorig[:_]?/,'')];if(to)bend.push([b,to])}})
+    for(const [b,to] of bend){
+      const q=to.parent.getWorldQuaternion(new Quaternion()).invert().multiply(b.getWorldQuaternion(new Quaternion()))
+      to.quaternion.copy(q);to.updateMatrixWorld(true)
+    }
+    const [hips]=bend.filter(([b])=>/Hips$/.test(b.name))
+    human.group.position.add(hips[0].getWorldPosition(new Vector3()).sub(hips[1].getWorldPosition(new Vector3())))
+    human.group.updateMatrixWorld(true)
+  }
   let enabled=true
   ph.recover=dt=>{
     if(!player.fall)return false
@@ -33,9 +54,13 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     s.p.copy(human.group.position)
     s.p.y-=.85
     if(!player.fall){
-      s.fall=0;s.speed=0;s.ground=true;s.jumpStage=null
+      s.fall=0;s.speed=0;s.ground=true;s.jumpStage=null;s.tumble=null
+      s.angle=human.model.rotation.y
+      human.animation.rest()
       ph.actor.reset(ph.capsule,true)
       human.enable(true)
+      enabled=true
+      player.recovered()
     }
     return true
   }
@@ -43,11 +68,16 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     s.action||s.carry||s.sleep||s.fall||s.vault||ph.police?.driving
   ph.updateHuman=dt=>{
     if(player.fall)return
-    if(s.fall>0&&enabled&&!s.swim&&!s.riding){
+    if(s.fall>0&&(enabled||s.tumble?.kind==='thrown')&&!s.swim&&!s.riding){
       human.group.position.copy(ph.actor.body.translation())
       human.enable(false)
       player.collider=ph.capsule
-      impact(player,ph.world,new Vector3(Math.sin(s.angle),-.65,Math.cos(s.angle)).multiplyScalar(Math.min(4,1+s.speed)))
+      if(s.tumble?.kind==='thrown')adopt()
+      const t=s.tumble||{x:Math.sin(s.angle)*(.6+s.speed),z:Math.cos(s.angle)*(.6+s.speed),y:-1.2,kind:'drop'}
+      const go=new Vector3(t.x,t.y??-.3,t.z).clampLength(.8,6.5)
+      player.daze=Math.min(1.6,(t.force||0)*.14)
+      player.vigor=1.55-.3*(s.fatigue||0)/100-.24*Math.min(1,(s.injury||0)/100)
+      impact(player,ph.world,go,t.kind)
       if(player.fall)return
       human.enable(true)
     }
@@ -60,7 +90,18 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       human.enable(enabled)
     }
     if(!enabled)return
+    const c=human.condition
+    c.limp=Math.max(s.limp||0,MathUtils.smoothstep(s.injury||0,38,80))
+    c.tired=Math.max(MathUtils.smoothstep(s.fatigue||0,55,95),MathUtils.smoothstep(22-(s.energy??100),0,18),.55*MathUtils.smoothstep(s.hunger||0,78,98))
+    c.sleepy=MathUtils.smoothstep(s.fatigue||0,40,90)
+    c.winded=!!s.winded
+    if(s.stumble){human.stagger(s.stumble.x,s.stumble.z,s.stumble.k);s.stumble=null}
+    if(s.gesture){human.living.play(s.gesture);s.gesture=null}
+    if(s.rest==='down'&&human.footing.seat===null)human.footing.sit()
+    if(s.rest==='up')human.footing.stand()
     human.fixedUpdate(dt)
+    s.seated=human.footing.seat
+    if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
     strikePose(human,s,solve)
     s.angle=human.model.rotation.y
   }
