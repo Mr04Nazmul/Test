@@ -334,7 +334,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   }
   // A carrying leg that has to reach back to its foot does not lift it off the
   // ground: the hips give a little, and the toes of the free foot come up.
-  let give=0
+  let give=0,giving=0,regard=0,regarding=0
   function settleHips(dt,own){
     let need=0
     if(own>.01){
@@ -347,8 +347,9 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       })
     }
     const was=give
-    give=T.MathUtils.damp(give,clamp(need,0,.06),need>give?30:10,dt)
-    if(give<.0002&&!need){give=0}
+    const fast=actor.speed>2.6,w0=need>give?(fast?22+22*T.MathUtils.smoothstep(actor.speed,3.8,4.8):20):fast?16:9
+    giving+=dt*(w0*w0*(clamp(need,0,.06)-give)-2*w0*giving);give=Math.max(0,give+dt*giving)
+    if(give<.0002&&!need){give=giving=0}
     if(!give&&!was)return
     model.position.y-=give
     for(const l of legs)l.offset+=give-was
@@ -465,11 +466,15 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       twist=T.MathUtils.damp(twist,face!=null?clamp(error,-1.05,1.05):0,12,dt)
       for(const [n,k] of [['Spine',.24],['Spine1',.3],['Spine2',.3]])bones[n]?.rotateY(twist*k)
       bones.Head.rotateZ(bank*.72)
-      const glance=face!=null?error-twist*.84:error
+      let glance=face!=null?error-twist*.84:error
+      if(rig){
+        // The eyes lead a turn, but a head has weight and takes a moment to swing.
+        regarding+=dt*(121*(clamp(glance,-1.5,1.5)-regard)-22*regarding);glance=regard+=dt*regarding
+      }
       bones.Head.rotateY(clamp(glance*(rig?.42:.28),-(rig?.62:.39),rig?.62:.39))
       if(rig){
         bones.Neck.rotateY(clamp(glance*.16,-.24,.24))
-        if(face==null)bones.Spine1.rotateY(clamp(error*.14,-.2,.2))
+        if(face==null)bones.Spine1.rotateY(clamp(glance*.14,-.2,.2))
       }
       // The recorded runner looks up at the ceiling cameras. Look at the road.
       bones.Head.rotateX(-lean*.6+(rig?.13*animation.weights[2]+.09*(animation.weights[4]||0):0))

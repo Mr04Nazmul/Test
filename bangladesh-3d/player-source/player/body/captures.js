@@ -132,7 +132,13 @@ export function createRig(model,pack){
         const y=a==null?need[b][0]:b==null?need[a][0]:need[a][0]+(need[b][0]-need[a][0])*(i-a)/(b-a)
         return Math.max(y,v[1])
       })
-      return line.map((_,i)=>[-2,-1,0,1,2].reduce((s,k)=>s+line[Math.max(0,Math.min(take.n-1,i+k))]*[.1,.2,.4,.2,.1][k+2],0))
+      // Bodies do not drop from one leg onto the other; the knees take it up.
+      const wide=take.run?1.1:2.6,span=Math.ceil(wide*2.6)
+      return line.map((_,i)=>{
+        let sum=0,all=0
+        for(let k=-span;k<=span;k++){const w=Math.exp(-k*k/2/wide/wide);sum+=w*line[Math.max(0,Math.min(take.n-1,i+k))];all+=w}
+        return sum/all
+      })
     },
     names,bones,rest,leg,tall,bind,clips:pack.clips,sample,joints:names.map(n=>bones[n]),
     upper:names.map(n=>UPPER.test(n)),

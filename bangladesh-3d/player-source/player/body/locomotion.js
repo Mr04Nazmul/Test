@@ -94,7 +94,7 @@ export function createLocomotion(rig,pack,legs,floor){
   const a=new Q(),b=new Q(),place=new V(),shift=new V(),spot=new V(),one=new Q(),spare=new V()
   const seen=new Float32Array(frames.length).fill(-99)
   const toes=[0,0]
-  let time=0,sunk=0,now=0,mirror=false,clock=0,fade=1,weight=0,rate=1,last=null,jumps=0
+  let time=0,sunk=0,sink=0,now=0,mirror=false,clock=0,fade=1,weight=0,rate=1,last=null,jumps=0
   const query=new Float32Array(SIZE),flipped=new Float32Array(SIZE),plain=new Float32Array(SIZE)
   // Hip height over the floor that puts this figure's own soles on it.
   const unit=hips.parent.getWorldScale(new V()).y,ground=hips.parent.worldToLocal(new V(0,floor,0)).y
@@ -175,7 +175,7 @@ export function createLocomotion(rig,pack,legs,floor){
     stop(){weight=0;last=null},
     // velocity and wish are world vectors in m/s, yaw the way the body faces.
     update(dt,on,velocity,wish,yaw){
-      if(!on&&weight<=0){last=null;sunk=0;return 0}
+      if(!on&&weight<=0){last=null;sunk=sink=0;return 0}
       const leg=rig.leg,c=Math.cos(yaw),s=Math.sin(yaw),local=(x,z)=>[(x*c-z*s)/leg,(x*s+z*c)/leg]
       const v=local(velocity.x,velocity.z),g=local(wish.x,wish.z)
       clock-=dt;time+=dt
@@ -231,11 +231,14 @@ export function createLocomotion(rig,pack,legs,floor){
       if(load>.01){
         hips.updateWorldMatrix(true,true)
         const y=hips.parent.getWorldPosition(spare).y+ground*unit
-        gap=Infinity
-        legs.forEach((l,i)=>{if(this.support(i)>.5*load)gap=Math.min(gap,...l.markers.map(m=>spare.copy(m).applyMatrix4(l.foot.matrixWorld).y-y))})
-        gap=clamp(gap,-.05,.08)*load
+        // Shared between the feet as the weight passes over.
+        let all=0
+        legs.forEach((l,i)=>{const k=this.support(i)**2;all+=k;if(k)gap+=k*Math.min(...l.markers.map(m=>spare.copy(m).applyMatrix4(l.foot.matrixWorld).y-y))})
+        gap=clamp(gap/all,-.05,.08)*load
       }
-      sunk=damp(sunk,gap,load>.01?26:9,dt)
+      // It settles like a mass on a spring, never with a knock.
+      const quick=this.speed,w0=quick>2.6?22+22*T.MathUtils.smoothstep(quick,3.8,4.8):13
+      sink+=dt*(w0*w0*(gap-sunk)-2*w0*sink);sunk+=dt*sink
       hips.position.y-=sunk*w/unit
       // His shoes were shorter: lift the toes of the foot that swings through.
       hips.updateWorldMatrix(true,true)
