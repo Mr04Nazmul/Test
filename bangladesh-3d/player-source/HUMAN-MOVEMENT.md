@@ -34,7 +34,7 @@ Check a served build with `node check-movement.mjs <url> [gait|hold|falls|body|r
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. No separate captured pivot steps |
 | 6 | Active ragdoll | Done with motors, protective arms, limits. Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
 | 7 | Falls | Done: trip, wet slip, wall, height, cycle crash, shoved villager. Missing: falling down stairs as its own case |
-| 8 | Getting up | Done: front, back, side, room check, limp, dusting off |
+| 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
 | 10 | Foot and hand IK | Feet done on ramps and steps. Hands: own body, handlebars, handcart, oars, box, tools. Missing: hands on walls and rails |
 | 11 | Everyday activities | Sit on the ground, wave; cycling, rowing, swimming, carrying, fishing and washing are the earlier versions. Missing: new captures for eating, phone, handshake, farming |

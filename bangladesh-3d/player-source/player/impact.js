@@ -86,7 +86,7 @@ export function impact(a,world,direction,kind='hit'){
       const r=start.clone().sub(center).applyQuaternion(inverse)
       const reach=hinge?[range[part]]:range[part]
       const muscle=link(world,base.body,body,l,r,part,hinge)
-      muscles.push(Object.assign(muscle,{torso,side:s,reach,start:angle,slack:reach.map(()=>40*(Math.random()-.5)),
+      muscles.push(Object.assign(muscle,{from:base.body,to:body,torso,side:s,reach,start:angle,slack:reach.map(()=>40*(Math.random()-.5)),
         aim:d=>towards(part,s,middles[i],middles[parent],d)}))
     }
     const low=['foot','calf'].includes(part)?1:part==='thigh'?.62:0
@@ -131,6 +131,11 @@ export function impact(a,world,direction,kind='hit'){
     if(landed!==null&&time<landed+.7)for(const {body,part} of parts)if(/pelvis|spine|chest|head/.test(part)){
       const v=body.linvel();if(v.y>.25)body.setLinvel({x:v.x,y:.25+(v.y-.25)*.5,z:v.z},true)
     }
+    // No limb of a person whips faster than this, even when caught under them.
+    for(const {body,part} of parts){
+      const w=body.angvel(),n=Math.hypot(w.x,w.y,w.z),most=(/arm|hand|foot|calf/.test(part)?15:9)*(landed===null?1:M.lerp(1,.4,M.smoothstep(time,landed,landed+.5)))
+      if(n>most)body.setAngvel({x:w.x*most/n,y:w.y*most/n,z:w.z*most/n},true)
+    }
     const alarm=Math.min(1,time/.12),hold=landed===null?1:1-M.smoothstep(time,landed,landed+.16)
     const k=alarm*hold,settled=M.smoothstep(time,.12,.8)
     const guard=fore>0?{upperarm:[.34,-.30,.89],lowerarm:38,head:-26,spine:-1,chest:-1,thigh:26,calf:42,foot:8,hand:0}
@@ -151,8 +156,15 @@ export function impact(a,world,direction,kind='hit'){
         return M.clamp(y,-m.reach[i]*.94,m.reach[i]*.94)
       })
       const strong=torso?190:part==='head'?130:part==='upperarm'?88:part==='thigh'?(kind==='slip'?170:95):part==='calf'?(kind==='slip'?150:80):part==='lowerarm'?62:50
-      const tone=torso?44:part==='head'?26:part==='calf'?(fz<-.3?260:60)*looseness:part==='thigh'?26*looseness:15*looseness
-      m.hold(goal,M.lerp(tone,strong,Math.max(k,1-alarm)),torso?17:part==='head'?11:part==='calf'&&fz<-.3?24*(1-k)+11*k:M.lerp(7.5,11,k))
+      const tone=torso?80:part==='head'?26:part==='calf'?(fz<-.3?260:60)*looseness:part==='thigh'?26*looseness:4*looseness
+      // Turned to the end of every axis at once, a shoulder or hip is strained
+      // and gravity cannot free it. The muscles ease it back.
+      let strain=0
+      if(!m.hinge&&/arm|thigh/.test(part)){
+        const at=vector(new Q().copy(m.from.rotation()).invert().multiply(new Q().copy(m.to.rotation())))
+        strain=M.smoothstep(Math.hypot(...at.map((x,i)=>x/m.reach[i])),1.15,1.5)
+      }
+      m.hold(goal,M.lerp(tone+110*strain,strong,Math.max(k,1-alarm)),torso?17:part==='head'?11:part==='calf'&&fz<-.3?24*(1-k)+11*k:M.lerp(/arm|hand/.test(part)?4:7.5,11,k))
       const room=1-settled
       m.limit(m.reach.map((r,i)=>-Math.max(r,room*(3-m.start[i]))),m.reach.map((r,i)=>Math.max(r,room*(3+m.start[i]))))
     }

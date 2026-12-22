@@ -38,8 +38,8 @@ const groups={
   out.lead={pushing:!!s.pushing,near,hidden,moved:s.speed}
  },
  falls(){
-  const {s,c,ph,h,go,reset,out,V,box}=K;let lens=9
-  const recover=()=>{let t=null;const cam=test.cam;go(1);if(ph.actor.body.isEnabled())return 'no ragdoll';go(720,0,0,false,0,i=>{const f=ph.world.castRay(new K.R.Ray({x:cam.position.x,y:cam.position.y+1.5,z:cam.position.z},{x:0,y:-1,z:0}),20,true,K.R.QueryFilterFlags.ONLY_FIXED);lens=Math.min(lens,f?f.timeOfImpact-1.5:9);if(t===null&&i>5&&!s.fall&&ph.actor.body.isEnabled())t=i/60});return t}
+  const {s,c,ph,h,go,reset,out,V,box}=K;let lens=9,deep=9
+  const recover=()=>{let t=null;const cam=test.cam;go(1);if(ph.actor.body.isEnabled())return 'no ragdoll';go(720,0,0,false,0,i=>{if(s.fall)for(const n of ['Head','LeftHand','RightHand','LeftLeg','RightLeg','LeftFoot','RightFoot']){const p=h.bones[n].getWorldPosition(new V()),q=ph.world.castRay(new K.R.Ray({x:p.x,y:p.y+1.2,z:p.z},{x:0,y:-1,z:0}),6,true,K.R.QueryFilterFlags.ONLY_FIXED);if(q&&q.timeOfImpact>.05)deep=Math.min(deep,q.timeOfImpact-1.2)}const f=ph.world.castRay(new K.R.Ray({x:cam.position.x,y:cam.position.y+1.5,z:cam.position.z},{x:0,y:-1,z:0}),20,true,K.R.QueryFilterFlags.ONLY_FIXED);lens=Math.min(lens,f?f.timeOfImpact-1.5:9);if(t===null&&i>5&&!s.fall&&ph.actor.body.isEnabled())t=i/60});return t}
   const hit=(name,make,limit=150)=>{
    reset();const undo=make?.();let kind=null
    for(let i=0;i<limit&&!s.fall;i++)go(1,0,1,true)
@@ -55,7 +55,7 @@ const groups={
   let slipped=0;const wet=()=>{s.damp=1;m.state.mu=Math.min(m.state.mu,.2)}
   go(110,0,1,false,0,wet);out.wetWalk={fall:s.fall}
   go(100,0,1,true,0,wet);for(let i=0;i<60&&!s.fall;i++)go(1,1,-1,true,0,wet)
-  out.lens=lens
+  out.lens=lens;out.deep={deepest:deep}
   out.wetTurn={kind:s.fall?s.tumble?.kind:null,recovered:s.fall?recover():null}
  },
  body(){
@@ -134,7 +134,7 @@ try{
  }
  if(r.lead){assert.ok(r.lead.pushing);assert.equal(r.lead.hidden,0,'walker in view while leading');assert.ok(r.lead.near>1)}
  if(r.kerb){
-  assert.ok(r.lens>.02,'camera stays above ground')
+  assert.ok(r.lens>.02,'camera stays above ground');assert.ok(r.deep.deepest>-.12,'body stays above ground')
   assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)
   assert.equal(r.wetWalk.fall,0);assert.equal(r.wetTurn.kind,'slip');assert.ok(r.wetTurn.recovered>1)
   for(const k of ['kerb','wall'])assert.ok(r[k].recovered<8&&r[k].recovered>1&&r[k].upright>1.3,k+' recovery')

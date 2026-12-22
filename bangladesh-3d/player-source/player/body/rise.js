@@ -2,7 +2,30 @@
 // body actually came to rest.
 import R from '@dimforge/rapier3d-compat'
 import {Vector3 as V,Quaternion as Q,MathUtils as M} from 'three'
+import {pos,rot,setRot} from './reach.js'
 const up=new V(0,1,0)
+// Limbs crossing from the fallen pose to the recorded one can swing below the
+// ground. Tilt each segment just enough to rest on it.
+const limbs=['Left','Right'].flatMap(s=>[[s+'Arm',s+'ForeArm',s+'Hand',.04,.025],[s+'UpLeg',s+'Leg',s+'Foot',.05,.035]])
+function tilt(bone,end,level,ahead){
+  const a=pos(bone),d=pos(end).sub(a),l=d.length()
+  if(a.y+d.y>=level||l<1e-4)return false
+  d.divideScalar(l)
+  const y=M.clamp((level-a.y)/l,-1,1),flat=d.clone().setY(0).addScaledVector(ahead,.02).normalize()
+  const to=flat.multiplyScalar(Math.sqrt(1-y*y)).setY(y)
+  setRot(bone,new Q().setFromUnitVectors(d,to).multiply(rot(bone)))
+  bone.updateMatrixWorld(true)
+  return true
+}
+function restOnGround(rig,ground,ahead){
+  for(const [upper,mid,tip,m,e] of limbs){
+    const [a,b,c]=[upper,mid,tip].map(n=>rig.bones[n]);if(!a||!b||!c)continue
+    const at=pos(c);const floor=ground(at.x,at.z),held=rot(c)
+    if(floor===null)continue
+    const moved=tilt(a,b,floor+m,ahead),also=tilt(b,c,floor+e,ahead)
+    if(moved||also){setRot(c,held);c.updateMatrixWorld(true)}
+  }
+}
 const heading=v=>Math.atan2(v.x,v.z)
 export function chooseRise(rig,random=Math.random){
   const chest=rig.live('Hips',new V(0,0,1)).y,left=rig.live('Hips',new V(1,0,0)).y
@@ -40,6 +63,7 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
   if(!spot)return null
   const start=rig.joints.map(b=>b.quaternion.clone()),low=ground(hips.x,hips.z)??spot.y
   const span=rig.clips[pick.name].duration
+  const ahead=new V(Math.sin(pick.yaw),0,Math.cos(pick.yaw))
   let t=0,time=0
   setYaw(pick.yaw)
   return {pick,spot,get progress(){return t/span},update(dt){
@@ -60,6 +84,7 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
     const end=M.smootherstep(span-t,0,.5)
     root.position.lerpVectors(spot.clone().setY(spot.y+height),root.position.clone(),end)
     root.updateMatrixWorld(true)
+    restOnGround(rig,ground,ahead)
     return t>=span
   }}
 }

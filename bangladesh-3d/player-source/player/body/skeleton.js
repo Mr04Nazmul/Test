@@ -20,11 +20,11 @@ for(const side of ['Left','Right']){
 }
 // Half ranges about x, y and z in degrees, or a hinge with one half range.
 export const range={
-  spine:[17,16,14],chest:[17,18,15],head:[42,58,30],
+  spine:[12,16,14],chest:[11,18,15],head:[42,58,30],
   upperarm:[72,66,60],hand:[42,42,42],thigh:[59,34,30],foot:[32,13,15],
   lowerarm:68,calf:66
 }
-export const middle={lowerarm:73,calf:69,thigh:49,spine:13,chest:13,head:0}
+export const middle={lowerarm:73,calf:69,thigh:49,spine:6,chest:5,head:0}
 // T-pose limb directions of the left side.
 const limb={upperarm:[1,0,0],lowerarm:[1,0,0],hand:[1,0,0],thigh:[0,-1,0],calf:[0,-1,0],foot:[0,0,1]}
 
@@ -33,7 +33,7 @@ export function middlePose(){
   const g=[]
   for(const [name,,part,parent] of segments){
     const s=name.startsWith('Right')?-1:1
-    const own={pelvis:()=>new Q(),spine:()=>turn(1,0,0,13),chest:()=>turn(1,0,0,13),head:()=>turn(1,0,0,-2),
+    const own={pelvis:()=>new Q(),spine:()=>turn(1,0,0,middle.spine),chest:()=>turn(1,0,0,middle.chest),head:()=>turn(1,0,0,-2),
       upperarm:()=>turn(0,1,0,-40*s).multiply(turn(0,0,1,-45*s)),lowerarm:()=>turn(0,-s,0,middle.lowerarm),hand:()=>new Q(),
       thigh:()=>turn(1,0,0,-middle.thigh),calf:()=>turn(1,0,0,middle.calf),foot:()=>turn(1,0,0,12)}[part]()
     g.push(parent===undefined?own:g[parent].clone().multiply(own))
