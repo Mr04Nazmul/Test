@@ -3,7 +3,7 @@
 // the wrist does not twist, the forearm does. Solvers only care where a hand or
 // foot ends up, so the turning is put right here. No joint moves from its place.
 import {Vector3 as V,Quaternion as Q,MathUtils as M} from 'three'
-import {pos,rot,setRot} from './reach.js'
+import {pos,rot,setRot,reach,folded} from './reach.js'
 const {clamp,smoothstep}=M
 // Which way the hinge runs in a T-pose, and how far each part may turn off it.
 const LIMBS=[
@@ -45,10 +45,25 @@ export function createAnatomy(rig){
     const v=off(n,l.hinge,f,rig.live(l.parts[1],new V(...l.hinge)),last[i],3)
     roll(c,f,ease(i,1,weight*(soft(v,l.most,.16)-v)))
   }
+  // Calf against thigh, forearm against upper arm: there the fold ends, and it
+  // is felt before. A foot goes out along the ground for it, a hand straight.
+  function unfold(l){
+    const [a,b,c]=l.parts.map(n=>bones[n]),A=pos(a),B=pos(b),C=pos(c),line=C.clone().sub(A)
+    const d=line.length(),least=folded(A.distanceTo(B),B.distanceTo(C)),near=Math.max(0,.05-Math.abs(d-least))
+    const far=Math.max(d,least)+5*near*near
+    if(far-d<1e-4)return
+    const level=Math.hypot(line.x,line.z)
+    if(!l.flex&&level>.02&&Math.abs(line.y)<far)line.multiply(x.set(1,0,1)).multiplyScalar(Math.sqrt(far*far-(C.y-A.y)**2)/level).setY(C.y-A.y)
+    else line.multiplyScalar(far/Math.max(d,1e-5))
+    const held=rot(c)
+    reach(a,b,c,line.add(A),B.sub(A));a.updateWorldMatrix(false,true)
+    setRot(c,held);c.updateWorldMatrix(false,true)
+  }
   return {
     // limits: off while the body is thrown about, whose joints have their own.
     update(weight=1,limits=true){
       if(weight<=0)return
+      LIMBS.forEach(unfold)
       LIMBS.forEach((l,i)=>{
         const [an,bn,cn]=l.parts,[a,b,c]=l.parts.map(n=>bones[n]),A=pos(a),B=pos(b),C=pos(c)
         const u=B.sub(A).normalize(),f=C.sub(pos(b)).normalize(),n=u.clone().cross(f),bend=Math.asin(clamp(n.length(),0,1))

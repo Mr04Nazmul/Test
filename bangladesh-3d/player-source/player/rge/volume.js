@@ -1,4 +1,40 @@
-import {Matrix4,Quaternion} from 'three'
+import {BufferAttribute,MathUtils,Matrix4,Quaternion,ShaderChunk,Vector3 as V} from 'three'
+
+// Calf against thigh, forearm against upper arm. Bones fold as if there were
+// nothing around them; flesh stops at flesh and flattens. Both sides of a fold
+// are held at the plane that halves it, so that the fold is one clean crease and
+// neither limb comes out through the other.
+const FOLDS=['Left','Right'].flatMap(s=>[[s+'Arm',s+'ForeArm',s+'Hand'],[s+'UpLeg',s+'Leg',s+'Foot']])
+function creases(mesh){
+  const g=mesh.geometry,{bones}=mesh.skeleton,names=bones.map(b=>b.name.replace(/^mixamorig[:_]?/,''))
+  const at=FOLDS.map(f=>f.map(n=>names.indexOf(n)))
+  if(at.flat().includes(-1))return
+  if(!g.attributes.halves){
+    // Which fold a point belongs to, how much, and how far it is on the upper side.
+    const {skinIndex:I,skinWeight:W,more}=g.attributes,n=I.count,out=new Float32Array(3*n)
+    const place=new Map();FOLDS.forEach((f,k)=>f.forEach((name,j)=>{place.set(names.indexOf(name),[k,j])}))
+    names.forEach((name,i)=>{const m=name.match(/^(Left|Right)Hand./);if(m)place.set(i,[m[1]==='Left'?0:2,2])})
+    for(let i=0;i<n;i++){
+      const up=[0,0,0,0],low=[0,0,0,0],four=1-more.getZ(i)-more.getW(i)
+      const add=(b,w)=>{const p=place.get(b);if(p)(p[1]?low:up)[p[0]]+=w}
+      for(let j=0;j<4;j++)add(I.getComponent(i,j),W.getComponent(i,j)*four)
+      for(let j=0;j<2;j++)add(more.getComponent(i,j),more.getComponent(i,j+2))
+      let k=0;for(let j=1;j<4;j++)if(up[j]+low[j]>up[k]+low[k])k=j
+      const all=up[k]+low[k]
+      out.set([k,MathUtils.smoothstep(all,.45,.8),all?up[k]/all:0],3*i)
+    }
+    g.setAttribute('halves',new BufferAttribute(out,3))
+  }
+  const data=new Float32Array(48),P=bones=>bones.map(b=>new V().setFromMatrixPosition(b.matrixWorld))
+  const measure=()=>at.forEach((ids,k)=>{
+    const [a,b,c]=P(ids.map(i=>bones[i])),u=a.sub(b).normalize(),f=c.sub(b).normalize()
+    const much=MathUtils.smoothstep(-u.dot(f),-.75,.1)
+    b.toArray(data,12*k);data[12*k+3]=1-much
+    u.clone().sub(f).normalize().toArray(data,12*k+4);u.add(f).normalize().toArray(data,12*k+8)
+  })
+  mesh.userData.creases={data,measure}
+  return {data,measure}
+}
 
 // Skin the whole body with dual quaternions. Averaging rotated positions, as
 // ordinary skinning does, pinches a bent joint flat like folded paper. Mixing
@@ -14,12 +50,14 @@ export function bodyVolume(mesh){
   const m=new Matrix4(),q=new Quaternion(),p=new Quaternion()
   const centred=!!mesh.geometry.attributes.centre
   const above=skeleton.bones.map(b=>skeleton.bones.indexOf(b.parent))
+  const crease=centred&&creases(mesh)
   const before=mesh.onBeforeRender
   let frame=-1
   mesh.onBeforeRender=function(renderer,...args){
     before.call(this,renderer,...args)
     if(renderer.info.render.frame===frame)return
     frame=renderer.info.render.frame
+    crease&&crease.measure()
     for(let i=0;i<n;i++){
       m.multiplyMatrices(skeleton.bones[i].matrixWorld,skeleton.boneInverses[i])
       m.extractRotation(m)
@@ -32,8 +70,11 @@ export function bodyVolume(mesh){
   }
   if(centred)return shader=>{
     shader.uniforms.boneTurn={value:rotations}
+    shader.uniforms.crease={value:crease?crease.data:new Float32Array(48)}
     shader.vertexShader=`
       attribute vec3 centre;
+      attribute vec3 halves;
+      uniform vec4 crease[12];
       attribute vec4 more;
       uniform vec4 boneTurn[${n}];
       vec3 rotateQ(vec4 q,vec3 p){
@@ -55,8 +96,18 @@ export function bodyVolume(mesh){
         +boneMatZ*middle*skinWeight.z+boneMatW*middle*skinWeight.w;
       carried=carried*four+getBoneMatrix(more.x)*middle*more.z+getBoneMatrix(more.y)*middle*more.w;
       vec3 placed=carried.xyz+rotateQ(qr,skinVertex.xyz-middle.xyz)*length(boneMatX[0].xyz);
+      int bent=3*int(halves.x+.5);
+      vec3 off=placed-crease[bent].xyz;
+      float past=dot(off,crease[bent+1].xyz);
+      placed+=crease[bent+1].xyz*(halves.z*max(0.,-past)-(1.-halves.z)*max(0.,past))
+        *halves.y*crease[bent].w*smoothstep(0.,.03,dot(off,crease[bent+2].xyz));
       transformed=(bindMatrixInverse*vec4(placed,1.)).xyz;
     `)
+    // In the corner of a crease the skin doubles over. Which way it is wound
+    // says nothing there; what counts is whether its outside faces the eye.
+    // Without this such spots are lit from within, as black as holes.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+      ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ?','gl_FrontFacing||dot(vNormal,vViewPosition)>0. ?'))
   }
   return shader=>{
     shader.uniforms.boneTurn={value:rotations}

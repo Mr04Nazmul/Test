@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+import {drawnSkin} from './check-skin.mjs'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -210,6 +211,38 @@ const groups={
   const was=ph.footing;ph.footing=()=>null;go(60);watch.reset();boats.toggle();until('free',1500);go(50,0,0,false,0,watch);ph.footing=was;out.waterOut={mode:boats.mode,...watch.most,swim:!!s.swim}
  }
 }
+Object.assign(groups,{
+ // The drawn skin in the acts that fold him most: how far neighbouring points are
+ // pulled apart, and how many are pulled to more than twice their distance.
+ skin(){
+  const {s,c,h,go,reset,out}=K,skin=drawnSkin()
+  const look=(name,n,...a)=>{const r={stretch:0,torn:0};go(n,...a,i=>{if(i%8)return;const k=skin();r.stretch=Math.max(r.stretch,k.stretch);r.torn=Math.max(r.torn,k.torn)});out['skin '+name]=r}
+  const over=()=>{for(let i=0;i<900&&(s.fall||s.rest||s.using||s.strike);i++){if(s.rest&&i===0)c.act('ground');go(1)}}
+  reset();look('run',120,0,1,true,0)
+  reset();c.act('kick');look('kick',60,0,0,false,0);over()
+  reset();c.act('ground');look('sit',360,0,0,false,0);over()
+  reset();c.act('phone');look('phone',160,0,0,false,0);if(s.using)c.act(s.using);go(120)
+  for(const [name,side] of [['trip',.2],['crash',2.6],['slip',-1.5]]){
+   reset();go(40,0,1,true);const a=h.model.rotation.y+side;s.fall=1.62;s.tumble={kind:name,x:Math.sin(a)*3,z:Math.cos(a)*3,force:3};look(name,300,0,0,false,0);over()
+  }
+ },
+ // A wall right in front of him, behind him and on either side: what he does there
+ // happens in front of the wall and not in it.
+ room(){
+  const {R,s,c,ph,V,h,go,reset,out}=K,skin=drawnSkin()
+  for(const [side,turn] of [['ahead',0],['left',Math.PI/2],['behind',Math.PI],['right',-Math.PI/2]]){
+   for(const [name,n,act] of [['stand',50],['crouch',70,'crouch'],['punch',50,'punch'],['kick',60,'kick'],['sit',330,'ground']]){
+    if(s.short)c.act('crouch');if(s.rest)c.act('ground');for(let i=0;i<300&&(s.rest||s.strike);i++)go(1)
+    reset();const a=h.model.rotation.y+turn,normal=new V(-Math.sin(a),0,-Math.cos(a)),p=s.p.clone().addScaledVector(normal,-.275)
+    const wall=ph.world.createCollider(R.ColliderDesc.cuboid(4,1.5,.15).setTranslation(p.x-normal.x*.15,s.p.y+1.4,p.z-normal.z*.15).setRotation({x:0,y:Math.sin(a/2),z:0,w:Math.cos(a/2)}))
+    go(20);if(act)c.act(act);let deep=0,part=''
+    go(n,0,0,false,0,i=>{if(i%6)return;const k=skin({n:normal,p});if(k.deep>deep){deep=k.deep;part=k.part}})
+    const r=out['room '+side]??={};r[name]=Math.round(deep*1e3);r.part=(r.part||'')+(deep>.05?' '+name+':'+part:'')
+    ph.world.removeCollider(wall,true)
+   }
+  }
+ }
+})
 // The figure that is seen, whichever rig moves it: how far its parts go within
 // one step, and where they are.
 function follow(){
@@ -237,7 +270,7 @@ async function measure(name){
   const box=(x,height,deep)=>{const col=ph.world.createCollider(R.ColliderDesc.cuboid(deep/2,height/2,3).setTranslation(x,s.p.y+height/2,100));return()=>ph.world.removeCollider(col,true)}
   window.K={R,s,c,ph,h,V,go,reset,box,out:{}}
  })
- await page.evaluate('window.follow='+follow)
+ await page.evaluate('window.follow='+follow+';window.drawnSkin='+drawnSkin)
  const out=await page.evaluate('('+groups[name].toString().replace(/^\w+/,'function')+')();K.out')
  assert.deepEqual(errors,[]);await page.close()
  return out
@@ -259,6 +292,10 @@ try{
   assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')
  }
  if(r.lead){assert.ok(r.lead.pushing);assert.equal(r.lead.hidden,0,'walker in view while leading');assert.ok(r.lead.near>1)}
+ for(const [k,v] of Object.entries(r)){
+  if(k.startsWith('skin '))assert.ok(v.stretch<.065&&v.torn<45,k+' comes apart: '+JSON.stringify(v))
+  if(k.startsWith('room '))for(const n of ['stand','crouch','punch','kick','sit'])assert.ok(v[n]<100,k+' '+n+' '+v[n]+' mm into the wall:'+v.part)
+ }
  if(r['grip cycle']){
   const both=['rod','cycle','oars','wheel','eat'],all=['tea','water','phone','eat','bag','cucumber','plug','stick','pencil','rod','lead','cycle','oars','handle','pull','wheel']
   for(const k of all){

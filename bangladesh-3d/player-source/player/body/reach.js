@@ -8,12 +8,14 @@ function aim(b,child,end){
   const turn=new Q().setFromUnitVectors(pos(child).sub(p).normalize(),end.clone().sub(p).normalize())
   setRot(b,turn.multiply(rot(b)))
 }
+// Calf meets thigh, forearm meets upper arm: no limb folds further than that.
+export const folded=(l,m)=>Math.sqrt(l*l+m*m-1.68*l*m)
 export function reach(arm,fore,hand,goal,pole,weight=1){
   if(weight<=.001)return
   const old=[arm.quaternion.clone(),fore.quaternion.clone()]
   const a=pos(arm),b=pos(fore),c=pos(hand)
   const l=a.distanceTo(b),m=b.distanceTo(c),axis=goal.clone().sub(a)
-  const d=M.clamp(axis.length(),Math.abs(l-m)+.01,(l+m)*.995)
+  const d=M.clamp(axis.length(),folded(l,m),(l+m)*.995)
   axis.normalize()
   const along=(l*l+d*d-m*m)/(2*d)
   const side=pole.clone().projectOnPlane(axis).normalize()

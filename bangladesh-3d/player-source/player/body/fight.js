@@ -28,7 +28,7 @@ export function mark(rig,name){
 }
 
 export function createFighter(rig,model,hands){
-  const {bones,joints}=rig,out=[],goal=[],held=[],from=[]
+  const {bones,joints}=rig,out=[],calm=[],goal=[],held=[],from=[]
   const pins={Left:null,Right:null}
   const free={Left:0,Right:0},turned=v=>v.applyQuaternion(model.quaternion)
   // Fists before the chin, the leading one further out, elbows down over the
@@ -53,7 +53,7 @@ export function createFighter(rig,model,hands){
       hand.updateMatrixWorld(true)
     }
   }
-  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0,lunge=0,low0=0,bow=0
+  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0,short=0,lunge=0,low0=0,bow=0
   // strike: {move,time,target()} or null. guard 0..1. ground: height underfoot.
   function update(dt,strike,guard,ground,moving=0){
     const move=strike&&!strike.go&&moves[strike.move],clip=move?.clip
@@ -78,6 +78,13 @@ export function createFighter(rig,model,hands){
     const k=ss(mix,0,1)
     out.forEach((q,i)=>{(goal[i]??=new Q()).copy(q);if(mix<1&&from[i])goal[i].copy(from[i]).slerp(q,k);(held[i]??=new Q()).copy(goal[i])})
     const h=out.hips.clone()
+    // No room to swing the leg: a short, low kick instead of a high one.
+    short=damp(short,foot&&!strike.low?1-(strike.room??1):0,foot&&strike.time<.1?40:6,dt)
+    if(short>.01){
+      rig.sample('Guard',length*(u>1?2-u:u),calm)
+      joints.forEach((b,i)=>{if(!rig.upper[i])goal[i].slerp(calm[i],.72*short)})
+      h.lerp(calm.hips,.72*short)
+    }
     if(mix<1&&was)h.lerp(was,1-k)
     hips=h.clone()
     const contact=out.contact

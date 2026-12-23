@@ -34,7 +34,7 @@ export function state(){
 }
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
- let grace=0,peak=p.y
+ let grace=0,peak=p.y,stood=[p.clone(),p.clone()],stoodT=0
  let surfaceT=0,vy=0,crouched=false,jump=false,notice=0,saveT=0,step=0,breath=0,turn=0
  const clock=new Engine({hz:1/cfg.dt,maxSteps:12})
  const body=ph.crate(s.crate)
@@ -157,7 +157,7 @@ export function controller(s,ph,bank){
   if(seat){s.seek={...seat,time:0};return true}
   if(review){
    const floor=inspectFloor(ph,s,s.angle)
-   if(!floor){s.message='এখানে বসার জায়গা নেই';return false}
+   if(!floor)return deny('এখানে বসার জায়গা নেই')
    if(floor.cost){s.seek={...floor,floor:true,time:0};return true}
   }
   s.rest='down';return true
@@ -290,6 +290,10 @@ export function controller(s,ph,bank){
    }else s.approach.go=wall.dir
   }
   if(s.vault){crossRail(ph,s,dt);peak=p.y;return}
+  // Nobody falls out of the world: back to where he stood a moment ago.
+  if(p.y<-12){
+   p.copy(stood[0]);ph.place();v.setScalar(0);vy=0;peak=p.y;s.fall=0;s.jumpStage=null;s.ground=true
+  }else if(s.ground&&!s.fall&&(stoodT+=dt)>1.5){stoodT=0;stood=[stood[1],p.clone()]}
   const margin=bank(p.x,p.z)
   if(margin<0&&p.y<-.48&&!s.pushing){
     const bottom=ph.floor(new V(p.x,0,p.z),.12,6)

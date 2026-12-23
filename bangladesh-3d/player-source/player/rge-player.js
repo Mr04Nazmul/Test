@@ -54,6 +54,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   }
   let enabled=true,entry=null,carried=null
   const lying=human.model.position.clone()
+  ph.fallen=()=>player.fall // The falling body, for the checks.
   ph.recover=dt=>{
     if(!player.fall)return false
     ph.beforeStep?.(dt)
@@ -63,8 +64,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     fall.tick(dt)
     player.fall?.pose()
     // Getting up is his own doing again, starting at the speed the body has.
-    if(fall.rising){human.finish(dt,1,false);fall.settle()}
-    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.inertia.fling(dt,human.bones);human.model.updateMatrixWorld(true);human.cloth.update(dt,0,human.wind)}
+    if(fall.rising){human.finish(dt,1,false,1,fall.rising);fall.settle()}
+    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.ground.update(dt,true);human.model.updateMatrixWorld(true);human.inertia.fling(dt,human.bones);human.model.updateMatrixWorld(true);human.cloth.update(dt,0,human.wind)}
     s.p.copy(human.group.position)
     s.p.y-=.85
     if(!player.fall){
@@ -83,6 +84,16 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   ph.playerRig=()=>enabled?human.rig:null
   const fighter=createFighter(human.rig,human.model,human.acting.hands),flinch=createFlinch(human.rig,human.model)
   const firm={},steady={}
+  // How much room there is ahead for a kick: 0 a wall before his knees, 1 plenty.
+  function space(){
+    const c=ph.actor.body.translation(),a=human.model.rotation.y,ball=new ph.R.Ball(.14),way={x:Math.sin(a),y:0,z:Math.cos(a)}
+    let far=1.1
+    for(const y of [-.05,-.45]){
+      const hit=ph.world.castShape({x:c.x,y:c.y+y,z:c.z},{x:0,y:0,z:0,w:1},way,ball,0,far,true,ph.R.QueryFilterFlags.EXCLUDE_SENSORS|ph.R.QueryFilterFlags.ONLY_FIXED,undefined,undefined,ph.actor.body)
+      if(hit)far=Math.min(far,hit.time_of_impact)
+    }
+    return MathUtils.smoothstep(far,.4,1.05)
+  }
   const bearing=human.bearing=createBearing(human.rig,human.acting,human.model,human.group)
   ph.updateHuman=dt=>{
     if(player.fall)return
@@ -142,7 +153,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
     strikePose(human,s,solve)
     const calm=s.rest||s.vault||s.jumpStage||s.using||s.meet||!s.ground
-    fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,low:s.strike.low,target:()=>aimAt(s.strike)},
+    fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,low:s.strike.low,room:s.strike.room??=space(),target:()=>aimAt(s.strike)},
       s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
     if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
     flinch.update(dt,!s.strike)

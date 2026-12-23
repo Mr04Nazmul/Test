@@ -4,7 +4,7 @@
 // elbow finds another way round, the knee stays lower and the head goes back.
 import {Vector3 as V,Quaternion as Q,MathUtils as M} from 'three'
 import {R} from '../rge/physics.js'
-import {pos,rot,setRot,reach} from './reach.js'
+import {pos,rot,setRot,reach,folded} from './reach.js'
 const UP=new V(0,1,0),LOW=.42 // What is lower than this is stepped on, not run into.
 
 export function createRoom({bones,model,group,actor,world}){
@@ -17,7 +17,9 @@ export function createRoom({bones,model,group,actor,world}){
     return g!==0&&g!==2&&g!==4
   }
   const none=[undefined,undefined]
-  const axis=(y,out=new V())=>{const c=actor.body.translation();return out.set(c.x,y,c.z)}
+  // rising: how far he is with getting up, 0 when he is not. The hull already stands where he will be; he is still beside it.
+  let lying=false
+  const axis=(y,out=new V())=>{if(lying)return pos(bones.Hips).setY(y);const c=actor.body.translation();return out.set(c.x,y,c.z)}
   // Where a ball round `p` has to go to be on this side of things, seen from the
   // middle of the body. It slides along what it meets.
   function fit(p,r,out=new V()){
@@ -43,12 +45,27 @@ export function createRoom({bones,model,group,actor,world}){
   }
   // Tall enough to be a wall for a leg.
   function tall(p,floor){
-    const from=axis(floor+LOW),way=p.clone().setY(from.y).sub(from),l=way.length()
+    if(p.y>floor+low+.1&&low<LOW)return false // It stands on top.
+    const from=axis(floor+low),way=p.clone().setY(from.y).sub(from),l=way.length()
     if(l<1e-3)return false
     return !!world.castRay(new R.Ray(from,way.divideScalar(l)),l+.14,true,...none,undefined,actor.body,solid)
   }
+  // Where the shin has to go beside the seat of a bench or the edge of a counter,
+  // told as a step of the foot.
+  function shin(K,F,floor,out){
+    out.set(0,0,0)
+    if(low===LOW)return out
+    for(const y of [.27,.40]){
+      const h=floor+y,span=K.y-F.y
+      if(h>K.y-.05||h<F.y+.05||span<.1)continue
+      const t=(K.y-h)/span,p=K.clone().lerp(F,t)
+      const by=fit(p,.06).sub(p).divideScalar(Math.max(t,.4))
+      if(by.lengthSq()>out.lengthSq())out.copy(by)
+    }
+    return out.clampLength(0,.45)
+  }
   const sides=['Left','Right'],arms=sides.map(()=>({hand:new V(),turn:0})),legs=sides.map(()=>new V()),head=new V(),sway=new V()
-  let busy=0
+  let busy=0,low=LOW
   const toward=(have,want,dt)=>{have.lerp(want,1-Math.exp(-(want.lengthSq()>have.lengthSq()?52:9)*dt));if(have.lengthSq()<1e-8&&want.lengthSq()===0)have.set(0,0,0)}
   const zero=new V()
   function arm(i,dt,open){
@@ -65,7 +82,7 @@ export function createRoom({bones,model,group,actor,world}){
     if(open){
       // The elbow on its circle round the line from shoulder to hand: the
       // nearest place with room, and outwards rather than into the ribs.
-      const l=S.distanceTo(E),m=E.distanceTo(W),d=M.clamp(goal.distanceTo(S),Math.abs(l-m)+.01,(l+m)*.995),u=(l*l+d*d-m*m)/(2*d),h=Math.sqrt(Math.max(0,l*l-u*u))
+      const l=S.distanceTo(E),m=E.distanceTo(W),d=M.clamp(goal.distanceTo(S),folded(l,m),(l+m)*.995),u=(l*l+d*d-m*m)/(2*d),h=Math.sqrt(Math.max(0,l*l-u*u))
       if(h>.03){
         const mid=S.clone().addScaledVector(line,u),dir=bow.clone().normalize(),e=new V(),free=new V()
         let best=9
@@ -90,20 +107,21 @@ export function createRoom({bones,model,group,actor,world}){
     const A=pos(a),K=pos(b),F=pos(c),want=new V(),q=rot(c),front=new V(0,0,1).applyQuaternion(model.quaternion)
     if(open){
       const toe=(bones[s+'ToeBase']?pos(bones[s+'ToeBase']):F.clone()).addScaledVector(front,.055)
-      const walls=[tall(K,floor),tall(toe,floor),tall(F,floor)]
-      if(walls[0]||walls[1]||walls[2]){
+      const aside=new V(),walls=[tall(K,floor),tall(toe,floor),tall(F,floor),shin(K,F,floor,aside).lengthSq()>1e-6]
+      if(walls[0]||walls[1]||walls[2]||walls[3]){
         const l=A.distanceTo(K),m=K.distanceTo(F),k=new V(),f=new V()
         // The foot comes back until there is room for the toes and for the knee
         // that such a step has.
         for(let n=0;n<4;n++){
           f.copy(F).add(want)
-          const line=f.clone().sub(A),d=M.clamp(line.length(),Math.abs(l-m)+.01,(l+m)*.998);line.normalize()
+          const line=f.clone().sub(A),d=M.clamp(line.length(),folded(l,m),(l+m)*.998);line.normalize()
           const u=(l*l+d*d-m*m)/(2*d)
           k.copy(K).sub(A).addScaledVector(front,.05).projectOnPlane(line).normalize().multiplyScalar(Math.sqrt(Math.max(0,l*l-u*u))).addScaledVector(line,u).add(A)
           const by=new V()
           if(walls[0])by.copy(fit(k,.08)).sub(k)
           if(walls[1]){const t=toe.clone().add(want).add(by);by.add(fit(t,.04).sub(t))}
           if(walls[2]){const t=f.add(by);by.add(fit(t,.085).sub(t))}
+          if(walls[3])by.add(shin(k.add(by),f.copy(F).add(want).add(by),floor,aside))
           want.add(by)
           if(by.length()<.004)break
         }
@@ -151,13 +169,18 @@ export function createRoom({bones,model,group,actor,world}){
     get busy(){return busy},
     forget(){for(const a of arms){a.hand.set(0,0,0);a.turn=0}for(const l of legs)l.set(0,0,0);head.set(0,0,0);sway.set(0,0,0);busy=0},
     // Which parts look after themselves here: `arms`, `legs` and `head`.
-    update(dt,{arms:hands=true,legs:feet=true,head:face=true}={}){
+    update(dt,{arms:hands=true,legs:feet=true,head:face=true,rising=0}={}){
       if(!(dt>0))return
-      const c=actor.body.translation()
-      const close=!!world.intersectionWithShape({x:c.x,y:c.y+.2,z:c.z},flat,near,...none,undefined,actor.body,solid)
+      lying=rising>0
+      const c=rising?pos(bones.Hips):actor.body.translation()
+      // Lying there he has his own ways; this is for someone upright.
+      const close=(!rising||rising>.8&&c.y>group.position.y-.14)&&!!world.intersectionWithShape({x:c.x,y:c.y+.2,z:c.z},flat,near,...none,undefined,actor.body,solid)
       if(!close&&!busy)return
       const floor=group.position.y-.85
-      busy=trunk(dt,close&&feet)+brow(dt,close&&face)
+      // Who stands still steps on nothing: a bench is in the way of his shins too.
+      low=actor.speed<.4&&actor.grounded?.24:LOW
+      // The way up is planned beforehand: he does not give way as a whole there.
+      busy=trunk(dt,close&&feet&&!rising)+brow(dt,close&&face)
       for(const i of [0,1])busy+=arm(i,dt,close&&hands)
       for(const i of [0,1])busy+=leg(i,dt,close&&feet,floor)
     }

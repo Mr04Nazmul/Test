@@ -294,7 +294,7 @@ middles();
 // Knees and elbows were shaped above; easing would pull their flesh inwards.
 const gentle = (p) => {
   const d = Math.min(...hinges.map((h) => Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]))),
-    x = Math.min(1, Math.max(0, (d - 0.1) / 0.08));
+    x = Math.min(1, Math.max(0, (d - 0.03) / 0.15));
   return x * x * (3 - 2 * x);
 };
 if (EASE) {

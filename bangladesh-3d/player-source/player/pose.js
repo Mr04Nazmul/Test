@@ -4,6 +4,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {attachRgePlayer} from './rge-player.js'
+import {folded} from './body/reach.js'
 const V=T.Vector3,Q=T.Quaternion, Y=new V(0,1,0), X=new V(1,0,0)
 const {sin,cos,PI,abs,sqrt,max,min}=Math,clamp=T.MathUtils.clamp
 // Rotate one link in world space. Recompute local quaternion relative to its parent.
@@ -16,7 +17,7 @@ function aim(a,b,to){
 export function solve(a,b,c,target,pole){
  const A=a.getWorldPosition(new V()),B=b.getWorldPosition(new V()),C=c.getWorldPosition(new V())
  const l=B.distanceTo(A),r=C.distanceTo(B),D=target.clone().sub(A)
- const d=clamp(D.length(),abs(l-r)+.001,l+r-.0001)
+ const d=clamp(D.length(),folded(l,r),l+r-.0001)
  D.normalize()
  const x=(l*l-r*r+d*d)/(2*d)
  const bend=pole.addScaledVector(D,-pole.dot(D)).normalize()

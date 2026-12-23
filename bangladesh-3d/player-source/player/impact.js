@@ -283,5 +283,5 @@ export function impact(a,world,direction,kind='hit'){
     }
     if(blend===1){a.fall=null;a.pause=1;a.coolImpact=2}
   }
-  a.fall={kind,muscles,parts,pose:()=>{if(!rise)pose()},tick,get rising(){return !!rise},settle:()=>rise?.settle(),dispose:()=>{if(!target)dispose()}}
+  a.fall={kind,muscles,parts,pose:()=>{if(!rise)pose()},tick,get rising(){return rise?Math.max(.001,rise.progress):0},settle:()=>rise?.settle(),dispose:()=>{if(!target)dispose()}}
 }

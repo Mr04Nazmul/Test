@@ -12,7 +12,8 @@ import {createFlesh} from '../body/flesh.js'
 import {createAnatomy} from '../body/anatomy.js'
 import {createInertia} from '../body/inertia.js'
 import {createRoom} from '../body/room.js'
-import {pos as joint,rot as turned,setRot as turn,reach as bend} from '../body/reach.js'
+import {createGround} from '../body/ground.js'
+import {pos as joint,rot as turned,setRot as turn,reach as bend,folded} from '../body/reach.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
 import {styleBlue} from './breeze.js'
@@ -126,7 +127,7 @@ export function plant(world,leg,forward,dt,grounded,walk,support=0,straight=.982
 function solveLeg({thigh,knee,foot},end,forward,ahead=0){
   const a=pos(thigh),b=pos(knee),c=pos(foot)
   const axis=end.clone().sub(a),l=a.distanceTo(b),m=b.distanceTo(c)
-  const d=clamp(axis.length(),Math.abs(l-m)+.001,l+m-.002)
+  const d=clamp(axis.length(),folded(l,m),l+m-.002)
   axis.normalize()
   const along=(l*l+d*d-m*m)/(2*d)
   const pole=b.clone().sub(a).projectOnPlane(axis)
@@ -137,7 +138,7 @@ function solveLeg({thigh,knee,foot},end,forward,ahead=0){
   ahead=Math.max(ahead,1-T.MathUtils.smoothstep(out,.012,.07))
   if(out>0)pole.normalize().lerp(front,ahead);else pole.copy(front)
   const bend=a.clone().addScaledVector(axis,along).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,l*l-along*along)))
-  aim(thigh,knee,bend);aim(knee,foot,end)
+  aim(thigh,knee,bend);aim(knee,foot,a.addScaledVector(axis,d))
 }
 
 // Slow changes of support with brief glances separated by quiet intervals.
@@ -323,7 +324,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   let slack=null
-  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({bones,model,group,actor,world:physics.world}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
+  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({bones,model,group,actor,world:physics.world}),
+    ground=rig&&createGround({bones,model,actor,world:physics.world,soles:i=>legs[i].markers.map(m=>solePoint(legs[i],m,vec()))}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   const wishing=new T.Vector3(),moving=new T.Vector3()
@@ -375,10 +377,10 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
     support:carries,
-    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,room,
+    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,room,ground,
     // Last of all, once every movement has had its say: joints fold the right
     // way, the mass of the limbs is felt, and flesh and shirt follow.
-    finish(dt,quick=1,planted=true,nimble=1){
+    finish(dt,quick=1,planted=true,nimble=1,rising=0){
       model.updateMatrixWorld(true)
       // Nobody lands on straight legs: coming down the knees are already a
       // little bent, and they give on from there.
@@ -395,9 +397,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         }
       }
       if(this.vault)room.forget()
-      else room.update(dt,{legs:!footing.seat,arms:!footing.lap})
+      else room.update(dt,{legs:!footing.seat,arms:!footing.lap,rising})
       anatomy.update()
       inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted,nimble)
+      model.updateMatrixWorld(true)
+      ground.update(dt,!!footing.seat||rising>0)
       model.updateMatrixWorld(true)
       cloth.update(dt,this.vault?1:footing.seat?0:speed,this.wind)
     },
