@@ -41,16 +41,17 @@ function props(scene,man,s,c){
   man.bones[left?'HandL':'HandR'].add(g);g.position.y=.07
   return g
  }
- const hoe=prop('hoe harvest');box(hoe,wood,0,.118,0,.027,.79,.027);box(hoe,tin,0,.494,.064,.14,.026,.14)
- const bottle=prop('water');make(bottle,new T.CylinderGeometry(.032,.035,.19,16),blue);make(bottle,new T.CylinderGeometry(.021,.027,.046),white,0,.11)
- const cup=prop('tea');make(cup,new T.CylinderGeometry(.043,.029,.092,18),white)
- const rice=prop('rice',true);make(rice,new T.CylinderGeometry(.116,.096,.021,24),tin);const portion=make(rice,new T.SphereGeometry(.087,16,10),white,0,.016)
- make(prop('fruit'),new T.SphereGeometry(.045,16,10),green)
- const rod=prop('fish');box(rod,wood,0,.8,0,.017,1.92,.017)
- const phone=prop('phone');box(phone,tin,0,0,0,.08,.157,.012)
- const book=prop('read');box(book,white,0,0,0,.24,.18,.027)
+ const shaft=(p,r,x,y,z,h)=>make(p,new T.CylinderGeometry(r*.94,r,h,14),wood,x,y,z)
+ const hoe=prop('hoe harvest');shaft(hoe,.0155,0,.118,0,.79);hoe.userData.held={is:'rod',r:.0152,at:[0,.02,0],tilt:.42};hoe.userData.second={at:[0,-.215,0],r:.0155};box(hoe,tin,0,.494,.064,.14,.026,.14)
+ const bottle=prop('water');bottle.userData.held={is:'rod',r:.0338,h:.095,at:[0,.005,0]};make(bottle,new T.CylinderGeometry(.032,.035,.19,16),blue);make(bottle,new T.CylinderGeometry(.021,.027,.046),white,0,.11)
+ const cup=prop('tea');cup.userData.held={is:'cup',r0:.029,r1:.043,h:.046,at:[0,0,0]};make(cup,new T.CylinderGeometry(.043,.029,.092,18),white)
+ const rice=prop('rice',true);rice.userData.held={is:'rod',r:.104,h:.0105,on:true,along:.028,aside:0,thumb:'side'};make(rice,new T.CylinderGeometry(.116,.096,.021,24),tin);const portion=make(rice,new T.SphereGeometry(.087,16,10),white,0,.016)
+ const fruit=prop('fruit');fruit.userData.held={is:'ball',r:.045};make(fruit,new T.SphereGeometry(.045,24,16),green)
+ const rod=prop('fish');rod.userData.held={is:'rod',r:.0098,at:[0,.06,0],tilt:.5};rod.userData.second={at:[0,-.10,0],r:.0098};make(rod,new T.CylinderGeometry(.0035,.0105,1.92,10),wood,0,.8,0)
+ const phone=prop('phone');phone.userData.held={is:'box',x:.04,y:.0785,z:.006,e:.003,tilt:.35,along:.018,aside:.004,thumb:'side'};box(phone,tin,0,0,0,.08,.157,.012)
+ const book=prop('read');book.userData.held={is:'box',x:.12,y:.09,z:.0135,e:.002,tilt:Math.PI/2,along:.052,aside:0,tip:0};box(book,white,0,0,0,.24,.18,.027)
  const can=prop('waterCrop');make(can,new T.CylinderGeometry(.09,.094,.18),tin);box(can,tin,0,.015,.13,.041,.044,.135)
- const broom=prop('sweep');box(broom,wood,0,0,0,.024,1.23,.024);make(broom,new T.CylinderGeometry(.026,.13,.32),wood,0,.68)
+ const broom=prop('sweep');broom.userData.held={is:'rod',r:.0135,at:[0,-.10,0],tilt:.42};broom.userData.second={at:[0,-.42,0],r:.0135};shaft(broom,.0138,0,0,0,1.23);make(broom,new T.CylinderGeometry(.026,.13,.32),wood,0,.68)
  return ()=>{
   crate.position.copy(c.body.translation())
   if(s.carry)crate.position.copy(s.p).add(new V(0,1,.38).applyAxisAngle(Y,s.angle))

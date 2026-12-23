@@ -69,19 +69,50 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
   })
   const hands={L:createHand(target,'Left'),R:createHand(target,'Right')}
   // What each hand is holding this frame.
+  const crateTurn=new Quaternion(),CRATE={is:'box',x:.23,y:.2145,z:.235,turn:crateTurn,along:-.02,aside:-.198,thumb:'side'}
   function holds(state){
     if(state.riding||state.boating||state.pushing)return state.grips||{}
     if(!state.carry)return {}
-    // The crate is held by its two sides, a little below the middle.
+    // The crate rests on both hands: under its lower edges, thumbs up the sides.
     const at=(x,y,z)=>new Vector3(x,y,z).applyAxisAngle(upAxis,state.angle)
-    return Object.fromEntries([['L',1],['R',-1]].map(([k,a])=>[k,{point:at(a*.205,.93,.36).add(state.p),
-      fingers:at(-a*.05,-.42,.9),palm:at(-a,0,0),w:1,curl:.22}]))
+    crateTurn.setFromAxisAngle(upAxis,state.angle)
+    return Object.fromEntries([['L',1],['R',-1]].map(([k,a])=>[k,{point:at(0,1,.38).add(state.p),
+      fingers:at(-a*.42,-.10,.9),palm:at(0,1,0),w:1,solid:CRATE}]))
   }
   function aim(bone, tip, direction) {
     axis.copy(tip.getWorldPosition(axis)).sub(bone.getWorldPosition(from)).normalize()
     rotation.setFromUnitVectors(axis,direction)
     bone.parent.getWorldQuaternion(parent)
     bone.quaternion.premultiply(parent.clone().invert().multiply(rotation).multiply(parent))
+  }
+  // What the arm cannot reach the back leans to, as far as a back goes: from the
+  // hips, shared by the spine, while the head stays up.
+  const spine=[target.Spine,target.Spine1,target.Spine2],LEAN=36*Math.PI/180
+  const leaning=spine.map(()=>new Quaternion())
+  function leanTo(grips,dt){
+    const list=[['Left','L'],['Right','R']].filter(([,k])=>grips[k]?.solid&&grips[k].w>.02).map(([side,k])=>{
+      const arm=target[side+'Arm'],fore=target[side+'ForeArm'],hand=target[side+'Hand'],g=grips[k],p=arm.getWorldPosition(new Vector3()),q=fore.getWorldPosition(new Vector3())
+      return {arm,w:g.w,goal:hands[k].wrist(g,hands[k].turn(g)),long:p.distanceTo(q)+q.distanceTo(hand.getWorldPosition(new Vector3()))}
+    })
+    const short=l=>l.goal.distanceTo(l.arm.getWorldPosition(from))-l.long*.965-.022
+    const still=!list.some(l=>short(l)*l.w>.0015)
+    if(still&&leaning[0].angleTo(sampleA.identity())<.002){leaning.forEach(q=>q.identity());return}
+    const was=spine.map(b=>b.quaternion.clone()),upper=target.Head.getWorldQuaternion(new Quaternion()),turn=new Quaternion(),pivot=new Vector3()
+    for(let n=0;n<10;n++)for(const l of list){
+      const miss=short(l)*l.w;if(miss<=.0015)continue
+      l.arm.getWorldPosition(from);spine[0].getWorldPosition(pivot)
+      to.copy(l.goal).sub(from).normalize().multiplyScalar(miss).add(from).sub(pivot).normalize()
+      turn.setFromUnitVectors(from.sub(pivot).normalize(),to)
+      for(const b of spine){b.parent.getWorldQuaternion(parent);bend.copy(parent).invert().multiply(rotation.identity().slerp(turn,.5)).multiply(parent);b.quaternion.premultiply(bend);b.updateMatrixWorld(true)}
+      const far=spine.reduce((n,b,i)=>n+b.quaternion.angleTo(was[i]),0)
+      if(far>LEAN){spine.forEach((b,i)=>b.quaternion.copy(rotation.copy(was[i]).slerp(b.quaternion,LEAN/far)));spine[0].updateMatrixWorld(true);break}
+    }
+    // He leans over and comes back, both in his own time.
+    const ease=1-Math.exp(-11*dt)
+    spine.forEach((b,i)=>{leaning[i].slerp(rotation.copy(was[i]).invert().multiply(b.quaternion),ease);b.quaternion.copy(was[i]).multiply(leaning[i])})
+    spine[0].updateMatrixWorld(true)
+    target.Head.getWorldQuaternion(rotation).slerp(upper,.7)
+    target.Head.quaternion.copy(target.Head.parent.getWorldQuaternion(parent).invert().multiply(rotation));target.Head.updateMatrixWorld(true)
   }
   // Fit relaxed arms in the target's own neutral stance. Its leg lengths
   // and pelvis height differ from those of the motion-capture driver.
@@ -149,7 +180,7 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
   root.traverse(node => {
     if (node.isMesh && !skin.getObjectById(node.id)) node.visible = false
   })
-  return (state,dt) => {
+  const step = (state,dt) => {
     const standing = state.ground && !state.jumpStage && !state.short &&
       !state.riding && !state.pushing && !state.boating && !state.swim &&
       !state.seat && !state.action && !state.carry && !state.sleep && !state.fall
@@ -187,8 +218,10 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
     const upright=gait&&(state.pushing||state.carry||state.action)&&!state.riding&&!state.boating&&!state.swim&&
       !state.seat&&!state.sleep&&!state.short&&!state.fall&&!state.jumpStage&&!bending
     if(upright)stroll(state,dt);else strolling=false
-    const grips=holds(state)
+    const grips=step.grips=holds(state)
     const working=!!state.action&&!state.seat&&!state.sleep
+    if(state.riding||state.boating)leanTo(grips,dt)
+    else leaning.forEach(q=>q.identity())
     if(state.riding||state.boating||state.swim||state.pushing||state.carry||working){
       for(const [side,k,sign] of [['Left','L',1],['Right','R',-1]]){
         for(const [a,b,c,end,pole] of [
@@ -224,8 +257,8 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
           solve(target[side+a],target[side+b],tip,
             end3,way?way.clone():pole.applyQuaternion(root.quaternion))
           tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(footRotation))
-          if(held?.free)hands[k].close(MathUtils.lerp(.34,held.curl,held.w),1)
-          else if(held)hands[k].close(held.curl,held.w)
+          if(held?.free)hands[k].close(.34,1)
+          if(held)hands[k].take(held,held.w)
           if(a==='Arm'&&state.swim){
             // Flat hands in line with the forearm: palms down as they reach,
             // turned back against the water as they pull.
@@ -243,9 +276,7 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
     for(const [k,hand] of Object.entries(hands)){
       const items=driver['Hand'+k].children.filter(o=>!o.isBone&&o.visible&&!o.isSkinnedMesh)
       if(!items.length||grips[k]?.w>.5)continue
-      hand.close(.8)
-      hand.hand.updateMatrixWorld(true)
-      for(const item of items)seatTool(item,hand,state.action&&/hoe|harvest|sweep|fish/.test(state.action.id))
+      for(const item of items)seatTool(item,hand)
     }
     if(standing&&native.Walk&&native.Run){
       const run = MathUtils.smoothstep(state.speed,2.05,3.5)
@@ -302,4 +333,6 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
       }
     }
   }
+  step.hands={Left:hands.L,Right:hands.R}
+  return step
 }

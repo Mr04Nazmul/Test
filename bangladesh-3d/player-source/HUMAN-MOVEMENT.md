@@ -17,7 +17,9 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/body/joints.js`, `joints.bin` | How the bones hold the player's skin and shirt, worked out by `bake-joints.mjs`; drawn by `volume.js` |
 | `player/body/anatomy.js` | Last word on every pose: elbows and knees fold to their own side only, wrists, forearms, feet and shins stay inside human ranges |
 | `player/body/inertia.js` | Limbs have mass: no joint changes speed at once or turns faster than a man can turn it, the hips never sink faster than gravity |
-| `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools; every finger joint has its own hinge; a fist that closes on the palm |
+| `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools; how a thing lies in the hand; keeps a hand on what it holds after the body has settled |
+| `player/body/clasp.js` | Fingers that fold joint by joint until their own skin lies on the thing, and a thumb that looks for its place across from them |
+| `player/body/bearing.js` | What he has with him on foot: small goods held in front, larger ones in a string bag that swings, the fishing rod in both hands |
 | `player/drive-player.js` | Riding, rowing, pushing, carrying and work poses; walking with something in the hands uses the normal captured walk |
 | `player/body/living.js` | Breathing, sweat wipe, dusting off, yawn, stretch, wave, hands on knees |
 | `player/body/rise.js` | Getting up from front, back or side at a place with standing room |
@@ -30,7 +32,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
-Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|falls|body|ride|car|boat]` and `node check-rge.mjs <url>`.
+Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|grip|falls|body|ride|car|boat]` and `node check-rge.mjs <url>`.
 
 ## Checklist
 
@@ -45,7 +47,7 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 | 7 | Falls | Done: trip, wet slip, wall, height, cycle crash, shoved villager. Missing: falling down stairs as its own case |
 | 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
-| 10 | Foot and hand IK | Feet done on ramps and steps. Stairs are run up without tripping. Hands: own body, handlebars, handcart, oars, box, tools, thighs while sitting on a bench. Missing: hands on walls and rails |
+| 10 | Foot and hand IK | Feet done on ramps and steps. Stairs are run up without tripping. Hands: see "Hands" below. Missing: hands on walls and rails |
 | 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting are described below. Rowing and swimming have been gone over: palms push the water. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
 | 12 | Face and lip-sync | Not possible yet: no character has facial shapes or eyelid bones. Needs model work |
 | 13 | Bangladeshi body language | Partly: ground sitting and squatting, eating by hand, stall tea, salam, hand to the chest after a handshake; women are greeted with a salam from a distance |
@@ -84,6 +86,15 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 - These two are drawn by hand like the mounting, with hands and feet solved to the handle, the wheel, the gunwale and the oars. They are not recordings.
 - The view rises and draws back with him while he gets in, instead of jumping (`player/index.js`).
 - The parked or standing cycle no longer creeps sideways: the sideways hold of the tyre acts at the height of the centre of mass (`transport/running.js`). That also freed its drive, so the push from standing is eased to keep the earlier pace.
+
+## Hands
+
+- `bake-hands.mjs` (run by `bake-joints.mjs`) moves the finger joints to the folds painted on the skin and binds each finger to its own bones only. Before that a bent finger pulled its neighbours along.
+- A thing is described by its shape and size (bar, glass, ball, box, wheel rim). Each finger folds until its skin touches that shape; the thumb goes to the other side, or under a bar with a wall close behind it, such as the handle of the car door. This is worked out by the program, it is not recorded motion.
+- If an arm is too short, the back leans over to the thing (`leanTo` in `player/drive-player.js`), as for the door of the car.
+- `check-movement.mjs <url> grip` measures on the drawn skin of 16 things (tea, water, phone, plate, bag, cucumber, plug, stick, pencil, fishing rod, leading and riding a cycle, oars, door handle, door pull, steering wheel): each is touched by at least three fingers, the hand is within 1 cm of its place, and no finger is more than 7 mm inside. That much is the soft flesh at the root of the thumb.
+- A new hold takes about 3 to 6 ms and its thumb 8 to 13 ms in a later frame, on the test machine; after that it is remembered. Not measured on a phone.
+- Not done: the second hand on hoe and broom, a handle for the watering can (none of these can be reached in the reviewed mode); the villagers' own hands are coarser models and keep their skin as it is.
 
 ## Skin and shirt
 

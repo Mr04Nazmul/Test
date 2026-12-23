@@ -6,6 +6,7 @@ import { flotilla, launches, move, bank } from "../world";
 import { createFigure } from "./figure.js";
 import { fromLand, fromWater, toLand, toWater, RIM } from "./aboard.js";
 import { swing } from "./swing.js";
+import { lay } from "../player/body/grip.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0),
@@ -479,7 +480,8 @@ export function boats(scene, ph, s, man) {
       // The fist lies over the loom with the knuckles ahead.
       const { hand, along } = looms[i],
         ahead = new V(0, -0.25, 1).applyQuaternion(home.body.rotation()).projectOnPlane(along.clone().normalize());
-      return { point: hand, fingers: ahead, palm: new V(0, -1, 0).projectOnPlane(ahead), curl: 1 };
+      const { fingers, palm, axis } = lay(i ? "Left" : "Right", along, new V(0, -1, -0.15).applyQuaternion(home.body.rotation()), { tilt: 0.12, toward: ahead });
+      return { point: hand, fingers, palm, curl: 1, solid: { is: "rod", r: 0.0262, axis } };
     };
     if (now || fade) {
       const T0 = t,
@@ -491,15 +493,15 @@ export function boats(scene, ph, s, man) {
           out = mode === "exit" || !now ? 1 : -1;
         const holds = [
           [clip.oar(T0), () => grasp(i)],
-          [clip.bench(T0), () => ({ point: home.point(a * 0.42, 0.575, -1.8), fingers: turned(a * 0.25, -0.45, 0.8), palm: turned(0, -0.85, -0.5), curl: 0.45 })],
+          [clip.bench(T0), () => ({ point: home.point(a * 0.42, 0.535, -1.94), fingers: turned(a * 0.2, -0.1, 0.95), palm: turned(0, -1, -0.12), solid: { is: "box", x: 0.715, y: 0.035, z: 0.16, turn: new Q().copy(home.body.rotation()), along: -0.155, aside: 0, thumb: "side" } })],
           [
             now ? clip.rim[which](T0) : 0,
-            () => ({
-              point: home.point(k * RIM.u, RIM.y, -1.51 + (which === "outer" ? -out : out) * 0.24),
-              fingers: turned(k * out * 0.85, 0.12, 0),
-              palm: turned(k * out * 0.1, -1, 0),
-              curl: 0.75,
-            }),
+            () => {
+              // Over the edge from the side he is on, the thumb this side of it.
+              const side = a > 0 ? "Left" : "Right";
+              const { fingers, palm, axis } = lay(side, turned(0, 0, 1), turned(-k * out * 0.35, -1, 0), { tilt: 0.1, toward: turned(k * out, 0, 0) });
+              return { point: home.point(k * RIM.u, RIM.y - 0.02, -1.51 + (which === "outer" ? -out : out) * 0.24), fingers, palm, solid: { is: "rod", r: 0.021, axis } };
+            },
           ],
         ];
         const [w, make] = holds.reduce((m, h) => (h[0] > m[0] ? h : m));

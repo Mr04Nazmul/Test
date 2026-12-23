@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, falls, body, ride, climb, car, boat
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -50,6 +50,37 @@ const groups={
    go(45,1,0,false,0,()=>{});const v=test.cam.position.distanceTo(new V(s.p.x,s.p.y+1,s.p.z));near=Math.min(near,v);hidden+=!test.game.man.root.visible
   }
   out.lead={pushing:!!s.pushing,near,hidden,moved:s.speed}
+ },
+ // Everything he takes hold of: how far the drawn skin of each finger is from the
+ // thing, in millimetres (negative: inside it), and whether the hand is on it.
+ grip(){
+  const {s,c,ph,go,reset,out,V}=K,{man}=test.game,rge=man.rge,digits=['Index','Middle','Ring','Pinky','Thumb'],lists=new Map()
+  const skinned=b=>{let m=null,r=b;while(r.parent&&r!==man.root)r=r.parent;r.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton.bones.includes(b)&&(!m||o.geometry.attributes.position.count>m.geometry.attributes.position.count))m=o});return m}
+  const fingers=(mesh,side)=>{const key=mesh.uuid+side;if(lists.has(key))return lists.get(key);const {skinIndex:I,skinWeight:W}=mesh.geometry.attributes,l=[]
+   for(let i=0;i<I.count;i++){let k=0;for(let c=1;c<4;c++)if(W.getComponent(i,c)>W.getComponent(i,k))k=c;const m=mesh.skeleton.bones[I.getComponent(i,k)].name.match(new RegExp(side+'Hand(Index|Middle|Ring|Pinky|Thumb)([123])$'));if(m)l.push([i,m[1],+m[2],W.getComponent(i,k)])}
+   lists.set(key,l);return l}
+  const look=name=>{
+   const foot=rge.group.visible,H=foot?rge.acting.hands:man.grasping,G=foot?rge.bearing.grips:s.grips||{},r={}
+   man.root.updateMatrixWorld(true)
+   for(const side of ['Left','Right']){
+    const g=G[side]??G[side[0]]??(foot?rge.acting.grips[side]||rge.acting.taken[side]:null);if(!g?.solid||(g.w??1)<.97)continue
+    const h=H[side],hold=h.clasped(g,h.turn(g)),k=h.hand.getWorldScale(new V()).x,at=h.seat(g),mesh=skinned(h.hand),gap={},v=new V();let deep=9,where
+    for(const [i,d,j,w] of fingers(mesh,side)){mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);const n=hold.sdf(h.hand.worldToLocal(v))*k*1e3;gap[d]=Math.min(gap[d]??99,n);if(n<deep){deep=n;where=d+j+' '+w.toFixed(2)}}
+    r[side]={off:at.p.distanceTo(g.point)*1e3,gaps:digits.map(d=>Math.round(gap[d]*10)/10),deep,where}
+   }
+   out['grip '+name]=r
+  }
+  const press=t=>{const b=[...document.querySelectorAll('.station-actions button')].find(b=>!b.hidden&&b.textContent.startsWith(t));if(!b)throw Error('no button '+t);b.click()}
+  for(const [n,id,t] of [['tea','tea',1.6],['water','water',3],['phone','phone',3],['eat','eat',2]]){reset();c.act(id);go(Math.round(t*60));look(n);if(s.using)c.act(s.using);go(40)}
+  for(const [n,id] of [['bag',0],['cucumber',24],['plug',130],['stick',162],['pencil',151]]){reset();s.market.held=id;go(50);go(60,0,.8,false,1);look(n);s.market.held=null;go(20)}
+  const fish=[...document.querySelectorAll('button')].find(b=>/মাছ ধরুন|ছিপ তুলুন/.test(b.textContent))
+  for(const f of ph.boats.fleet)for(const w of [-1,1])for(let d=1.6;d<9&&!s.cast;d+=.5){const q=f.point(w*d,0,-1);s.p.set(q.x,2.2,q.z);ph.place();s.swim=false;go(25);if(fish?.style.display==='flex'&&!s.swim&&s.ground){fish.click();go(3)}}
+  if(s.cast){go(70);look('rod');fish.click();go(20)}
+  reset();const t=ph.transport.all.find(u=>u.id==='roadster');s.p.copy(t.target());ph.place();go(20);ph.transport.toggle();go(150);go(30,.6);look('lead');ph.transport.toggle();go(60)
+  const u=ph.transport.all.find(u=>u.id==='roadster');u.model.updateMatrixWorld(true);s.p.copy(u.model.localToWorld(new V(.7,.05,-.2)));ph.place();go(20);ph.transport.ride.toggle();go(220);go(30,.6);look('cycle');ph.transport.ride.toggle();go(160)
+  const b=ph.boats.fleet[0],put=()=>{s.p.copy(b.point(-2,0,-.5));s.p.y=1;ph.place()};put();go(3);put();go(40);ph.boats.toggle();for(let i=0;i<900&&ph.boats.mode!=='pilot';i++)go(1);go(30,1);look('oars');ph.boats.toggle();for(let i=0;i<900&&ph.boats.mode!=='free';i++)go(1)
+  const a=ph.police.cars[0],seat=ph.police.seat;s.p.copy(a.car.body.translation()).add(new V(-1.6,0,-.7));ph.place();go(40);press('চালান');for(let i=0;i<900&&seat.state!=='in';i++)go(1)
+  while(seat.state==='in'&&seat.metrics.t<.6)go(1);look('handle');while(seat.state==='in'&&seat.metrics.t<2.6)go(1);look('pull');for(let i=0;i<300&&seat.state!=='in-seat';i++)go(1);go(30);look('wheel')
  },
  falls(){
   const {s,c,ph,h,go,reset,out,V,box}=K;let lens=9,deep=9
@@ -228,6 +259,18 @@ try{
   assert.ok(r.reverse.turnRate<9&&r.reverse.slowest<1.5&&r.reverse.facing<-.9,'reversal')
  }
  if(r.lead){assert.ok(r.lead.pushing);assert.equal(r.lead.hidden,0,'walker in view while leading');assert.ok(r.lead.near>1)}
+ if(r['grip cycle']){
+  const both=['rod','cycle','oars','wheel','eat'],all=['tea','water','phone','eat','bag','cucumber','plug','stick','pencil','rod','lead','cycle','oars','handle','pull','wheel']
+  for(const k of all){
+   const l=Object.entries(r['grip '+k]||{});assert.ok(l.length>=(both.includes(k)?2:1),k+' is held')
+   for(const [side,{off,gaps,deep}] of l){
+    if(!['tea','water','phone','eat'].includes(k))assert.ok(off<10,k+' '+side+' hand is on it: '+off.toFixed(0)+' mm') // The others go with the hand.
+    // The flesh at the root of the thumb gives way round something thick.
+    assert.ok(deep>-7,k+' '+side+' fingers stay outside it: '+deep.toFixed(1)+' mm')
+    assert.ok(gaps.filter(g=>g<5).length>=3,k+' '+side+' fingers touch it: '+gaps)
+   }
+  }
+ }
  if(r.kerb){
   assert.ok(r.lens>.02,'camera stays above ground');assert.ok(r.deep.deepest>-.12,'body stays above ground')
   assert.ok(r.kerb.stands<.17&&r.wall.stands<.17,'both feet down after getting up: '+[r.kerb.stands,r.wall.stands]);assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)

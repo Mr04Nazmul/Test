@@ -7,6 +7,7 @@ import parcels from "../parcels.json";
 import { inspectPack } from "./pantry";
 import * as T from "three";
 import { shops, product } from "./goods";
+import { handling } from "./body/bearing.js";
 import { waterLife } from "./wild";
 import layout from "../layout.json";
 import { time } from "../world";
@@ -386,9 +387,15 @@ export function life(scene, cam, canvas, s, c, man, bank) {
         held.userData.id = data.held;
         man.bones.HandR.add(held);
         held.position.set(0, 0.075, 0);
+        handling(held);
       }
+      // On foot the walking figure takes it.
+      if (man.rge) man.rge.goods = held;
     }
-    if (held) held.visible = !s.carry && !s.action && !s.riding && !s.boating;
+    if (held)
+      held.visible =
+        !s.carry && !s.action && !s.riding && !s.boating && !s.pushing && !s.swim &&
+        !(man.rge && (s.using || s.meet));
   }
   return { update, menu, near, stalls, herd };
 }

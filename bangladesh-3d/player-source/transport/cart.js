@@ -231,13 +231,13 @@ async function unit(scene, s, ph, man, id, offset) {
         b = man.bones,
         h = b["Hand" + k];
       const point = pushing
-        ? local(0.32 * a, 0.782, -1.5)
+        ? model.localToWorld(new V(0.32 * a, 0.72, -1.44))
         : model
             .getObjectByName("Fork")
             .localToWorld(new V(0.27 * sides.k, 0.769, -0.274));
       s.grips[k] = pushing
-        ? barGrip(point, turned(0, 0, 1), turned(a, 0, 0), Y, grip)
-        : barGrip(point, turned(0, 0, 1), turned(-a, 0, 0), Y, grip);
+        ? barGrip(a === 1 ? "Left" : "Right", point, turned(0, 0, 1), turned(a, 0, 0), Y, grip, { r: 0.0285, tilt: 0.5 })
+        : barGrip(a === 1 ? "Left" : "Right", point, turned(0, 0, 1), turned(-a, 0, 0), Y, grip);
       const goal = h.getWorldPosition(new V()).lerp(point, grip);
       solve(
         b["Arm" + k],

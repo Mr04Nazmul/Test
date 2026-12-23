@@ -87,6 +87,7 @@ export function createFigure(man) {
           palm: hand.grip ? hand.grip.palm : new V(-a, 0, 0),
           w,
           curl: hand.grip?.curl ?? 1,
+          solid: hand.grip?.solid,
           free: { fingers: new V(a * 0.06, -1, 0.2).applyQuaternion(facing), palm: new V(-a, -0.1, -0.2).applyQuaternion(facing) },
         };
         if (hand.grip) goal.lerp(hand.grip.point, w).addScaledVector(new V(0, 1, 0), 0.07 * Math.sin(Math.PI * w));

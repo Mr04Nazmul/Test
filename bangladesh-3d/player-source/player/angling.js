@@ -53,7 +53,7 @@ export function angling(scene, s, c, bank, fish, man) {
     !s.pushing;
   function cancel() {
     rig.visible = false;
-    cast = bite = null;
+    cast = bite = s.cast = null;
   }
   btn.onclick = () => {
     if (!enabled()) return cancel();
@@ -94,14 +94,15 @@ export function angling(scene, s, c, bank, fish, man) {
     btn.textContent = bite ? "এখন টানুন!" : cast ? "ছিপ তুলুন" : "মাছ ধরুন";
     if (!cast) return;
     const { target, dir, start } = cast;
+    s.cast = cast;
+    // It dips when a fish has hold of it.
+    cast.pull = bite ? -0.16 + 0.05 * Math.sin(s.t * 23) : 0;
     const hand = man.bones.HandR.getWorldPosition(new T.Vector3());
-    const tip = hand.clone().addScaledVector(dir, 2.27);
-    tip.y += 0.6;
-    rod.position.lerpVectors(hand, tip, 0.5);
-    rod.quaternion.setFromUnitVectors(
-      new T.Vector3(0, 1, 0),
-      tip.clone().sub(hand).normalize(),
-    );
+    const butt = cast.butt?.clone() ?? hand.clone(),
+      axis = cast.axis?.clone() ?? dir.clone().multiplyScalar(2.27).setY(0.6).normalize();
+    const tip = butt.clone().addScaledVector(axis, 2.36);
+    rod.position.lerpVectors(butt, tip, 0.5);
+    rod.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis);
     float.position.copy(target);
     float.position.y += 0.016 * Math.sin(s.t * (bite ? 29 : 4));
     const attr = line.geometry.attributes.position;

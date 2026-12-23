@@ -2,13 +2,15 @@
 // as recorded; the hands are then led to the mouth, plate, ear or other hand.
 import * as T from 'three'
 import {reach,pos,rot,setRot} from './reach.js'
-import {createHand} from './grip.js'
+import {createHand,lay} from './grip.js'
 import {createAnatomy} from './anatomy.js'
 const V=T.Vector3,Q=T.Quaternion,{smootherstep:ease,smoothstep:step,clamp,lerp}=T.MathUtils
 const Y=new V(0,1,0)
 const bell=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d))
 
-const shapes={}
+// The things as the hand feels them, in metres (see grip.js).
+const CUP={is:'cup',r0:.021,r1:.027,h:.0405},GLASS={is:'cup',r0:.026,r1:.033,h:.056}
+const PHONE={is:'box',x:.0365,y:.076,z:.0048,e:.003,along:.012,aside:.002,thumb:'side'}
 function mesh(geometry,color,rough=.5,metal=0,more={}){
   const m=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:rough,metalness:metal,...more}))
   m.castShadow=true;return m
@@ -68,6 +70,11 @@ const plans={
 export function createActivities(rig,model,holder){
   const {bones}=rig,hands={Left:createHand(bones,'Left'),Right:createHand(bones,'Right')}
   const pose=[],props={},folds=createAnatomy(rig)
+  // Things that always lie in the hand the same way: turned as the hand feels them.
+  const {Left:l0,Right:r0}=hands,shake=.61,along=Y.clone().multiplyScalar(Math.cos(shake)).addScaledVector(r0.thumb,Math.sin(shake))
+  const PLATE={is:'rod',r:.094,h:.008,along:.030,aside:0,thumb:'side',frame:new Q().setFromUnitVectors(Y,l0.palm)}
+  const BITE={is:'rod',r:.0095,h:.026,along:.024,lift:.062,thumb:'pinch',frame:new Q().setFromUnitVectors(Y,r0.thumb)}
+  const PALM={is:'box',x:.040,y:.09,z:.0135,e:.012,along:-.030,aside:0,frame:new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(along.clone().cross(r0.palm),along,r0.palm))}
   const size=rig.leg/.8 // Figures are of different heights.
   let now=null,held=0
   const dir=(x,y,z)=>new V(x,y,z).normalize().applyQuaternion(model.getWorldQuaternion(new Q()))
@@ -76,17 +83,11 @@ export function createActivities(rig,model,holder){
   const onHead=(x,y,z)=>new V(x,y,z).multiplyScalar(size).applyQuaternion(headTurn()).add(pos(bones.Head))
   const headTurn=()=>{const q=new Q();const f=rig.live('Head',new V(0,0,1)),u=rig.live('Head',Y.clone());return q.setFromRotationMatrix(new T.Matrix4().makeBasis(u.clone().cross(f),u,f))}
   const mouth=()=>onHead(0,.047,.124),ear=s=>onHead(s*.094,.086,.004)
-  // Where thumb and first fingers meet.
-  const tipsOf=side=>['Index4','Middle4','Thumb4'].reduce((v,n)=>v.add(pos(bones[side+'Hand'+n]||bones[side+'HandMiddle1'])),new V()).divideScalar(3)
   function place(side,g,w,pole){
     if(w<=.001)return
     const h=hands[side],s=side==='Left'?1:-1
-    const q=h.turn(g),was=rot(h.hand)
+    const q=h.turn(g)
     const goal=h.wrist(g,q)
-    if(g.tips){ // Bring the fingertips to the point instead of the palm.
-      const away=tipsOf(side).sub(pos(h.hand)).applyQuaternion(was.clone().invert()).applyQuaternion(q)
-      goal.copy(g.point).sub(away)
-    }
     // The hand travels close to the body, and the elbow moves over with it.
     const arm=bones[side+'Arm'],fore=bones[side+'ForeArm'],from=pos(h.hand),shoulder=pos(arm)
     const line=from.clone().sub(shoulder).normalize(),bend=pos(fore).sub(shoulder).projectOnPlane(line)
@@ -98,7 +99,18 @@ export function createActivities(rig,model,holder){
     h.hand.quaternion.slerp(rot(fore).invert().multiply(q),w)
     h.hand.updateMatrixWorld(true)
   }
-  const grasp=side=>hands[side].hand.localToWorld(hands[side].hold.clone())
+  // Something with an upper end, held round its middle: `up` is where that end
+  // points, `palm` where the hand faces. Returns the grip.
+  function clasp(side,point,up,palm,solid,w,pole,{tilt=0,shut=w}={}){
+    const l=lay(side,up,palm,{tilt}),p=l.palm,x=l.axis.clone().cross(p)
+    const g={point,...l,solid:{...solid,turn:new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,l.axis,p))}}
+    place(side,g,w,pole);hands[side].take(g,shut);hands[side].hand.updateMatrixWorld(true)
+    return g
+  }
+  const laid=new Map(),grips={},taken={}
+  // A prop goes with the hand that has it, also after the body has settled.
+  const rest=(o,side,g)=>{laid.set(o,[side,g]);taken[side]=g;lean(o,hands[side].seat(g))}
+  const lean=(o,at,q)=>{if(!at)return;o.position.copy(holder.worldToLocal(at.p.clone()));o.quaternion.copy(holder.getWorldQuaternion(new Q()).invert().multiply(at.q));if(q)o.quaternion.multiply(q)}
   function prop(name){
     if(!props[name]){props[name]=make[name]();holder.add(props[name])}
     props[name].visible=true
@@ -117,22 +129,23 @@ export function createActivities(rig,model,holder){
     eat(t,w){
       const n=now,plate=prop('plate'),bite=prop('bite')
       const dish=chestPoint(.045,-.055,.285),up=dir(0,1,-.06)
-      place('Left',g(dish.clone().addScaledVector(up,.004),dir(-.62,-.04,.72),dir(0,1,0)),w,[.8,-1,.1])
-      hands.Left.close(.20,w)
+      const under={...g(dish,dir(-.62,-.04,.72),dir(0,1,0)),solid:PLATE}
+      place('Left',under,w,[.8,-1,.1])
+      hands.Left.take(under,w);hands.Left.hand.updateMatrixWorld(true)
       // Mix a mouthful, lift it, push it in with the thumb, chew, begin again.
       const beat=[1.5,4.5,7.4,10.2].map(k=>t-k),k=beat.filter(x=>x>=0).pop()??-1
       const u=k<0?0:bell(k,.25,.95,1.25,1.95),stir=k<0?1:1-bell(k,-.1,.15,1.9,2.2)
-      const low={...g(dish.clone().add(off(-.018+.014*Math.sin(t*5.2),.034+.006*Math.sin(t*10.4),.012*Math.cos(t*5.2))),dir(.42,-.86,.20),dir(.55,.20,-.65)),tips:true}
-      const top={...g(mouth(),dir(.62,.30,-.60),dir(.20,.80,.55)),tips:true}
-      const mid={...mixed(low,top,u),tips:true};mid.point.addScaledVector(dir(-.2,0,1),.05*Math.sin(Math.PI*u))
-      hands.Right.close(lerp(.42+.10*stir*Math.sin(t*5.2),.50,u),w)
+      const low={...g(dish.clone().add(off(-.018+.014*Math.sin(t*5.2),.034+.006*Math.sin(t*10.4),.012*Math.cos(t*5.2))),dir(.42,-.86,.20),dir(.55,.20,-.65))}
+      const top=g(mouth(),dir(.62,.30,-.60),dir(.20,.80,.55))
+      const mid={...mixed(low,top,u),solid:BITE};mid.point.addScaledVector(dir(-.2,0,1),.05*Math.sin(Math.PI*u))
       place('Right',mid,w,[-.8,-1,-.05])
+      // The tips open and gather the rice, then hold the mouthful together.
+      hands.Right.take(mid,w*(1-.035*stir*(.5+.5*Math.sin(t*5.2))));hands.Right.hand.updateMatrixWorld(true)
       bite.visible=w>.6&&k>.2&&k<1.12
-      put(bite,tipsOf('Right'),dir(1,0,0),dir(0,1,0))
+      rest(bite,'Right',mid)
       // Jaw and head work slightly between bites.
       bones.Head.rotateX((.10*(1-u)+.018*Math.sin(t*8.5)*(1-u))*w)
-      const dishNow=grasp('Left').addScaledVector(up,-.004)
-      put(plate,dishNow,dir(1,0,0),up)
+      rest(plate,'Left',under)
       plate.rice.scale.setScalar(lerp(1,.55,clamp(t/plans.eat.to,0,1)))
     },
     sip(name,t,w){
@@ -144,11 +157,9 @@ export function createActivities(rig,model,holder){
       const tilt=u*(big?.95:.62),rim=(big?.050:.036)
       const cupUp=dir(0,Math.cos(tilt),-Math.sin(tilt))
       const top=g(lips.clone().add(dir(-.05,-.10,.99).multiplyScalar(big?.030:.024)).addScaledVector(cupUp,-rim),dir(.80,.46,.22),dir(.25,-.10,-.95))
-      place('Right',mixed(low,top,u),w,[lerp(-.38,-.62,u),-1,-.05])
-      hands.Right.close(big?.50:.60,w)
+      const way=mixed(low,top,u)
+      rest(cup,'Right',clasp('Right',way.point,cupUp,way.palm,big?GLASS:CUP,w,[lerp(-.38,-.62,u),-1,-.05]))
       bones.Head.rotateX(-(big?.22:.08)*u*w)
-      const at=grasp('Right')
-      put(cup,at,dir(1,0,0),dir(0,1,0).lerp(cupUp,1))
     },
     tea(t,w){act.sip('tea',t,w)},
     water(t,w){act.sip('water',t,w)},
@@ -158,21 +169,19 @@ export function createActivities(rig,model,holder){
       bones.Head.updateMatrixWorld(true)
       const long=dir(.06,.86,-.42),e=ear(-1),out=dir(-1,.06,.08)
       const at=e.clone().addScaledVector(out,.012).addScaledVector(long,-.042)
-      place('Right',g(at.clone().addScaledVector(out,.018),dir(.10,.74,-.64),dir(1,-.06,.05)),w,[-.75,-1,.35])
-      hands.Right.close(.50,w)
-      const q=grasp('Right').addScaledVector(out,-.018)
-      const lie=out.clone().negate()
-      const x=long.clone().cross(lie)
-      phone.position.copy(holder.worldToLocal(q))
-      phone.quaternion.copy(holder.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x.normalize(),long,x.clone().cross(long).normalize()))))
+      const g=clasp('Right',at,long,out.clone().negate(),PHONE,w,[-.75,-1,.35],{tilt:.62})
+      rest(phone,'Right',g)
     },
     handshake(t,w){
       const c=now.meet.clasp.clone(),k=t
       // Two or three pumps that die away.
       c.y+=.030*Math.sin((k-.62)*14)*bell(k,.55,.75,1.25,1.75)
       const palm=dir(.985,.05,-.17)
-      place('Right',g(c.addScaledVector(palm,-.014).addScaledVector(dir(.17,-.03,.985),.030),dir(.17,-.03,.985),palm),w*bell(k,0,.62,1.6,2.05),[-.5,-1,-.35])
-      hands.Right.close(.16+.26*step(k,.5,.75)*(1-step(k,1.5,1.75)),w)
+      // The other hand lies obliquely in this one: fingers round its edge.
+      const ahead=dir(.17,-.30,.94),given={...g(c.addScaledVector(palm,.013),ahead,palm),solid:PALM}
+      place('Right',given,w*bell(k,0,.62,1.6,2.05),[-.5,-1,-.35])
+      grips.Right={...given,w:w*bell(k,.5,.75,1.35,1.55)}
+      hands.Right.take(given,w*(.55+.45*step(k,.5,.75)*(1-step(k,1.5,1.75))))
       bones.Head.rotateX(.10*bell(k,.4,.8,1.2,1.7))
     },
     // The palm comes to the chest after shaking hands.
@@ -199,11 +208,13 @@ export function createActivities(rig,model,holder){
   function lap(w){
     for(const [side,s] of [['Left',1],['Right',-1]]){
       const hip=pos(bones[side+'UpLeg']),knee=pos(bones[side+'Leg']),along=knee.clone().sub(hip).normalize()
-      place(side,g(hip.lerp(knee,.70).addScaledVector(dir(s*.12,1,0),.094*size),along.clone().multiplyScalar(.9).addScaledVector(dir(-s,0,0),.34),dir(1,0,0).cross(along).normalize()),w,[s*.85,-.45,-.55])
-      hands[side].close(.16,w)
+      const lies={...g(hip.lerp(knee,.72).addScaledVector(dir(s*.10,1,0),.004*size),along.clone().multiplyScalar(.9).addScaledVector(dir(-s,0,0),.34),dir(1,0,0).cross(along).normalize()),
+        solid:{is:'rod',r:.070*size,axis:along,along:.004,aside:0,thumb:'side'}}
+      place(side,lies,w,[s*.85,-.45,-.55]);hands[side].take(lies,w)
     }
   }
-  return {hands,lap,
+  return {hands,lap,place,grips,taken,
+    seat(){if(now)for(const [o,[side,g]] of laid)if(o.visible)lean(o,hands[side].seat(g))},
     get id(){return now?.id||null},get weight(){return held},get leaving(){return !!now?.out},
     get progress(){return now?clamp((now.t-now.plan.from)/(now.plan.to-now.plan.from),0,1):0},
     start,
@@ -211,6 +222,7 @@ export function createActivities(rig,model,holder){
     cancel(){now=null;held=0;hide()},
     // still: 1 while standing or sitting, 0 at a walk. Returns the id finished.
     update(dt,still=1){
+      grips.Left=grips.Right=taken.Left=taken.Right=null
       if(!now){held=0;return null}
       const n=now,p=n.plan;n.dt=dt;n.age+=dt
       n.t+=dt

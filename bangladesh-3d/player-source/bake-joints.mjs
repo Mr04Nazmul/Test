@@ -10,6 +10,7 @@
 //    same bones in the same way share a centre, so skin next to skin stays so,
 //    without the pinching of plain skinning or the bulging of dual quaternions.
 import fs from "node:fs";
+import { bindHands } from "./bake-hands.mjs";
 const HEM = +(process.env.HEM || 0.5),
   ROUNDS = +(process.env.ROUNDS || 400),
   PASS = +(process.env.PASS || 0.004),
@@ -213,6 +214,7 @@ while (spent < reach * reach) {
   spent += 0.5 * 0.0075 ** 2;
 }
 clean();
+const knuckles = bindHands(list, names, (name) => inverse.subarray(16 * names.indexOf(name), 16 * names.indexOf(name) + 16));
 // Four bones a point, whole again.
 for (const q of list) {
   const top = [...q.w.keys()].sort((a, b) => q.w[b] - q.w[a]).slice(0, 4),
@@ -297,7 +299,8 @@ const moved = [...flat.keys()].filter((i) => flat[i] > 0.001);
 // 4 holds (u16), centre (3 x i16, thirds of a tenth of a millimetre).
 // Then the mended places: number (u32), and each with its index (u32), position
 // (3 x i16, same unit), normal (3 x i16) and how far that normal counts (u16).
-const out = Buffer.alloc(12 + list.length * 18 + moved.length * 18);
+// Then the joints of the fingers: number (u32), each with its bone (u32) and place (3 x f32).
+const out = Buffer.alloc(12 + list.length * 18 + moved.length * 18 + 4 + knuckles.length * 16);
 out.writeUInt32LE(list.length, 0);
 out.writeUInt32LE(count, 4);
 list.forEach((q, i) => {
@@ -321,6 +324,13 @@ list.forEach((q, i) => {
     n.forEach((x, k) => out.writeInt16LE(Math.round((x / l) * 32767), o + 10 + 2 * k));
     out.writeUInt16LE(Math.round(Math.min(1, flat[i] * 4) * 65535), o + 16);
     o += 18;
+  }
+  out.writeUInt32LE(knuckles.length, o);
+  o += 4;
+  for (const { id, p } of knuckles) {
+    out.writeUInt32LE(id, o);
+    p.forEach((x, k) => out.writeFloatLE(x, o + 4 + 4 * k));
+    o += 16;
   }
 }
 fs.writeFileSync(process.env.OUT || new URL("player/body/joints.bin", import.meta.url), out);

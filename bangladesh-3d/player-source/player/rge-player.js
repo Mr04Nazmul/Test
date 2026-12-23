@@ -1,5 +1,7 @@
 import {strikePose,aimAt} from './contact.js'
 import {createFighter,createFlinch} from './body/fight.js'
+import {createBearing} from './body/bearing.js'
+import {keepHold} from './body/grip.js'
 import {impact} from './impact.js'
 import {Vector3,Quaternion,MathUtils} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -80,6 +82,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     s.action||s.carry||s.sleep||s.fall||ph.police?.driving
   ph.playerRig=()=>enabled?human.rig:null
   const fighter=createFighter(human.rig,human.model,human.acting.hands),flinch=createFlinch(human.rig,human.model)
+  const firm={},steady={}
+  const bearing=human.bearing=createBearing(human.rig,human.acting,human.model,human.group)
   ph.updateHuman=dt=>{
     if(player.fall)return
     if(s.fall>0&&(enabled||s.tumble?.kind==='thrown')&&!s.swim&&!s.riding){
@@ -142,11 +146,17 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
     if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
     flinch.update(dt,!s.strike)
+    // Shopping in the hand, or the rod.
+    const free=!s.using&&!s.meet&&!s.rest&&!s.vault&&!s.strike&&!s.jumpStage&&s.ground
+    bearing.update(dt,{thing:s.using||s.meet?null:human.goods||null,cast:s.cast||null,busy:!free,quick:ph.actor.speed})
     human.finish(dt,s.strike?2.2:1,true,s.vault?3:1)
+    // What the hands have hold of outside himself: the rod, another hand.
+    keepHold(human.bones,human.acting.hands,bearing.rod>.97?bearing.grips:human.acting.grips,steady,dt)
+    human.acting.seat();bearing.seat(dt)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle
-  return {rge:human,syncAppearance(state,dt){
+  return {rge:human,grasping:interact.hands,syncAppearance(state,dt){
     skin.visible=!player.fall&&!!special()
     human.group.visible=root.visible&&!skin.visible
     if(!skin.visible)entry=null
@@ -170,6 +180,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
         carried=to
         human.inertia.update(h,figure.bones,skin,by=>Hips.position.copy(Hips.parent.worldToLocal(Hips.getWorldPosition(new Vector3()).add(by))))
         skin.updateMatrixWorld(true)
+        keepHold(figure.bones,interact.hands,interact.grips||{},firm,h)
       }
       cloth.update(dt,s.speed,.55)
     }

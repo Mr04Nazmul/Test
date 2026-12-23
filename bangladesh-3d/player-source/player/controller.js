@@ -348,7 +348,7 @@ export function controller(s,ph,bank){
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
-  const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:face,ground:s.ground,grace:grace>0,jump:false}
+  const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:s.cast?Math.atan2(s.cast.dir.x,s.cast.dir.z):face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)
   else if(s.swim){

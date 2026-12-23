@@ -1,6 +1,6 @@
 // The body as prepared by bake-joints.mjs: evened-out holds of the bones and,
 // for every point, the centre it turns about.
-import {BufferAttribute} from 'three'
+import {BufferAttribute,Matrix4,Vector3} from 'three'
 import file from './joints.bin?url'
 
 let pack
@@ -47,5 +47,16 @@ export function fitJoints(root,data){
     g.setAttribute('skinIndex',new BufferAttribute(ids,4))
     g.setAttribute('skinWeight',new BufferAttribute(holds,4))
     g.setAttribute('centre',new BufferAttribute(centre,3))
+    // The joints of the fingers, where the hand folds. The turns stay as they are.
+    let o=from+4+much*18
+    const {bones,boneInverses}=mesh.skeleton,bound=boneInverses.map(m=>m.clone().invert())
+    for(let n=data.getUint32(o,true),k=o+4;n--;k+=16)
+      bound[data.getUint32(k,true)].setPosition(data.getFloat32(k+4,true),data.getFloat32(k+8,true),data.getFloat32(k+12,true))
+    bones.forEach((b,i)=>{
+      const up=bones.indexOf(b.parent)
+      if(up<0||!/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(b.name))return
+      b.position.copy(new Vector3().setFromMatrixPosition(new Matrix4().copy(bound[up]).invert().multiply(bound[i])))
+      boneInverses[i].copy(bound[i]).invert()
+    })
   })
 }

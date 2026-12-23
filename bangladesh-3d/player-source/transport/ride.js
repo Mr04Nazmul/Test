@@ -335,6 +335,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       const wrist = fork.localToWorld(new V(0.268 * a, 0.797, -0.315));
       const contact = moving ? (outer ? moves.outerHand : moves.innerHand)(t) : 1;
       s.grips[n] = barGrip(
+        a === 1 ? "Left" : "Right",
         fork.localToWorld(new V(0.27 * a, 0.769, -0.274)),
         bar,
         across.clone().multiplyScalar(a),

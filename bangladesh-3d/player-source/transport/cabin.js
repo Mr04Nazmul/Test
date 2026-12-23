@@ -13,6 +13,7 @@ import { track } from "./mount.js";
 import { createFigure } from "./figure.js";
 import { wayRound } from "./way.js";
 import { HELM } from "../player/precinct.js";
+import { lay } from "../player/body/grip.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0),
@@ -158,7 +159,7 @@ export function gettingIn({ start, floor }) {
       [3.12, 0],
     ]),
     outerHand: [
-      ["handle", (t) => smoothstep(t, 0.06, 0.36) * (1 - smoothstep(t, 0.9, 1.08))],
+      ["handle", (t) => smoothstep(t, 0.06, 0.36) * (1 - smoothstep(t, 0.78, 0.98))],
       ["pull", (t) => smoothstep(t, 1.28, 1.56) * (1 - smoothstep(t, 3.12, 3.26))],
       ["rim", (t) => smoothstep(t, 3.18, 3.48)],
     ],
@@ -283,7 +284,8 @@ export function gettingOut({ floor }) {
     ]),
     outerHand: [
       ["rim", (t) => 1 - smoothstep(t, 0, 0.14)],
-      ["pull", (t) => smoothstep(t, 0.08, 0.28) * (1 - smoothstep(t, 1.56, 1.74))],
+      // He pushes it open and lets it swing on.
+      ["pull", (t) => smoothstep(t, 0.08, 0.28) * (1 - smoothstep(t, 0.66, 0.92))],
       ["edge", (t) => smoothstep(t, 1.8, 2.06) * (1 - smoothstep(t, 2.3, 2.62))],
     ],
     innerHand: [["rim", (t) => 1 - smoothstep(t, 1.36, 1.62)]],
@@ -366,6 +368,7 @@ export function cabin(s, ph, man) {
   const side = (a) => [steer, -steer].find((n) => room(a, n, true)) ?? [steer, -steer].find((n) => room(a, n, false));
   const pane = () => car.doors.find((d) => d.side === k);
 
+  const turnOf = (x, y, z) => new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, new V().crossVectors(z, x), z));
   // Points on the car a hand can take, with the way the hand lies on them.
   const holds = {
     rim(which, slide) {
@@ -380,25 +383,29 @@ export function cabin(s, ph, man) {
       const radial = dir(Math.cos(psi), 0, Math.sin(psi)),
         n = dir(0, 1, 0),
         along = dir(-Math.sin(psi), 0, Math.cos(psi)).multiplyScalar(a > 0 ? 1 : -1);
+      const lies = lay(a > 0 ? "Left" : "Right", along, radial.clone().multiplyScalar(-0.94).addScaledVector(n, -0.34), { tilt: 0.28, toward: n.clone().negate() });
       return {
         point: helm.localToWorld(new V(Math.cos(psi) * HELM, 0, Math.sin(psi) * HELM)),
-        fingers: n.clone().multiplyScalar(-0.78).addScaledVector(along, 0.5).addScaledVector(radial, 0.2),
-        palm: radial.clone().multiplyScalar(-0.92).addScaledVector(n, -0.3),
-        curl: 0.95,
+        ...lies,
+        solid: { is: "ring", R: HELM, r: 0.0125, turn: turnOf(radial, along, n) },
       };
     },
     dash(which) {
       const dir = (x, y, z) => new V(x, y, z).applyQuaternion(body().rotation());
-      return { point: at(which === "inner" ? 0.2 : 0.5, 1.285, 0.47), fingers: dir(0, 0.15, 1), palm: dir(0, -1, 0.1), curl: 0.25 };
+      return { point: at(which === "inner" ? 0.2 : 0.5, 1.266, 0.47), fingers: dir(0, 0.05, 1), palm: dir(0, -1, 0.05), solid: { is: "flat", turn: new Q().copy(body().rotation()), thumb: "side" } };
     },
-    door(x, y, z, fingers, palm, curl = 1) {
+    // On the door: a bar with its thickness, which way it runs, where the palm is.
+    door(which, x, y, z, bar, palm, toward, solid, tilt = 0) {
       const { door } = pane();
       const dir = (v) => new V(k * v[0], v[1], v[2]).transformDirection(door.matrixWorld);
-      return { point: door.localToWorld(new V(k * x, y, z)), fingers: dir(fingers), palm: dir(palm), curl };
+      const lies = lay((which === "outer" ? k : -k) > 0 ? "Left" : "Right", dir(bar), dir(palm), { tilt, toward: dir(toward) });
+      return { point: door.localToWorld(new V(k * x, y, z)), ...lies, solid: { ...solid, axis: lies.axis, ...(solid.gap && { wall: dir([-1, 0, 0]) }) } };
     },
-    handle: () => holds.door(0.05, 1.163, -1.18, [-0.85, -0.1, 0.35], [0.1, -1, 0.1], 0.85),
-    pull: () => holds.door(-0.085, 1.08, -0.68, [0.7, -0.25, 0.5], [0.25, -0.95, 0], 0.95),
-    edge: () => holds.door(0.005, 1.17, -1.35, [0.75, 0.3, 0.45], [-0.25, -0.05, 1], 0.3),
+    // `gap`: how far the skin of the door is behind the middle of the bar.
+    handle: (which) => holds.door(which, 0.035, 1.161, -1.181, [0, 0, 1], [-0.87, -0.5, 0], [-0.5, 0.87, 0], { is: "rod", r: 0.0175, gap: 0.032, thumb: "under" }, 0.2),
+    pull: (which) => holds.door(which, -0.102, 1.08, -0.74, [0, 0, 1], [0.5, -1, 0], [1, 0, 0], { is: "rod", r: 0.011 }, 0.25),
+    // The back edge of the door, from outside or in.
+    edge: (which) => holds.door(which, 0.0, 1.17, -1.34, [0, 1, 0], [-0.2, 0, 1], [1, 0, 0], { is: "rod", r: 0.02 }, 0.2),
   };
   const held = (list, which) => {
     let best = null;
@@ -540,6 +547,7 @@ export function cabin(s, ph, man) {
         if (next === k) {
           state = "leaving";
           clip = gettingOut({ floor });
+          clip.from = pane().open * WIDE || 0;
         } else state = "in-seat";
       } else if (state === "leaving" && t >= clip.time) {
         const { u, z, turn } = clip.end,
