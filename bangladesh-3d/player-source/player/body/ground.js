@@ -15,18 +15,24 @@ export function createGround({rig,bones,model,actor,world,soles}){
   const flags=R.QueryFilterFlags.ONLY_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS
   // Height of the ground under a point; none if the point is beside or inside
   // something taller, which is a wall and not a floor.
+  // Whether that was something standing there, not the bare ground; the top of
+  // such a thing if it is what holds a foot up.
+  let thing=false,edge=null
   function under(p){
     const hit=world.castRay(new R.Ray({x:p.x,y:p.y+LIFT,z:p.z},{x:0,y:-1,z:0}),.8,true,flags,undefined,undefined,actor.body)
+    thing=!!hit&&hit.collider.shape.type!==R.ShapeType.TriMesh&&hit.collider.shape.type!==R.ShapeType.HeightField
     return hit&&hit.timeOfImpact>.001?p.y+LIFT-hit.timeOfImpact:null
   }
   const deep=(p,r)=>{const y=under(p);return y===null?0:Math.max(0,y+r-p.y)}
   // Up at once, down again gently.
   const ease=(have,want,dt)=>have+(want-have)*(1-Math.exp(-(want>have?150:10)*dt))
   function sunk(i,F){
-    let low=0
-    for(const p of soles(i))low=Math.max(low,deep(p,.004))
+    let low=0;edge=null
+    const feel=(p,r)=>{const d=deep(p,r);if(d>low){low=d;edge=thing?p.y-r+d:null}}
+    for(const p of soles(i))feel(p,.004)
     // The ankle rides over its own bone when the foot lies on its side.
-    return Math.max(low,deep(F,.05))
+    feel(F,.05)
+    return low
   }
   // Squatting on his heels a leg can fold no further: then it is the hips that
   // come up with the foot, or the knee would go through his chest.
@@ -36,17 +42,24 @@ export function createGround({rig,bones,model,actor,world,soles}){
     const flat=Math.hypot(F.x-A.x,F.z-A.z)
     return flat<least&&A.y>F.y-.05?Math.max(0,Math.sqrt(least*least-flat*flat)-(A.y-F.y)):0
   }
-  // Something low beside him is a floor for his foot only as far as the leg has
-  // room to fold: a foot is not put up beside the hip.
+  // Something low standing beside him is a floor for his foot only as far as the
+  // leg has room to fold: a foot is not put up on it right beside the hip.
   const NEAR=.42
-  function room(A,F){
-    const flat=Math.hypot(F.x-A.x,F.z-A.z),down=A.y-F.y,near=Math.min(NEAR,Math.hypot(flat,down))
-    return flat>=near?9:Math.max(.05,down-Math.sqrt(near*near-flat*flat))
+  function held(i,F,A){
+    const need=sunk(i,F),top=edge
+    if(need<.05||top===null)return need
+    const H=pos(bones.Hips);let level=top
+    // The floor is the lowest thing close around him: he may hang over the edge himself.
+    for(const [x,z] of [[0,0],[.45,0],[-.45,0],[0,.45],[0,-.45]]){const y=under(new V(H.x+x,H.y,H.z+z));if(y!==null)level=Math.min(level,y)}
+    const above=Math.min(need,top-level)
+    if(above<.05)return need
+    const flat=Math.hypot(F.x-A.x,F.z-A.z),down=A.y-F.y-need+above,near=Math.min(NEAR,Math.hypot(flat,A.y-F.y))
+    return flat>=near?need:need-above+Math.min(above,Math.max(.05,down-Math.sqrt(near*near-flat*flat)))
   }
   function leg(i,dt,w){
     const [a,b,c]=['UpLeg','Leg','Foot'].map(n=>bones[sides[i]+n])
     let q=rot(c);const F=pos(c)
-    feet[i]=Math.min(ease(feet[i],sunk(i,F)*w,dt),room(pos(a),F))
+    feet[i]=ease(feet[i],held(i,F,pos(a))*w,dt)
     const goal=F.clone();goal.y+=feet[i]
     // A leg that is nearly straight folds the way its knee points.
     const bow=pos(b).sub(pos(a)).addScaledVector(rig.live(sides[i]+'UpLeg',new V(0,0,1)).normalize(),.08)

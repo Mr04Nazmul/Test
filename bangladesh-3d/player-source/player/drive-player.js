@@ -1,4 +1,5 @@
 import {createHand,seatTool} from './body/grip.js'
+import {openKnee} from './body/solid.js'
 import {createAnimation} from './rge/animation.js'
 import {plant,soleMarkers} from './rge/motion.js'
 import {Box3, MathUtils, Quaternion, Vector3} from 'three'
@@ -45,6 +46,8 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
     fromRest:standing0.clone().multiply(driver[a].getWorldQuaternion(new Quaternion())).invert(),
     toRest:standing0.clone().multiply(target[c].getWorldQuaternion(new Quaternion()))
   }))
+  // Which way his pelvis points, as he was built.
+  const pelvis = {live:(_,v)=>v.applyQuaternion(sampleB.copy(trunk[0].toRest).invert()).applyQuaternion(target.Hips.getWorldQuaternion(sampleA))}
   const headRest = target.Head.quaternion.clone()
   const driverHeadRest = driver.Head.quaternion.clone().invert()
   const from = new Vector3(), to = new Vector3(), axis = new Vector3(), delta = new Vector3()
@@ -175,6 +178,7 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
     root.updateMatrixWorld(true)
     strolling = true
   }
+  const ANKLE = .62, ankleRest = {L:target.LeftFoot.quaternion.clone(),R:target.RightFoot.quaternion.clone()}
   let gaitPhase = 0
   let idleWeight = 0
   root.traverse(node => {
@@ -256,7 +260,14 @@ export function attachDrivePlayer(root, driver, skin, clips, solve, world) {
           const way=(state.riding||state.boating)&&state.poles&&(a==='UpLeg'?state.poles:state.elbows)?.[k]
           solve(target[side+a],target[side+b],tip,
             end3,way?way.clone():pole.applyQuaternion(root.quaternion))
+          // Bent double as he steps over a side, his thigh goes past his belly.
+          if(a==='UpLeg'&&(state.riding||state.boating))openKnee(pelvis,target[side+a],target[side+b],tip,sign,.4)
           tip.quaternion.copy(tip.parent.getWorldQuaternion(parent).invert().multiply(footRotation))
+          if(a==='UpLeg'&&(state.riding||state.boating)){
+            // An ankle turns only so far on the shin; the rest the foot gives up.
+            const rest=ankleRest[k],turned=tip.quaternion.angleTo(rest)
+            if(turned>ANKLE)tip.quaternion.copy(sampleA.copy(rest).slerp(tip.quaternion,(ANKLE+(turned-ANKLE)*.1)/turned))
+          }
           if(held?.free)hands[k].close(.34,1)
           if(held)hands[k].take(held,held.w)
           if(a==='Arm'&&state.swim){

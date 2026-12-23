@@ -375,6 +375,13 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
     model.updateMatrixWorld(true)
   }
   const carries=i=>footing?.support(i)??(steps?.weight>.5?steps.support(i):animation.support(i))
+  const limbs=['Left','Right'].flatMap(s=>['Arm','ForeArm','Hand'].map(n=>bones[s+n])),kept=limbs.map(()=>new T.Quaternion())
+  let risen=0,ease=1
+  function gently(pass){
+    if(ease<1)limbs.forEach((b,i)=>kept[i].copy(b.quaternion))
+    pass()
+    if(ease<1){limbs.forEach((b,i)=>b.quaternion.slerp(kept[i],1-ease));model.updateMatrixWorld(true)}
+  }
   return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
     support:carries,
@@ -397,15 +404,18 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
           turn(foot,held);foot.updateMatrixWorld(true)
         }
       }
+      // Beginning to get up beside a wall his arms leave it little by little, from
+      // just where he had them.
+      risen=rising?risen+dt:0;ease=rising?T.MathUtils.smoothstep(risen,0,.4):1
       // Going over something he starts with his arms as they were seen, folded or not.
       if(this.vault){if(room.arms.some(f=>f>0))inertia.arms(bones);room.forget()}
-      else room.update(dt,{legs:!footing.seat,rising})
+      else gently(()=>room.update(dt,{legs:!footing.seat,rising}))
       anatomy.update()
       inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted,nimble)
       model.updateMatrixWorld(true)
-      room.fold(dt,!footing.lap&&!this.vault,!footing.seat&&!this.vault&&!rising)
+      gently(()=>room.fold(dt,!footing.lap&&!this.vault,!footing.seat&&!this.vault&&!rising))
       ground.update(dt,!!footing.seat||rising>0)
-      solid.update(dt,room.arms)
+      solid.update(dt,ease<1?undefined:room.arms)
       model.updateMatrixWorld(true)
       cloth.update(dt,this.vault?1:footing.seat?0:speed,this.wind)
     },

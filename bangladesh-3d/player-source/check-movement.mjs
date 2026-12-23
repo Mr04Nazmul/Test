@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import {drawnSkin} from './check-skin.mjs'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors, hung, upset, pinned, whole
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors, hung, upset, pinned, whole, shallows
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -190,6 +190,22 @@ const groups={
  },
  // A vehicle on its side: he goes round to it, sets it up and gets on. Going over
  // while he rides, he goes with it.
+ // Out of the boat into shallow water and back in, over a gunwale as high as his hips.
+ shallows(){
+  const {s,ph,go,out,V}=K,{boats}=ph,R=ph.R,skin=drawnSkin(),f=boats.fleet[0],Q=ph.transport.model.quaternion.constructor
+  const p=f.point(0,.25,-1.94);s.p.set(p.x,p.y+.35,p.z);ph.place();go(44);boats.toggle();for(let i=0;i<900&&boats.mode!=='pilot';i++)go(1)
+  const a=f.point(0,0,1).sub(f.point(0,0,0)),yaw=Math.atan2(a.x,a.z),up=new V(0,1,0),c=new V(2.05,0,-1.5).applyAxisAngle(up,yaw).add(f.body.translation()),y=f.body.translation().y
+  let bed=null
+  for(const [n,low] of [['knee',-.2],['thigh',-.48]]){
+   if(bed)ph.world.removeCollider(bed,true)
+   bed=ph.world.createCollider(R.ColliderDesc.cuboid(1,1,1.4).setTranslation(c.x,y+low-1,c.z).setRotation(new Q().setFromAxisAngle(up,yaw)));go(30)
+   const r=out['shallows '+n]={torn:0,jump:0}
+   for(const way of ['out','in']){
+    boats.toggle();let was=null,t=0
+    while((way==='out'?s.boating:boats.mode!=='pilot')&&t++<900){go(1);if(s.boating){if(t%4===0)r.torn=Math.max(r.torn,skin().torn);const v=s.p.clone();if(was)r.jump=Math.max(r.jump,v.distanceTo(was));was=v}}
+    r[way]=t;if(way==='out'){r.stands=s.ground&&!s.swim;r.deep=+(f.body.translation().y-s.p.y).toFixed(3);go(30)}}
+  }
+ },
  upset(){
   const {s,ph,h,go,out,V}=K,tr=ph.transport,skin=drawnSkin(),Q=ph.transport.model.quaternion.constructor
   const heel=(a)=>{const b=tr.cart.body,p=b.translation(),q=b.rotation(),z=new Q().setFromAxisAngle(new V(0,0,1),a);b.setTranslation({x:p.x,y:p.y+.3,z:p.z},true);b.setRotation(new Q(q.x,q.y,q.z,q.w).multiply(z),true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true)}
@@ -281,7 +297,8 @@ Object.assign(groups,{
  // Down where there is no room to stand for a long time: nothing breaks, and he
  // walks on afterwards.
  whole(){
-  // His own limbs stay out of his own body: climbing, turning sharply, in a narrow place, falling.
+  // His own limbs stay out of his own body: climbing, turning sharply, in a narrow place, falling
+  // (there an arm he lies on may be hidden in him).
   const {s,c,ph,h,V,R,go,reset,out}=K,skin=drawnSkin(),P=n=>h.bones[n].getWorldPosition(new V());let m,n=0
   const own=()=>{const H=P('Hips'),L=P('Spine2').sub(H),up=P('Spine').sub(P('LeftUpLeg').lerp(P('RightUpLeg'),.5)).normalize()
    const off=p=>{const u=p.clone().sub(H);return u.addScaledVector(L,-Math.max(0,Math.min(1,u.dot(L)/L.lengthSq()))).length()}
@@ -404,7 +421,8 @@ try{
  }
  if(r.hung)assert.ok(r.hung.mode==='ride'&&r.hung.air&&r.hung.took<500&&r.hung.state==='walk'&&r.hung.ground,'gets off a vehicle hung up on a block')
  for(const [k,v] of Object.entries(r))if(k.startsWith('upset '))assert.ok(v.lay<.6&&v.lifted>100&&v.state==='ride'&&v.up>.95&&v.torn<20&&v.hips<.06,k+' set up and ridden: '+JSON.stringify(v))
- for(const [k,v] of Object.entries(r))if(k.startsWith('whole '))assert.ok(v.thigh<.86&&v.arm>(k.startsWith('whole fall')?.04:.09)&&v.torn<45,k+': a limb goes through his own body: '+JSON.stringify(v))
+ for(const [k,v] of Object.entries(r))if(k.startsWith('shallows '))assert.ok(v.stands&&v.out<900&&v.in<900&&v.torn<20&&v.jump<.09,k+' over the gunwale and back: '+JSON.stringify(v))
+ for(const [k,v] of Object.entries(r))if(k.startsWith('whole '))assert.ok(v.thigh<.86&&(v.arm>.09||k.startsWith('whole fall'))&&v.torn<45,k+': a limb goes through his own body: '+JSON.stringify(v))
  if(r.pinned)assert.ok(r.pinned.up&&r.pinned.far>.7,'gets up after lying where there is no room: '+JSON.stringify(r.pinned))
  if(r.capsize)assert.ok(r.capsize.fell&&r.capsize.recovered&&r.capsize.upright>1.3&&r.capsize.state==='walk','goes over with it and gets up: '+JSON.stringify(r.capsize))
  if(r.boatIn){

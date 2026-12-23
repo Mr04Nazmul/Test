@@ -44,14 +44,14 @@ function offWalls(rig,world){
 }
 // A thigh does not go up along the belly. Squatting that low the pelvis tilts
 // back under him, and the small of the back is round; legs and chest stay.
-const FULL=2.1,ROUND=.75
+const FULL=2.25,ROUND=.75
 function tuckPelvis(rig){
   const {Hips:h,Spine:s}=rig.bones,x=rig.live('Hips',new V(1,0,0)).normalize(),y=rig.live('Hips',new V(0,1,0)).normalize(),z=rig.live('Hips',new V(0,0,1)).normalize()
   let most=0
   const legs=['Left','Right'].map(n=>['UpLeg','Leg','Foot'].map(j=>rig.bones[n+j])).map(l=>{
-    const d=pos(l[1]).sub(pos(l[0])).normalize();let a=Math.atan2(d.dot(z),-d.dot(y));if(a<-1.6)a+=2*Math.PI
-    // Straight out to the side it is not going up in front of him.
-    most=Math.max(most,(a-FULL)*M.smoothstep(Math.hypot(d.dot(z),d.dot(y)),.35,.7))
+    // How far up it is drawn, whichever way it points: out to the side it has room.
+    const d=pos(l[1]).sub(pos(l[0])).normalize()
+    most=Math.max(most,(Math.acos(M.clamp(-d.dot(y),-1,1))-FULL)*M.smoothstep(d.dot(z),0,.3))
     return [l,pos(l[1]),pos(l[2]),rot(l[2])]
   })
   if(most<=0)return
@@ -63,7 +63,8 @@ function tuckPelvis(rig){
 const heading=v=>Math.atan2(v.x,v.z)
 export function chooseRise(rig,random=Math.random){
   const chest=rig.live('Hips',new V(0,0,1)).y,left=rig.live('Hips',new V(1,0,0)).y
-  let name=chest>.45?'RiseBack':chest<-.45?'RiseFront':'RiseSide'
+  // More on his side than on his back or his belly he gets up from that side.
+  let name=Math.abs(left)>Math.abs(chest)*.9?'RiseSide':chest>0?'RiseBack':'RiseFront'
   let mirror=random()<.5
   if(name==='RiseSide')mirror=rig.axis(name,0,new V(1,0,0)).y*left<0
   const lying=rig.live('Spine1',up.clone())
@@ -72,8 +73,19 @@ export function chooseRise(rig,random=Math.random){
 }
 // root: the object whose position moves the character; its origin sits
 // `height` over the ground. clear(at) tells whether a standing body fits.
-export function createRise({rig,root,setYaw,height,world,clear,base=null,home=null,rate=1.15,random}){
-  const pick=chooseRise(rig,random),pose=[]
+export function createRise(o){
+  const {rig,root}=o,was=root.rotation.y,first=build(o,chooseRise(rig,o.random))
+  // From back and belly he can turn over either shoulder: not the one that would
+  // take a leg through the ground.
+  if(!first||first.pick.name==='RiseSide'||first.deep<.1)return first
+  root.rotation.y=was;root.updateMatrixWorld(true)
+  const second=build(o,chooseRise(rig,()=>first.pick.mirror?1:0))
+  if(second&&second.deep<first.deep-.08)return second
+  root.rotation.y=was;root.updateMatrixWorld(true)
+  return build(o,first.pick)
+}
+function build({rig,root,setYaw,height,world,clear,base=null,home=null,rate=1.15},pick){
+  const pose=[]
   const hips=rig.bones.Hips.getWorldPosition(new V())
   rig.sample(pick.name,0,pose,pick.mirror)
   const turn=new Q().setFromAxisAngle(up,pick.yaw)
@@ -97,10 +109,10 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
   if(!spot)return null
   // From the fallen pose to the recorded one each joint keeps to the way round
   // it set out on, even where the other way has become the shorter.
-  const start=rig.joints.map(b=>b.quaternion.clone()),back=start.map(q=>q.clone().invert()),way=start.map(()=>null),part=new Q()
+  const start=rig.joints.map(b=>b.quaternion.clone()),back=start.map(q=>q.clone().invert()),way=start.map(()=>null),other=start.map(()=>false),part=new Q()
   function cross(b,i,blend){
     part.copy(back[i]).multiply(pose[i])
-    if(way[i]?way[i].dot(part)<0:part.w<0)part.set(-part.x,-part.y,-part.z,-part.w)
+    if(way[i]?way[i].dot(part)<0:part.w<0!==other[i])part.set(-part.x,-part.y,-part.z,-part.w)
     way[i]=(way[i]??new Q()).copy(part)
     const half=Math.acos(M.clamp(part.w,-1,1)),sin=Math.sin(half)
     if(Math.abs(sin)<1e-5||blend>=1)return b.quaternion.copy(pose[i])
@@ -123,7 +135,8 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
   const ahead=new V(Math.sin(pick.yaw),0,Math.cos(pick.yaw))
   let t=0,time=0,lift=0
   setYaw(pick.yaw)
-  return {pick,spot,get progress(){return t/span},settle:()=>restOnGround(rig,under,ahead),update(dt){
+  // One step from lying to the recording: every joint, and the hips over their place.
+  function step(dt){
     time+=dt
     const blend=M.smootherstep(time,0,.6)
     t=Math.min(span,t+dt*rate*M.lerp(.25,1,blend))
@@ -138,6 +151,31 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
     root.updateMatrixWorld(true)
     const now=rig.bones.Hips.getWorldPosition(new V())
     root.position.add(goal.sub(now));root.updateMatrixWorld(true)
+    return {u,level}
+  }
+  // How far a leg would go into the ground on its way from lying to the recording.
+  // One that has half a turn to go can come round either way: he takes the one
+  // over the ground, unless that is further than a hip likes.
+  let deep=0
+  function look(){
+    const at=root.position.clone(),legs=['Left','Right'].map(s=>[rig.joints.indexOf(rig.bones[s+'UpLeg']),rig.bones[s+'Leg'],rig.bones[s+'Foot']])
+    const depth=()=>{
+      const down=[0,0],far=[0,0]
+      for(let n=0;n<14;n++){step(.045);legs.forEach(([i,k,f],j)=>{down[j]=Math.max(down[j],low-pos(k).y,low-pos(f).y);far[j]=Math.max(far[j],2*Math.acos(M.clamp(way[i]?.w??1,-1,1)))})}
+      rig.joints.forEach((b,i)=>b.quaternion.copy(start[i]));root.position.copy(at);root.updateMatrixWorld(true);way.fill(null);t=time=0
+      return {down,far}
+    }
+    let best=depth()
+    legs.forEach(([i],j)=>{
+      if(i<0||best.down[j]<.1)return
+      other[i]=true;const now=depth()
+      if(now.down[j]<best.down[j]-.08&&now.far[j]<3.75)best=now;else other[i]=false
+    })
+    deep=Math.max(...best.down)
+  }
+  look()
+  return {pick,spot,deep,get progress(){return t/span},settle:()=>restOnGround(rig,under,ahead),update(dt){
+    const {u,level}=step(dt)
     // With his feet up a slope he comes up over them: the hips rise with the
     // ground they stand on, instead of the knees being pushed into his chest.
     const need=Math.max(...['LeftFoot','RightFoot'].map(n=>{const p=pos(rig.bones[n]);return above(p,level)*(1-M.smoothstep(p.y-level,.2,.45))}))*M.smoothstep(u,.12,.4)

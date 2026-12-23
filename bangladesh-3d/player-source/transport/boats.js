@@ -4,7 +4,7 @@ import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { flotilla, launches, move, bank } from "../world";
 import { createFigure } from "./figure.js";
-import { fromInside, fromLand, fromWater, toLand, toWater, RIM } from "./aboard.js";
+import { fromInside, fromLand, fromShallows, fromWater, toLand, toShallows, toWater, LOW, RIM } from "./aboard.js";
 import { swing } from "./swing.js";
 import { lay } from "../player/body/grip.js";
 const V = T.Vector3,
@@ -136,9 +136,12 @@ export function boats(scene, ph, s, man) {
     const f = new V(0, 0, 1).applyQuaternion(b.body.rotation());
     return new Q().setFromAxisAngle(up, Math.atan2(f.x, f.z));
   };
+  // Aboard, places go with the boat, beside it they stay. Sitting on the gunwale
+  // he has his legs outside, and they go with it as well (`astride`).
   const at = (u, y, z) => {
-    const p = new V(k * u, y, z).applyQuaternion(shore.q).add(shore.p);
-    return boat ? p.lerp(boat.point(k * u, y, z), 1 - smooth(u, 0.95, 1.2)) : p;
+    const p = new V(k * u, y, z).applyQuaternion(shore.q).add(shore.p),
+      edge = 0.95 + 0.45 * (clip?.astride?.(t) || 0);
+    return boat ? p.lerp(boat.point(k * u, y, z), 1 - smooth(u, edge, edge + 0.25)) : p;
   };
   const ashore = (b) => (shore = { p: new V().copy(b.body.translation()), q: level(b) });
   const speed = (b) => {
@@ -190,9 +193,15 @@ export function boats(scene, ph, s, man) {
           if (here) cost += 0.45 * Math.hypot(here.x - side * u, here.z - z) + (here.x * side < 0 ? 3 : 0);
           if (best && cost >= best.cost) continue;
           p.y = b.body.translation().y + 0.55;
-          const stand = ph.footing(p, b.body) || ph.footing(p.setY(p.y - 0.6), b.body);
+          const stand = ph.footing(p, b.body) || ph.footing(p.setY(p.y - 0.6), b.body) || ph.footing(p.setY(p.y - (from ? 0.36 : 0.26)), b.body);
           if (stand) best = { cost, k: side, u, z, p: stand };
         }
+    if (!best || best.p.y - b.body.translation().y > LOW) return best;
+    // In the shallows: right by the gunwale, if he can stand there as well.
+    best.low = true;
+    const p = new V(best.k * 1.26, -0.3, -1.5).applyQuaternion(level(b)).add(b.body.translation()),
+      near = ph.footing(p, b.body);
+    if (near && near.y - b.body.translation().y < LOW) Object.assign(best, { u: 1.26, z: -1.5, p: near });
     return best;
   }
   function water(b, sides) {
@@ -211,7 +220,7 @@ export function boats(scene, ph, s, man) {
     const start = figure.stance(s, inside, yaw, k),
       here = inside(s.p);
     spot.y = here.y;
-    clip = s.swim ? fromWater({ start }) : spot.aboard ? fromInside({ start }) : fromLand({ start, stand: [Math.max(1.1, here.x * k), here.y - 0.028, here.z] });
+    clip = s.swim ? fromWater({ start }) : spot.aboard ? fromInside({ start }) : (spot.low ? fromShallows : fromLand)({ start, stand: [Math.max(1.1, here.x * k), here.y - 0.028, here.z] });
     t = 0;
     mode = "enter";
     s.boating = true;
@@ -226,7 +235,7 @@ export function boats(scene, ph, s, man) {
     k = spot.k;
     ashore(boat);
     spot.y = spot.p.y - shore.p.y;
-    clip = spot.swim ? toWater() : toLand({ stand: [spot.u, spot.y - 0.028, spot.z] });
+    clip = spot.swim ? toWater() : (spot.low ? toShallows : toLand)({ stand: [spot.u, spot.y - 0.028, spot.z] });
     t = 0;
     mode = "exit";
     return true;
@@ -264,7 +273,8 @@ export function boats(scene, ph, s, man) {
     const goal = new V(spot.k * spot.u, 0, spot.z).applyQuaternion(level(boat)).add(boat.body.translation()),
       d = goal.sub(s.p).setY(0),
       l = d.length();
-    const f = new V(spot.aboard ? 0 : -spot.k, 0, spot.aboard ? 1 : 0).applyQuaternion(level(boat)),
+    // To the boat; his back to it where he sits down on the gunwale.
+    const f = new V(spot.aboard ? 0 : spot.low ? spot.k : -spot.k, 0, spot.aboard ? 1 : 0).applyQuaternion(level(boat)),
       face = Math.atan2(f.x, f.z),
       off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
     // Something is in the way: he gives it up rather than slide there.
@@ -494,7 +504,7 @@ export function boats(scene, ph, s, man) {
       const arm = (which) => {
         const a = which === "outer" ? k : -k,
           i = a > 0 ? 1 : 0,
-          out = mode === "exit" || !now ? 1 : -1;
+          out = mode === "exit" || !now || clip.back ? 1 : -1;
         const holds = [
           [clip.oar(T0), () => grasp(i)],
           [clip.bench(T0), () => ({ point: home.point(a * 0.42, 0.535, -1.94), fingers: turned(a * 0.2, -0.1, 0.95), palm: turned(0, -1, -0.12), solid: { is: "box", x: 0.715, y: 0.035, z: 0.16, turn: new Q().copy(home.body.rotation()), along: -0.155, aside: 0, thumb: "side" } })],

@@ -15,8 +15,9 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/body/skeleton.js` | Ragdoll segments, joint ranges, ball joints and hinges |
 | `player/body/flesh.js`, `player/rge/volume.js` | Skinning that keeps limb volume; muscles that swell and settle |
 | `player/body/joints.js`, `joints.bin` | How the bones hold the player's skin and shirt, worked out by `bake-joints.mjs`; drawn by `volume.js` |
-| `player/body/room.js` | Keeps hands, elbows, knees, feet, forehead and trunk out of walls, posts and furniture around him |
-| `player/body/ground.js` | The ground is hard: sitting, falling and getting up, no foot, knee, hand, elbow or hip goes into it |
+| `player/body/room.js` | Keeps hands, elbows, knees, feet, forehead and trunk out of walls, posts and furniture around him: his arms fold in front of the chest before they meet a wall, his feet see the edge of a step and go over it |
+| `player/body/solid.js` | His own body is as solid as a wall: no thigh goes up through the belly, no elbow, forearm or hand through the ribs, and a hand gets from before him to behind him round his side |
+| `player/body/ground.js` | The ground is hard: sitting, falling and getting up, no foot, knee, hand, elbow or hip goes into it. When a leg can fold no further the hips come up; a foot is not put up on something low right beside the hip |
 | `player/body/anatomy.js` | Last word on every pose: elbows and knees fold to their own side only and no further than flesh lets them (147 degrees), wrists, forearms, feet and shins stay inside human ranges |
 | `player/body/inertia.js` | Limbs have mass: no joint changes speed at once or turns faster than a man can turn it, the hips never sink faster than gravity |
 | `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools; how a thing lies in the hand; keeps a hand on what it holds after the body has settled |
@@ -24,17 +25,18 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/body/bearing.js` | What he has with him on foot: small goods held in front, larger ones in a string bag that swings, the fishing rod in both hands |
 | `player/drive-player.js` | Riding, rowing, pushing, carrying and work poses; walking with something in the hands uses the normal captured walk |
 | `player/body/living.js` | Breathing, sweat wipe, dusting off, yawn, stretch, wave, hands on knees |
-| `player/body/rise.js` | Getting up from front, back or side at a place with standing room |
+| `player/body/rise.js` | Getting up from front, back or side at a place with standing room; on a slope the hips rise with the ground under his feet, and the pelvis tilts back in the squat. Lying more on his side than on back or belly he gets up from that side; otherwise over the shoulder that takes no leg through the ground |
 | `player/impact.js` | Ragdoll with protective reflexes, for the player and villagers |
 | `player/controller.js` | Paces, trips, slips, collisions, limp, ground rest |
 | `transport/mount.js` | Getting on and off cycles, rickshaw and van, step by step |
 | `transport/cabin.js` | Into the police car and out: door, running board, seat, wheel, across the seats if there is a wall |
 | `transport/aboard.js`, `transport/boats.js` | Into the boat from the landing or out of the water, taking up the oars, and out again |
+| `transport/lift.js` | Setting a fallen cycle, rickshaw or van up again: he crouches beside it, takes the frame in both hands, brings it up on its wheels and steps in as it rises |
 | `transport/figure.js` | Puts the figure into a pose given in the frame of a vehicle; `transport/way.js` finds the way round it on foot |
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
-Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|grip|falls|body|ride|car|boat|skin|room|floor|indoors]` and `node check-rge.mjs <url>`.
+Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|grip|falls|body|ride|car|boat|skin|room|floor|indoors|hung|upset|pinned|whole|shallows]` and `node check-rge.mjs <url>`.
 
 ## Checklist
 
@@ -85,7 +87,10 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 - Getting on: he uses the side he stands on, and walks round the vehicle to it with real steps if he has to (`transport/cart.js`, `s.walkTo` in `controller.js`). One foot on the near pedal, the other leg swings behind over the saddle; getting off is the reverse. No recording of a man mounting a cycle was found, so this is drawn by hand on the measured frame, pedals and grips, with both hands and feet solved to them. When the cycle stands still he puts a foot down.
 - Police car (`transport/cabin.js`): he walks to the driver's door from wherever he stands, pulls it open by the handle, takes the wheel, steps up on the running board, sits down and pulls the door shut; the way out is the reverse and he swings the door shut from outside. With a wall at that door he uses the other one and moves across. The seats are 12 cm lower than before, because a man of 1.70 m did not fit under the roof with his feet on a floor, and the car has got a steering wheel, pedals and pulls inside the doors. He is the same figure as on foot now, not a second one; his weight is felt against the car (`inertia.carry`), and his trunk gives in bends and under braking. In Character View the eye is at the wheel.
 - Boat (`transport/aboard.js`): from the landing he strides over the gunwale and turns to the thwart; out of the water he pulls himself up over the side. The boat carries his weight where he is, so it heels under him. The oars lie along the boat until he takes them up. Landing and water are both possible on the way out.
-- These two are drawn by hand like the mounting, with hands and feet solved to the handle, the wheel, the gunwale and the oars. They are not recordings.
+- A cycle, rickshaw or van that lies on its side is set up first (`transport/lift.js`) and then mounted. One that goes over with him throws him; one hung up on a block lets him off. A van lying right on its roof stays there until he is out of sight.
+- Where the ground beside the boat is so low that the gunwale is as high as his hips he does not swing a leg over it: he sits down on it and takes his legs across one after the other (`toShallows`, `fromShallows` in `transport/aboard.js`).
+- Who stands in the boat already just sits down, and swims to it if it lies in deep water.
+- These are drawn by hand like the mounting, with hands and feet solved to the handle, the wheel, the gunwale and the oars. They are not recordings.
 - The view rises and draws back with him while he gets in, instead of jumping (`player/index.js`).
 - The parked or standing cycle no longer creeps sideways: the sideways hold of the tyre acts at the height of the centre of mass (`transport/running.js`). That also freed its drive, so the push from standing is eased to keep the earlier pace.
 
@@ -133,7 +138,7 @@ The villagers and `rge-blue.glb` (`?hd`) keep the earlier skinning.
 - Beside a wall he sits down where there is room: he turns or takes a step first, and says so if there is none. Feet, knees and elbows stay in front of the wall; he stands instead of striding on the spot against it.
 - A kick with a wall or a counter close ahead is short and low.
 - `check-movement.mjs floor` and `indoors` measure how far the drawn skin goes into the road when he sits down and gets up (up to 5 cm where flesh is pressed flat; 19 cm before), and knock him down in four small rooms: he comes up whole and does not jump.
-- He was walked, run, thrown down, sat down and made to fight at 855 places all over the map (every building, every door, a grid of 60 m). Places where skin was pulled apart: 70 before, 17 now, the worst of them a quarter of what it was and gone when the place is tried again.
+- He was walked, run, thrown down, sat down and made to fight at 855 places all over the map (every building, every door, a grid of 60 m). Moving about, his skin is pulled apart at one of them, a slot behind an open door where the test puts him and no one can walk in. Falling and getting up it folds too sharply at 38 (104 before this round), at two of them for more than 40 edges, for some hundredths of a second. A hand or a foot is deeper than 5 cm in a wall for a moment at 15. All 157 cycles, rickshaws and vans and all ten boats were mounted, ridden and left as well.
 - `check-movement.mjs skin` and `room` measure the drawn skin (`check-skin.mjs`): in running, kicking, sitting, phoning and three falls, and with a wall ahead, behind and on either side.
 - `check-movement.mjs car` and `boat` get in and out from every side: no part of the visible figure may go further in 1/60 s than a man can move it, both hands on the wheel or the oars, the door shut, the boat heeling.
 - `check-movement.mjs climb` covers nine obstacles, one too high, and a bench: no ankle, shin or knee deeper than 9 cm in the obstacle, hands on top, knees, elbows, wrists and hips within human range, no joint turning more than 22 degrees in 1/60 s.

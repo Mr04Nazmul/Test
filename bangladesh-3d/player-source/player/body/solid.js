@@ -6,14 +6,15 @@ import {pos,rot,setRot} from './reach.js'
 // Drawn up as far as this a thigh meets the belly (the cosine to the spine). From
 // there the knee can only go out to the side, round the line from hip to ankle;
 // the foot stays. Tells how far it had to, and more if even that is not enough.
+// `most`: how far it may.
 const CLOSE=.74
-export function openKnee(rig,hip,knee,ankle,side){
+export function openKnee(rig,hip,knee,ankle,side,most=1.7){
   const up=rig.live('Hips',new V(0,1,0)).normalize(),from=pos(hip),thigh=pos(knee).sub(from).normalize()
   if(thigh.dot(up)<=CLOSE)return 0
   const out=rig.live('Hips',new V(side,0,0)).normalize(),axis=pos(ankle).sub(from).normalize(),d=new V(),at=v=>d.copy(thigh).applyAxisAngle(axis,v)
   const way=at(.2).dot(out)>at(-.2).dot(out)?1:-1
   let hi=0,best=0,least=9
-  while(hi<1.7){const c=at(hi*way).dot(up);if(c<least-1e-4){least=c;best=hi}if(c<=CLOSE)break;hi+=.1}
+  while(hi<most){const c=at(hi*way).dot(up);if(c<least-1e-4){least=c;best=hi}if(c<=CLOSE)break;hi+=.1}
   if(least<=CLOSE){let lo=Math.max(0,hi-.1);for(let n=0;n<5;n++){const m=(lo+hi)/2;if(at(m*way).dot(up)<=CLOSE)hi=m;else lo=m}best=hi}
   setRot(hip,new Q().setFromAxisAngle(axis,best*way).multiply(rot(hip)));hip.updateMatrixWorld(true)
   return best+Math.max(0,least-CLOSE)*2

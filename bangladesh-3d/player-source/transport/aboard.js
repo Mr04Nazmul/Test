@@ -113,9 +113,9 @@ export function fromInside({ start }) {
     inner: track(step(0.36, inner.at, REST.inner)),
     outerFoot: track([[0.04, 0, outer.face], [0.17, 14, outer.face / 2], [0.31, 0, -4]]),
     innerFoot: track([[0.36, 0, inner.face], [0.49, 14, inner.face / 2], [0.63, 0, -4]]),
-    pelvis: track([[0, start.turn, 0, 0], [0.45, 0, 6, 0], ...rest.pelvis.slice(2)]),
-    chest: track([[0, start.turn, 0, 0], [0.45, 0, 12, 0], ...rest.chest.slice(2)]),
-    look: track([[0, start.turn, 0, 0], [0.34, 0, 34, 0], ...rest.look.slice(2)]),
+    pelvis: track([[0, ...(start.pelvis || [start.turn, 0, 0])], [0.45, 0, 6, 0], ...rest.pelvis.slice(2)]),
+    chest: track([[0, ...(start.chest || [start.turn, 0, 0])], [0.45, 0, 12, 0], ...rest.chest.slice(2)]),
+    look: track([[0, ...(start.look || [start.turn, 0, 0])], [0.34, 0, 34, 0], ...rest.look.slice(2)]),
     arms: track([[0, 0, 0, 0], [0.4, 0.12, 0.1, 0.06], [0.85, 0, 0, 0]]),
     rim: { inner: () => 0, outer: () => 0 },
     ...pick(rest),
@@ -246,66 +246,171 @@ export function toLand({ stand: [us, ys, zs] }) {
   };
 }
 
+// Out over the side: high on the near leg until the other foot is over the
+// gunwale, then down on the gunwale itself. The second leg comes round in front
+// of him while he turns there, leaning back on his arm so that the thigh has room.
+const over = {
+  hips: [
+    ...rise.hips,
+    [1.6, 0.36, BOARDS + 0.83, -1.52],
+    [1.84, 0.42, BOARDS + 0.85, -1.5],
+    [2.0, 0.54, BOARDS + 0.77, -1.5],
+    [2.2, 0.78, 0.78, -1.5],
+    [2.36, 0.87, 0.69, -1.5],
+    [2.86, 0.88, 0.68, -1.5],
+  ],
+  outer: [
+    [1.24, ...REST.outer],
+    [1.38, 0.32, ANKLE + 0.07, -1.45],
+    [1.52, 0.46, ANKLE, -1.6],
+    [2.02, 0.46, ANKLE, -1.6],
+    [2.28, 0.5, ANKLE + 0.08, -1.63],
+    [2.46, 0.48, 0.7, -1.84],
+    [2.6, 0.86, 0.78, -2.0],
+    [2.74, 1.2, 0.6, -1.86],
+  ],
+  inner: [
+    [1.52, ...REST.inner],
+    [1.66, 0.1, 0.44, -1.32],
+    [1.78, 0.48, 0.62, -1.28],
+    [1.92, 0.8, 0.76, -1.34],
+    [2.04, 1.08, 0.7, -1.38],
+    [2.2, 1.24, 0.35, -1.38],
+    [2.4, 1.28, 0.16, -1.38],
+  ],
+  outerFoot: [[1.2, 0, -4], [1.38, 14, -34], [1.52, 0, -64], [2.02, 6, -70], [2.28, 46, -80], [2.46, 30, -108], [2.6, 20, -122], [2.9, 34, -92]],
+  innerFoot: [[1.46, 0, -4], [1.62, 26, -40], [1.9, 8, -76], [2.2, 24, -88]],
+  pelvis: [...rise.pelvis, [1.6, -52, 10, 0], [1.86, -70, 2, 0], [2.1, -84, -4, 0], [2.36, -96, -16, 0], [2.5, -112, -27, 0], [2.62, -120, -30, 0], [2.76, -104, -27, 0], [2.9, -91, -8, 0]],
+  chest: [...rise.chest, [1.6, -62, 20, 0], [1.86, -78, 16, 0], [2.1, -90, 16, 0], [2.36, -98, 0, 0], [2.5, -108, -13, 0], [2.62, -114, -16, 0], [2.76, -102, -12, 0], [2.92, -92, 12, 0]],
+  look: [...rise.look, [1.6, -80, 40, 0], [2.3, -90, 34, 0], [2.56, -108, 30, 0], [2.9, -88, 30, 0]],
+  high: {
+    outer: (t) => 1.9 * smoothstep(t, 2.34, 2.48) * (1 - smoothstep(t, 2.74, 2.96)),
+    inner: (t) => 0.7 * smoothstep(t, 1.64, 1.8) * (1 - smoothstep(t, 2, 2.2)),
+  },
+  arms: [[2.3, 0, 0, 0], [2.56, 0.12, 0.2, 0.12], [2.9, 0, 0, 0]],
+  astride: (t) => smoothstep(t, 2.0, 2.3) * (1 - smoothstep(t, 2.88, 3.12)),
+  rim: {
+    // Off the edge while the leg comes round over it.
+    outer: (t) => smoothstep(t, 1.9, 2.16) * (1 - smoothstep(t, 2.3, 2.44)) + smoothstep(t, 2.76, 2.9) * (1 - smoothstep(t, 2.98, 3.12)),
+    inner: (t) => smoothstep(t, 1.98, 2.26) * (1 - smoothstep(t, 2.98, 3.12)),
+  },
+};
+
 export function toWater() {
   return {
     time: 3.55,
     load: (t) => 1 - smoothstep(t, 2.92, 3.18),
     ...pick(rise),
-    // High on the near leg until the other foot is over the gunwale, then down on
-    // the gunwale itself.
+    hips: track([...over.hips, [3.02, 1.08, 0.54, -1.5], [3.24, 1.4, 0.05, -1.5], [3.55, 1.6, -0.3, -1.5]]),
+    outer: track([...over.outer, [2.9, 1.26, 0.2, -1.64], [3.22, 1.5, -0.62, -1.6], [3.55, 1.62, -1.02, -1.6]]),
+    inner: track([...over.inner, [3.0, 1.34, -0.02, -1.38], [3.24, 1.55, -0.7, -1.38], [3.55, 1.66, -1.06, -1.38]]),
+    outerFoot: track([...over.outerFoot, [3.55, 55, -88]]),
+    innerFoot: track([...over.innerFoot, [3.55, 58, -88]]),
+    pelvis: track([...over.pelvis, [3.02, -88, 5, 0], [3.24, -88, 14, 0], [3.55, -88, 20, 0]]),
+    chest: track([...over.chest, [3.24, -88, 14, 0], [3.55, -88, 22, 0]]),
+    look: track([...over.look, [3.4, -88, -6, 0]]),
+    high: over.high,
+    arms: track([...over.arms, [3.2, 0.24, 0.34, 0.1], [3.55, 0.28, 0.3, 0.24]]),
+    rim: over.rim,
+    astride: over.astride,
+    end: { u: 1.6, z: -1.5, turn: -88 },
+  };
+}
+
+// Where the ground lies this far below the boat the gunwale is as high as his
+// hips. No leg is swung over that standing: he sits down on it.
+export const LOW = -0.06;
+export function toShallows({ stand: [us, ys, zs] }) {
+  const g = ys + 0.1,
+    // Further off than a stride he walks the rest.
+    far = us > 1.5,
+    u = far ? 1.26 : us,
+    z = far ? -1.5 : zs,
+    time = far ? 4.3 : 3.85;
+  const on = (v) => (far ? v : []);
+  return {
+    time,
+    load: (t) => 1 - smoothstep(t, 2.98, 3.24),
+    ...pick(rise),
     hips: track([
-      ...rise.hips,
-      [1.6, 0.36, BOARDS + 0.83, -1.52],
-      [1.84, 0.42, BOARDS + 0.85, -1.5],
-      [2.0, 0.54, BOARDS + 0.77, -1.5],
-      [2.2, 0.78, 0.78, -1.5],
-      [2.36, 0.87, 0.69, -1.5],
-      [2.86, 0.88, 0.68, -1.5],
-      [3.02, 1.08, 0.54, -1.5],
-      [3.24, 1.4, 0.05, -1.5],
-      [3.55, 1.6, -0.3, -1.5],
+      ...over.hips,
+      [3.04, 0.95, 0.63, -1.5],
+      [3.24, u - 0.14, Math.min(0.62, ys + 0.78), (z - 1.5) / 2],
+      [3.5, u - 0.02, ys + 0.82, z],
+      ...on([[3.78, (u + us) / 2, ys + 0.85, (z + zs) / 2], [4.02, us - 0.04, ys + 0.85, zs]]),
+      [time, us, ys + 0.885, zs],
     ]),
-    // The second leg comes round in front of him while he turns on the gunwale.
     outer: track([
-      [1.24, ...REST.outer],
-      [1.38, 0.32, ANKLE + 0.07, -1.45],
-      [1.52, 0.46, ANKLE, -1.6],
-      [2.02, 0.46, ANKLE, -1.6],
-      [2.28, 0.5, ANKLE + 0.08, -1.63],
-      [2.46, 0.48, 0.7, -1.84],
-      [2.6, 0.86, 0.78, -2.0],
-      [2.74, 1.2, 0.6, -1.86],
-      [2.9, 1.26, 0.2, -1.64],
-      [3.22, 1.5, -0.62, -1.6],
-      [3.55, 1.62, -1.02, -1.6],
+      ...over.outer,
+      [2.9, 1.24, 0.2, -1.66],
+      [3.06, u + 0.05, Math.max(g, -0.07), z - 0.15],
+      [3.24, u + 0.02, g, z - 0.13],
+      ...on([[3.72, u + 0.02, g, z - 0.13], [3.9, (u + us) / 2 + 0.05, g + 0.09, (z + zs) / 2 - 0.13], [4.06, us + 0.02, g, zs - 0.13]]),
     ]),
     inner: track([
-      [1.52, ...REST.inner],
-      [1.66, 0.1, 0.44, -1.32],
-      [1.78, 0.48, 0.62, -1.28],
-      [1.92, 0.8, 0.76, -1.34],
-      [2.04, 1.08, 0.7, -1.38],
-      [2.2, 1.24, 0.35, -1.38],
-      [2.4, 1.28, 0.16, -1.38],
-      [3.0, 1.34, -0.02, -1.38],
-      [3.24, 1.55, -0.7, -1.38],
-      [3.55, 1.66, -1.06, -1.38],
+      ...over.inner,
+      [2.9, 1.24, 0.12, -1.38],
+      [3.06, u - 0.01, Math.max(g, -0.07), z + 0.12],
+      [3.24, u - 0.04, g, z + 0.12],
+      ...on([[3.42, u - 0.04, g, z + 0.12], [3.58, (u + us) / 2 - 0.1, g + 0.09, (z + zs) / 2 + 0.12], [3.74, us - 0.06, g, zs + 0.12]]),
     ]),
-    outerFoot: track([[1.2, 0, -4], [1.38, 14, -34], [1.52, 0, -64], [2.02, 6, -70], [2.28, 46, -80], [2.46, 30, -108], [2.6, 20, -122], [2.9, 34, -92], [3.55, 55, -88]]),
-    innerFoot: track([[1.46, 0, -4], [1.62, 26, -40], [1.9, 8, -76], [2.2, 24, -88], [3.55, 58, -88]]),
-    pelvis: track([...rise.pelvis, [1.6, -52, 10, 0], [1.86, -70, 2, 0], [2.1, -84, -4, 0], [2.36, -96, -8, 0], [2.6, -122, -10, 0], [2.84, -92, 0, 0], [3.0, -88, 6, 0], [3.24, -88, 14, 0], [3.55, -88, 20, 0]]),
-    chest: track([...rise.chest, [1.6, -62, 20, 0], [1.86, -78, 16, 0], [2.1, -90, 16, 0], [2.36, -98, 10, 0], [2.6, -116, 4, 0], [2.84, -94, 20, 0], [3.24, -88, 14, 0], [3.55, -88, 22, 0]]),
-    look: track([...rise.look, [1.6, -80, 40, 0], [2.3, -90, 34, 0], [2.56, -108, 30, 0], [2.9, -88, 30, 0], [3.4, -88, -6, 0]]),
-    high: {
-      outer: (t) => 1.9 * smoothstep(t, 2.34, 2.48) * (1 - smoothstep(t, 2.74, 2.96)),
-      inner: (t) => 0.7 * smoothstep(t, 1.64, 1.8) * (1 - smoothstep(t, 2, 2.2)),
-    },
-    arms: track([[2.3, 0, 0, 0], [2.56, 0.12, 0.2, 0.12], [2.9, 0, 0, 0], [3.2, 0.24, 0.34, 0.1], [3.55, 0.28, 0.3, 0.24]]),
-    rim: {
-      // Off the edge while the leg comes round over it.
-      outer: (t) => smoothstep(t, 1.9, 2.16) * (1 - smoothstep(t, 2.3, 2.44)) + smoothstep(t, 2.76, 2.9) * (1 - smoothstep(t, 2.98, 3.12)),
-      inner: (t) => smoothstep(t, 1.98, 2.26) * (1 - smoothstep(t, 2.98, 3.12)),
-    },
-    end: { u: 1.6, z: -1.5, turn: -88 },
+    outerFoot: track([...over.outerFoot, [3.18, 14, -90], [3.3, 0, -91]]),
+    innerFoot: track([...over.innerFoot, [3.0, 22, -86], [3.18, 12, -85], [3.3, 0, -84]]),
+    pelvis: track([...over.pelvis, [3.08, -88, 12, 0], [3.28, -88, 20, 0], [3.56, -88, 8, 0], [time, -88, 0, 0]]),
+    chest: track([...over.chest, [3.12, -88, 34, 0], [3.32, -88, 32, 0], [3.6, -88, 12, 0], [time, -88, 0, 0]]),
+    look: track([...over.look, [3.2, -88, 36, 0], [time - 0.1, -88, 2, 0]]),
+    high: over.high,
+    arms: track([...over.arms, [3.2, 0.16, 0.14, 0.06], [time - 0.2, 0, 0, 0]]),
+    rim: over.rim,
+    astride: over.astride,
+    end: { u: us, z: zs, turn: -88 },
+  };
+}
+
+// Into the boat from such ground is the same way back: his back to it he sits
+// down on the gunwale and swings his legs in, then he takes his place.
+export function fromShallows({ start, stand }) {
+  const out = toShallows({ stand }),
+    TURN = 1.52,
+    d = out.time - TURN,
+    aboard = (which) => ({ at: out[which](TURN), face: out[which + "Foot"](TURN)[1] });
+  const rest = fromInside({
+    start: { hips: out.hips(TURN), turn: out.pelvis(TURN)[0], inner: aboard("inner"), outer: aboard("outer"), pelvis: out.pelvis(TURN), chest: out.chest(TURN), look: out.look(TURN) },
+  });
+  // From just where he stands; what is missing goes while the foot is in the air.
+  const lift = out.time - 3.24;
+  const both = (name, from, a, b) => {
+    const end = out[name](out.time),
+      off = from ? end.map((v, i) => (from[i] ?? v) - v) : null;
+    return (t) => {
+      if (t >= d) return rest[name](t - d);
+      const v = out[name](out.time - t);
+      if (!off) return v;
+      const w = 1 - smoothstep(t, a, b);
+      return v.map((x, i) => x + off[i] * w);
+    };
+  };
+  const pair = (f, g) => (t) => (t >= d ? g(t - d) : f(out.time - t));
+  const none = () => 0;
+  return {
+    time: d + rest.time,
+    back: true,
+    load: pair(out.load, rest.load),
+    hips: both("hips", start.hips, 0, 0.4),
+    outer: both("outer", start.outer.at, lift, lift + 0.24),
+    inner: both("inner", start.inner.at, lift, lift + 0.24),
+    outerFoot: both("outerFoot", [0, start.outer.face], lift, lift + 0.24),
+    innerFoot: both("innerFoot", [0, start.inner.face], lift, lift + 0.24),
+    pelvis: both("pelvis", [start.turn, 0, 0], 0, 0.4),
+    chest: both("chest", [start.turn, 0, 0], 0, 0.4),
+    look: both("look", [start.turn, 0, 0], 0, 0.4),
+    arms: both("arms"),
+    high: { outer: pair(out.high.outer, none), inner: pair(out.high.inner, none) },
+    rim: { outer: pair(out.rim.outer, none), inner: pair(out.rim.inner, none) },
+    astride: pair(out.astride, none),
+    bench: pair(none, rest.bench),
+    oar: pair(none, rest.oar),
+    lift: pair(none, rest.lift),
+    blend: pair(() => 1, rest.blend),
   };
 }
