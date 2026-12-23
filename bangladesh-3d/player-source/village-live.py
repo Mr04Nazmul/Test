@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':640,'height':360},has_touch=True,is_mobile=True)
  p.on('pageerror',lambda e:print(e.stack))
  p.on('console',lambda m:print(m.text[:180]) if m.type=='error' else None)
- p.goto('http://127.0.0.1:3000/?play&eco')
+ p.goto('http://127.0.0.1:3000/?play&eco&noopening')
  p.wait_for_function('window.framesDone>=1',timeout=240000)
  print('load',p.evaluate('performance.now()'))
  p.keyboard.down('w')

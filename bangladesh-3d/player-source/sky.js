@@ -206,6 +206,10 @@ climates.Cycle=[...climates.Daylight]
 export let weather = new URLSearchParams(location.search).has("play") && !location.search.includes('capture') ? "Cycle":"Daylight";
 const stops=[[0,'Daylight'],[.24,'Daylight'],[.36,'Sunset'],[.48,'Night'],[.69,'Night'],[.8,'Sunrise'],[1,'Daylight']]
 const nextTint=new T.Color()
+// The opening flies through a sunrise. Released, it turns into the hour of the
+// cycle over a minute and a half, slowly enough for the shadows.
+export const dawn={hold:false,from:-1e9,release(){dawn.hold=false;dawn.from=time.value}}
+const early=new T.Vector3(.48,climates.Sunrise[0],-.92).normalize()
 function cycle(){
  const t=Math.max(0,time.value/1200)%1, i=stops.findIndex(([f])=>f>t)
  const [a,from]=stops[i-1],[b,to]=stops[i],f=T.MathUtils.smoothstep(t,a,b)
@@ -213,6 +217,13 @@ function cycle(){
  for(let j of [0,2,5,6])v[j]=T.MathUtils.lerp(A[j],B[j],f)
  for(let [col,j] of [[sun.color,1],[uniforms.haze.value,3],[uniforms.zenith.value,4]])col.set(A[j]).lerp(nextTint.set(B[j]),f)
  uniforms.sunDir.value.set(.84*Math.cos(t*Math.PI*2),v[0],-.53*Math.sin(t*Math.PI*2)+.18).normalize()
+ const k=dawn.hold?1:1-T.MathUtils.smoothstep(time.value,dawn.from,dawn.from+90)
+ if(k>0){
+  const D=climates.Sunrise
+  for(const j of [0,2,5,6])v[j]=T.MathUtils.lerp(v[j],D[j],k)
+  for(const [col,j] of [[sun.color,1],[uniforms.haze.value,3],[uniforms.zenith.value,4]])col.lerp(nextTint.set(D[j]),k)
+  uniforms.sunDir.value.lerp(early,k).normalize()
+ }
  uniforms.lightCol.value.copy(sun.color)
  scene.fog.color.copy(uniforms.haze.value)
  uniforms.power.value=fill.intensity=v[6]*2

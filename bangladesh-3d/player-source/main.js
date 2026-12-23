@@ -22,7 +22,7 @@ import {
   bank,
   height,
 } from "./world.js";
-import { sunlight, climate, climates, weather } from "./sky.js";
+import { sunlight, climate, climates, weather, dawn } from "./sky.js";
 import {
   createElement,
   Sunset,
@@ -535,7 +535,7 @@ function navigate(dt) {
   cam.far = Math.max(14000, p.y * 2);
   cam.updateProjectionMatrix();
 }
-let game;const playing=new URLSearchParams(location.search).has("play");
+let game,opening;const playing=new URLSearchParams(location.search).has("play");
 const phonePortrait=matchMedia("(pointer:coarse) and (orientation:portrait) and (max-width: 900px)")
 let last = 0,
   frames = 0,
@@ -558,7 +558,7 @@ function draw(ms) {
   let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
   last = ms;
   time.value += dt;
-  if(game)game.update(dt);else if (inspect.active) inspect.update(dt);
+  if(game){game.update(dt,!!opening?.holding);if(opening){opening.update(dt);if(!opening.active)opening=null}}else if (inspect.active) inspect.update(dt);
   else navigate(dt);
   if (inspect.active && inspect.inside) renderer.render(inspect.target, cam);
   else {
@@ -610,11 +610,17 @@ T.DefaultLoadingManager.onLoad = async () => {
   if(playing){
     try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
     catch(e){console.error(e);window.startupError();return}
+    // The village first, then the game. Test pages go straight in.
+    if(params.has('opening')||!capture&&!params.has('noopening')){
+      try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}
+      catch(e){console.warn('Opening skipped',e);document.body.classList.remove('opening');dawn.hold=false}
+    }
   }else if (new URLSearchParams(location.search).has("character")) openPreview(second?"Front":"Face");
   if (capture)
     window.test = {
       load: async id=>(await import("./transport/models")).loadModel(id),
       game,inspect,
+      get opening(){return opening},
       openPreview,
       leavePreview,
       scene,

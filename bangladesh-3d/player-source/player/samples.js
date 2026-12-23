@@ -58,7 +58,7 @@ export function samples(s){
  function hear(cam){
   if(!ctx)return
   for(const [name,b] of Object.entries(beds))if(b.quiet&&ctx.currentTime-b.quiet>2){b.n.stop();b.g.disconnect();b.side?.disconnect();delete beds[name]}
-  master.gain.setTargetAtTime(s.volume*2.4,ctx.currentTime,.05)
+  master.gain.setTargetAtTime(s.volume*2.4*(s.hush??1),ctx.currentTime,.05)
   const l=ctx.listener,e=ear=cam.matrixWorld.elements
   if(l.positionX){
    l.positionX.value=e[12];l.positionY.value=e[13];l.positionZ.value=e[14]
