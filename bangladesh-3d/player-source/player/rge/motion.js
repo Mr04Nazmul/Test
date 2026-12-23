@@ -11,6 +11,7 @@ import {bodyVolume} from './volume.js'
 import {createFlesh} from '../body/flesh.js'
 import {createAnatomy} from '../body/anatomy.js'
 import {createInertia} from '../body/inertia.js'
+import {createRoom} from '../body/room.js'
 import {pos as joint,rot as turned,setRot as turn,reach as bend} from '../body/reach.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
@@ -322,11 +323,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   let slack=null
-  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
+  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({bones,model,group,actor,world:physics.world}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   const wishing=new T.Vector3(),moving=new T.Vector3()
-  let land=0,steep=false,hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
+  let land=0,stuck=0,steep=false,hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
   // Facing one way and walking another: which gait, and how far the hips turn
   // towards the path. Oblique directions are walked with turned hips.
   const heading=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -374,7 +375,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
     support:carries,
-    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,
+    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,room,
     // Last of all, once every movement has had its say: joints fold the right
     // way, the mass of the limbs is felt, and flesh and shirt follow.
     finish(dt,quick=1,planted=true,nimble=1){
@@ -393,6 +394,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
           turn(foot,held);foot.updateMatrixWorld(true)
         }
       }
+      if(this.vault)room.forget()
+      else room.update(dt,{legs:!footing.seat,arms:!footing.lap})
       anatomy.update()
       inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted,nimble)
       model.updateMatrixWorld(true)
@@ -429,7 +432,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       group.position.y+=actor.raise||0
       // Set down somewhere else: nothing swings after him from the old place.
       if(rig&&before.distanceTo(group.position)>.5){
-        rag.skip();sprung?.reset();inertia.forget()
+        rag.skip();sprung?.reset();inertia.forget();room.forget()
         for(const leg of legs)leg.pin=leg.held=null
       }
       before.copy(group.position)
@@ -474,7 +477,9 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       let own=0
       if(steps){
         const v=actor.velocity,a=actor.axes,to=a.x||a.z?wishing.set(a.x,0,a.z).multiplyScalar(a.limit||1.4):wishing.set(0,0,0)
-        const going=to.length()>.8||steps.weight>.5&&(actor.speed>.2||to.length()>.6)
+        // Against a wall nobody goes on striding on the spot.
+        stuck=to.length()>.5&&actor.speed<.35?stuck+dt:actor.speed>.5||to.length()<.1?0:stuck
+        const going=stuck<.28&&(to.length()>.8||steps.weight>.5&&(actor.speed>.2||to.length()>.6))
         // He was recorded on a flat floor: stairs and steep ground have steps of their own.
         steep=footing.slope>(steep?.12:.26)
         const fit=actor.grounded&&!steep&&going&&face==null&&!stairs&&condition.limp<.1&&!(actor.low)&&!footing.leaping&&!footing.halting

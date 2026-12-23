@@ -61,7 +61,7 @@ const plans={
   eat:{clip:'Eat',from:.3,to:13.6,props:['plate','bite']},
   tea:{clip:'Sip',from:.2,to:7.9,props:['tea']},
   water:{clip:'Sip',from:.2,to:5.2,props:['water']},
-  phone:{clip:'Call',from:0,to:6.7,mirror:true,loop:[1.7,5.2],props:['phone']},
+  phone:{clip:'Call',from:0,to:6.7,mirror:true,trunk:.35,loop:[1.7,5.2],props:['phone']},
   handshake:{clip:'Shake',from:0,to:2.05,then:'heart',props:[]},
   heart:{from:0,to:1.35,props:[]},
   salam:{from:0,to:2.3,props:[]}
@@ -169,7 +169,7 @@ export function createActivities(rig,model,holder){
       bones.Head.updateMatrixWorld(true)
       const long=dir(.06,.86,-.42),e=ear(-1),out=dir(-1,.06,.08)
       const at=e.clone().addScaledVector(out,.012).addScaledVector(long,-.042)
-      const g=clasp('Right',at,long,out.clone().negate(),PHONE,w,[-.75,-1,.35],{tilt:.62})
+      const g=clasp('Right',at,long,out.clone().negate(),PHONE,w,[-.55,-1,.75],{tilt:1.05})
       rest(phone,'Right',g)
     },
     handshake(t,w){
@@ -237,7 +237,7 @@ export function createActivities(rig,model,holder){
         const span=p.loop?p.loop[1]-p.loop[0]-.6:0
         const at=n.swing?p.loop[0]+span*(.5+.5*Math.cos(n.swing/span*Math.PI)):n.t
         rig.sample(p.clip,at,pose,p.mirror)
-        rig.joints.forEach((b,i)=>{if(rig.upper[i])b.quaternion.slerp(pose[i],w*(/Arm|Hand|Shoulder/.test(rig.names[i])?1:still)*(n.meet?.7:1))})
+        rig.joints.forEach((b,i)=>{if(rig.upper[i])b.quaternion.slerp(pose[i],w*(/Arm|Hand|Shoulder/.test(rig.names[i])?1:still*(p.trunk??1))*(n.meet?.7:1))})
       }
       model.updateMatrixWorld(true)
       act[n.id](n.t,w)

@@ -34,6 +34,7 @@ export function bodyVolume(mesh){
     shader.uniforms.boneTurn={value:rotations}
     shader.vertexShader=`
       attribute vec3 centre;
+      attribute vec4 more;
       uniform vec4 boneTurn[${n}];
       vec3 rotateQ(vec4 q,vec3 p){
         return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);
@@ -42,6 +43,8 @@ export function bodyVolume(mesh){
       #include <skinbase_vertex>
       vec4 mixQ=boneTurn[int(skinIndex.x)]*skinWeight.x+boneTurn[int(skinIndex.y)]*skinWeight.y
         +boneTurn[int(skinIndex.z)]*skinWeight.z+boneTurn[int(skinIndex.w)]*skinWeight.w;
+      float four=1.-more.z-more.w;
+      mixQ=mixQ*four+boneTurn[int(more.x)]*more.z+boneTurn[int(more.y)]*more.w;
       vec4 qr=mixQ/max(length(mixQ),.00001);
       vec4 middle=bindMatrix*vec4(centre,1.);
     `).replace('#include <skinnormal_vertex>',`
@@ -50,6 +53,7 @@ export function bodyVolume(mesh){
       vec4 skinVertex=bindMatrix*vec4(transformed,1.);
       vec4 carried=boneMatX*middle*skinWeight.x+boneMatY*middle*skinWeight.y
         +boneMatZ*middle*skinWeight.z+boneMatW*middle*skinWeight.w;
+      carried=carried*four+getBoneMatrix(more.x)*middle*more.z+getBoneMatrix(more.y)*middle*more.w;
       vec3 placed=carried.xyz+rotateQ(qr,skinVertex.xyz-middle.xyz)*length(boneMatX[0].xyz);
       transformed=(bindMatrixInverse*vec4(placed,1.)).xyz;
     `)

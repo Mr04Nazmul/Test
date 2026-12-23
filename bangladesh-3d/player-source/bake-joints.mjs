@@ -11,6 +11,7 @@
 //    without the pinching of plain skinning or the bulging of dual quaternions.
 import fs from "node:fs";
 import { bindHands } from "./bake-hands.mjs";
+import { ease, readPoses } from "./bake-ease.mjs";
 const HEM = +(process.env.HEM || 0.5),
   ROUNDS = +(process.env.ROUNDS || 400),
   PASS = +(process.env.PASS || 0.004),
@@ -22,7 +23,9 @@ const HEM = +(process.env.HEM || 0.5),
   NECK = +(process.env.NECK || 0.6),
   TRUNK = +(process.env.TRUNK || 1),
   BELT = +(process.env.BELT || 0.8),
-  BELTW = +(process.env.BELTW || 0.34);
+  BELTW = +(process.env.BELTW || 0.34),
+  KEEP = +(process.env.KEEP || 6),
+  EASE = +(process.env.EASE ?? 200);
 const file = new URL("../characters/rge-mobile.glb", import.meta.url),
   data = fs.readFileSync(file);
 const size = data.readUInt32LE(12),
@@ -215,76 +218,98 @@ while (spent < reach * reach) {
 }
 clean();
 const knuckles = bindHands(list, names, (name) => inverse.subarray(16 * names.indexOf(name), 16 * names.indexOf(name) + 16));
-// Four bones a point, whole again.
-for (const q of list) {
-  const top = [...q.w.keys()].sort((a, b) => q.w[b] - q.w[a]).slice(0, 4),
-    fifth = Math.max(0, ...[...q.w.keys()].filter((b) => !top.includes(b)).map((b) => q.w[b]));
-  // The fourth fades to nothing before it changes places with the fifth.
-  q.top = top.map((b) => [b, Math.max(0, q.w[b] - fifth)]);
-  const s = q.top.reduce((a, [, w]) => a + w, 0);
-  q.top.forEach((t) => (t[1] /= s));
-  q.w = new Float64Array(bones);
-  for (const [b, w] of q.top) q.w[b] = w;
-}
-const after = jump();
+// Six bones a point, whole again.
+const cut = () => {
+  for (const q of list) {
+    const top = [...q.w.keys()].sort((a, b) => q.w[b] - q.w[a]).slice(0, KEEP),
+      fifth = Math.max(0, ...[...q.w.keys()].filter((b) => !top.includes(b)).map((b) => q.w[b]));
+    // The fourth fades to nothing before it changes places with the fifth.
+    q.top = top.map((b) => [b, Math.max(0, q.w[b] - fifth)]);
+    const s = q.top.reduce((a, [, w]) => a + w, 0);
+    q.top.forEach((t) => (t[1] /= s));
+    q.w = new Float64Array(bones);
+    for (const [b, w] of q.top) q.w[b] = w;
+  }
+};
 // Centres of rotation.
-const pieces = tris.map(([a, b, c]) => {
-  const [p, q, r] = [a, b, c].map((i) => list[i].p),
-    u = q.map((x, k) => x - p[k]),
-    v = r.map((x, k) => x - p[k]);
-  const area = 0.5 * Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
-  const w = new Map();
-  for (const i of [a, b, c]) for (const [k, x] of list[i].top) if (x > 0) w.set(k, (w.get(k) || 0) + x / 3);
-  return { area, mid: p.map((x, k) => (x + q[k] + r[k]) / 3), w };
-});
-const pairs = new Map();
-pieces.forEach((t, i) => {
-  const ks = [...t.w.keys()].filter((k) => t.w.get(k) > 0.004).sort((a, b) => a - b);
-  for (let a = 0; a < ks.length; a++)
-    for (let b = a + 1; b < ks.length; b++) {
-      const k = ks[a] * 100 + ks[b];
-      pairs.has(k) || pairs.set(k, []);
-      pairs.get(k).push(i);
-    }
-});
-const sigma = 0.1;
-let mixed = 0;
-for (const q of list) {
-  const mine = q.top.filter(([, w]) => w > 0.004).sort((a, b) => a[0] - b[0]);
-  const sum = [0, 0, 0];
-  let total = 0;
-  for (let a = 0; a < mine.length; a++)
-    for (let b = a + 1; b < mine.length; b++) {
-      const [j, pj] = mine[a],
-        [k, pk] = mine[b];
-      for (const i of pairs.get(j * 100 + k) || []) {
-        const t = pieces[i],
-          vj = t.w.get(j),
-          vk = t.w.get(k),
-          e = pj * vk - pk * vj,
-          s = pj * pk * vj * vk * Math.exp((-e * e) / (sigma * sigma)) * t.area;
-        total += s;
-        for (let c = 0; c < 3; c++) sum[c] += s * t.mid[c];
-      }
-    }
-  // Held by one bone alone any centre does.
-  q.centre = total > 1e-12 ? sum.map((x) => x / total) : null;
-  if (q.centre) mixed++;
-}
-// A point next to the mixed zone takes the centre of its neighbours, so that the
-// centres run on without a step as well.
-for (let round = 0; round < 60; round++) {
-  const found = [];
-  list.forEach((q, i) => {
-    if (q.centre) return;
-    let n = 0;
-    const m = [0, 0, 0];
-    for (const j of q.near.keys()) if (list[j].centre) n++, m.forEach((_, c) => (m[c] += list[j].centre[c]));
-    if (n) found.push([i, m.map((x) => x / n)]);
+const middles = () => {
+  const pieces = tris.map(([a, b, c]) => {
+    const [p, q, r] = [a, b, c].map((i) => list[i].p),
+      u = q.map((x, k) => x - p[k]),
+      v = r.map((x, k) => x - p[k]);
+    const area = 0.5 * Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+    const w = new Map();
+    for (const i of [a, b, c]) for (const [k, x] of list[i].top) if (x > 0) w.set(k, (w.get(k) || 0) + x / 3);
+    return { area, mid: p.map((x, k) => (x + q[k] + r[k]) / 3), w };
   });
-  if (!found.length) break;
-  found.forEach(([i, c]) => (list[i].centre = c));
+  const pairs = new Map();
+  pieces.forEach((t, i) => {
+    const ks = [...t.w.keys()].filter((k) => t.w.get(k) > 0.004).sort((a, b) => a - b);
+    for (let a = 0; a < ks.length; a++)
+      for (let b = a + 1; b < ks.length; b++) {
+        const k = ks[a] * 100 + ks[b];
+        pairs.has(k) || pairs.set(k, []);
+        pairs.get(k).push(i);
+      }
+  });
+  const sigma = 0.1;
+  for (const q of list) {
+    const mine = q.top.filter(([, w]) => w > 0.004).sort((a, b) => a[0] - b[0]);
+    const sum = [0, 0, 0];
+    let total = 0;
+    for (let a = 0; a < mine.length; a++)
+      for (let b = a + 1; b < mine.length; b++) {
+        const [j, pj] = mine[a],
+          [k, pk] = mine[b];
+        for (const i of pairs.get(j * 100 + k) || []) {
+          const t = pieces[i],
+            vj = t.w.get(j),
+            vk = t.w.get(k),
+            e = pj * vk - pk * vj,
+            s = pj * pk * vj * vk * Math.exp((-e * e) / (sigma * sigma)) * t.area;
+          total += s;
+          for (let c = 0; c < 3; c++) sum[c] += s * t.mid[c];
+        }
+      }
+    // Held by one bone alone any centre does.
+    q.centre = total > 1e-12 ? sum.map((x) => x / total) : null;
+  }
+  // A point next to the mixed zone takes the centre of its neighbours, so that the
+  // centres run on without a step as well.
+  for (let round = 0; round < 60; round++) {
+    const found = [];
+    list.forEach((q, i) => {
+      if (q.centre) return;
+      let n = 0;
+      const m = [0, 0, 0];
+      for (const j of q.near.keys()) if (list[j].centre) n++, m.forEach((_, c) => (m[c] += list[j].centre[c]));
+      if (n) found.push([i, m.map((x) => x / n)]);
+    });
+    if (!found.length) break;
+    found.forEach(([i, c]) => (list[i].centre = c));
+  }
+};
+cut();
+middles();
+// Knees and elbows were shaped above; easing would pull their flesh inwards.
+const gentle = (p) => {
+  const d = Math.min(...hinges.map((h) => Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]))),
+    x = Math.min(1, Math.max(0, (d - 0.1) / 0.08));
+  return x * x * (3 - 2 * x);
+};
+if (EASE) {
+  const nodes = json.skins[0].joints,
+    parents = nodes.map((i) => nodes.findIndex((j) => (json.nodes[j].children || []).includes(i)));
+  const poses = readPoses(new URL("bake-poses.json", import.meta.url), names, parents);
+  for (const [rounds, cands] of [[EASE, 8], [Math.round(EASE / 2), KEEP]]) {
+    const { free, before, after } = ease(list, names, poses, { rounds, cands, keep: KEEP, loyal: +(process.env.LOYAL || 0.02), even: +(process.env.EVEN || 0.001), rate: +(process.env.RATE || 0.006), gentle });
+    console.log(`${free} points eased over ${poses.length} poses: pull ${before.toFixed(0)} to ${after.toFixed(0)}`);
+    cut();
+    middles();
+  }
 }
+const after = jump(),
+  mixed = list.filter((q) => q.centre).length;
 // Normals of what was moved, from the surface as it lies now.
 const normal = list.map(() => [0, 0, 0]);
 for (const [a, b, c] of tris) {
@@ -295,25 +320,26 @@ for (const [a, b, c] of tris) {
   for (const i of [a, b, c]) n.forEach((x, k) => (normal[i][k] += x));
 }
 const moved = [...flat.keys()].filter((i) => flat[i] > 0.001);
-// header: places, then per place in the order they first occur: 4 bones (u8),
-// 4 holds (u16), centre (3 x i16, thirds of a tenth of a millimetre).
+// header: places, then per place in the order they first occur: 6 bones (u8),
+// 6 holds (u16), centre (3 x i16, thirds of a tenth of a millimetre).
 // Then the mended places: number (u32), and each with its index (u32), position
 // (3 x i16, same unit), normal (3 x i16) and how far that normal counts (u16).
 // Then the joints of the fingers: number (u32), each with its bone (u32) and place (3 x f32).
-const out = Buffer.alloc(12 + list.length * 18 + moved.length * 18 + 4 + knuckles.length * 16);
+const SIZE = 24,
+  out = Buffer.alloc(12 + list.length * SIZE + moved.length * 18 + 4 + knuckles.length * 16);
 out.writeUInt32LE(list.length, 0);
 out.writeUInt32LE(count, 4);
 list.forEach((q, i) => {
-  const o = 8 + i * 18;
+  const o = 8 + i * SIZE;
   const c = q.centre || q.p;
   q.top.forEach(([b, w], k) => {
     out.writeUInt8(b, o + k);
-    out.writeUInt16LE(Math.round(w * 65535), o + 4 + 2 * k);
+    out.writeUInt16LE(Math.round(w * 65535), o + 6 + 2 * k);
   });
-  c.forEach((x, k) => out.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x * 15000))), o + 12 + 2 * k));
+  c.forEach((x, k) => out.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x * 15000))), o + 18 + 2 * k));
 });
 {
-  let o = 8 + list.length * 18;
+  let o = 8 + list.length * SIZE;
   out.writeUInt32LE(moved.length, o);
   o += 4;
   for (const i of moved) {
@@ -333,6 +359,7 @@ list.forEach((q, i) => {
     o += 16;
   }
 }
-fs.writeFileSync(process.env.OUT || new URL("player/body/joints.bin", import.meta.url), out);
+if (process.env.LAB) fs.writeFileSync(process.env.LAB, JSON.stringify({ names, places: list.map((q) => ({ p: q.p.map((x) => +x.toFixed(5)), top: q.top.filter(([, w]) => w > 1e-4).map(([b, w]) => [b, +w.toFixed(5)]), c: (q.centre || q.p).map((x) => +x.toFixed(5)) })), tris }));
+else fs.writeFileSync(process.env.OUT || new URL("player/body/joints.bin", import.meta.url), out);
 console.log(`${count} points in ${list.length} places, ${mixed} turning about a shared centre, ${out.length} bytes`);
 console.log("steepest change of hold per cm before", before, "after", after);

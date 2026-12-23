@@ -112,3 +112,32 @@ export function inspectSeat(ph, s) {
   }
   return best;
 }
+
+// Sitting down on the ground takes more room than standing: the legs go out in
+// front, and rising again the body leans over them. Where there is a wall in the
+// way he turns or takes a step first.
+export function inspectFloor(ph, s, facing) {
+  const { world, R } = ph, shape = new R.Cuboid(0.47, 0.36, 0.66);
+  const open = (c) => {
+    if (c.isSensor() || c.shape.type === R.ShapeType.TriMesh) return false;
+    const g = c.collisionGroups() >>> 16;
+    return g !== 0 && g !== 2;
+  };
+  let best = null;
+  for (const turn of [0, 0.4, -0.4, 0.85, -0.85, 1.35, -1.35, 1.9, -1.9, 2.5, -2.5, Math.PI]) {
+    const angle = facing + turn, front = new V(Math.sin(angle), 0, Math.cos(angle)), left = new V(front.z, 0, -front.x);
+    for (const [ahead, aside] of [[0, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [-0.6, 0], [0.3, 0], [0, 0.6], [0, -0.6]]) {
+      const cost = Math.abs(turn) * 0.35 + Math.hypot(ahead, aside);
+      if (best && cost >= best.cost) continue;
+      const p = s.p.clone().addScaledVector(front, ahead).addScaledVector(left, aside);
+      const middle = p.clone().addScaledVector(front, 0.34).addScaledVector(left, 0.03).addScaledVector(up, 0.5);
+      if (world.intersectionWithShape(middle, { x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }, shape, undefined, undefined, ph.capsule, undefined, open)) continue;
+      const floor = cost ? ph.footing(p) : p;
+      if (!floor || Math.abs(floor.y - s.p.y) > 0.12) continue;
+      const feet = ph.floor(p.clone().addScaledVector(front, 0.75));
+      if (!feet || Math.abs(feet.y - s.p.y) > 0.2) continue;
+      best = { cost, p: floor, angle };
+    }
+  }
+  return best;
+}

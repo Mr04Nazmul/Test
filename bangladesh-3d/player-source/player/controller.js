@@ -1,5 +1,5 @@
 import {second} from '../cast.js'
-import {inspectRail,crossRail,inspectSeat} from './vault'
+import {inspectRail,crossRail,inspectSeat,inspectFloor} from './vault'
 import {driveClips,stride} from './gait'
 import {swimStep} from './water-motion.js'
 import {Engine} from './rge/core.js'
@@ -155,6 +155,11 @@ export function controller(s,ph,bank){
   s.bench=null
   const seat=review&&inspectSeat(ph,s)
   if(seat){s.seek={...seat,time:0};return true}
+  if(review){
+   const floor=inspectFloor(ph,s,s.angle)
+   if(!floor){s.message='এখানে বসার জায়গা নেই';return false}
+   if(floor.cost){s.seek={...floor,floor:true,time:0};return true}
+  }
   s.rest='down';return true
  }
  // Leave the feet. Direction and speed come from the actual movement.
@@ -346,7 +351,7 @@ export function controller(s,ph,bank){
    if(l<.45)s.seek.near=true
    desired.copy(to).multiplyScalar(l>.03?min(.95,max(.22,l*2.4))/l:0)
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
-   if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
+   if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek.floor?null:s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
   const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:s.cast?Math.atan2(s.cast.dir.x,s.cast.dir.z):face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
