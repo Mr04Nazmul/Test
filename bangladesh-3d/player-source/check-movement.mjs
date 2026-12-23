@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import {drawnSkin} from './check-skin.mjs'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -241,6 +241,26 @@ Object.assign(groups,{
     ph.world.removeCollider(wall,true)
    }
   }
+ },
+ // Sitting down on the road, sitting and getting up again: nothing of him goes into it.
+ floor(){
+  const {s,c,ph,go,reset,out}=K,skin=drawnSkin();reset();const y=ph.floor(s.p).y
+  const look=(name,n)=>{let low=9;go(n,0,0,false,0,i=>{if(i%6===0)low=Math.min(low,skin().low-y)});out['floor '+name]={low}}
+  c.act('ground');look('down',150);look('sit',150);c.act('ground');look('up',170)
+ },
+ // Knocked down in small rooms, among beds, benches and shelves: he comes up whole
+ // and where he fell.
+ indoors(){
+  const {s,ph,V,R,h,go,out}=K,skin=drawnSkin(),kinds=['trip','crash','slip'];let n=0
+  for(const [name,x,z] of [['home',-143.647,-170.962],['house',-157.421,465.663],['grocery',-24,89],['shop',-30.7,139.244]])for(const side of [.4,2.5,4.6]){
+   s.p.set(x,2.2,z);ph.place()
+   const ray=ph.world.castRay(new R.Ray({x,y:2.9,z},{x:0,y:-1,z:0}),5,true,R.QueryFilterFlags.EXCLUDE_SENSORS|R.QueryFilterFlags.ONLY_FIXED)
+   s.p.copy(ph.footing(new V(x,2.95-ray.timeOfImpact,z))||s.p);ph.place();go(40)
+   const r=out['indoors '+name]??={torn:0,step:0,up:true};s.fall=1.62;s.tumble={kind:kinds[n++%3],x:Math.sin(side)*4,z:Math.cos(side)*4,force:4}
+   const last=new V();go(2);h.bones.Hips.getWorldPosition(last)
+   go(330,0,0,false,0,i=>{const p=h.bones.Hips.getWorldPosition(new V());r.step=Math.max(r.step,p.distanceTo(last));last.copy(p);if(i%8===0)r.torn=Math.max(r.torn,skin().torn)})
+   for(let i=0;i<400&&ph.fallen();i++)go(1);r.up&&=!ph.fallen()
+  }
  }
 })
 // The figure that is seen, whichever rig moves it: how far its parts go within
@@ -293,6 +313,8 @@ try{
  }
  if(r.lead){assert.ok(r.lead.pushing);assert.equal(r.lead.hidden,0,'walker in view while leading');assert.ok(r.lead.near>1)}
  for(const [k,v] of Object.entries(r)){
+  if(k.startsWith('floor '))assert.ok(v.low>-.09,k+' goes into the ground: '+v.low)
+  if(k.startsWith('indoors '))assert.ok(v.torn<75&&v.step<.22&&v.up,k+' in a small room: '+JSON.stringify(v))
   if(k.startsWith('skin '))assert.ok(v.stretch<.065&&v.torn<45,k+' comes apart: '+JSON.stringify(v))
   if(k.startsWith('room '))for(const n of ['stand','crouch','punch','kick','sit'])assert.ok(v[n]<100,k+' '+n+' '+v[n]+' mm into the wall:'+v.part)
  }

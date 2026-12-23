@@ -9,7 +9,7 @@ const UP=new V(0,1,0),{clamp,smoothstep}=M
 // Half the thickness of what lies on the ground there.
 const HIP=.112,KNEE=.066,ELBOW=.046,WRIST=.03,PALM=.024,TIP=.012,LIFT=.24
 
-export function createGround({bones,model,actor,world,soles}){
+export function createGround({rig,bones,model,actor,world,soles}){
   const sides=['Left','Right'],feet=[0,0],knees=[0,0],hands=[0,0],elbows=[0,0],flats=[0,0],walls=[0,0]
   let hip=0,on=0
   const flags=R.QueryFilterFlags.ONLY_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS
@@ -31,7 +31,8 @@ export function createGround({bones,model,actor,world,soles}){
     low=Math.max(low,deep(F,.05))
     feet[i]=ease(feet[i],low*w,dt)
     const goal=F.clone();goal.y+=feet[i]
-    const bow=pos(b).sub(pos(a))
+    // A leg that is nearly straight folds the way its knee points.
+    const bow=pos(b).sub(pos(a)).addScaledVector(rig.live(sides[i]+'UpLeg',new V(0,0,1)).normalize(),.08)
     if(feet[i]>1e-4){reach(a,b,c,goal,bow);a.updateMatrixWorld(true);setRot(c,q.slerp(rot(c),.4));c.updateMatrixWorld(true)}
     // The knee goes round the line from hip to ankle until it lies on the ground
     // and not in it; if that is not enough the foot comes in.

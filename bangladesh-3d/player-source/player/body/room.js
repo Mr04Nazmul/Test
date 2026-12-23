@@ -7,7 +7,7 @@ import {R} from '../rge/physics.js'
 import {pos,rot,setRot,reach,folded} from './reach.js'
 const UP=new V(0,1,0),LOW=.42 // What is lower than this is stepped on, not run into.
 
-export function createRoom({bones,model,group,actor,world}){
+export function createRoom({rig,bones,model,group,actor,world}){
   const flat={x:0,y:0,z:0,w:1},balls=new Map(),ball=r=>balls.get(r)??balls.set(r,new R.Ball(r)).get(r)
   const near=new R.Cylinder(.62,.95)
   // The ground is for the feet, and other people are met elsewhere.
@@ -64,6 +64,8 @@ export function createRoom({bones,model,group,actor,world}){
     }
     return out.clampLength(0,.45)
   }
+  // Where the knee points: a leg that is nearly straight must not fold backwards.
+  const cap=s=>rig.live(s+'UpLeg',new V(0,0,1)).normalize()
   const sides=['Left','Right'],arms=sides.map(()=>({hand:new V(),turn:0})),legs=sides.map(()=>new V()),head=new V(),sway=new V()
   let busy=0,low=LOW
   const toward=(have,want,dt)=>{have.lerp(want,1-Math.exp(-(want.lengthSq()>have.lengthSq()?52:9)*dt));if(have.lengthSq()<1e-8&&want.lengthSq()===0)have.set(0,0,0)}
@@ -104,7 +106,7 @@ export function createRoom({bones,model,group,actor,world}){
   }
   function leg(i,dt,open,floor){
     const s=sides[i],[a,b,c]=['UpLeg','Leg','Foot'].map(n=>bones[s+n]),mem=legs[i]
-    const A=pos(a),K=pos(b),F=pos(c),want=new V(),q=rot(c),front=new V(0,0,1).applyQuaternion(model.quaternion)
+    const A=pos(a),K=pos(b),F=pos(c),want=new V(),q=rot(c),front=new V(0,0,1).applyQuaternion(model.quaternion),knee=cap(s)
     if(open){
       const toe=(bones[s+'ToeBase']?pos(bones[s+'ToeBase']):F.clone()).addScaledVector(front,.055)
       const aside=new V(),walls=[tall(K,floor),tall(toe,floor),tall(F,floor),shin(K,F,floor,aside).lengthSq()>1e-6]
@@ -116,7 +118,7 @@ export function createRoom({bones,model,group,actor,world}){
           f.copy(F).add(want)
           const line=f.clone().sub(A),d=M.clamp(line.length(),folded(l,m),(l+m)*.998);line.normalize()
           const u=(l*l+d*d-m*m)/(2*d)
-          k.copy(K).sub(A).addScaledVector(front,.05).projectOnPlane(line).normalize().multiplyScalar(Math.sqrt(Math.max(0,l*l-u*u))).addScaledVector(line,u).add(A)
+          k.copy(K).sub(A).addScaledVector(knee,.08).projectOnPlane(line).normalize().multiplyScalar(Math.sqrt(Math.max(0,l*l-u*u))).addScaledVector(line,u).add(A)
           const by=new V()
           if(walls[0])by.copy(fit(k,.08)).sub(k)
           if(walls[1]){const t=toe.clone().add(want).add(by);by.add(fit(t,.04).sub(t))}
@@ -129,7 +131,7 @@ export function createRoom({bones,model,group,actor,world}){
     }
     toward(mem,want,dt)
     if(mem.lengthSq()<1e-7)return 0
-    reach(a,b,c,F.add(mem),K.sub(A).addScaledVector(front,.05))
+    reach(a,b,c,F.add(mem),K.sub(A).addScaledVector(knee,.08))
     a.updateMatrixWorld(true);setRot(c,q);c.updateMatrixWorld(true)
     return 1
   }
@@ -160,7 +162,7 @@ export function createRoom({bones,model,group,actor,world}){
     if(open&&calm>0){want.addScaledVector(back,.62*calm);want.y=0}
     toward(sway,want.clampLength(0,.3),dt)
     if(sway.lengthSq()<1e-7)return 0
-    const feet=sides.map(s=>[bones[s+'UpLeg'],bones[s+'Leg'],bones[s+'Foot']]).map(l=>[l,pos(l[2]),rot(l[2]),pos(l[1]).sub(pos(l[0]))])
+    const feet=sides.map(s=>{const l=[bones[s+'UpLeg'],bones[s+'Leg'],bones[s+'Foot']];return [l,pos(l[2]),rot(l[2]),pos(l[1]).sub(pos(l[0])).addScaledVector(cap(s),.08)]})
     model.position.add(sway);model.updateMatrixWorld(true)
     for(const [l,p,q,bow] of feet){reach(...l,p,bow);l[0].updateMatrixWorld(true);setRot(l[2],q);l[2].updateMatrixWorld(true)}
     return 1

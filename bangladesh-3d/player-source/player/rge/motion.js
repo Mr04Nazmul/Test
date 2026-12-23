@@ -324,8 +324,8 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   let slack=null
-  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({bones,model,group,actor,world:physics.world}),
-    ground=rig&&createGround({bones,model,actor,world:physics.world,soles:i=>legs[i].markers.map(m=>solePoint(legs[i],m,vec()))}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
+  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({rig,bones,model,group,actor,world:physics.world}),
+    ground=rig&&createGround({rig,bones,model,actor,world:physics.world,soles:i=>legs[i].markers.map(m=>solePoint(legs[i],m,vec()))}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   const wishing=new T.Vector3(),moving=new T.Vector3()

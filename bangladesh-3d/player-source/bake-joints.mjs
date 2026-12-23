@@ -25,7 +25,8 @@ const HEM = +(process.env.HEM || 0.5),
   BELT = +(process.env.BELT || 0.8),
   BELTW = +(process.env.BELTW || 0.34),
   KEEP = +(process.env.KEEP || 6),
-  EASE = +(process.env.EASE ?? 200);
+  EASE = +(process.env.EASE ?? 200),
+  [KNEE, ELBOW] = [process.env.KNEE || "0.08,0.14", process.env.ELBOW || "0.05,0.12"].map((s) => s.split(",").map(Number));
 const file = new URL("../characters/rge-mobile.glb", import.meta.url),
   data = fs.readFileSync(file);
 const size = data.readUInt32LE(12),
@@ -291,12 +292,15 @@ const middles = () => {
 };
 cut();
 middles();
-// Knees and elbows were shaped above; easing would pull their flesh inwards.
-const gentle = (p) => {
-  const d = Math.min(...hinges.map((h) => Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]))),
-    x = Math.min(1, Math.max(0, (d - 0.03) / 0.15));
-  return x * x * (3 - 2 * x);
-};
+// Knees and elbows were shaped above. Easing only knows what is pulled apart, not
+// what a knee looks like: left to it, the front of the shin sticks out under a
+// bent knee like a beak. So it begins further up and down the limb.
+const gentle = (p) =>
+  Math.min(...hinges.map((h) => {
+    const [from, over] = h[1] < 0.8 ? KNEE : ELBOW,
+      x = Math.min(1, Math.max(0, (Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]) - from) / over));
+    return x * x * (3 - 2 * x);
+  }));
 if (EASE) {
   const nodes = json.skins[0].joints,
     parents = nodes.map((i) => nodes.findIndex((j) => (json.nodes[j].children || []).includes(i)));
@@ -304,8 +308,14 @@ if (EASE) {
   for (const [rounds, cands] of [[EASE, 8], [Math.round(EASE / 2), KEEP]]) {
     const { free, before, after } = ease(list, names, poses, { rounds, cands, keep: KEEP, loyal: +(process.env.LOYAL || 0.02), even: +(process.env.EVEN || 0.001), rate: +(process.env.RATE || 0.006), gentle });
     console.log(`${free} points eased over ${poses.length} poses: pull ${before.toFixed(0)} to ${after.toFixed(0)}`);
+    const was = list.map((q) => q.centre);
     cut();
     middles();
+    // The centres of an unmoved knee stay where they were too.
+    list.forEach((q, i) => {
+      const g = gentle(q.p);
+      if (was[i] && q.centre) q.centre = q.centre.map((x, k) => was[i][k] + (x - was[i][k]) * g);
+    });
   }
 }
 const after = jump(),

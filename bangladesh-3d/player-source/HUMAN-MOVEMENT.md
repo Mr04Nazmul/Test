@@ -16,6 +16,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `player/body/flesh.js`, `player/rge/volume.js` | Skinning that keeps limb volume; muscles that swell and settle |
 | `player/body/joints.js`, `joints.bin` | How the bones hold the player's skin and shirt, worked out by `bake-joints.mjs`; drawn by `volume.js` |
 | `player/body/room.js` | Keeps hands, elbows, knees, feet, forehead and trunk out of walls, posts and furniture around him |
+| `player/body/ground.js` | The ground is hard: sitting, falling and getting up, no foot, knee, hand, elbow or hip goes into it |
 | `player/body/anatomy.js` | Last word on every pose: elbows and knees fold to their own side only and no further than flesh lets them (147 degrees), wrists, forearms, feet and shins stay inside human ranges |
 | `player/body/inertia.js` | Limbs have mass: no joint changes speed at once or turns faster than a man can turn it, the hips never sink faster than gravity |
 | `player/body/grip.js` | Palm, wrist and fingers on bars, oars, boxes and tools; how a thing lies in the hand; keeps a hand on what it holds after the body has settled |
@@ -33,7 +34,7 @@ Working checklist for the "Complete Realistic Human Movement" brief. Update it a
 | `transport/ride.js`, `player/villagers.js` | Thrown rider, villagers hit by a cycle |
 
 Rebuild the captures with `node bake-captures.mjs <folder of CMU .bvh takes>`.
-Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|grip|falls|body|ride|car|boat|skin|room]` and `node check-rge.mjs <url>`.
+Check a served build with `node check-controls.mjs <url>`, `node check-movement.mjs <url> [gait|climb|hold|grip|falls|body|ride|car|boat|skin|room|floor|indoors]` and `node check-rge.mjs <url>`.
 
 ## Checklist
 
@@ -46,7 +47,7 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 | 5 | Turning | Done: head, shoulders, then hips; brakes before a reversal; lean. Turns of 45 to 180 degrees come from recorded ones |
 | 6 | Active ragdoll | Done with motors, protective arms, limits. Joint limits and limb inertia now also act on every ordinary pose, not only on a falling body (`anatomy.js`, `inertia.js`). Shoulders, hips, spine and neck are ball joints with human ranges; knees and elbows are hinges. No partial-body ragdoll beyond the earlier upper-body springs |
 | 7 | Falls | Done: trip, wet slip, wall, height, cycle crash, shoved villager. Missing: falling down stairs as its own case |
-| 8 | Getting up | Done: limbs rest on the ground while rising; front, back, side, room check, limp, dusting off |
+| 8 | Getting up | Done: limbs rest on the ground while rising, also between furniture; front, back, side, room check, limp, dusting off |
 | 9 | Jumping and landing | Done: captured standing and running jumps, compression by impact speed, fall from height. Missing: landing roll |
 | 10 | Foot and hand IK | Feet done on ramps and steps. Stairs are run up without tripping. Hands: see "Hands" below. Missing: hands on walls and rails |
 | 11 | Everyday activities | Sit on the ground, wave, eat rice by hand, tea, water, phone call, handshake (menu button; H greets). Mounting and dismounting are described below. Rowing and swimming have been gone over: palms push the water. Crouching and creeping are recordings (136_09). Carrying, fishing and washing are the earlier versions. Missing: farming |
@@ -105,11 +106,11 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 - The model had been bound to its skeleton by distance only: the inside of each thigh hung on the other leg, the lower back on the thighs, and two face bones that never move took up places at the throat. Each point is now held only by bones it grows on, evened out over the joint.
 - Every point turns about its own centre (Le and Hodgins, "Real-time Skeletal Skinning with Optimized Centers of Rotation", 2016), one rule for the whole body instead of two that met along a visible line.
 
-- Each point is held by up to six bones. `bake-ease.mjs` then lays the skin over ninety poses the player really gets into (`bake-poses.json`: squatting, climbing into the boat, falling, swimming, fighting, riding) and shifts the holds, again and again, until the pull is spread over the whole of the crotch, armpit or shoulder instead of opening one seam. Knees and elbows keep their shape.
+- Each point is held by up to six bones. `bake-ease.mjs` then lays the skin over ninety poses the player really gets into (`bake-poses.json`: squatting, climbing into the boat, falling, swimming, fighting, riding) and shifts the holds, again and again, until the pull is spread over the whole of the crotch, armpit or shoulder instead of opening one seam. Knees and elbows keep their shape: nothing is shifted within 8 cm of a knee and 5 cm of an elbow, and the points they turn about stay as they were, or a bent knee grows a beak.
 - Where calf meets thigh and forearm meets upper arm, `volume.js` presses both flat against the plane that halves the fold. Before, they went through each other and came out on the other side.
 - Skin that doubles over in the corner of a crease is lit by the side it shows. Before, it was lit from within and looked like a black hole.
 
-Edges pulled to more than twice their length, at the worst moment: falls 170 to 200 before, 5 to 12 now (also in falls the skin was not fitted to); climbing into the boat 186, now 16; tripping 234, now 6; sitting down 138, now 13; dropping two metres and landing hard 281, now 34. Single edges at the inner thigh still stretch by up to 5 cm in the deepest folds.
+Edges pulled to more than twice their length, at the worst moment: falls 170 to 200 before, 5 to 12 now (also in falls the skin was not fitted to); climbing into the boat 186, now 16; tripping 234, now 6; sitting down 138, now 13; dropping two metres and landing hard 281, now 34. Knocked down 96 times inside houses and shops, the worst was 287 and is now 41: getting up had taken the top of a table beside him for the ground and thrown his thighs over backwards. Single edges at the inner thigh still stretch by up to 5 cm in the deepest folds.
 The villagers and `rge-blue.glb` (`?hd`) keep the earlier skinning.
 
 ## Sources and licences
@@ -130,6 +131,9 @@ The villagers and `rge-blue.glb` (`?hd`) keep the earlier skinning.
 - Jump in front of an obstacle: below 0.56 m it is stepped over, up to 0.8 m hopped over (at a run up to 0.88 m hurdled), up to 1.95 m climbed: hands, knee, feet, hop down. Tops wide enough to stand on are climbed. Higher walls, and walls with no free ground or headroom behind them, stay walls. At a run the player keeps most of the pace.
 - Sit beside a bench, stool or low wall (0.34-0.68 m high): the player walks to it, turns round and sits down. Elsewhere it is the ground as before.
 - Beside a wall he sits down where there is room: he turns or takes a step first, and says so if there is none. Feet, knees and elbows stay in front of the wall; he stands instead of striding on the spot against it.
+- A kick with a wall or a counter close ahead is short and low.
+- `check-movement.mjs floor` and `indoors` measure how far the drawn skin goes into the road when he sits down and gets up (up to 5 cm where flesh is pressed flat; 19 cm before), and knock him down in four small rooms: he comes up whole and does not jump.
+- He was walked, run, thrown down, sat down and made to fight at 855 places all over the map (every building, every door, a grid of 60 m). Places where skin was pulled apart: 70 before, 17 now, the worst of them a quarter of what it was and gone when the place is tried again.
 - `check-movement.mjs skin` and `room` measure the drawn skin (`check-skin.mjs`): in running, kicking, sitting, phoning and three falls, and with a wall ahead, behind and on either side.
 - `check-movement.mjs car` and `boat` get in and out from every side: no part of the visible figure may go further in 1/60 s than a man can move it, both hands on the wheel or the oars, the door shut, the boat heeling.
 - `check-movement.mjs climb` covers nine obstacles, one too high, and a bench: no ankle, shin or knee deeper than 9 cm in the obstacle, hands on top, knees, elbows, wrists and hips within human range, no joint turning more than 22 degrees in 1/60 s.

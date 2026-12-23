@@ -51,9 +51,12 @@ try{
  await page.waitForFunction(()=>test.game.people.residents.some(a=>a.model),null,{timeout:15000})
  const npc=await page.evaluate(()=>{
    const {game:g}=test,{s,c,ph}=g
-   const a=g.people.residents.find(a=>a.model)
+   // Who goes home for the day leaves the world: then the next one is met.
+   const here=a=>a.model&&a.body?.isValid()
+   let a=g.people.residents.find(here)
    const run=n=>{for(let i=0;i<n;i++)g.update(1/60,true)}
    const approach=()=>{
+     if(!here(a))a=g.people.residents.find(here)
      const p=a.body.translation()
      s.p.set(p.x,p.y-a.h/2+.05,p.z+.86)
      s.angle=Math.PI
@@ -71,11 +74,15 @@ try{
      if(!c.act(kind))throw Error('No target '+JSON.stringify([kind,s.p,a.body.translation(),s.ground,s.angle,a.coolImpact]))
      // One blow staggers. Several, one after the other, bring them down.
      let staggered=false,blows=1
-     for(let i=0;i<90&&!staggered;i++){run(1);staggered=!!a.knock}
+     // Someone who is just walking off can be missed: then he is followed.
+     for(let n=0;n<3&&!staggered;n++){
+       if(n){for(let k=0;k<12;k++){approach();if(ph.contactAvailable())break}c.act(kind)}
+       for(let i=0;i<90&&!staggered;i++){run(1);staggered=!!a.knock}
+     }
      if(!staggered||a.fall)throw Error('No stagger '+kind)
      const stood=[]
      while(!a.fall&&blows<9){
-       if(!s.strike){approach();if(c.act(kind))blows++}
+       if(!s.strike||!here(a)){approach();if(c.act(kind))blows++}
        const q=a.body.translation();stood[0]=q.x;stood[1]=q.z
        run(1)
      }

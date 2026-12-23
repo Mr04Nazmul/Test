@@ -1,6 +1,6 @@
 // Runs in the page: puts the player's skin where the graphics card puts it (the
 // same rule as player/rge/volume.js) and says how far neighbouring points are
-// pulled apart and how deep any of them is behind a wall.
+// pulled apart, how deep any of them is behind a wall and how low the lowest is.
 export function drawnSkin(){
  const {man}=test.game,V=test.game.s.p.constructor;let kit
  const find=()=>{let mesh;(man.rge.group.visible?man.rge.model:man.root).traverse(o=>{if(!mesh&&o.isSkinnedMesh&&o.geometry.attributes.centre)mesh=o});return mesh}
@@ -15,7 +15,7 @@ export function drawnSkin(){
   const {n,a,E,L,X,above}=kit,{skeleton,userData}=mesh;mesh.updateWorldMatrix(true,true);skeleton.update();userData.creases.measure()
   const B=skeleton.boneMatrices,D=userData.creases.data,size=Math.hypot(B[0],B[1],B[2]),Q=new Float64Array(4*above.length),m=mesh.matrixWorld.clone(),r=m.clone(),q=man.root.quaternion.clone()
   above.forEach((u,b)=>{r.extractRotation(m.fromArray(B,16*b));q.setFromRotationMatrix(r).normalize();const s=u>=0&&q.x*Q[4*u]+q.y*Q[4*u+1]+q.z*Q[4*u+2]+q.w*Q[4*u+3]<0?-1:1;Q.set([s*q.x,s*q.y,s*q.z,s*q.w],4*b)})
-  let deep=0,part=-1
+  let deep=0,part=-1,low=1e9
   for(let v=0;v<n;v++){
    const four=1-a.more.getZ(v)-a.more.getW(v),cx=a.centre.getX(v),cy=a.centre.getY(v),cz=a.centre.getZ(v);let x=0,y=0,z=0,i=0,j=0,k=0,w=0,most=0,own=0
    for(let l=0;l<6;l++){
@@ -29,10 +29,11 @@ export function drawnSkin(){
    const h=12*a.halves.getX(v),dx=x-D[h],dy=y-D[h+1],dz=z-D[h+2],past=dx*D[h+4]+dy*D[h+5]+dz*D[h+6],e=Math.min(1,Math.max(0,(dx*D[h+8]+dy*D[h+9]+dz*D[h+10])/.03)),up=a.halves.getZ(v)
    const f=(up*Math.max(0,-past)-(1-up)*Math.max(0,past))*a.halves.getY(v)*D[h+3]*e*e*(3-2*e)
    X[3*v]=x+f*D[h+4];X[3*v+1]=y+f*D[h+5];X[3*v+2]=z+f*D[h+6]
+   if(X[3*v+1]<low)low=X[3*v+1]
    if(wall){const d=wall.n.x*(X[3*v]-wall.p.x)+wall.n.z*(X[3*v+2]-wall.p.z);if(-d>deep&&-d<.5){deep=-d;part=own}}
   }
   let stretch=0,torn=0
   E.forEach(([p,q],e)=>{const d=Math.hypot(X[3*p]-X[3*q],X[3*p+1]-X[3*q+1],X[3*p+2]-X[3*q+2])-L[e]*size;if(d>stretch)stretch=d;if(d>.012&&d>L[e]*size)torn++})
-  return {stretch,torn,deep,part:part<0?'':skeleton.bones[part].name.replace(/^mixamorig[:_]?/,'')}
+  return {stretch,torn,deep,low,part:part<0?'':skeleton.bones[part].name.replace(/^mixamorig[:_]?/,'')}
  }
 }
