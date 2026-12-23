@@ -8,6 +8,7 @@ rate = 44100
 once = {
     'koel': 400, 'doel': 900, 'dove': 200, 'bulbul': 900, 'sparrow': 1200, 'crow': 300, 'rooster': 200, 'dog': 120,
     'duck': 200, 'frog': 150, 'owl': 500, 'bell': 300, 'paddle': 80, 'splash': 50, 'swim': 80, 'sip': 100,
+    'schoolbell': 200, 'station': 200, 'pond': 100,
 }
 borrowed = {
     'cow1': 'actor/fauna/animal/cattle_02', 'cow2': 'actor/fauna/animal/cattle_05',
@@ -23,7 +24,9 @@ loops = {
     'river': (ad + '/ambient/water/river_slow_21.ogg', 1, 16, 60),
     'rain': (ad + '/ambient/weather/rain_12.ogg', 20, 18, 60),
     'wind': (ad + '/ambient/weather/wind_11.ogg', 20, 20, 60),
-    **{n: (made + '/' + n + '.mp3', 0, 60, h) for n, h in [('night', 200), ('chain', 200), ('cart', 60), ('engine', 30), ('siren', 200), ('bazaar', 120), ('tea', 200)]},
+    **{n: (made + '/' + n + '.mp3', 0, 60, h) for n, h in [('night', 200), ('chain', 200), ('cart', 60), ('engine', 30), ('siren', 200), ('bazaar', 120), ('tea', 200),
+        ('mosque', 150), ('madrasa', 150), ('primary', 150), ('secondary', 150), ('clinic', 60), ('office', 80), ('pump', 80), ('kitchen', 200),
+        ('stand', 150), ('orchard', 100), ('paddy', 200), ('bridge', 60), *[('s_' + n, 100) for n in 'grocery vegetables fish fruit rice clothing tailor pharmacy barber restaurant sweets cycle hardware stationery agriculture fuchka'.split()]]},
 }
 def read(path, high, start=0, length=600):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start), '-t', str(length), '-i', path, '-af', 'highpass=f=%d' % high, '-ac', '1', '-ar', str(rate), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
@@ -47,6 +50,15 @@ def shot(name, path, high):
     f = min(1600, len(a) // 4)
     a[-f:] *= np.linspace(1, 0, f); a[:60] *= np.linspace(0, 1, 60)
     write(name, soft(a), '96k')
+def phone():  # Keys being pressed on an old telephone, then its message tone.
+    a, at = np.zeros(int(rate * 2.1)), 0
+    for low, high, long, gap in [(770, 1336, .09, .13), (697, 1477, .09, .16), (852, 1209, .09, .12), (941, 1336, .1, .5), (1568, 0, .11, .06), (2093, 0, .2, 0)]:
+        t = np.arange(int(long * rate)) / rate
+        k = int(at * rate)
+        a[k:k + len(t)] = .1 * (np.sin(2 * np.pi * low * t) + np.sin(2 * np.pi * high * t)) * np.minimum(1, np.minimum(t, long - t) / .006)
+        at += long + gap
+    return a[:int(at * rate) + 400]
+write('s_recharge', phone(), '96k')
 for n, h in once.items(): shot(n, made + '/' + n + '.mp3', h)
 for n, f in borrowed.items(): shot(n, ad + '/' + f + '.ogg', 60)
 turn = {}  # seconds one round of each loop lasts

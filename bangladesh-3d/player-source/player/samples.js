@@ -5,7 +5,7 @@ import turn from './loops.json'
 const FIRST=['birds','koel','doel','dove','bulbul','sparrow','crow','bell','splash','swim','paddle','sip','rooster','dog','duck','frog','owl','cow1','cow2','hen1','hen2','goat1','goat2','hit1','hit2','hit3',...['grass','soil','hard','wood'].flatMap(k=>[1,2,3,4].map(i=>k+i))]
 export function samples(s){
  const kept={},beds={},live=new Set()
- let ctx,master
+ let ctx,master,ear
  function start(context){
   ctx=context
   const limit=ctx.createDynamicsCompressor()
@@ -36,27 +36,30 @@ export function samples(s){
   last.connect(master);live.add(n);n.onended=()=>{live.delete(n);last.disconnect()}
   n.start();return true
  }
- // Call every frame with the strength wanted now. Silent loops are taken down.
- function bed(name,gain,rate=1){
+ // Call with the strength wanted now. Silent loops are taken down.
+ function bed(name,gain,rate=1,at){
   let b=beds[name]
   if(!b){
    if(gain<.004)return
    const buffer=get(name);if(!buffer)return
    const n=ctx.createBufferSource(),g=ctx.createGain()
    n.buffer=buffer;n.loop=true;n.loopStart=.075;n.loopEnd=.075+turn[name]
-   g.gain.value=0;n.connect(g).connect(master);n.start(0,.075+Math.random()*turn[name]*.9)
-   b=beds[name]={n,g,quiet:0}
+   const side=at&&ctx.createStereoPanner?.();g.gain.value=0;n.connect(g)
+   if(side)g.connect(side).connect(master);else g.connect(master)
+   n.start(0,.075+Math.random()*turn[name]*.9)
+   b=beds[name]={n,g,side,quiet:0}
   }
   b.g.gain.setTargetAtTime(gain,ctx.currentTime,.25);b.n.playbackRate.setTargetAtTime(rate,ctx.currentTime,.12)
-  if(gain>=.004)b.quiet=0
-  else if(!b.quiet)b.quiet=ctx.currentTime
-  else if(ctx.currentTime-b.quiet>2){b.n.stop();b.g.disconnect();delete beds[name]}
+  // From the side it lies on.
+  if(b.side&&at&&ear){const x=at.x-ear[12],z=at.z-ear[14];b.side.pan.setTargetAtTime(.7*(x*ear[0]+z*ear[2])/(Math.hypot(x,z)+2.5),ctx.currentTime,.1)}
+  if(gain>=.004)b.quiet=0;else b.quiet||=ctx.currentTime
  }
  // The ear is the camera.
  function hear(cam){
   if(!ctx)return
+  for(const [name,b] of Object.entries(beds))if(b.quiet&&ctx.currentTime-b.quiet>2){b.n.stop();b.g.disconnect();b.side?.disconnect();delete beds[name]}
   master.gain.setTargetAtTime(s.volume*2.4,ctx.currentTime,.05)
-  const l=ctx.listener,e=cam.matrixWorld.elements
+  const l=ctx.listener,e=ear=cam.matrixWorld.elements
   if(l.positionX){
    l.positionX.value=e[12];l.positionY.value=e[13];l.positionZ.value=e[14]
    l.forwardX.value=-e[8];l.forwardY.value=-e[9];l.forwardZ.value=-e[10]

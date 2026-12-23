@@ -5,4 +5,7 @@ CC BY-SA 3.0 http://creativecommons.org/licenses/by-sa/3.0/ ; so are these adapt
 Changes by Amar Gram: trimmed, levelled, looped, mono MP3. See player-source/bake-sound.py.
 
 koel, doel, dove, bulbul, sparrow, crow, rooster, dog, duck, frog, owl, night, bell, chain, cart, paddle, splash,
-swim, engine, siren, bazaar, tea and sip: generated with ElevenLabs sound effects. Not field recordings.
+swim, engine, siren, bazaar, tea, sip, mosque, madrasa, primary, secondary, schoolbell, clinic, office, station, pump,
+kitchen, stand, orchard, paddy, bridge, pond and every s_ file but s_recharge: generated with ElevenLabs sound effects. Not field recordings.
+
+s_recharge (telephone keys): computed in player-source/bake-sound.py.

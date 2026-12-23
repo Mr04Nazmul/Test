@@ -2,11 +2,10 @@ import {MathUtils as M} from 'three'
 import {weather} from '../sky'
 import {time,river,bank,height} from '../world'
 import trees from '../grove'
-import layout from '../layout.json'
+import {places} from './places'
 // What the village sounds like where he stands: birds wherever he goes by day,
 // crickets and frogs at night, and each place and thing its own.
 const {hypot,min,max,abs,random,sin,cos,PI}=Math
-const homes=layout.buildings.filter(b=>b.type==='home')
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const near=(d,full,none)=>1-M.smoothstep(d,full,none)
 const any=a=>a[Math.floor(random()*a.length)]
@@ -19,7 +18,7 @@ const flocks={
  trees:['koel','koel','doel','doel','bulbul','bulbul','dove','dove','crow'],
  open:['doel','bulbul','dove','crow','koel']}
 export function soundscape(s,c,ph,cam){
- const w=c.a.world
+ const w=c.a.world,{homes,spots}=places(c.life.stalls),heard=new Set(),next=new Map()
  let around=[],look=0,bird=.6,second=0,beast=4,duck=5,frog=2,owl=12,dog=20,cock=3,storm=6,sip=0
  let wet=false,stroke=0,arm=0,oar=false
  const above=(x,z,y)=>({x,z,y:max(0,height(x,z))+y})
@@ -44,7 +43,7 @@ export function soundscape(s,c,ph,cam){
   const place=market>.5?'bazaar':home<45?'homes':around.length>5?'trees':'open'
 
   // Birds, everywhere.
-  w.bed('birds',dark?0:rain?.12:dawn?.8:.55)
+  w.bed('birds',dark?0:rain?.12:(dawn?.8:.55)-.2*market)
   if(!dark&&t>=bird)bird=t+sing(place,rain?9:dawn?1.8:3.2)
   // One answers another now and then.
   if(!dark&&!rain&&t>=second)second=t+sing(place,dawn?4:8)
@@ -70,7 +69,7 @@ export function soundscape(s,c,ph,cam){
   // Sky.
   w.bed('rain',rain?.8:0)
   w.bed('wind',(rain?.2:.05)+.12*near(market*50+around.length,0,14)+.1*min(1,v/6))
-  if(rain&&t>=storm){w.once(any(['thunder1','thunder2']),{gain:.75*vary(.3),rate:vary(.08)});storm=t+26*vary(.5)}
+  if(rain&&t>=storm)storm=t+(w.once(any(['thunder1','thunder2']),{gain:.75*vary(.3),rate:vary(.08)})?26*vary(.5):.5)
 
   // Water: the river is heard, a pond hardly.
   const stream=abs(p.x-river(p.z))-20
@@ -81,10 +80,27 @@ export function soundscape(s,c,ph,cam){
   if(pull!==oar&&(oar=pull))w.once('paddle',{gain:.6,rate:vary(.08)})
 
   // Bazaar and tea stalls.
-  w.bed('bazaar',dark?0:.5*market*(rain?.45:1))
-  let tea=99
-  for(const b of c.life.stalls)if(b.i===1)tea=min(tea,far(b.g.position,p))
-  w.bed('tea',dark?0:.4*near(tea,3,13))
+  w.bed('bazaar',dark?0:.34*market*(rain?.45:1))
+
+  // Every place its own, from where it stands. Of each kind the nearest counts,
+  // and work goes on by fits and starts.
+  const kinds=new Map()
+  for(const q of spots){
+   if(q.box){q.x=M.clamp(p.x,q.box[0],q.box[2]);q.z=M.clamp(p.z,q.box[1],q.box[3])}
+   const d=far(q,p)
+   if(d<q.none&&!(kinds.get(q.name)?.d<=d))kinds.set(q.name,{q,d})
+  }
+  for(const name of heard)if(!kinds.has(name)){w.bed(name,0);heard.delete(name)}
+  for(const [name,{q,d}] of kinds){
+   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)
+   if(q.every){
+    if(!next.has(name))next.set(name,t+1.5)
+    if(on>.02&&t>=next.get(name)){const ok=w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain,rate:vary(.03),near:q.full});next.set(name,t+(ok?q.every*vary(.4):.4))}
+   }else{
+    const busy=q.steady?1:.3+.7*M.smoothstep(sin(t*.33+q.x*1.7+q.z),-.55,.1)
+    heard.add(name);w.bed(name,on*busy,1,q)
+   }
+  }
 
   // Animals near enough to be seen.
   if(t>=beast){
