@@ -397,10 +397,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
         }
       }
       if(this.vault)room.forget()
-      else room.update(dt,{legs:!footing.seat,arms:!footing.lap,rising})
+      else room.update(dt,{legs:!footing.seat,rising})
       anatomy.update()
       inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted,nimble)
       model.updateMatrixWorld(true)
+      room.fold(dt,!footing.lap&&!this.vault,!footing.seat&&!this.vault&&!rising)
       ground.update(dt,!!footing.seat||rising>0)
       model.updateMatrixWorld(true)
       cloth.update(dt,this.vault?1:footing.seat?0:speed,this.wind)

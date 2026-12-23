@@ -46,7 +46,8 @@ export function createFigure(man) {
       };
     },
     // `frame` turns the vehicle's directions into the world's, `at` its places.
-    // feet and hands: {inner, outer}. A foot is {at, pitch, face, knee}, a hand
+    // feet and hands: {inner, outer}. A foot is {at, pitch, face, knee, high}
+    // (high: the knee points up rather than forward), a hand
     // {grip, w, out}: what it holds, how firmly, and how far the arm is held
     // away from hanging down. `blend` keeps some of the pose he already had.
     pose(s, { k, frame, at, body, hips, pelvis, chest, look, feet, hands, blend = 1 }) {
@@ -96,7 +97,7 @@ export function createFigure(man) {
         const ankle = bones["Foot" + n],
           spot = at(...foot.at),
           way = posture(k, [foot.face * 0.6 + pelvis[0] * 0.4, 0, 0]);
-        s.poles[n] = new V(...(foot.knee ? [-k * foot.knee[0], foot.knee[1], foot.knee[2]] : [a * 0.12, 0.2, 1])).applyQuaternion(world(foot.knee ? new Q() : way));
+        s.poles[n] = new V(...(foot.knee ? [-k * foot.knee[0], foot.knee[1], foot.knee[2]] : [a * 0.12, 0.2 + (foot.high || 0), 1])).applyQuaternion(world(foot.knee ? new Q() : way));
         report.foot = Math.max(report.foot, bones["Thigh" + n].getWorldPosition(new V()).distanceTo(spot));
         solve(bones["Thigh" + n], bones["Shin" + n], ankle, spot, s.poles[n].clone());
         ankle.quaternion.copy(

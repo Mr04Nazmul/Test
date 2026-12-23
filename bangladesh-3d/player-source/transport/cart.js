@@ -3,6 +3,7 @@ import { wayRound } from "./way.js";
 import { barGrip } from "../player/body/grip.js";
 import { parking, streamParking } from "./parking";
 import { riding } from "./ride.js";
+import { lying } from "./lift.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { running } from "./running.js";
@@ -81,6 +82,7 @@ async function unit(scene, s, ph, man, id, offset) {
     },
   };
   const target = () =>
+    ride && lying(cart.body) ? ride.lift.spot().p :
     pushing ? local(0, 0.02, -1.84) : (sides.choose(), sides.stand(sides.k));
   const facing = () =>
     new V(0, 0, 1).applyQuaternion(cart.body.rotation()).setY(0).normalize();
@@ -113,6 +115,7 @@ async function unit(scene, s, ph, man, id, offset) {
       stopping = true;
       return;
     }
+    if (ride && lying(cart.body)) return ride.setUp(toggle);
     if (near()) {
       parked = 0;
       cart.body.wakeUp();
@@ -134,7 +137,7 @@ async function unit(scene, s, ph, man, id, offset) {
       if (parked >= 35) cart.body.sleep();
       return null;
     }
-    if (delta.length() > 0.85 || !s.ground || s.stamina < 1 || s.swim) {
+    if (delta.length() > 0.85 || lying(cart.body) || !s.ground || s.stamina < 1 || s.swim) {
       stopping = true;
       releasing = true;
     }
@@ -183,7 +186,7 @@ async function unit(scene, s, ph, man, id, offset) {
       ? stopping
         ? "থামছে…"
         : "থামুন ও ছাড়ুন" + key("G")
-      : label + " ধরুন" + key("G"));
+      : label + (lying(cart.body) ? " তুলুন" : " ধরুন") + key("G"));
     say(info, s.pushing
       ? releasing
         ? "ছাড়ছেন"
@@ -338,13 +341,22 @@ export async function manual(scene, s, ph, man, id) {
     }
     select();
     if (!available() || distance(current) > 2.15) return;
-    if (current.ride.toggle()) return true;
+    if (current.ride.toggle() || (lying(current.cart.body) && current.ride.setUp(again))) return true;
     path = route(current);
     approach = 9;
+  }
+  // Set up on its wheels, he gets on.
+  function again() {
+    path = [];
+    approach = 3;
   }
   // The way on foot to the side he gets on from, round the ends of the vehicle:
   // the cycle itself, and what it carries behind.
   function route(u) {
+    if (lying(u.cart.body)) {
+      const { p, model, solid, round } = u.ride.lift.spot();
+      return wayRound(ph, model, u.cart.body, s.p, p, solid, round);
+    }
     const w = u.id === "roadster" ? 0.2 : 0.66,
       back = u.id === "roadster" ? -1 : -1.75;
     return wayRound(
@@ -388,9 +400,10 @@ export async function manual(scene, s, ph, man, id) {
     if (!last && l < 0.32) path.shift();
     // Beside it: half turned to the vehicle, and on without a pause.
     const f = new V(0, 0, 1).applyQuaternion(current.cart.body.rotation()),
-      face = Math.atan2(f.x, f.z) - current.sides.k * 0.5,
+      down = lying(current.cart.body),
+      face = down ? current.ride.lift.spot().face : Math.atan2(f.x, f.z) - current.sides.k * 0.5,
       off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
-    if (last && l < 0.2 && Math.abs(off) < 0.6 && s.speed < 0.44 && current.ride.toggle()) {
+    if (last && l < 0.2 && Math.abs(off) < 0.6 && s.speed < 0.44 && (down ? current.ride.setUp(again) : current.ride.toggle())) {
       approach = 0;
       return speed;
     }

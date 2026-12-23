@@ -4,7 +4,7 @@
 // allows is held up, and the joint above it folds a little more instead.
 import {Vector3 as V,Quaternion as Q,MathUtils as M} from 'three'
 import {R} from '../rge/physics.js'
-import {pos,rot,setRot,reach} from './reach.js'
+import {pos,rot,setRot,reach,folded} from './reach.js'
 const UP=new V(0,1,0),{clamp,smoothstep}=M
 // Half the thickness of what lies on the ground there.
 const HIP=.112,KNEE=.066,ELBOW=.046,WRIST=.03,PALM=.024,TIP=.012,LIFT=.24
@@ -22,14 +22,24 @@ export function createGround({rig,bones,model,actor,world,soles}){
   const deep=(p,r)=>{const y=under(p);return y===null?0:Math.max(0,y+r-p.y)}
   // Up at once, down again gently.
   const ease=(have,want,dt)=>have+(want-have)*(1-Math.exp(-(want>have?150:10)*dt))
-  function leg(i,dt,w){
-    const [a,b,c]=['UpLeg','Leg','Foot'].map(n=>bones[sides[i]+n])
-    let q=rot(c);const F=pos(c)
+  function sunk(i,F){
     let low=0
     for(const p of soles(i))low=Math.max(low,deep(p,.004))
     // The ankle rides over its own bone when the foot lies on its side.
-    low=Math.max(low,deep(F,.05))
-    feet[i]=ease(feet[i],low*w,dt)
+    return Math.max(low,deep(F,.05))
+  }
+  // Squatting on his heels a leg can fold no further: then it is the hips that
+  // come up with the foot, or the knee would go through his chest.
+  function crowded(i,w){
+    const [A,K,F]=['UpLeg','Leg','Foot'].map(n=>pos(bones[sides[i]+n])),least=folded(A.distanceTo(K),K.distanceTo(F))+.012
+    F.y+=sunk(i,F)*w
+    const flat=Math.hypot(F.x-A.x,F.z-A.z)
+    return flat<least&&A.y>F.y-.05?Math.max(0,Math.sqrt(least*least-flat*flat)-(A.y-F.y)):0
+  }
+  function leg(i,dt,w){
+    const [a,b,c]=['UpLeg','Leg','Foot'].map(n=>bones[sides[i]+n])
+    let q=rot(c);const F=pos(c)
+    feet[i]=ease(feet[i],sunk(i,F)*w,dt)
     const goal=F.clone();goal.y+=feet[i]
     // A leg that is nearly straight folds the way its knee points.
     const bow=pos(b).sub(pos(a)).addScaledVector(rig.live(sides[i]+'UpLeg',new V(0,0,1)).normalize(),.08)
@@ -98,7 +108,7 @@ export function createGround({rig,bones,model,actor,world,soles}){
       const knee=Math.max(...sides.map(s=>deep(pos(bones[s+'Leg']),KNEE)))-.09
       // Lying on a shoulder, all of him lies a little higher.
       const shoulder=Math.max(deep(pos(bones.LeftArm),.075),deep(pos(bones.RightArm),.075),deep(pos(bones.Spine2),.1))
-      hip=ease2(hip,Math.max(deep(pos(bones.Hips),HIP),.7*shoulder,knee)*w,18,dt)
+      hip=ease2(hip,Math.max(deep(pos(bones.Hips),HIP),.7*shoulder,knee,Math.min(.2,crowded(0,w)),Math.min(.2,crowded(1,w)))*w,18,dt)
       if(hip>1e-4){model.position.y+=hip;model.updateMatrixWorld(true)}
       for(const i of [0,1]){leg(i,dt,w);arm(i,dt,w)}
     }

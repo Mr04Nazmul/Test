@@ -231,7 +231,8 @@ export function impact(a,world,direction,kind='hit'){
   function tick(dt){
     time+=dt
     if(!apart&&!rise&&!target&&time>.25)clearOf()
-    if(a.rig){
+    // Once the other way up has begun the simulated body is gone.
+    if(a.rig&&!target||rise){
       if(rise){
         if(rise.update(dt)){a.fall=null;a.pause=1;a.coolImpact=2;a.recovered?.()}
         return

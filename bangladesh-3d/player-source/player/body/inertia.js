@@ -26,6 +26,8 @@ function channel(turns,most,stiff,top=Infinity,heavy=false){
   return {
     shown,
     get busy(){return live&&(x.lengthSq()>1e-9||v.lengthSq()>1e-7)},
+    // How far from where he was wanted a moment ago.
+    leap(p){return live&&!turns?want.distanceTo(p):0},
     forget(){live=false},
     // What he sits in has moved, and he with it.
     carry(by,from,to){
@@ -100,6 +102,8 @@ export function createInertia(names){
       if(!(dt>0))return
       model.updateMatrixWorld(true)
       const at=pos(bones.Hips),ends=feet.map(f=>[pos(bones[f.s+'Foot']),rot(bones[f.s+'Foot'])]),turned=rot(bones.Hips)
+      // Put somewhere else altogether he is there at once; he does not fly over.
+      if(hips.leap(at)>1.2)this.forget()
       const to=tip.update(turned,dt)
       setRot(bones.Hips,to)
       for(const [n,c] of turning)bones[n].quaternion.copy(c.update(bones[n].quaternion,dt,/Arm|Hand|Shoulder|Spine/.test(n)?quick:1))

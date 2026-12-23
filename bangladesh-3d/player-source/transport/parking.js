@@ -1,6 +1,7 @@
 import * as T from "three";
 import layout from "../layout.json";
 import parcels from "../parcels.json";
+import { lying } from "./lift.js";
 const V = T.Vector3,
   up = new V(0, 1, 0);
 const roads = new Map(layout.roads.map((r) => [r.id, r.width]));
@@ -119,6 +120,8 @@ export function streamParking(all, list, s, ph) {
       u.slot.p.copy(b.translation());
       u.slot.q.copy(b.rotation());
       if (u.slot.p.distanceTo(s.p) > 24) {
+        // Nobody leaves it lying in the road for long.
+        if (lying(b)) u.slot.q.setFromAxisAngle(new V(0, 1, 0), new T.Euler().setFromQuaternion(u.slot.q, "YXZ").y);
         u.slot.live = null;
         u.slot = null;
         u.model.visible = false;

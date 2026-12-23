@@ -42,6 +42,24 @@ function offWalls(rig,world){
     setRot(c,held);c.updateMatrixWorld(true)
   }
 }
+// A thigh does not go up along the belly. Squatting that low the pelvis tilts
+// back under him, and the small of the back is round; legs and chest stay.
+const FULL=2.1,ROUND=.75
+function tuckPelvis(rig){
+  const {Hips:h,Spine:s}=rig.bones,x=rig.live('Hips',new V(1,0,0)).normalize(),y=rig.live('Hips',new V(0,1,0)).normalize(),z=rig.live('Hips',new V(0,0,1)).normalize()
+  let most=0
+  const legs=['Left','Right'].map(n=>['UpLeg','Leg','Foot'].map(j=>rig.bones[n+j])).map(l=>{
+    const d=pos(l[1]).sub(pos(l[0])).normalize();let a=Math.atan2(d.dot(z),-d.dot(y));if(a<-1.6)a+=2*Math.PI
+    // Straight out to the side it is not going up in front of him.
+    most=Math.max(most,(a-FULL)*M.smoothstep(Math.hypot(d.dot(z),d.dot(y)),.35,.7))
+    return [l,pos(l[1]),pos(l[2]),rot(l[2])]
+  })
+  if(most<=0)return
+  const back=ROUND*(1-Math.exp(-most/ROUND)),held=rot(s)
+  setRot(h,new Q().setFromAxisAngle(x,-back).multiply(rot(h)));h.updateMatrixWorld(true)
+  setRot(s,held);s.updateMatrixWorld(true)
+  for(const [[a,b,c],K,F,q] of legs){reach(a,b,c,F,K.sub(pos(a)));a.updateMatrixWorld(true);setRot(c,q);c.updateMatrixWorld(true)}
+}
 const heading=v=>Math.atan2(v.x,v.z)
 export function chooseRise(rig,random=Math.random){
   const chest=rig.live('Hips',new V(0,0,1)).y,left=rig.live('Hips',new V(1,0,0)).y
@@ -95,9 +113,15 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
     return hit&&hit.timeOfImpact>.001?p.y+.24-hit.timeOfImpact:null
   }
   const low=ground(hips.x,hips.z)??spot.y
+  // How far the bare ground there lies above what the recording took for level.
+  const bare=c=>c.shape.type===R.ShapeType.TriMesh||c.shape.type===R.ShapeType.HeightField
+  const above=(p,level)=>{
+    const hit=world.castRay(new R.Ray({x:p.x,y:level+.9,z:p.z},{x:0,y:-1,z:0}),1.4,true,R.QueryFilterFlags.ONLY_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,bare)
+    return hit?M.clamp(level+.9-hit.timeOfImpact-level,0,.5):0
+  }
   const span=rig.clips[pick.name].duration
   const ahead=new V(Math.sin(pick.yaw),0,Math.cos(pick.yaw))
-  let t=0,time=0
+  let t=0,time=0,lift=0
   setYaw(pick.yaw)
   return {pick,spot,get progress(){return t/span},settle:()=>restOnGround(rig,under,ahead),update(dt){
     time+=dt
@@ -108,11 +132,16 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
     const u=t/span,warp=M.smoothstep(u,.15,.8)
     const goal=pose.hips.clone().setY(0).applyQuaternion(turn).add(natural)
     goal.x+=(spot.x-natural.x)*warp;goal.z+=(spot.z-natural.z)*warp
-    goal.y=M.lerp(low,spot.y,warp)+pose.hips.y
+    const level=M.lerp(low,spot.y,warp)
+    goal.y=level+pose.hips.y
     goal.lerpVectors(hips,goal,blend)
     root.updateMatrixWorld(true)
     const now=rig.bones.Hips.getWorldPosition(new V())
-    root.position.add(goal.sub(now))
+    root.position.add(goal.sub(now));root.updateMatrixWorld(true)
+    // With his feet up a slope he comes up over them: the hips rise with the
+    // ground they stand on, instead of the knees being pushed into his chest.
+    const need=Math.max(...['LeftFoot','RightFoot'].map(n=>{const p=pos(rig.bones[n]);return above(p,level)*(1-M.smoothstep(p.y-level,.2,.45))}))*M.smoothstep(u,.12,.4)
+    lift+=M.clamp(need-lift,-1.2*dt,1.2*dt);root.position.y+=lift
     // End exactly where the standing controller takes over.
     const end=M.smootherstep(span-t,0,.5)
     // The body comes up the last bit over feet that stay where they stand: the
@@ -124,6 +153,7 @@ export function createRise({rig,root,setYaw,height,world,clear,base=null,home=nu
       reach(a,b,c,at,pos(b).sub(pos(a)));setRot(c,turned);c.updateMatrixWorld(true)
     }
     restOnGround(rig,under,ahead)
+    if(time>.3)tuckPelvis(rig)
     offWalls(rig,world)
     return t>=span
   }}

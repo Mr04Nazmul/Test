@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import {drawnSkin} from './check-skin.mjs'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors, hung, upset, pinned
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -179,6 +179,34 @@ const groups={
   out.thrown={kind,ragdoll,at,recovered:t,far,bad,mode:ride.metrics.state,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y,ground:s.ground}
   ph.world.removeCollider(col,true)
  },
+ // Hung up on a block with the wheels off the ground he can still get off.
+ hung(){
+  const {s,c,ph,go,out,R}=K,ride=ph.transport.ride,b=ph.transport.cart.body
+  go(40);ride.toggle();go(140);const mode=ride.metrics.state,p=b.translation(),q=b.rotation()
+  const col=ph.world.createCollider(R.ColliderDesc.cuboid(.3,.3,.35).setTranslation(p.x,p.y,p.z).setRotation(q))
+  b.setTranslation({x:p.x,y:p.y+.75,z:p.z},true);b.setLinvel({x:0,y:0,z:0},true);go(150)
+  const air=ph.transport.cart.axles.filter(w=>!w.ground).length;ride.toggle();let n=0;while(ride.metrics.state!=='walk'&&n++<600)go(1)
+  go(60);out.hung={mode,air,took:n,state:ride.metrics.state,ground:s.ground,y:s.p.y};ph.world.removeCollider(col,true)
+ },
+ // A vehicle on its side: he goes round to it, sets it up and gets on. Going over
+ // while he rides, he goes with it.
+ upset(){
+  const {s,ph,h,go,out,V}=K,tr=ph.transport,skin=drawnSkin(),Q=ph.transport.model.quaternion.constructor
+  const heel=(a)=>{const b=tr.cart.body,p=b.translation(),q=b.rotation(),z=new Q().setFromAxisAngle(new V(0,0,1),a);b.setTranslation({x:p.x,y:p.y+.3,z:p.z},true);b.setRotation(new Q(q.x,q.y,q.z,q.w).multiply(z),true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true)}
+  const tilt=()=>new V(0,1,0).applyQuaternion(tr.cart.body.rotation()).y
+  const once=(name,side)=>{
+   heel(side*1.5);go(110);const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null
+   while(tr.ride.metrics.state!=='ride'&&n++<1500){go(1);const st=tr.ride.metrics.state;if(st==='lift'){r.lifted++;if(n%6===0)r.torn=Math.max(r.torn,skin().torn)}
+    const v=s.p.clone();if(was&&st==='lift')r.hips=Math.max(r.hips,v.distanceTo(was));was=v}
+   r.state=tr.ride.metrics.state;r.up=tilt();go(30)
+   for(let i=0;i<500&&tr.ride.metrics.state!=='walk';i++){if(i===0)tr.ride.toggle();go(1)}go(30)}
+  go(40);once('left',1);once('right',-1)
+  const van=tr.list.find(o=>o.id==='van'&&o.p.distanceTo(s.p)<60)||tr.list.find(o=>o.id==='van')
+  s.p.copy(van.p).add(new V(1.3,0,0).applyQuaternion(van.q));s.p.y=van.p.y+.2;ph.place();go(60);out.van={id:tr.cart===van.live?.cart};once('van',1)
+  tr.ride.toggle();for(let i=0;i<900&&tr.ride.metrics.state!=='ride';i++)go(1)
+  go(60,1);heel(1.5);let t=null;go(3);const fell=s.fall>0;go(780,0,0,false,0,i=>{if(t===null&&!s.fall&&s.ground)t=i/60})
+  out.over={fell,recovered:t,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y,state:tr.ride.metrics.state}
+ },
  // Into the police car from the far side of it, a turn of the wheel, and out;
  // then in with the driver's door against a wall.
  car(){
@@ -208,6 +236,8 @@ const groups={
   put(2.2,-1.03,-1.9);s.swim=true;go(80);tilt=0
   watch.reset();boats.toggle();let n=0;while(boats.mode!=='pilot'&&n++<900){go(1,0,0,false,0,watch);lean()}out.waterIn={mode:boats.mode,...watch.most,tilt,sits:watch.inside(b.group,'Hips'),grip:grip()}
   const x=b.body.translation().z;go(300,1);out.row={moved:Math.abs(b.body.translation().z-x),grip:grip()}
+  // Dropped into it he sits down where he stands.
+  boats.toggle();until('free',1500);go(30);s.swim=false;s.p.copy(b.point(.1,.6,-1.94));ph.place();go(44);watch.reset();boats.toggle();until('pilot',900);go(20,0,0,false,0,watch);out.inside={mode:boats.mode,...watch.most,sits:watch.inside(b.group,'Hips'),grip:grip()}
   const was=ph.footing;ph.footing=()=>null;go(60);watch.reset();boats.toggle();until('free',1500);go(50,0,0,false,0,watch);ph.footing=was;out.waterOut={mode:boats.mode,...watch.most,swim:!!s.swim}
  }
 }
@@ -247,6 +277,14 @@ Object.assign(groups,{
   const {s,c,ph,go,reset,out}=K,skin=drawnSkin();reset();const y=ph.floor(s.p).y
   const look=(name,n)=>{let low=9;go(n,0,0,false,0,i=>{if(i%6===0)low=Math.min(low,skin().low-y)});out['floor '+name]={low}}
   c.act('ground');look('down',150);look('sit',150);c.act('ground');look('up',170)
+ },
+ // Down where there is no room to stand for a long time: nothing breaks, and he
+ // walks on afterwards.
+ pinned(){
+  const {s,ph,V,R,go,reset,out}=K,skin=drawnSkin();reset();const p=s.p.clone()
+  const lid=ph.world.createCollider(R.ColliderDesc.cuboid(6,.1,6).setTranslation(p.x,p.y+1.25,p.z));lid.setEnabled(false);go(2)
+  s.fall=1.62;s.tumble={kind:'trip',x:0,z:3,force:3};go(60);lid.setEnabled(true);let torn=0;go(780,0,0,false,0,i=>{if(i%10===0)torn=Math.max(torn,skin().torn)})
+  ph.world.removeCollider(lid,true);for(let i=0;i<500&&s.fall;i++)go(1);const from=s.p.clone();go(90,1);out.pinned={up:!s.fall,far:s.p.distanceTo(from),torn}
  },
  // Knocked down in small rooms, among beds, benches and shelves: he comes up whole
  // and where he fell.
@@ -351,9 +389,13 @@ try{
   assert.ok(!r.carOut.riding&&r.carOut.ground&&r.carOut.shut<.02&&r.carOut.stand[0]<-1.2,'out at the driver\'s side')
   assert.ok(r.carAcross.state==='in-seat'&&r.carBack.state==='out'&&r.carBack.stand[0]>1.2,'by the other door if there is a wall')
  }
+ if(r.hung)assert.ok(r.hung.mode==='ride'&&r.hung.air&&r.hung.took<500&&r.hung.state==='walk'&&r.hung.ground,'gets off a vehicle hung up on a block')
+ for(const [k,v] of Object.entries(r))if(k.startsWith('upset '))assert.ok(v.lay<.6&&v.lifted>100&&v.state==='ride'&&v.up>.95&&v.torn<20&&v.hips<.06,k+' set up and ridden: '+JSON.stringify(v))
+ if(r.pinned)assert.ok(r.pinned.up&&r.pinned.far>.7,'gets up after lying where there is no room: '+JSON.stringify(r.pinned))
+ if(r.over)assert.ok(r.over.fell&&r.over.recovered&&r.over.upright>1.3&&r.over.state==='walk','goes over with it and gets up: '+JSON.stringify(r.over))
  if(r.boatIn){
-  for(const k of ['boatIn','boatOut','waterIn','waterOut'])steady(r[k],k)
-  for(const k of ['boatIn','waterIn'])assert.ok(r[k].mode==='pilot'&&Math.abs(r[k].sits[0])<.06&&Math.abs(r[k].sits[2]+1.96)<.08&&r[k].grip<.07,k+' sits on the thwart, oars in hand')
+  for(const k of ['boatIn','boatOut','waterIn','waterOut','inside'])steady(r[k],k)
+  for(const k of ['boatIn','waterIn','inside'])assert.ok(r[k].mode==='pilot'&&Math.abs(r[k].sits[0])<.06&&Math.abs(r[k].sits[2]+1.96)<.08&&r[k].grip<.07,k+' sits on the thwart, oars in hand')
   assert.ok(r.boatOut.mode==='free'&&!r.boatOut.swim&&r.boatOut.ground&&r.boatOut.y>.4,'back on the landing')
   assert.ok(r.waterIn.tilt>3&&r.waterIn.tilt<16,'the boat gives under his weight');assert.ok(r.row.moved>1.5&&r.row.grip<.07,'rows')
   assert.ok(r.waterOut.mode==='free'&&r.waterOut.swim,'into the water')

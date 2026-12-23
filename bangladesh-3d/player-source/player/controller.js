@@ -361,11 +361,13 @@ export function controller(s,ph,bank){
   if(push)v.copy(push)
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)
   else if(s.swim){
-    if(n>.08){
-      const d=Math.atan2(desired.x,desired.z)-s.angle
+    // Swimming up to a boat by himself he looks where he goes, too.
+    const own=s.walkTo?min(1,desired.length()/1.38):0
+    if(n>.08||own>.08||s.walkTo?.face!=null){
+      const d=(s.walkTo?.face??Math.atan2(desired.x,desired.z))-s.angle
       s.angle+=Math.atan2(sin(d),cos(d))*(1-Math.exp(-dt*5))
     }
-    vy=swimStep(s,dt,n,v,desired,vy)
+    vy=swimStep(s,dt,max(n,own),v,desired,vy)
   }
   else v.copy(desired)
   if(jump&&!locked&&!s.swim&&(s.ground||grace>0)){

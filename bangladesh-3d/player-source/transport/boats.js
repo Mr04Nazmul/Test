@@ -4,7 +4,7 @@ import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { flotilla, launches, move, bank } from "../world";
 import { createFigure } from "./figure.js";
-import { fromLand, fromWater, toLand, toWater, RIM } from "./aboard.js";
+import { fromInside, fromLand, fromWater, toLand, toWater, RIM } from "./aboard.js";
 import { swing } from "./swing.js";
 import { lay } from "../player/body/grip.js";
 const V = T.Vector3,
@@ -211,7 +211,7 @@ export function boats(scene, ph, s, man) {
     const start = figure.stance(s, inside, yaw, k),
       here = inside(s.p);
     spot.y = here.y;
-    clip = s.swim ? fromWater({ start }) : fromLand({ start, stand: [Math.max(1.1, here.x * k), here.y - 0.028, here.z] });
+    clip = s.swim ? fromWater({ start }) : spot.aboard ? fromInside({ start }) : fromLand({ start, stand: [Math.max(1.1, here.x * k), here.y - 0.028, here.z] });
     t = 0;
     mode = "enter";
     s.boating = true;
@@ -236,7 +236,11 @@ export function boats(scene, ph, s, man) {
       boat = nearby();
       if (!boat) return;
       const rel = s.p.clone().sub(boat.body.translation()).applyQuaternion(level(boat).invert());
-      spot = s.swim ? { k: Math.sign(rel.x) || 1, u: 1.4, z: -1.5 } : standing(boat, s.p) || { k: Math.sign(rel.x) || 1, u: Math.abs(rel.x), z: rel.z };
+      const side = Math.sign(rel.x) || 1,
+        land = s.swim ? null : standing(boat, s.p);
+      // Who stands in the boat already just sits down.
+      if (!s.swim && Math.abs(rel.x) < 0.8 && rel.y > 0.2 && (rel.z < -0.7 || !land)) spot = { k: side, u: 0, z: -1.45, aboard: true };
+      else spot = s.swim ? { k: side, u: 1.4, z: -1.5 } : land || { k: side, u: Math.abs(rel.x), z: rel.z };
       going = s.swim ? 4 : 5;
       mode = "going";
       boat.anchor = true;
@@ -260,7 +264,7 @@ export function boats(scene, ph, s, man) {
     const goal = new V(spot.k * spot.u, 0, spot.z).applyQuaternion(level(boat)).add(boat.body.translation()),
       d = goal.sub(s.p).setY(0),
       l = d.length();
-    const f = new V(-spot.k, 0, 0).applyQuaternion(level(boat)),
+    const f = new V(spot.aboard ? 0 : -spot.k, 0, spot.aboard ? 1 : 0).applyQuaternion(level(boat)),
       face = Math.atan2(f.x, f.z),
       off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
     // Something is in the way: he gives it up rather than slide there.
@@ -269,10 +273,10 @@ export function boats(scene, ph, s, man) {
       mode = "free";
       return;
     }
-    if ((l < (s.swim ? 0.3 : 0.16) && (s.swim || (Math.abs(off) < 0.6 && s.speed < 0.44))) || going <= 0) return board();
+    if ((l < (s.swim ? 0.3 : 0.16) && Math.abs(off) < (s.swim ? 0.5 : 0.6) && (s.swim || s.speed < 0.44)) || going <= 0) return board();
     s.walkTo = {
       go: d.multiplyScalar(clamp(l * 2.6, l > 0.05 ? 0.26 : 0, 1.35) / Math.max(0.01, l)),
-      face: l < 0.6 && !s.swim ? face : null,
+      face: l < 0.6 ? face : null,
     };
   }
   button.onclick = toggle;
@@ -509,7 +513,7 @@ export function boats(scene, ph, s, man) {
       };
       const foot = (which) => {
         const [pitch, face] = clip[which + "Foot"](T0);
-        return { at: clip[which](T0), pitch, face };
+        return { at: clip[which](T0), pitch, face, high: clip.high?.[which](T0) };
       };
       const f = new V(0, 0, 1).applyQuaternion(shore.q);
       const frame = (boat ? level(boat) : shore.q.clone()).slerp(new Q().copy(home.body.rotation()), boat ? 1 - blend : 0);

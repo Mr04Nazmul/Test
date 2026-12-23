@@ -6,6 +6,7 @@ import rideURL from "./ride.glb?url";
 import { solve } from "../player/pose.js";
 import { profile } from "../player/profile.js";
 import { gettingOff, gettingOn, neutral, posture } from "./mount.js";
+import { lifting, lying } from "./lift.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0);
@@ -73,11 +74,22 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     cart.crank = crank0 + wrap(goal - crank0) * w;
   }
   const active = () => state !== "walk";
-  const atRest = () =>
-    Math.abs(cart.speed) < 0.16 && cart.axles.every((w) => w.ground);
+  const lift = lifting(s, ph, man, cart, model, wide ? 1.75 : 0.95);
+  // Standing on its wheels, or hung up on a step with one of them in the air.
+  const atRest = () => {
+    const v = cart.body.linvel();
+    return Math.abs(cart.speed) < 0.16 && (cart.axles.every((w) => w.ground) || Math.hypot(v.x, v.y, v.z) < 0.12);
+  };
+  // `then`: what he wanted it upright for.
+  function setUp(then) {
+    if (state !== "walk" || s.pushing || !near() || !atRest() || !lift.begin(then)) return false;
+    state = "lift";
+    blocked = false;
+    return true;
+  }
   function toggle() {
     if (state === "walk") {
-      if (s.pushing || !near() || !atRest()) return false;
+      if (s.pushing || lying(cart.body) || !near() || !atRest()) return false;
       if (!ph.footing(sides.stand(sides.k), cart.body)) return false;
       const k = sides.k,
         at = inside(s.p),
@@ -116,7 +128,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     return false;
   }
   button.onclick = toggle;
-  function thrown(v) {
+  function thrown(v, lift = 0.9) {
     s.poles = null;
     const speed = v.length();
     s.p.copy(local(0, 0.12, 0.1));
@@ -129,7 +141,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     s.ground = false;
     s.speed = 0;
     s.fall = 1.62;
-    s.tumble = { kind: "thrown", x: v.x * 0.8, z: v.z * 0.8, y: 0.9, force: speed };
+    s.tumble = { kind: "thrown", x: v.x * 0.8, z: v.z * 0.8, y: lift, force: speed };
     s.injury = Math.min(100, s.injury + speed * 2);
     s.health = Math.max(1, s.health - speed * 1.5);
     s.limp = Math.min(1, speed * 0.16);
@@ -155,6 +167,10 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   });
   function tick(dt, input) {
     if (!active()) return false;
+    if (state === "lift") {
+      if (!lift.tick(dt)) state = "walk";
+      return true;
+    }
     const pilot = state === "ride",
       slow = !pilot || brake || input.y < -0.1;
     const power = slow || s.stamina < 2 ? 0 : Math.min(1, Math.max(0, input.y));
@@ -170,6 +186,12 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0);
     if ((pilot || state === "braking") && before.length() > THROW.speed && jolt.length() > THROW.jolt) {
       thrown(before);
+      return true;
+    }
+    // It goes over, and he goes with it.
+    if (lying(cart.body)) {
+      const over = up.clone().applyQuaternion(cart.body.rotation()).setY(0).normalize();
+      thrown(new V().copy(cart.body.linvel()).setY(0).clampLength(0, 4).addScaledVector(over, 1.7), 0.15);
       return true;
     }
     if (state === "braking" && atRest()) {
@@ -238,12 +260,13 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     handError = 0,
     footError = 0;
   function restore() {
+    lift.restore();
     if (applied) for (const [b, q] of saved) b.quaternion.copy(q);
     applied = false;
   }
   function paint() {
     button.hidden = s.pushing;
-    stop.hidden = !active();
+    stop.hidden = !active() || lift.active;
     if (!active()) {
       return false;
     }
@@ -253,7 +276,13 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       ride: "নামুন" + key("R"),
       braking: "থামছে…",
       dismount: "নামছেন…",
+      lift: "তুলছেন…",
     }[state]);
+    if (lift.active) {
+      say(readout, "");
+      lift.paint();
+      return true;
+    }
     say(readout, blocked
       ? "নামার জায়গা নেই"
       : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h");
@@ -413,6 +442,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     paint,
     restore,
     toggle,
+    setUp,
+    lift,
     get metrics() {
       return { state, t: state === "walk" ? 0 : moves && (state === "mount" || state === "dismount") ? t / moves.time : 1, side: sides.k, handError, footError };
     },
