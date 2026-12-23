@@ -27,6 +27,7 @@ const civic = {
 const cube = new T.BoxGeometry(),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 10),
   ball = new T.SphereGeometry(0.5, 10, 7),
+  dome = new T.SphereGeometry(0.5, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2),
   ring = new T.TorusGeometry(0.43, 0.06, 6, 20),
   plane = new T.PlaneGeometry();
 const tinBounds=new V(6.08,.044,2.74);
@@ -323,13 +324,13 @@ function facility(s) {
   block(lime, jade, 0, 4.06, -2, 15.52, 0.31, 12.63);
   sign(civic[k], 0, 3.62, 4.19, 5.6, 1.09);
   if (prayer) {
-    put(ball, iron, 0x3f957c, 0, 4.2, -2, 7.4, 6.14, 7.4);
+    put(dome, iron, 0x3f957c, 0, 4.2, -2, 7.4, 6.14, 7.4);
     post(iron, 0xe9b554, 0, 7.55, -2, 0.13, 1.4);
     for (let a of [-1, 1]) {
       post(lime, white, a * 7.14, 4.8, 3, 1.29, 9.68);
       for (let y of [4.34, 8.18, 9.6])
         post(lime, jade, a * 7.14, y, 3, 1.74, 0.22);
-      put(ball, iron, jade, a * 7.14, 9.72, 3, 1.79, 2.19, 1.79);
+      put(dome, iron, jade, a * 7.14, 9.7, 3, 1.79, 2.19, 1.79);
     }
     for (let j = 0; j < 7; j++)
       box(plain, 0x266553, 0, 0.15, -6.9 + j * 1.29, 14, 0.02, 1.19);

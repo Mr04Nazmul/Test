@@ -57,6 +57,9 @@ export function bodyVolume(mesh){
     before.call(this,renderer,...args)
     if(renderer.info.render.frame===frame)return
     frame=renderer.info.render.frame
+    // The renderer skips the bone texture in a frame after one that drew the
+    // figure's shadow. Turns of now with places of then pull the limbs apart.
+    skeleton.update()
     crease&&crease.measure()
     for(let i=0;i<n;i++){
       m.multiplyMatrices(skeleton.bones[i].matrixWorld,skeleton.boneInverses[i])

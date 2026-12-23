@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 
 // Houses and shops as he uses them: doors, lamps, beds, benches, tea, a smoke, a meal, a haircut.
-// node check-village.mjs http://localhost:8111/ [home|rooms|shops|goods|opening]
+// node check-village.mjs http://localhost:8111/ [home|rooms|people|shops|goods|opening]
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({...(process.env.CHROME?{executablePath:process.env.CHROME}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']}),bad=[]
-async function open(extra=''){
+async function open(extra='',light='&eco'){
  const page=await (await browser.newContext({viewport:{width:480,height:270}})).newPage();page.on('pageerror',e=>bad.push(e.message))
- await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1&eco&capture&logic'+extra);await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
+ await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1'+light+'&capture&logic'+extra);await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
  await page.evaluate(()=>{
   const g=test.game,{s,c,ph,man}=g,V=s.p.constructor,t=c.life.tasks
   const go=async(n,y=0,every=30)=>{for(let i=0;i<n;i++){Object.assign(c.input,{x:0,y,run:false,analog:true});g.update(1/60,true);if(i%every===0)await new Promise(r=>setTimeout(r,8))}}
@@ -63,6 +63,27 @@ const jobs={
   console.log(JSON.stringify(r))
   for(const b of r.beds)assert.ok(b.slice(1).every(Boolean),'bed or chair '+b)
   for(const y of r.yard)assert.ok(y>.05,'feet in the yard '+r.yard)
+ },
+ // The drawn figure is the figure as it moves, and hands go where they belong.
+ async people(){ // with the full shadows: they take turns with the picture
+  const r=await (await open('','')).evaluate(async()=>{
+   const {g,s,c,man,V,go,until}=T,out={},P=b=>b.getWorldPosition(new V())
+   const a=g.people.residents.find(r=>r.id.startsWith('02'));s.p.set(a.x+1.6,2.5,a.z+2.2);T.ph.place()
+   for(let i=0;i<60&&!a.model;i++){await go(15);await new Promise(r=>setTimeout(r,60))}if(!a.model)return {none:true}
+   await go(60);a.living.play('Wave')
+   const look=()=>{const p=a.body.translation();test.cam.position.set(p.x+Math.sin(a.model.rotation.y)*3,p.y+.6,p.z+Math.cos(a.model.rotation.y)*3);test.cam.lookAt(p.x,p.y,p.z);test.cam.updateMatrixWorld(true)}
+   const update=g.update;let still=9,late=0,ms=performance.now();g.update=()=>{for(let i=0;i<3;i++)update.call(g,1/60,true);look()}
+   for(let i=0;i<14;i++){test.draw(ms+=50);still=Math.min(still,P(a.rig.bones.RightHand).distanceTo(P(a.rig.bones.Head)))
+    a.model.traverse(m=>{if(!m.isSkinnedMesh)return;const k=m.skeleton,M=m.matrixWorld.constructor;k.bones.forEach((b,j)=>{const now=new M().multiplyMatrices(b.matrixWorld,k.boneInverses[j]).elements;for(const e of [12,13,14])late=Math.max(late,Math.abs(now[e]-k.boneMatrices[16*j+e]))})})}
+   g.update=update;out.late=late;out.waves=still
+   const me=n=>P(man.rge.bones[n]),from=async(id,n)=>{await until(()=>!s.using,900);c.act(id);await go(n)}
+   s.p.set(-9,2.4,97.6);T.ph.place();await go(60)
+   let lean=9;c.act('wave');for(let i=0;i<8;i++){await go(12);const d=me('Neck').sub(me('Hips')).normalize();lean=Math.min(lean,d.y)}out.lean=lean;await go(60)
+   await from('phone',150);{const h=me('RightHandMiddle1'),e=me('Head');out.phone=[h.distanceTo(e),h.y-e.y]};c.act('phone')
+   return out})
+  console.log(JSON.stringify(r));assert.ok(!r.none,'nobody came')
+  assert.ok(r.late<.002,'limbs drawn where they were: '+r.late);assert.ok(r.waves>.15,'hand through the head '+r.waves);assert.ok(r.lean>.96,'leans back waving '+r.lean)
+  assert.ok(r.phone[0]<.24&&r.phone[1]<.14,'phone at the ear '+r.phone)
  },
  async shops(){
   const page=await open(),r=await page.evaluate(async()=>{

@@ -83,9 +83,9 @@ const make={
 // clip, length used, props. `loop` repeats a middle part until told to stop.
 const plans={
   eat:{clip:'Eat',from:.3,to:13.6,props:['plate','bite']},
-  tea:{clip:'Sip',from:.2,to:7.9,props:['tea']},
-  water:{clip:'Sip',from:.2,to:5.2,props:['water']},
-  phone:{clip:'Call',from:0,to:6.7,mirror:true,trunk:.35,loop:[1.7,5.2],props:['phone']},
+  tea:{clip:'Sip',from:.2,to:7.9,idle:'Left',props:['tea']},
+  water:{clip:'Sip',from:.2,to:5.2,idle:'Left',props:['water']},
+  phone:{clip:'Call',from:0,to:6.7,idle:'Left',mirror:true,trunk:.35,loop:[1.7,5.2],props:['phone']},
   handshake:{clip:'Shake',from:0,to:2.05,then:'heart',props:[]},
   heart:{from:0,to:1.35,props:[]},
   salam:{from:0,to:2.3,props:[]},
@@ -190,7 +190,7 @@ export function createActivities(rig,model,holder){
       const low=g(chestPoint(-.045,-.10,.275+.01*high),dir(.60,.34,.72),dir(.74,-.05,-.62))
       const tilt=u*(big?.95:.62),rim=(big?.050:.036)
       const cupUp=dir(0,Math.cos(tilt),-Math.sin(tilt))
-      const top=g(lips.clone().add(dir(-.05,-.10,.99).multiplyScalar(big?.030:.024)).addScaledVector(cupUp,-rim),dir(.80,.46,.22),dir(.25,-.10,-.95))
+      const top=g(lips.clone().add(dir(-.05,-.10,.99).multiplyScalar(big?.030:.024)).addScaledVector(cupUp,-rim),dir(.70,.36,.55),dir(.62,-.08,-.78))
       const way=mixed(low,top,u)
       rest(cup,'Right',clasp('Right',way.point,cupUp,way.palm,big?GLASS:CUP,w,[lerp(-.38,-.62,u),-1,-.05]))
       bones.Head.rotateX(-(big?.22:.08)*u*w)
@@ -201,9 +201,9 @@ export function createActivities(rig,model,holder){
       const phone=prop('phone')
       bones.Head.rotateZ(-.02*w)
       bones.Head.updateMatrixWorld(true)
-      const long=dir(.06,.86,-.42),e=ear(-1),out=dir(-1,.06,.08)
-      const at=e.clone().addScaledVector(out,.012).addScaledVector(long,-.042)
-      const g=clasp('Right',at,long,out.clone().negate(),PHONE,w,[-.55,-1,.75],{tilt:1.05})
+      const long=dir(.06,.86,-.70),e=ear(-1),out=dir(-1,.06,.08)
+      const at=e.clone().addScaledVector(out,.012).addScaledVector(long,-.070).addScaledVector(dir(0,0,-1),.036)
+      const g=clasp('Right',at,long,out.clone().negate(),PHONE,w,[-.6,-1,.75],{tilt:1.05})
       rest(phone,'Right',g)
     },
     handshake(t,w){
@@ -331,7 +331,7 @@ export function createActivities(rig,model,holder){
     // Hand raised towards the brow with a small bow of the head.
     salam(t){
       const w=bell(t,0,.62,1.35,2.2)
-      place('Right',g(onHead(-.075,.135,.115),dir(.50,.80,-.10),dir(.35,-.12,-.90)),w,[-.75,-1,.15])
+      place('Right',g(onHead(-.128,.125,.132),dir(.86,.33,-.34),dir(.12,-.74,-.64)),w,[-1,-.55,.1])
       hands.Right.close(.10,w)
       bones.Head.rotateX(.17*w);bones.Neck.rotateX(.06*w);bones.Spine2.rotateX(.05*w)
     }
@@ -369,14 +369,15 @@ export function createActivities(rig,model,holder){
         // Turn round inside the calm middle of the recording.
         n.swing=(n.swing||0)+dt;n.t=p.loop[1]-.6
       }
-      if(n.t>=p.to-.55&&!n.out)n.out=1e-6
+      // What he has just been given stays in the hand.
+      if(n.t>=p.to-.55&&!n.out&&!n.meet?.then)n.out=1e-6
       if(n.out)n.out+=dt
       const w=ease(n.age,0,.55)*(1-ease(n.out,0,.55));held=w
       if(p.clip){
         const span=p.loop?p.loop[1]-p.loop[0]-.6:0
         const at=n.swing?p.loop[0]+span*(.5+.5*Math.cos(n.swing/span*Math.PI)):n.t
         rig.sample(p.clip,at,pose,p.mirror)
-        rig.joints.forEach((b,i)=>{if(rig.upper[i])b.quaternion.slerp(pose[i],w*(/Arm|Hand|Shoulder/.test(rig.names[i])?1:still*(p.trunk??1))*(n.meet?.7:1))})
+        rig.joints.forEach((b,i)=>{if(rig.upper[i])b.quaternion.slerp(pose[i],w*(p.idle&&rig.names[i].includes(p.idle)?.2:/Arm|Hand|Shoulder/.test(rig.names[i])?1:still*(p.trunk??1))*(n.meet?.7:1))})
       }
       model.updateMatrixWorld(true)
       act[n.id](n.t,w)
@@ -385,7 +386,7 @@ export function createActivities(rig,model,holder){
         const id=n.id
         hide();now=null;held=0
         const then=p.then||n.meet?.then
-        if(then){start(then);if(!p.then)now.age=.4}
+        if(then){start(then);if(!p.then)now.age=n.out?.4:.55}
         return id
       }
       return null

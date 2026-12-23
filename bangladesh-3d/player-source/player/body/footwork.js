@@ -22,6 +22,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
   }
   // Seconds into the recorded jumps: feet leaving, feet touching, finished.
   const jumps={LeapStand:{off:.42,touch:1.03,end:1.72},LeapRun:{off:.10,touch:.67,end:1.0}}
+  const TH=-.55,KN=.6
   let PUSH=4.3 // The controller's take-off speed.
   // Which of a take and its mirror image is closer to the legs as they are now.
   const swing=joints.map((b,i)=>/Leg$/.test(rig.names[i])?i:-1).filter(i=>i>=0)
@@ -74,7 +75,12 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
       if(leap.w<=.001){leap=null;return}
     }
     rig.sample(leap.name,Math.min(leap.t,clip.duration),pose,leap.mirror)
-    joints.forEach((b,i)=>b.quaternion.slerp(pose[i],leap.w))
+    // The takes were leaps for distance: here the arms swing and the legs
+    // spread less, and the knees come up a little on the way.
+    const long=leap.name==='LeapRun',fly=actor.grounded?0:leap.w*Math.sin(Math.PI*clamp((PUSH-actor.rise)/(2*PUSH),0,1))
+    leap.soft=actor.grounded?Math.max(0,(leap.soft??0)-dt*4):1
+    joints.forEach((b,i)=>b.quaternion.slerp(pose[i],leap.w*(1-(leap.soft||0)*(/(Arm|Hand)/.test(rig.names[i])?.5:long&&/Leg|Foot|Toe/.test(rig.names[i])?.3:0))))
+    if(!long&&fly>0)for(const n of ['Left','Right']){bones[n+'UpLeg'].rotateX(TH*fly);bones[n+'Leg'].rotateX(KN*fly)}
     bones.Head.rotateX(.2*leap.w) // Eyes on the landing.
     model.updateMatrixWorld(true)
     if(leap.down){
