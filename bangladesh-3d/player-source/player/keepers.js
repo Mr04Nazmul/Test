@@ -1,0 +1,172 @@
+// The people who keep the shops. Those of the nearest shops are there, behind
+// their own counter; asked for something they fetch, weigh, brew or cook it and
+// put it into his hand, across the counter or where he sits.
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {loadCaptures,createRig} from './body/captures.js'
+import {createActivities} from './body/activities.js'
+import {standingArms} from './arms.js'
+import {product} from './goods'
+import {stores} from '../structures.js'
+const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
+const DOWN=new V(0,-1,0),figures=['03','05','06'],TALL=1.67,MOST=2,HOME=[-.6,-1.05],post=b=>b.type===9?[1.15,-1.15]:HOME
+// In front of the counter there is a way between the two benches.
+const GATE=[1.2,-1],DOOR=[1.2,.36],GAP=[.05,.42],YARD=[.05,1.8]
+export const calls=['আসেন ভাই, কী লাগবে?','বসেন ভাই, চা দেই?','তাজা সবজি আছে ভাই','নদীর তাজা মাছ, দেখেন','মিষ্টি আম আছে ভাই','কোন চাল নিবেন ভাই?','আসেন, কাপড় দেখেন','মাপ দিবেন ভাই?','কী ওষুধ লাগবে?','বসেন ভাই, চুল কাটবেন?','বসেন ভাই, গরম ভাত আছে','টাটকা মিষ্টি আছে ভাই','চাকায় হাওয়া লাগবে?','রিচার্জ লাগবে ভাই?','কী জিনিস লাগবে?','খাতা কলম লাগবে?','ভালো বীজ আছে ভাই','বসেন, ফুচকা দেই?']
+export function keepers(scene,ph,s,tell,sound){
+ const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder),files=new Map(),staff=new Map()
+ const {world,R}=ph;let captures=null,loading=false,look=0,clock=0,retry=0
+ const local=(b,p)=>p.clone().applyMatrix4(b.inverse),there=(b,x,y,z)=>new V(x,y,z).applyMatrix4(b.matrix)
+ async function hire(b){
+  loading=true
+  try{
+   captures??=await loadCaptures()
+   const id=figures[b.serial%figures.length]
+   if(!files.has(id))files.set(id,(await loader.loadAsync('./characters/village-'+id+'.glb')).scene)
+   const body=clone(files.get(id)),box=new T.Box3().setFromObject(files.get(id),true),k=TALL/(box.max.y-box.min.y),model=new T.Group()
+   body.scale.multiplyScalar(k);body.position.y=-box.min.y*k;model.add(body);model.name='keeper '+b.id
+   model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true}})
+   const rig=createRig(model,captures);model.updateMatrixWorld(true)
+   const ankle=rig.bones.LeftFoot.getWorldPosition(new V()).y,level=rig.bones.Hips.parent.worldToLocal(new V(0,rig.stand('Stride',ankle),0)).y
+   const stride=rig.clip('Stride',level,.16,{as:'Walk'}),pace=captures.clips.Stride.stride*rig.leg/stride.duration,mixer=new T.AnimationMixer(model)
+   const idle=mixer.clipAction(standingArms(model,b.serial)).play(),walk=mixer.clipAction(stride);walk.play().setEffectiveWeight(0);idle.time=b.serial*.7
+   const hull=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());world.createCollider(R.ColliderDesc.capsule(.55,.24),hull)
+   const a={b,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
+   staff.set(b.id,a);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
+  }catch(e){retry=clock+15;console.warn('No shopkeeper',b.id,e)}
+  loading=false
+ }
+ function dismiss(a){
+  if(a.order)settle(a,false)
+  a.b.kettle&&(a.b.kettle.hidden=false)
+  a.mixer.stopAllAction();a.model.removeFromParent();world.removeRigidBody(a.hull);staff.delete(a.b.id)
+ }
+ function place(a){
+  const p=there(a.b,a.x,0,a.z)
+  if(a.z>-.02||a.floor!==.16){const hit=a.z>.02&&ph.cast(p.clone().setY(p.y+.6),DOWN,1.2,a.hull);a.floor=T.MathUtils.damp(a.floor,hit?.6-hit.timeOfImpact:a.z>.02?a.floor:.16,14,1/60);if(a.z<-.05&&abs(a.floor-.16)<.004)a.floor=.16}
+  p.y+=a.floor;a.model.position.copy(p);a.model.rotation.y=a.yaw+a.b.a
+  a.hull.setNextKinematicTranslation({x:p.x,y:p.y+.81,z:p.z})
+ }
+ // One step of a job at a time. Every step says when it is done.
+ function walk(a,x,z,dt){
+  const dx=x-a.x,dz=z-a.z,d=hypot(dx,dz);if(d<.05){a.want=0;return true}
+  const to=atan2(dx,dz),off=near(to,a.yaw);a.yaw+=T.MathUtils.clamp(off,-6*dt,6*dt)
+  a.want=abs(off)>.9?0:min(1.15,.35+d*1.6);const go=min(d,a.speed*dt);a.x+=dx/d*go;a.z+=dz/d*go;return false
+ }
+ const turn=(a,to,dt)=>{const off=near(to,a.yaw);a.want=0;a.yaw+=T.MathUtils.clamp(off,-5*dt,5*dt);return abs(off)<.08}
+ function way(a,x,z){
+  // Out from behind the counter, or back in again.
+  const inside=a.z<.05,out=z>.05,path=[]
+  if(inside&&out)path.push(GATE,DOOR);if(!inside&&!out)path.push(...(a.z>.8?[YARD,GAP]:[]),DOOR,GATE)
+  if(out&&z>.75&&(inside||a.z<.75))path.push(GAP,YARD)
+  if(out&&z<=.75&&a.z>.75)path.push(YARD,GAP)
+  return [...path,[x,z]]
+ }
+ const go=(x,z)=>{let path;return (a,dt)=>{path??=way(a,x,z);while(path.length&&walk(a,...path[0],dt))path.shift();return !path.length}}
+ const face=y=>(a,dt)=>turn(a,y,dt)
+ const act=(id,meet)=>{let on=false;return (a,dt)=>{a.want=0;if(!on){on=true;a.acting.start(id,typeof meet==='function'?meet(a):meet);return false}return a.acting.id!==id}}
+ const run=f=>a=>{f(a);return true}
+ const pause=t=>(a,dt)=>{a.want=0;return (t-=dt)<=0}
+ const spot=()=>s.p
+ // To him, and into his hand.
+ function hand(item,then,seated){
+  let path=null,to=null,wait=0,stage='go',time=0,told=0
+  return (a,dt)=>{
+   const b=a.b,p=local(b,spot()),far=hypot(p.x-a.x,p.z-a.z);wait+=dt
+   if(hypot(p.x,p.z-1)>9.5||s.riding||s.boating||s.swim||s.fall){a.want=0;if(wait>14&&stage==='go'){settle(a,false);tell(b.title+': ভাই, আপনার জিনিস ফেরত রাখলাম')}if(stage!=='give')return !a.order}
+   if(stage==='go'){
+    if(seated&&!s.rest){a.want=0;turn(a,0,dt);if(clock-told>7){told=clock;tell('বেঞ্চে বসেন ভাই, এনে দিচ্ছি')}return false}
+    const seat=s.rest&&s.seated,f=new V(sin(s.angle-b.a),0,cos(s.angle-b.a)),counter=!s.rest&&p.z>-.1&&p.z<.95&&p.x>-2.8&&p.x<.95
+    const roams=[1,10,11,17,7,8,9].includes(b.type)
+    if(!counter&&!roams&&p.z>-.1){a.want=0;walk(a,...post(b),dt);if(clock-told>7){told=clock;tell('কাউন্টারে আসেন ভাই')}return false}
+    const goal=seat&&s.bench?.over?[p.x-f.x*.02+(a.x<p.x?-.62:.62),p.z+f.z*.1]:counter?[T.MathUtils.clamp(p.x,-2.3,.6),-.98]:seat?[p.x+f.x*.84,p.z+f.z*.84]:(()=>{const c=p.z>.6?[.05-p.x,1.9-p.z]:[1.2-p.x,-.9-p.z],l=hypot(...c)||1;return [p.x+c[0]/l*.82,p.z+c[1]/l*.82]})()
+    if(!to||hypot(goal[0]-to[0],goal[1]-to[1])>.22){to=goal;path=way(a,...to)}
+    while(path.length&&walk(a,...path[0],dt))path.shift()
+    if(!path.length&&(seat||s.speed<.35)&&!s.meet&&s.ground&&!s.jumpStage&&!s.vault&&!s.strike){stage='face';time=0}
+    return false
+   }
+   const want=atan2(p.x-a.x,p.z-a.z),right=turn(a,want,dt);time+=dt
+   if(stage==='face'){
+    // Across the counter he steps up to it.
+    const close=!s.rest&&a.z<0&&p.z>.45
+    if(!s.rest)s.meet={go:close?new V(0,0,-.7).transformDirection(b.matrix).multiplyScalar(.7):new V(),face:want+PI+b.a,errand:true}
+    const ready=!close&&s.rest||abs(near(want+PI+b.a,s.angle))<.16&&s.speed<.15
+    if(far>2.05){s.meet=null;stage='go';return false}
+    if(!(right&&ready)&&time<2.2)return false
+    const mid=a.model.position.clone().lerp(s.p,counterish(a)?.52:.5);mid.y=(s.rest?s.p.y+.86:s.p.y+1.10)
+    const thing=i=>i.good?{thing:show(i.good),r:.03}:i
+    a.acting.start('give',{point:mid,...thing(item)});s.use='take';s.with={point:mid,...thing(item),then};stage='give';time=0;return false
+   }
+   if(time>1.45&&!a.acting.id){if(s.meet?.errand)s.meet=null;a.order?.done?.();settle(a,true);return true}
+   if(time>3){if(s.meet?.errand)s.meet=null;settle(a,true);return true}
+   return false
+  }
+ }
+ const counterish=a=>a.z<0
+ // The thing itself, its middle where the hand is.
+ function show(good){
+  const o=product(good),box=new T.Box3().setFromObject(o,true),mid=box.getCenter(new V()),size=box.getSize(new V()),g=new T.Group(),k=min(1,.34/max(size.x,size.y,size.z))
+  o.position.sub(mid);o.position.y-=min(.03,size.y*.2);const h=new T.Group();h.scale.setScalar(k);h.add(o);g.add(h);return g
+ }
+ function settle(a,done){const o=a.order;if(!o)return;a.order=null;if(!done)o.back?.();if(!done){a.acting.stop();a.steps=[];if(a.b.kettle)a.b.kettle.hidden=false;if(s.meet?.errand)s.meet=null}}
+ const home=b=>[go(...post(b)),face(0)]
+ const at=(b,x,y,z)=>there(b,x,y,z),busy=(x,z,time,pace=1)=>act('work',a=>({point:at(a.b,x,1.06,z),until:time,pace}))
+ // How each kind of order is carried out.
+ const jobs={
+  tea:()=>[go(-1.42,-1.0),face(0),run(a=>{a.b.kettle.hidden=true}),act('pour',a=>({point:at(a.b,-1.36,1.2,-.62)})),run(a=>{a.b.kettle.hidden=false;a.acting.start('carry',{cup:'tea'})}),hand({cup:'tea'},'tea')],
+  water:()=>[go(-.9,-1.15),face(PI),act('fetch',a=>({cup:'water',shelf:at(a.b,-.9,1.25,-1.72)})),run(a=>a.acting.start('carry',{cup:'water'})),hand({cup:'water'},'water')],
+  cig:()=>[go(-.5,-1.15),face(PI),act('fetch',a=>({cig:true,shelf:at(a.b,-.5,1.35,-1.72)})),run(a=>a.acting.start('carry',{cig:true})),hand({cig:true},'smoke')],
+  // Dished up at the counter and eaten here.
+  meal:(good,seated)=>[go(-.5,-1.0),face(0),busy(-.5,-.52,3.2),run(a=>a.acting.start('carry',{thing:show(good),r:.03})),hand({good},'eat',seated)],
+  goods:(good,weigh)=>[...(weigh?[go(-1.3,-1.0),face(0),busy(-1.3,-.5,1.8),go(-.3,-1.0),face(0),busy(-.3,-.5,1.7,.6)]
+    :[go(-.8,-1.2),face(PI),act('fetch',a=>({thing:show(good),r:.03,shelf:at(a.b,-.9,1.35,-1.75)}))]),run(a=>a.acting.start('carry',{thing:show(good),r:.03})),hand({good})],
+  // Something done to him or for him, without anything changing hands.
+  serve:(time,height,pace=1)=>{
+   let path,to,t=0,on=false,done=false
+   return [(a,dt)=>{
+    const b=a.b,p=local(b,s.p),f=new V(sin(s.angle-b.a),0,cos(s.angle-b.a)),k=s.rest?-(s.bench?.back||.5)-.64:.62
+    if(hypot(p.x,p.z)>8){settle(a,false);return true}
+    const goal=height?[p.x+f.x*k,p.z+f.z*k]:[-.5,-1]
+    if(!on){
+     if(!to||hypot(goal[0]-to[0],goal[1]-to[1])>.25){to=goal;path=way(a,...to)}
+     while(path.length&&walk(a,...path[0],dt))path.shift()
+     if(path.length)return false
+     if(!turn(a,height?atan2(p.x-a.x,p.z-a.z):0,dt))return false
+     on=true;if(height&&!s.rest)s.meet={go:new V(),face:s.angle,errand:true}
+     const point=height?s.p.clone().setY(s.p.y+height):at(b,-.5,1.06,-.52);a.acting.start('work',{point,until:time,pace})
+    }
+    a.want=0;t+=dt;if(!a.acting.id&&t>.5&&!done){done=true;if(s.meet?.errand)s.meet=null;a.order?.done?.();settle(a,true);return true}
+    return done
+   }]
+  }
+ }
+ function order(b,kind,args,done,back){
+  const a=staff.get(b.id);if(!a||a.order)return false
+  a.acting.cancel();a.order={done,back,kind};a.steps=[...jobs[kind](...args),...home(b)];return true
+ }
+ function update(dt){
+  clock+=dt
+  if((look-=dt)<0){
+   look=.4
+   const close=stores.map(b=>[hypot(b.matrix.elements[12]-s.p.x,b.matrix.elements[14]-s.p.z),b]).filter(([d])=>d<24).sort((a,b)=>a[0]-b[0])
+   for(const a of staff.values()){const i=close.findIndex(([,b])=>b===a.b);if(!a.order&&(i<0||i>MOST))dismiss(a)}
+   const next=close.slice(0,MOST).find(([d,b])=>d<19&&!staff.has(b.id));if(next&&!loading&&clock>retry)hire(next[1])
+  }
+  for(const a of [...staff.values()]){
+   const p=local(a.b,s.p),d=hypot(p.x-a.x,p.z-a.z)
+   a.want=0
+   if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
+   else{
+    turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
+    if(d<3.4&&clock-a.said>45&&!s.message&&!s.riding){a.said=clock;tell(calls[a.b.type])}
+    if(a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
+   }
+   a.speed=T.MathUtils.damp(a.speed,a.want,9,dt);a.mix=T.MathUtils.damp(a.mix,min(1,a.speed/.55),10,dt)
+   a.walk.setEffectiveWeight(a.mix);a.idle.setEffectiveWeight(1-a.mix);a.walk.timeScale=max(.3,a.speed/a.pace)
+   place(a);a.mixer.update(dt);a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
+  }
+ }
+ return {update,order,staff,at:b=>staff.get(b.id),jobs}
+}

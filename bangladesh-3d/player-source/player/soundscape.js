@@ -1,5 +1,5 @@
 import {MathUtils as M} from 'three'
-import {weather} from '../sky'
+import {weather,hour} from '../sky'
 import {time,river,bank,height} from '../world'
 import trees from '../grove'
 import {places} from './places'
@@ -32,7 +32,7 @@ export function soundscape(s,c,ph,cam){
  return dt=>{
   w.hear(cam)
   if(!w.ready||!(dt>0))return
-  const p=s.p,t=s.t,dark=c.life.night(),rain=weather==='Rain',at=time.value%1200
+  const p=s.p,t=s.t,dark=c.life.night(),rain=weather==='Rain',at=hour()*1200
   const dawn=weather==='Sunrise'||weather==='Cycle'&&at>900&&at<1060
   if(t>=look){
    look=t+2

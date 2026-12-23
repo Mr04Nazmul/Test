@@ -19,7 +19,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 // Filename, display name, occupation, rest height, footpath endpoints (metres).
 export const routes = [
   ['01-Rahim','রহিম','চাষি',1.722, 98,392,105,392],
-  ['02-Karim','করিম','দোকানি',1.687, -24,94.6,-21.3,94.6],
+  ['02-Karim','করিম','গ্রামবাসী',1.687, -24,94.6,-21.3,94.6],
   ['03-Babul','বাবুল','রিকশাচালক',1.655, 5,105,10,105],
   ['04-Harun','হারুন','দিনমজুর',1.625, 193,95,201,95],
   ['05-Nahid','নাহিদ','ছাত্র',1.704, 367,83,368,88],
@@ -28,7 +28,7 @@ export const routes = [
 
 const driveResidents = {
   '01-Rahim': [1,'রহিম','চাষি'],
-  '02-Karim': [2,'মরিয়ম','দোকানি'],
+  '02-Karim': [2,'মরিয়ম','গ্রামবাসী'],
   '03-Babul': [3,'আবদুল কাদের','গ্রামবাসী'],
   '04-Harun': [4,'আমিনা','গ্রামবাসী'],
   '05-Nahid': [5,'নাহিদ','দিনমজুর'],

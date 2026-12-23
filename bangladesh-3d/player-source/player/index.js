@@ -75,7 +75,7 @@ export async function start({scene,cam,canvas,bank}){
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
- c.life=life(scene,cam,canvas,s,c,man,bank)
+ c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
@@ -126,7 +126,9 @@ export async function start({scene,cam,canvas,bank}){
    focus.add(lag)
   }else trailing=false
   // Look lower while sitting. In a fall s.p already follows the body.
-  low=T.MathUtils.damp(low,s.first?0:s.seated==='sit'?.42:0,4,dt)
+  low=T.MathUtils.damp(low,s.first?0:s.seated==='lie'?.3:s.seated==='sit'?.42:0,4,dt)
+  // Sitting or lying his eyes are where the head is.
+  if(s.first&&s.rest&&man.rge){const e=man.rge.bones.Head.getWorldPosition(new V());e.y+=.09;focus.lerp(e,1)}
   focus.y-=low
   // Going over something, look at the body above it and not into the wall.
   // Afterwards stay up there for as long as the wall would hide him.

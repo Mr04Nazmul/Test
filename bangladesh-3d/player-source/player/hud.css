@@ -52,8 +52,14 @@
 #game .bar .selected{border:3px solid #ffdd83;background:#3a2d20c9}
 .bar small{position:absolute;top:1px;left:5px;color:white}.bar em{bottom:1px;top:auto;color:white}
 #game .stats{left:var(--pad);bottom:var(--bottom);padding:7px 14px;font:600 15px Arial;color:#9dff93}
-#game .feedback{left:50%;transform:translateX(-50%);bottom:116px;background:#181d1dcc;padding:9px 15px;border-radius:23px;color:#ffe198}
+#game .feedback{left:50%;transform:translateX(-50%);top:66px;z-index:3;background:#181d1dcc;padding:9px 15px;border-radius:23px;color:#ffe198}
 .feedback:empty{display:none}
+#game .offers{left:50%;transform:translateX(-50%);bottom:calc(14px + var(--bottom));display:flex;flex-direction:column-reverse;gap:9px;align-items:center;z-index:3}
+#game .offers button{height:52px;padding:0 24px;border-radius:26px;background:#14231cd9;border:2px solid #ffcd59b0;color:#fff3cf;font-size:19px;white-space:nowrap}
+#game .offers button:active{background:#ffcd59;color:#222;text-shadow:none}
+#game .offers button small{border:1px solid #fff8;border-radius:6px;padding:0 6px;margin-right:4px}
+#game.portrait .offers{bottom:calc(30px + var(--j) + 150px)}
+#sleep{position:fixed;inset:0;background:#02030a;opacity:0;pointer-events:none;z-index:4}
 #game .panel{left:50%;top:50%;transform:translate(-50%,-50%);width:500px;max-height:85%;padding:20px;overflow:auto;background:#111c1df5;touch-action:pan-y;z-index:5}
 #game .panel button{padding:10px 12px;border-radius:14px;margin:4px}
 .panelhead,.panel label{display:flex;justify-content:space-between;align-items:center;margin:7px}
@@ -70,7 +76,7 @@
 #game.portrait .controls{bottom:135px}
 #game.portrait .joy{bottom:155px}
 #game.portrait .bar{bottom:48px}
-#game.portrait .feedback{bottom:433px}
+#game.portrait .feedback{top:300px}
 #game.portrait .stats{bottom:8px}
 #game .stats:empty{display:none}
 #game .mini canvas{background:#748343}

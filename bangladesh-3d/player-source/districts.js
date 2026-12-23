@@ -1,6 +1,5 @@
-import {household} from "./household.js";
 import {clearance} from "./nature.js"
-import {kit,worn,gamcha,yard,homestead} from './rural.js'
+import {kit,worn,gamcha,yard} from './rural.js'
 let cloth,packed
 const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7,true)
 import * as T from "three";
@@ -15,22 +14,6 @@ const white = 0xfff2d0,
   red = 0xb4442a;
 const paint = [
   0x47a8a2, 0xf3c574, 0xe26943, 0xa1c779, 0x6797c4, 0xd68396, 0x3c736d,
-];
-const shops = [
-  "মায়ের দোয়া চা ঘর",
-  "রহিম স্টোর",
-  "নদীর মাছ",
-  "সবজি বাজার",
-  "ফলের আড়ত",
-  "চালের দোকান",
-  "সেবা ফার্মেসি",
-  "ভাত ঘর",
-  "সেলুন",
-  "দর্জি ঘর",
-  "মোবাইল সেবা",
-  "সাইকেল মেরামত",
-  "কৃষি ভাণ্ডার",
-  "ফুচকা ও চটপটি",
 ];
 const civic = {
   madrasa: "নূরানী মাদ্রাসা",
@@ -51,8 +34,6 @@ const up = new V(0, 1, 0),
   temp = new T.Object3D(),
   basis = new T.Matrix4(),
   frustum = new T.Frustum();
-const lamps = [],
-  lightPool = [];
 const batches = new Map(),
   cells = [],
   signs = new Map();
@@ -204,273 +185,12 @@ function pump(x, z) {
   post(iron, 0x91b6c1, x, 0.39, z + 0.39, 0.36, 0.33);
   post(plain, 0x394c50, x, 0.56, z + 0.39, 0.31, 0.01);
 }
-// Chaala roof with two trapezoids and triangular ends. Reuse the same
-// textured mesh across plots. Ridge caps and timber fascia catch the sun.
-function hipGeometry() {
-  const positions = [],
-    uv = [];
-  const corners = [
-    [-0.5, 0, 0.5],
-    [0.5, 0, 0.5],
-    [0.5, 0, -0.5],
-    [-0.5, 0, -0.5],
-  ];
-  const ridge = [
-    [-0.24, 1, 0],
-    [0.24, 1, 0],
-  ];
-  for (let i = 0; i < 4; i++) {
-    const a = corners[i],
-      b = corners[(i + 1) % 4],
-      r = ridge[i < 2 ? 1 : 0];
-    positions.push(...a, ...b, ...r);
-    uv.push(0, 0, 1, 0, i % 2 ? 0.5 : 0.74, 1);
-    if (i % 2 === 0) {
-      positions.push(...a, ...r, ...ridge[i ? 1 : 0]);
-      uv.push(0, 0, 0.74, 1, 0.26, 1);
-    }
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
-}
-const hip = hipGeometry();
-function chaala(w, d, z, tin, n) {
-  const y = 3.15,
-    h = 1.45 + 0.16 * (n % 5);
-  put(hip, sheet, tin, 0, y, z, w, h, d);
-  box(iron, 0xd4c09e, 0, y + h, z, w * 0.49, 0.1, 0.17);
-  for (const a of [-1, 1]) {
-    box(plank, timber, (a * w) / 2, y - 0.07, z, 0.11, 0.18, d);
-    box(plank, white, 0, y - 0.065, z + (a * d) / 2, w, 0.15, 0.12);
-    for (const b of [-1, 1])
-      pole(
-        [(a * w) / 2, y, z + (b * d) / 2],
-        [a * 0.24 * w, y + h, z],
-        0.095,
-        0xb7b3a9,
-        iron,
-      );
-  }
-}
-function veranda(w, f, y, color, n) {
-  const old = range;
-  range = 1;
-  for (const side of [-1, 1]) {
-    const x = side * (w / 2 - 0.23),
-      front = f + 1.8;
-    // Braced posts, turned bases, grille and slatted shutters.
-    box(plank, white, x, y + 0.28, front, 0.21, 0.56, 0.21);
-    pole([x, y + 2, front], [x - side * 0.68, y + 2.62, front], 0.093, color);
-    const span = w / 2 - 1.69,
-      mid = side * (1.69 + span / 2);
-    box(plain, 0x192e30, mid, y + 1.56, f + 0.025, span * 0.74, 1.29, 0.049);
-    for (let j = -2; j <= 2; j++)
-      box(
-        iron,
-        0xaba58c,
-        mid + j * span * 0.128,
-        y + 1.56,
-        f + 0.074,
-        0.028,
-        1.32,
-        0.032,
-      );
-    for (let j = 0; j < 3; j++)
-      box(
-        plank,
-        color,
-        mid,
-        y + 1 + j * 0.56,
-        f + 0.09,
-        span * 0.8,
-        0.057,
-        0.06,
-      );
-    if (n % 3 !== 1) {
-      const len = Math.abs(x) - 1.04;
-      for (let j = 0; j < 2; j++)
-        box(
-          plank,
-          color,
-          side * (1.04 + len / 2),
-          y + 0.15 + j * 0.64,
-          front,
-          len,
-          0.095,
-          0.09,
-        );
-      for (let j = 0; j < 9; j++)
-        put(kit.Baluster||cube,
-          plank,
-          j % 2 ? white : color,
-          side * (1.04 + (j * len) / 9),
-          y + 0.46,
-          front,
-          0.06,
-          0.65,
-          0.06,
-        );
-      block(plank, color, side * 1.04, y + 0.44, front, 0.1, 0.88, 0.11);
-    }
-  }
-  box(plank, color, 0, y + 2.57, f + 2.27, w + 0.7, 0.15, 0.12);
-  box(plank, white, 0, y + 2.48, f + 2.27, w + 0.7, 0.045, 0.125);
-  range = old;
-}
-function house(s, i) {
-  const n = s.variant,
-    k = n % 6,
-    side = n % 2 ? 1 : -1;
-  const color = paint[n % paint.length],
-    m = [sheet, clay, weave, wallBrick, plaster, plaster][k];
-  const wall = [0xc3d3d6, 0xd59962, 0xe1bd87, 0xfbc699, 0xffe9b6, 0xa6dcc2][k];
-  const w = 7.4 + (n % 13) * 0.13,
-    z = -2.4,
-    d = 6.2,
-    f = z + d / 2;
-  const shell=k===0&&homestead(w);
-  function enclosure(mat,c,x,y,z,w,h,d){
-    put(shell?null:cube,mat,c,x,y,z,w,h,d,0,0,0,true)
-  }
-  const tin = [0xb34d30, 0x69949f, 0xd29661, 0x61766b, 0xc4bba8][n % 5];
-  block(lime, 0xab947e, 0, 0, z + 1, w + 0.52, 0.27, d + 2.44);
-  block(lime, 0x9c8a78, 0, 0.023, 3.27, 2.54, 0.12, 0.54);
+// The yard round a house; the house itself comes from structures.js.
+function house(s) {
+  const n = s.variant, color = paint[n % paint.length],
+    tin = [0xb34d30, 0x69949f, 0xd29661, 0x61766b, 0xc4bba8][n % 5];
   box(packed, 0xd3cebd, 0, -0.015, 4.9, 10, 0.145, 5.6);
-  const floors = k === 5 ? 2 : 1;
-  for (let j = 0; j < floors; j++) {
-    const y = 0.135 + j * 3.14;
-    for (const a of [-1, 1]) {
-      enclosure(m, wall, (a * w) / 2, y + 1.5, z, 0.16, 3, d);
-      enclosure(m, wall, a * 1.19, y + 1.5, f, 1, 3, 0.16);
-      const span = w / 2 - 1.69,
-        mid = a * (1.69 + span / 2);
-      enclosure(m, wall, mid, y + 0.44, f, span, 0.88, 0.16);
-      enclosure(m, wall, mid, y + 2.62, f, span, 0.76, 0.16);
-      box(plank, color, mid, y + 1.56, f - 0.11, span, 1.36, 0.07);
-      box(plank, white, mid, y + 0.88, f + 0.04, span + 0.12, 0.1, 0.32);
-      for (let b of [-1, 1]) {
-        put(kit.Shutter||cube,
-          plank,
-          color,
-          mid + b * span * 0.43,
-          y + 1.56,
-          f + 0.28,
-          0.09,
-          1.4,
-          0.53,
-          0,
-          b * 0.31,
-        );
-        if (b === 1)
-          block(
-            plank,
-            color,
-            a * (w / 2 - 0.23),
-            y + 1.337,
-            f + 1.8,
-            0.13,
-            2.674,
-            0.13,
-          );
-      }
-    }
-    veranda(w, f, y, color, n);
-    enclosure(m, wall, 0, y + 1.5, z - d / 2, w, 3, 0.17);
-    enclosure(m, wall, 0, y + 2.6, f, 1.4, 0.8, 0.17);
-    // The door stands right back against the wall, out of the way and the view.
-    block(plank, color, 1.3, y + 1.09, f - 0.2, 1.17, 2.18, 0.08);
-    if(kit.Galvanized)put(kit.Galvanized,sheet,0xb4afa1,0,y+2.81,f+1.07,(w+.7)/6.08,1,2.45/2.74,.16)
-    else box(sheet, tin, 0, y + 2.81, f + 1.07, w + 0.7, 0.11, 2.45, 0.16);
-    if (j || floors === 2 || k === 4)
-      block(lime, white, 0, y + 3.07, z + 0.91, w + 0.58, 0.14, d + 2.35);
-    if (j) {
-      block(plaster,0xead9b4,0,y+.45,f+1.98,w,.88,.15)
-      box(plank,color,0,y+.92,f+1.98,w+.13,.08,.24)
-      for(let h=-3;h<=3;h++)box(plaster,white,h*w/7,y+.45,f+2.065,.13,.89,.09)
-    }
-  }
-  if(shell){
-    put(shell.Cladding,sheet,[0xe6efec,0xbaccc6,0xb4cad1][Math.floor(n/6)%3],0,0,0,1,1,1)
-    put(shell.Seam,sheet,tin,0,0,0,1,1,1)
-    put(shell.Joinery,plank,0xe1ba8c,0,0,0,1,1,1)
-  } else if (k < 4 && n % 5 < 3) chaala(w + 1.33, d + 1.18, z, tin, n);
-  else if (k < 4) roof(0, z, 3.16, w + 0.84, d + 0.89, tin);
-  else {
-    post(plain, 0x28434a, -2, 3.14 * floors + 0.82, -3, 1.28, 1.37);
-    for (let a of [-1, 1])
-      box(lime, color, (a * w) / 2, 3.14 * floors + 0.34, z, 0.18, 0.48, d);
-  }
-  if (floors === 2) {
-    // Side stairs climb from the back to the open veranda.
-    for (let j = 0; j < 18; j++)
-      block(
-        lime,
-        0xb0aca1,
-        w / 2 + 0.9,
-        0.125 + (j + 1) * 0.0872,
-        -4.36 + j * 0.3,
-        1.27,
-        (j + 1) * 0.1744,
-        0.3,
-      );
-    block(lime, white, w / 2 + 0.82, 3.18, 1.79, 1.56, 0.18, 1.84);
-  }
   range = 1;
-  if(kit.Kolshi)for(let j=0;j<2;j++)
-    put(kit.Kolshi,plank,0xefaa78,-w/2+.67+j*.36,.136,2.12,1-j*.22,1-j*.22,1-j*.22)
-  const bx = side * 2.04;
-  block(plank, timber, bx, 0.39, -3.67, 1.83, 0.5, 2.42);
-  box(plain, color, bx, 0.68, -3.67, 1.86, 0.12, 2.45);
-  for (let j = 0; j < 2; j++)
-    put(
-      ball,
-      plain,
-      white,
-      bx - 0.43 + j * 0.86,
-      0.82,
-      -4.46,
-      0.83,
-      0.23,
-      0.54,
-    );
-  for (let j = 0; j < 13; j++)
-    box(
-      plain,
-      j % 3 ? white : jade,
-      bx,
-      0.745,
-      -3.82 + j * 0.11,
-      1.87,
-      0.014,
-      0.026,
-    );
-  for (let a of [-1, 1])
-    box(plank, timber, bx + a * 0.87, 0.67, -4.87, 0.1, 1.13, 0.11);
-  box(plank, timber, bx, 0.98, -4.87, 1.81, 0.42, 0.11);
-  box(plank, timber, bx, 2.12, -5.39, 1.68, 0.086, 0.28);
-  for (let j = 0; j < 6; j++)
-    box(
-      plain,
-      paint[j % 7],
-      bx - 0.61 + j * 0.135,
-      2.32,
-      -5.38,
-      0.129,
-      0.31 + 0.052 * sin(j),
-      0.19,
-    );
-  box(weave, 0xe3b471, 0, 0.15, -2, 1.83, 0.02, 2.4);
-  for (let a of [-1, 1])
-    box(plain, red, 0, 0.164, -2 + a * 1.08, 1.82, 0.01, 0.063);
-  block(plank, 0x745234, -bx, 0.61, -4.93, 2, 0.95, 0.62);
-  household({box,put,plain,plank,iron},-bx,1.085,-4.93,n);
-  post(iron, ink, -bx, 1.245, -4.93, 0.52, 0.32);
-  post(iron, 0xb6bcac, -bx, 1.43, -4.93, 0.59, 0.05);
-  block(weave, white, -side * 1.5, 1.52, -3.46, 0.08, 2.8, 3.99);
-  bench(-2.13, 1.56, 1.85);
   pump(-5.67, 3.65 + (n % 4) * 0.45);
   for (let a of [-1, 1]) {
     const x = a * 7.66;
@@ -505,7 +225,6 @@ function house(s, i) {
   block(sheet, 0xb5a888, hx, 1.14, -8.18, 1.9, 2.4, 0.08);
   box(sheet, tin, hx, 2.42, -7.18, 2.22, 0.1, 2.33, 0.13);
   box(plank, jade, hx + 0.64, 1, -6.19, 0.58, 2, 0.1);
-  box(iron, 0x717477, 1.03, 1.88, f + 0.15, 0.28, 0.4, 0.17);
   range = 0;
 }
 function wheel(x, y, z, r) {
@@ -538,174 +257,11 @@ function cycle(x, z, hood) {
   }
 }
 function shop(s, i) {
-  const selfServe=typeof location!=="undefined"&&new URLSearchParams(location.search).has("play")
-  const k = i % shops.length,
-    c = paint[i % 7];
-  lamps.push(new V(0, 2.53, 2.01).applyMatrix4(basis));
-  box(dark, white, 0, 2.55, 2.15, 1.84, 0.047, 0.12);
-
-  block(lime, 0xa29c8e, 0, 0.013, -1, 6, 0.25, 7.7);
-  // Most village shops are tin nailed to a wooden frame; a few are masonry.
-  const tinny = i % 5 !== 3, shell = tinny ? tinWall : plaster,
-    tone = tinny ? [0xb9c3c2, 0x8fa9a6, 0xa8b4ba, 0xc0ab93][i % 4] : [0xe9dcc0, 0xb9d3c4, 0xd9c3a4][i % 3];
-  block(tinny ? tinWall : wallBrick, tinny ? tone : 0xfcd5ab, 0, 1.71, -4.79, 6, 3.36, 0.16);
-  for (const a of [-1, 1]) {
-    block(shell, tone, a * 2.96, 1.7, -1.63, 0.15, 3.4, 6.5);
-    if (tinny) for (const z of [-4.7, -1.6, 1.55]) box(plank, 0x7d6248, a * 2.9, 1.7, z, 0.16, 3.4, 0.12);
-    if(kit.Bansh)put(kit.Bansh,plank,0xe2c694,a*2.85,1.255,3.4,.099,2.51,.099,0,0,0,true)
-    else block(iron, c, a * 2.85, 1.28, 3.4, 0.09, 2.51, 0.09);
-  }
-  box(
-    sheet,
-    i % 2 ? 0x738d94 : 0xa75232,
-    0,
-    3.56,
-    -1.34,
-    6.36,
-    0.14,
-    7.5,
-    -0.06,
-  );
-  sign(shops[k], 0, 3.26, 2.35, 5.86, 1.04);
-  if(kit.Galvanized){
-    put(kit.Galvanized,sheet,[0xb6b9ad,0x999e99,0xc2a289][i%3],0,2.71,2.64,1,1,1,.236)
-    pole([-3,2.45,3.44],[3,2.45,3.44],.105,0xd4b27a)
-    for(let j=-4;j<=4;j++)pole([j*.71,2.94,1.34],[j*.71,2.32,3.94],.073,0xc19e74)
-    for(const a of [-1,1])pole([a*2.85,1.92,3.4],[a*2.28,2.45,3.4],.08,0xe2b57a)
-  } else   for (let j = 0; j < 10; j++) {
-    box(
-      plain,
-      j % 2 ? c : white,
-      -2.7 + j * 0.6,
-      2.71,
-      2.64,
-      0.601,
-      0.07,
-      2.74,
-      0.236,
-    );
-    box(plain, j % 2 ? c : white, -2.7 + j * 0.6, 2.3, 3.96, 0.601, 0.24, 0.05);
-  }
-  range = 1;
-  block(plank, timber, -0.77, 0.62, 1.25, 3.95, 0.96, 0.83);
-  box(plank, white, -0.77, 1.14, 1.25, 4.1, 0.09, 0.92);
-  for (let j = 0; j < 4; j++) {
-    box(plank, timber, 0, 0.52 + j * 0.59, -4.33, 5.74, 0.08, 0.61);
-    if(!selfServe)    for (let l = 0; l < 15; l++) {
-      const x = -2.48 + l * 0.35,
-        h = 0.21 + ((j * 11 + l + i) % 5) * 0.056;
-      if (k === 0 || k === 6 || k === 7)
-        post(
-          plain,
-          paint[(l + j) % 7],
-          x,
-          0.56 + j * 0.59 + h / 2,
-          -4.25,
-          0.21,
-          h,
-        );
-      else if (j % 2)
-        box(
-          packets[(l + i) % 8],
-          white,
-          x,
-          0.56 + j * 0.59 + h / 2,
-          -4.27,
-          0.3,
-          h,
-          0.31,
-        );
-      else
-        put(
-          bottle,
-          plain,
-          paint[(l + j + i) % 7],
-          x,
-          0.56 + j * 0.59,
-          -4.27,
-          1.5,
-          1.3,
-          1.5,
-        );
-    }
-  }
-  // Strings of small packets under the eave, the drum with drinking water, and
-  // the boards that close the front at night stacked beside it.
-  if ([0, 1, 5, 7, 13].includes(k) || k > 8)
-    for (let a = 0; a < 5; a++) {
-      const x = -2.45 + a * 0.36 + (a > 2 ? 2.95 : 0);
-      for (let l = 0; l < 6; l++)
-        put(plane, packets[(a + i) % 3], white, x + 0.012 * sin(l * 2 + a), 2.27 - l * 0.165, 1.95 + 0.01 * (l % 2), 0.135, 0.155, 1, 0.08 * sin(l + a), 0.25 * sin(a * 3 + l));
-    }
-  post(plain, [0x2c5f8f, 0x3c6b4f, 0x8f3a2c][i % 3], 2.42, 0.56, 2.72, 0.54, 0.86);
-  post(iron, 0x9aa09c, 2.42, 1.0, 2.72, 0.56, 0.03);
-  for (let l = 0; l < 4; l++) box(plank, [0x87694a, 0x6f5b45, 0x93775a][l % 3], -2.72 + l * 0.05, 1.12, 2.45 + l * 0.055, 0.42, 2.1, 0.035, -0.07);
-  if(selfServe){
-    if([0,7,13].includes(k))bench(-1.5,3.1,2.3)
-    if(k===8)box(iron,0xc3e4ed,2.82,1.59,-1,.08,1.64,2.44)
-  }else   if ([0, 7, 13].includes(k)) {
-    bench(-1.5, 3.1, 2.3);
-    put(ball, iron, 0x929994, -1, 1.41, 1.22, 0.51, 0.49, 0.51);
-    put(ring, iron, ink, -1, 1.63, 1.22, 0.44, 0.44, 0.44);
-    pole([-1, 1.36, 1.22], [-0.58, 1.57, 1.22], 0.086, 0xc5b9ae, iron);
-    for (let a = 0; a < 5; a++)
-      post(plain, 0xc47c32, -2.36 + a * 0.19, 1.275, 1.47, 0.115, 0.18);
-  } else if (k < 6) {
-    for (let j = 0; j < 3; j++) {
-      const x = -2 + j * 1.19;
-      box(plank, 0xc8a860, x, 1.24, 1.23, 1.13, 0.11, 0.77);
-      for (const a of [-1, 1])
-        box(plank, timber, x, 1.32, 1.23 + a * 0.37, 1.12, 0.16, 0.045);
-      if (k === 2) {
-        for (let l = 0; l < 6; l++) {
-          const u = x - 0.455 + l * 0.18;
-          put(ball, iron, 0x97b4bc, u, 1.39, 1.24, 0.15, 0.135, 0.49);
-          for (const a of [-1, 1])
-            put(
-              ball,
-              iron,
-              0x567a86,
-              u + a * 0.035,
-              1.39,
-              0.974,
-              0.08,
-              0.048,
-              0.16,
-              0,
-              -a * 0.5,
-            );
-          put(ball, plain, ink, u + 0.04, 1.42, 1.405, 0.035, 0.035, 0.035);
-        }
-      } else
-        for (let l = 0; l < 13; l++)
-          put(
-            ball,
-            plain,
-            k === 5 ? white : [0xe1aa21, 0x8cb842, red][j],
-            x - 0.42 + (l % 5) * 0.21,
-            1.39,
-            l * 0.007 + 1.0 + Math.floor(l / 5) * 0.18,
-            0.19,
-            0.2,
-            0.21,
-          );
-    }
-  } else if (k === 11) cycle(-0.8, 3, false);
-  else if (k === 8) {
-    box(iron, 0xc3e4ed, 2.82, 1.59, -1, 0.08, 1.64, 2.44);
-    block(plank, ink, 1.68, 0.6, -1, 0.68, 0.93, 0.69);
-  } else if (k === 9)
-    for (let j = 0; j < 8; j++)
-      post(plain, paint[j % 7], -2.3 + j * 0.44, 1.59, 1.2, 0.38, 0.81);
-  else if (k === 10)
-    for (let j = 0; j < 7; j++)
-      box(iron, ink, -2 + j * 0.42, 1.35, 1.2, 0.18, 0.34, 0.05, -0.21);
   if (i % 3 === 0) {
-    block(lime, 0x8c8074, -3, 3.24, 4.44, 0.16, 6.6, 0.16);
-    box(iron, ink, -2.6, 5.88, 4.44, 1, 0.06, 0.1);
-    box(dark, white, -2.2, 5.81, 4.44, 0.41, 0.09, 0.32);
+    block(lime, 0x8c8074, -3.3, 3.24, 4.44, 0.16, 6.6, 0.16);
+    box(iron, ink, -2.9, 5.88, 4.44, 1, 0.06, 0.1);
+    box(dark, white, -2.5, 5.81, 4.44, 0.41, 0.09, 0.32);
   }
-  range = 0;
 }
 function facility(s) {
   const k = s.kind;
@@ -1342,11 +898,6 @@ function verge(s) {
       0x956134,
     );
   }
-  for (let j = 0; j < 2; j++) {
-    put(ball, clay, 0xcb7440, -3.47 + j * 0.43, 0.39, 2.31, 0.45, 0.5, 0.45);
-    post(clay, 0xce8057, -3.47 + j * 0.43, 0.64, 2.31, 0.24, 0.12);
-    post(plain, 0x43231c, -3.47 + j * 0.43, 0.703, 2.31, 0.18, 0.01);
-  }
   if (v % 4 === 0) {
     for (const x of [3.08, 5.46])
       for (const z of [5.32, 7.36])
@@ -1364,8 +915,8 @@ function utilities() {
   for (const s of plan.sites.filter((s) => s.kind === "shop")) {
     const i = Number(s.id.split("-")[1]);
     if (i % 3) continue;
-    const x = s.x - 3 * cos(s.a) + 4.44 * sin(s.a),
-      z = s.z + 3 * sin(s.a) + 4.44 * cos(s.a);
+    const x = s.x - 3.3 * cos(s.a) + 4.44 * sin(s.a),
+      z = s.z + 3.3 * sin(s.a) + 4.44 * cos(s.a);
     const neighbors = poles
       .filter((p) => p.street === s.street && Math.abs(s.a - p.a) < 0.42)
       .map((p) => ({ ...p, d: Math.hypot(x - p.x, z - p.z) }))
@@ -1393,7 +944,7 @@ function utilities() {
 export function districts(scene, materials) {
   ({ plain, soil, clay, weave, dark, straw } = materials);
   packed=yard(soil);cloth=gamcha(materials.time);
-  solid = scene.userData.extensionSolids = [];
+  solid = scene.userData.extensionSolids ??= [];
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = materials.time;
     shader.vertexShader =
@@ -1403,11 +954,6 @@ export function districts(scene, materials) {
         "#include <begin_vertex>\ntransformed.y+=.043*uv.y*sin(breeze*1.72+instanceMatrix[3].x+2.1*uv.y);",
       );
   };
-  for (let i = 0; i < 3; i++) {
-    const lamp = new T.PointLight(0xffb35b, 0, 8, 1.75);
-    lightPool.push(lamp);
-    scene.add(lamp);
-  }
   range = 0;
   landing();
   let i = 0,
@@ -1421,7 +967,7 @@ export function districts(scene, materials) {
     range = 0;
     basis.makeRotationY(s.a).setPosition(s.x, 2, s.z);
     if (s.kind === "home") {
-      house(s, i);
+      house(s);
       range = 0;
       garden(s);
       verge(s);
@@ -1472,19 +1018,6 @@ export function districts(scene, materials) {
   }
 }
 export function streamDistricts(cam, q) {
-  const night = dark.color.r > 0.4;
-  if (night)
-    lamps.sort(
-      (a, b) =>
-        a.distanceToSquared(cam.position) - b.distanceToSquared(cam.position),
-    );
-  lightPool.forEach((l, i) => {
-    l.visible = night && lamps[i].distanceToSquared(cam.position) < 1600;
-    if (l.visible) {
-      l.position.copy(lamps[i]);
-      l.intensity = 14;
-    }
-  });
   cam.updateMatrixWorld();
   frustum.setFromProjectionMatrix(
     basis.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),

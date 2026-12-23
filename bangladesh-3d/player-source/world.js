@@ -3,7 +3,7 @@ import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
 import {rise,meadow} from './nature.js'
 import {districts,streamDistricts} from './districts.js'
-import {civic} from "./civic.js";import {market,manageMarket} from "./market.js";
+import {civic} from "./civic.js";import {manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
 import {addNetwork} from './network.js'
@@ -270,7 +270,8 @@ function grid(n, m, sample) {
   return g;
 }
 
-plants(time);prepareForest(scene,time);let kit;import {makeKit,updateKit} from './village.js'
+plants(time);prepareForest(scene,time);let kit;import {makeKit} from './village.js'
+import {settle,streamStructures} from './structures.js'
 export const smoke=[]
 import {gardens,gardenVisibility} from './landscape.js'
 const fixed=[]
@@ -280,8 +281,8 @@ export function build(){
 }
 export function expand(){
  kit=makeKit({scene,put,rod,box,parent,grid,plain,flush,time,straw,bamboo:weave,clay})
- layout.buildings.filter(b=>b.type==='home').forEach((b,i)=>kit.house(b,i%6))
- flush();const ctx={scene,plant,time,put,rod,box,parent,flush,grid,wood,soil,dark,plain,poles,straw,bank,height};market(ctx);civic(ctx,kit)
+ layout.buildings.filter(b=>b.type==='home').forEach(b=>kit.path(b))
+ flush();const ctx={scene,plant,time,put,rod,box,parent,flush,grid,wood,soil,dark,plain,poles,straw,bank,height};civic(ctx,kit)
  for(let o of scene.children){
   if(o.name==="surface"||o.name==="atmosphere"||o.name.startsWith("stand/")||o.isGroup)continue
   if(!o.isMesh)continue
@@ -292,10 +293,10 @@ export function expand(){
   fixed.push({o,b,trim})
  }
  banks(scene,height,bank,river,time);gardens(ctx,kit)
- districts(scene,{ponds:layout.ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
+ settle(scene);districts(scene,{ponds:layout.ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  flush()
 }
-export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);updateKit(cam,kit,scene,flush);gardenVisibility(cam,q)
+export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
  for(const tile of fixed){
   const {o,b,trim}=tile

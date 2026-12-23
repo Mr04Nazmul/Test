@@ -3,6 +3,7 @@ import {createCharacter} from './rge/character.js'
 import {createMomentum} from './body/momentum.js'
 import {rise} from '../nature.js'
 import {profile as cfg} from './profile'
+import {homes,swing} from '../structures.js'
 import layout from '../layout.json'
 import R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
@@ -47,13 +48,8 @@ export async function physics(scene,p){
    }
   }
  }
- scene.traverse(o=>{if(o.userData.persistentID?.endsWith('.entry'))moving.push({hinge:o,open:true,goal:o.rotation.y})})
+ for(const h of homes)moving.push(...h.floors)
  for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
- for(const b of layout.buildings)if(b.type==='home'){
-  const q=new T.Quaternion().setFromAxisAngle(up,b.rotation*Math.PI/180)
-  add(new V(1.91,2.764,-2.465).applyQuaternion(q).add(new V(b.x,0,b.z)),new V(1.9,.988,.68),q,'wood')
-  add(new V(-1.68,2.615,-.96).applyQuaternion(q).add(new V(b.x,0,b.z)),new V(1.83,.7,3),q,'wood')
- }
  const roadType=new Map()
  const roadMaterials=new Map(layout.roads.map(r=>[r.id,r.material]))
  const material=new Map()
@@ -77,15 +73,28 @@ export async function physics(scene,p){
    if(!near&&t.c){remove(t.c);t.c=null}
   }
  }
+ // Two leaves to a door. One that swings lets him be, and is solid again
+ // where it comes to rest as soon as he is out of its way.
+ const LEAF=new V(.25,1.03,0),turned=new T.Quaternion(),spot=new V()
  function doors(){
   for(let d of moving){
-   const o=d.hinge
-   if(o.parent.position.distanceToSquared(p)>625){if(d.c){remove(d.c);d.c=null}continue}
-   o.rotation.y=T.MathUtils.damp(o.rotation.y,d.goal,10,dt)
-   o.updateWorldMatrix(true,false)
-   const v=o.localToWorld(new V(.48,1.18,0))
-   d.c??=solid(R.ColliderDesc.cuboid(.48,1.18,.03),'wood')
-   d.c.setTranslation(v);d.c.setRotation(o.getWorldQuaternion(new T.Quaternion()))
+   if(d.door.distanceToSquared(p)>625){
+    if(d.c){d.c.forEach(remove);d.c=null}
+    if(d.angle!==d.goal)swing(d,d.goal)
+    continue
+   }
+   const turning=Math.abs(d.angle-d.goal)>.004
+   if(turning)swing(d,T.MathUtils.damp(d.angle,d.goal,4.2,dt))
+   else if(d.angle!==d.goal)swing(d,d.goal)
+   d.c??=d.leaves.map(()=>solid(R.ColliderDesc.cuboid(.24,1.03,.022),'wood'))
+   d.leaves.forEach((leaf,i)=>{
+    const c=d.c[i];turned.setFromRotationMatrix(leaf.matrix)
+    spot.set(LEAF.x*leaf.side,LEAF.y,0).applyMatrix4(leaf.matrix)
+    c.setTranslation(spot);c.setRotation(turned)
+    const x=(p.x-spot.x),z=(p.z-spot.z),y=p.y-d.y
+    const away=!turning&&(x*x+z*z>.36||Math.abs(y)>2)
+    if(turning)c.setEnabled(false);else if(away)c.setEnabled(true)
+   })
   }
  }
  const actor=createCharacter(runtime,null,{feet:p,radius:cfg.capsuleRadius,mass:cfg.mass,momentum:createMomentum()})

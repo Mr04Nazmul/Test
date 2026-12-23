@@ -3,6 +3,7 @@ import {second,asset} from '../cast.js'
 import plan from '../parcels.json'
 import {review} from './capture'
 import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,ArrowDownToLine,ArrowLeftRight,Undo2,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
+import {setHour} from '../sky'
 import layout from '../layout.json'
 import {label,items} from './controller'
 import './hud.css'
@@ -10,7 +11,7 @@ import {buttons,key,say,thumb} from './touch'
 const icons={hoe:Pickaxe,seed:Sprout,can:CupSoda,rice:Utensils,water:GlassWater,fish:Fish,rod:Fish,book:BookOpen,phone:Smartphone,fruit:Apple,tea:CupSoda,crop:Wheat,broom:Brush}
 const icon=(i,size=26)=>createElement(i,{width:size,height:size,'stroke-width':2}).outerHTML
 const actions={ground:'মাটিতে বসুন',bed:'বিছানায় বসুন',chair:'টুলে বসুন',bench:'বেঞ্চে বসুন',stand:'উঠুন',lie:'শুয়ে ঘুমান',wake:'জাগুন',wash:'হাত ধোয়া',pickup:'বাক্স তুলুন',drop:'বাক্স নামান',hoe:'মাটি খুঁড়ুন',sow:'বীজ বুনুন',waterCrop:'পানি দিন',harvest:'ফসল তুলুন',sell:'ফসল বিক্রি +৳৬০',buy:'চাল, পানি ও বীজ ৳২৫',fish:'মাছ ধরুন',rice:'ভাত খান',fruit:'ফল খান',tea:'চা পান',water:'পানি পান',sweep:'ঝাড়ু দিন',phone:'ফোন',read:'বই পড়ুন',wave:'সালাম',nod:'হ্যাঁ',shake:'না',laugh:'হাসি',happy:'খুশি',sad:'মন খারাপ',angry:'রাগ',fear:'ভয়',surprise:'অবাক',tired:'ক্লান্ত',pain:'ব্যথা',cry:'কান্না',yawn:'হাই',talk:'অডিও পরীক্ষা',cancel:'বাতিল',door:'দরজা'}
-const everyday={greet:'হাত মেলান / সালাম',wave:'হাত নাড়ুন',eat:'হাত দিয়ে ভাত খান',tea:'চা খান',water:'পানি খান',phone:'ফোনে কথা বলুন'}
+const everyday={greet:'হাত মেলান / সালাম',smoke:'সিগারেট খান',wave:'হাত নাড়ুন',eat:'হাত দিয়ে ভাত খান',tea:'চা খান',water:'পানি খান',phone:'ফোনে কথা বলুন'}
 const {min,max,cos,sin,PI}=Math
 const btn=(k,i,t='',size=28)=>'<button data-k="'+k+'" aria-label="'+k+'">'+(i?icon(i,size):'')+t+'</button>'
 const tasks=['মাটি খুঁড়ুন','বীজ বুনুন','পানি দিন','ফসল তুলুন']
@@ -42,11 +43,11 @@ export function hud(s,c,canvas){
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
  <div class="controls">${[['run',Footprints,'',50],['jump',ArrowUpFromDot,'লাফ'],['crouch',ArrowDownToLine,'নিচু'],['sit',Armchair,'বসুন'],['camera',Camera,'ক্যামেরা'],['look',Undo2,'পেছনে'],['interact',Hand,'ধরুন'],...(review?[['wave',Hand,'সালাম'],['strafe',ArrowLeftRight,'পাশে']]:[]),['talk',MessagesSquare,'কাজ']].map(([k,i,t,n=25])=>btn(k,i,t&&'<small>'+t+'</small>',n)).join('')}${[['punch','ঘুষি'],['kick','লাথি'],['shove','ধাক্কা']].map(([k,t])=>btn(k,null,t)).join('')}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
- <div class="stats glass"></div><div class="feedback"></div><div class="panel glass" hidden></div>`
+ <div class="stats glass"></div><div class="feedback"></div><div class="offers"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
  if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
- let jid=null,jx=0,jy=0,run=null,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
+ let offered='',jid=null,jx=0,jy=0,run=null,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  function config(){
   const portrait=innerWidth<innerHeight
   scale=min(innerWidth/(portrait?610:1280),innerHeight/(portrait?1000:720))
@@ -127,7 +128,8 @@ export function hud(s,c,canvas){
  canvas.onwheel=null
  function list(ids){return ids.map(id=>btn('do-'+id,null,actions[id])).join('')}
  function show(name,text){
-  reset();panel.hidden=false
+  reset();if(name===null){panel.hidden=true;return}
+  panel.hidden=false
   panel.innerHTML='<div class="panelhead"><b>'+name+'</b>'+btn('close',X)+'</div>'+text
  }
  function interact(){
@@ -154,6 +156,9 @@ export function hud(s,c,canvas){
  }
  function click(k){
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
+  if(k.startsWith('hour-')){setHour(+k.slice(5));panel.hidden=true;return}
+  if(k.startsWith('offer-'))return c.life.tasks.choose(k.slice(6))
+  if(k==='interact'&&c.life.tasks.list.length)return c.life.tasks.choose()
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
   if(review&&!['camera','settings','save','left','exit','close','in','out','jump','crouch','map','shove','punch','kick'].includes(k)){
@@ -185,7 +190,7 @@ export function hud(s,c,canvas){
    case 'character':show('চরিত্র · একজন',Object.keys({health:1,energy:1,stamina:1,hunger:1,thirst:1,hygiene:1,fatigue:1,mood:1,injury:1}).map(n=>'<label>'+n+' <meter max="100" value="'+s[n]+'"></meter> '+Math.round(s[n])+'</label>').join(''));break
    case 'resources':case 'bag':show('ব্যাগ · Slot '+(s.slot+1),items.map(n=>btn('equip-'+n,icons[n],label[n]+' × '+s.bag[n],18)).join('')+'<p>Select an item to equip it. Tap the highlighted slot to use.</p>');break
    case 'quest':show('কাজ · Preview','<p>বাজারের পাশে 🌱 চিহ্নিত জমিতে যান। হাত বোতামে মাটি খুঁড়ুন, বীজ বুনুন, পানি দিন ও ফসল তুলুন।</p><p>Next · '+tasks[s.plot]+'<br>Work steps · '+s.done+'</p><p>Story quests unavailable</p>');break
-   case 'settings':show('Settings','<label>Graphics <select name="quality">'+window.terrainQuality.quality.map((n,i)=>'<option value="'+i+'" '+(window.terrainQuality.current===i?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+[['sensitivity',.3,2.4],['size',.73,1.15],['opacity',.45,1],['volume',0,1]].map(([n,l,h])=>'<label>'+n+'<input type="range" name="'+n+'" value="'+s[n]+'" min="'+l+'" max="'+h+'" step=".01"></label>').join('')+btn('left',null,s.left?'Right handed':'Left handed')+btn('save',null,'Save')+btn('exit',null,'Exit to viewer'));panel.oninput=e=>{if(e.target.name==='quality')window.terrainQuality.set(+e.target.value);if(e.target.type==='range'){s[e.target.name]=+e.target.value;config()}};break
+   case 'settings':show('Settings','<p>দিনের সময় '+[['সকাল',.84],['দুপুর',.05],['সন্ধ্যা',.37],['রাত',.53]].map(([n,t])=>'<button data-k="hour-'+t+'">'+n+'</button>').join('')+'</p><label>Graphics <select name="quality">'+window.terrainQuality.quality.map((n,i)=>'<option value="'+i+'" '+(window.terrainQuality.current===i?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+[['sensitivity',.3,2.4],['size',.73,1.15],['opacity',.45,1],['volume',0,1]].map(([n,l,h])=>'<label>'+n+'<input type="range" name="'+n+'" value="'+s[n]+'" min="'+l+'" max="'+h+'" step=".01"></label>').join('')+btn('left',null,s.left?'Right handed':'Left handed')+btn('save',null,'Save')+btn('exit',null,'Exit to viewer'));panel.oninput=e=>{if(e.target.name==='quality')window.terrainQuality.set(+e.target.value);if(e.target.type==='range'){s[e.target.name]=+e.target.value;config()}};break
    case 'left':s.left=!s.left;config();click('settings');break
    case 'save':c.save();panel.hidden=true;c.tell('Saved');break
    case 'exit':c.save();location.assign('./');break
@@ -243,8 +248,9 @@ export function hud(s,c,canvas){
   renderT=s.t
   const near=c.nearby()[0]
   const value=s.action?actions[s.action.id]+' · '+Math.floor(100*s.action.elapsed/s.action.duration)+'% ×':s.carry?'বাক্স নামান':near?({door:near.d?.open?'দরজা বন্ধ':'দরজা খুলুন',plot:tasks[s.plot],shop:'দোকান',box:'বাক্স তুলুন',pump:'হাত ধোয়া',shore:'মাছ ধরুন'})[near.id]||actions[near.id]:''
-  const shop=review&&c.life.near()
-  say(feedback,review?s.message||(shop?(thumb?'':'E · ')+shop.name:''):s.message||value)
+  const offers=c.life.tasks.list,shop=offers.length>0,sign=panel.hidden?offers.map(o=>o.id+o.label).join('|'):''
+  if(sign!==offered){offered=sign;const box=$('.offers');box.innerHTML=sign?offers.map((o,i)=>'<button data-k="offer-'+o.id+'">'+(!thumb&&!i?'<small>E</small>':'')+o.label+'</button>').join(''):''}
+  say(feedback,s.message||(review?'':value))
   lamp('interact',review?shop:value);if(review&&lamps.interact.hidden===!!shop)lamps.interact.hidden=!shop
   lamp('crouch',c.crouched);lamp('sit',s.rest||s.seat||s.seek);lamp('strafe',s.strafe);say(viewName,s.first?'Character':'3rd Person')
   const heading=((s.yaw*180/PI)%360+360)%360

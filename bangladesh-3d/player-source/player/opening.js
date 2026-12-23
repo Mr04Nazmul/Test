@@ -82,10 +82,6 @@ export function opening({cam,game,dawn,stream}){
    if(after>4||!frustum.intersectsSphere(box)){a.model.visible=true;hidden.delete(a.model)}
   }
  }
- function shelves(){
-  const stall=game.c.life.stalls.find(b=>b.i===1&&!b.branch);if(!stall)return
-  stall.g.visible=true;for(const item of stall.items)item.count=item.instanceMatrix.count
- }
  dawn.hold=true
  // The village itself stays low under the voice.
  s.hush=.12
@@ -102,7 +98,7 @@ export function opening({cam,game,dawn,stream}){
    others()
    if(!running){
     // Behind the cover every place is drawn once, so nothing loads mid-flight.
-    if(warm<flight.length*2){const i=warm>>1;frame(i,warm%2);if(i===3)shelves();warm++;return}
+    if(warm<flight.length*2){const i=warm>>1;frame(i,warm%2);warm++;return}
     frame(0,0)
     if(warm++<flight.length*2+2)return
     running=true;screen.classList.remove('covered');text.remove();speak()
@@ -116,7 +112,6 @@ export function opening({cam,game,dawn,stream}){
    if(t>=DOWN){descend(t);return}
    const i=flight.findIndex(f=>t<f[1]),[a,b]=flight[i]
    frame(i,(t-a)/(b-a))
-   if(i===3)shelves()
    if(i!==shot){shot=i;cam.updateMatrixWorld();stream(cam)}
   }
  }

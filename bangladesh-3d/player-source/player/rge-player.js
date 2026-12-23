@@ -137,19 +137,20 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     if(s.gesture){human.living.play(s.gesture);s.gesture=null}
     if(s.use){
       if(s.use==='stop')human.acting.stop()
-      else if(!human.acting.id){human.living.stop();human.acting.start(s.use)}
-      s.use=null
+      else if(!human.acting.id||s.with){human.living.stop();human.acting.start(s.use,s.with)}
+      s.use=s.with=null
     }
     // Food and cups are put away before walking on. A call can go on.
     const id=human.acting.id
-    if(id&&!s.meet&&(s.strike||s.jumpStage||s.speed>(id==='phone'?2.2:.55)))human.acting.stop()
+    if(id&&!s.meet&&(s.strike||s.jumpStage||s.speed>(['phone','smoke'].includes(id)?2.2:.55)))human.acting.stop()
     ph.meetingTick?.(dt,human,s.meddle)
     if(s.rest==='down'&&human.footing.seat===null)human.footing.sit(s.bench)
     if(s.rest==='up'||!s.rest&&human.footing.seat)human.footing.stand()
+    if(s.lay&&human.footing.seat==='sit'){human.footing.lie();s.lay=false}
     human.vault=s.vault
     human.fixedUpdate(dt)
     if(id&&id!==human.acting.id&&!human.acting.leaving)s.used=id
-    s.using=human.acting.id
+    s.using=human.acting.id;s.puff=human.acting.puff
     s.seated=human.footing.seat
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
     strikePose(human,s,solve)

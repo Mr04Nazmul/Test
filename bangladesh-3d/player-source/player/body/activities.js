@@ -47,6 +47,22 @@ const make={
     g.add(mesh(lathe([[0,.030],[.0300,.030]]),0xbfdde6,.05,0,{transparent:true,opacity:.7}))
     return g
   },
+  // A cigarette along y from the filter up, one metre of it scaled to length.
+  cig(){
+    const g=new T.Group(),stick=new T.Group();g.add(stick);g.stick=stick
+    const filter=mesh(new T.CylinderGeometry(.0039,.0039,.022,10),0xc98b45,.8);filter.position.y=.011
+    const paper=mesh(new T.CylinderGeometry(.0039,.0039,1,10).translate(0,.5,0),0xf6f3ea,.8);paper.position.y=.022;stick.paper=paper
+    const ash=mesh(new T.CylinderGeometry(.0034,.0037,.007,10),0x8b8882,.95),ember=new T.Mesh(new T.CylinderGeometry(.0040,.0040,.0032,10),new T.MeshBasicMaterial({color:0xff5a1c,toneMapped:false}))
+    stick.ash=ash;stick.ember=ember;stick.add(filter,paper,ash,ember);return g
+  },
+  kettle(){
+    const g=new T.Group(),steel={side:T.DoubleSide},at=-.285
+    g.add(mesh(lathe([[0,0],[.10,0],[.13,.025],[.135,.08],[.115,.135],[.075,.16],[.05,.18],[.012,.186],[.012,.2],[.02,.21],[0,.22]].map(([x,y])=>[x,y+at]),22),0xb9bdbb,.34,.8,steel))
+    const tube=(p,r,c)=>g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(([x,y])=>new V(0,y+at,x))),16,r,8),c,.4,.6))
+    tube([[.115,.06],[.165,.085],[.19,.13],[.215,.165]],.014,0xb9bdbb);tube([[-.075,.15],[-.085,.22],[-.05,.275],[0,.29],[.05,.275],[.085,.22],[.075,.15]],.007,0x2b2622)
+    const tea=mesh(new T.CylinderGeometry(.0045,.003,1,8).translate(0,-.5,0),0xa9693a,.3);tea.castShadow=false;g.add(tea);g.stream=tea
+    return g
+  },
   phone(){
     const g=new T.Group(),s=new T.Shape(),w=.0365,h=.076,r=.009
     s.moveTo(-w+r,-h);s.lineTo(w-r,-h);s.quadraticCurveTo(w,-h,w,-h+r);s.lineTo(w,h-r);s.quadraticCurveTo(w,h,w-r,h);s.lineTo(-w+r,h);s.quadraticCurveTo(-w,h,-w,h-r);s.lineTo(-w,-h+r);s.quadraticCurveTo(-w,-h,-w+r,-h)
@@ -64,8 +80,14 @@ const plans={
   phone:{clip:'Call',from:0,to:6.7,mirror:true,trunk:.35,loop:[1.7,5.2],props:['phone']},
   handshake:{clip:'Shake',from:0,to:2.05,then:'heart',props:[]},
   heart:{from:0,to:1.35,props:[]},
-  salam:{from:0,to:2.3,props:[]}
+  salam:{from:0,to:2.3,props:[]},
+  smoke:{from:0,to:47,props:['cig']},
+  // Shopkeeping: what one hands over and the other takes, and work at the counter.
+  give:{from:0,to:1.5},take:{from:0,to:1.35},carry:{from:0,to:1e6},
+  pour:{from:0,to:4.6},work:{from:0,to:1e6},fetch:{from:0,to:1.7}
 }
+// Seconds between two draws on a cigarette, and how it goes within them.
+const DRAW=6.4
 
 export function createActivities(rig,model,holder){
   const {bones}=rig,hands={Left:createHand(bones,'Left'),Right:createHand(bones,'Right')}
@@ -75,6 +97,7 @@ export function createActivities(rig,model,holder){
   const PLATE={is:'rod',r:.094,h:.008,along:.030,aside:0,thumb:'side',frame:new Q().setFromUnitVectors(Y,l0.palm)}
   const BITE={is:'rod',r:.0095,h:.026,along:.024,lift:.062,thumb:'pinch',frame:new Q().setFromUnitVectors(Y,r0.thumb)}
   const PALM={is:'box',x:.040,y:.09,z:.0135,e:.012,along:-.030,aside:0,frame:new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(along.clone().cross(r0.palm),along,r0.palm))}
+  const SMOKE={is:'rod',r:.0052,h:.02,along:.026,lift:.066,thumb:'pinch',frame:new Q().setFromUnitVectors(Y,r0.thumb)}
   const size=rig.leg/.8 // Figures are of different heights.
   let now=null,held=0
   const dir=(x,y,z)=>new V(x,y,z).normalize().applyQuaternion(model.getWorldQuaternion(new Q()))
@@ -191,6 +214,85 @@ export function createActivities(rig,model,holder){
       hands.Right.close(.10,w)
       bones.Head.rotateX(.13*w);bones.Spine2.rotateX(.05*w)
     },
+    // Between thumb and finger, up to the lips, a slow draw, down again, and
+    // the smoke let out after it.
+    smoke(t,w){
+      const cig=prop('cig'),k=t%DRAW,u=bell(k,.35,1.25,2.35,3.2),side=.5+.5*Math.sin(t*.7)
+      const low=g(chestPoint(-.155,-.255+.012*side,.265),dir(.42,.35,.84),dir(.78,.05,-.52))
+      const lips=mouth(),top=g(lips.clone().add(off(-.008,-.004,.030)),dir(.52,.56,-.62),dir(.35,.42,.82))
+      const way={...mixed(low,top,u),solid:SMOKE};way.point.addScaledVector(dir(-.25,0,1),.035*size*Math.sin(Math.PI*u))
+      place('Right',way,w,[lerp(-.45,-.75,u),-1,-.05]);hands.Right.take(way,w);hands.Right.hand.updateMatrixWorld(true)
+      rest(cig,'Right',way)
+      // It points away from his face there, and up and out when the hand is down.
+      const long=dir(-.34,.62,.70).lerp(dir(-.10,-.10,1),ease(u,.35,1)).normalize(),stick=cig.stick,left=lerp(.058,.012,clamp(t/44,0,1))
+      cig.updateWorldMatrix(true,false)
+      stick.quaternion.copy(cig.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromUnitVectors(Y,long)))
+      stick.position.set(0,0,0).addScaledVector(Y.clone().applyQuaternion(stick.quaternion),-.018)
+      stick.paper.scale.y=left;stick.ash.position.y=.022+left+.0045;stick.ember.position.y=.022+left
+      const pull=bell(k,1.25,1.5,2.1,2.35);stick.ember.material.color.setRGB(1.1+2.2*pull,.22+.5*pull,.06)
+      bones.Head.rotateX((-.05*u-.10*bell(k,3.1,3.6,4.6,5.2))*w)
+      now.puff={tip:stick.localToWorld(new V(0,.022+left+.008,0)),mouth:mouth().add(off(0,-.004,.02)),ahead:headTurn(),pull,breath:w>.6?bell(k,3.05,3.3,4.5,5.1):0,lit:w>.3}
+    },
+    // `with.point` is where the hands meet; `with.thing` what goes across.
+    hold(low,high,u,w){
+      const m=now.meet,cup=m.cup?prop(m.cup):m.cig?prop('cig'):null
+      const way=mixed(low,high,u)
+      if(m.cig){const at={...way,solid:SMOKE};place('Right',at,w,[-.6,-1,-.1]);hands.Right.take(at,w);hands.Right.hand.updateMatrixWorld(true);rest(cup,'Right',at);cup.stick.quaternion.setFromUnitVectors(Y,new V(0,.3,1).normalize());cup.stick.position.set(0,0,0);cup.stick.paper.scale.y=.058;cup.stick.ash.position.y=.08;cup.stick.ember.position.y=.05;return cup}
+      const thing=cup||m.thing,shape=m.cup?(m.cup==='water'?GLASS:CUP):{is:'cup',r0:m.r||.026,r1:m.r||.026,h:.05}
+      const hold=clasp('Right',way.point,Y.clone(),way.palm,shape,w,[-.6,-1,-.1])
+      if(!thing)return null
+      if(!cup&&thing.parent!==holder)holder.add(thing)
+      thing.visible=true;rest(thing,'Right',hold);return thing
+    },
+    give(t,w){
+      const u=bell(t,.05,.6,1.0,1.45),low=g(chestPoint(-.10,-.12,.25),dir(.35,.25,.9),dir(.80,-.05,-.60)),high=g(now.meet.point.clone(),dir(.15,.15,.98),dir(.95,-.1,-.3))
+      const o=act.hold(low,high,u,w);if(o&&t>.78)o.visible=false
+      bones.Spine2.rotateX(.10*u*w);bones.Head.rotateX(.08*u*w)
+    },
+    take(t,w){
+      const u=bell(t,.05,.6,.85,1.35),low=g(chestPoint(-.045,-.10,.275),dir(.60,.34,.72),dir(.74,-.05,-.62)),high=g(now.meet.point.clone(),dir(-.1,.15,.98),dir(.95,-.1,-.3))
+      const o=act.hold(low,high,u,w);if(o&&t<.78)o.visible=false
+      bones.Head.rotateX(.10*u*w)
+    },
+    carry(t,w){
+      act.hold(g(chestPoint(-.10,-.12,.26),dir(.35,.25,.9),dir(.80,-.05,-.60)),g(chestPoint(-.10,-.12,.26),dir(.35,.25,.9),dir(.8,-.05,-.6)),0,w)
+    },
+    // The kettle in one hand, the glass in the other, tea in a long thread.
+    pour(t,w){
+      const kettle=prop('kettle'),glass=prop('tea'),u=bell(t,.7,1.5,3.2,3.9),run=bell(t,1.35,1.6,3.05,3.2),pull=.10*bell(t,1.6,2.2,2.6,3.0)
+      const at=now.meet.point.clone()
+      rest(glass,'Left',clasp('Left',at,Y.clone(),dir(-.75,-.05,-.66),CUP,w,[.5,-1,-.1]))
+      const spout=at.clone().add(new V(0,.075+pull,0)),tip=.55*u,ahead=dir(.96,0,.18),turn=new Q().setFromAxisAngle(dir(1,0,0),0)
+      // Kettle frame: z along the spout, y up, tipped towards the glass.
+      const z=ahead.clone().multiplyScalar(Math.cos(tip)).addScaledVector(Y,-Math.sin(tip)),x=Y.clone().cross(ahead).normalize(),y=z.clone().cross(x)
+      const grip=spout.clone().addScaledVector(z,-.225).addScaledVector(y,.12)
+      grip.lerp(at.clone().add(off(-.24,.17,0)),1-u)
+      const hold={...g(grip,dir(.30,-.15,.94),dir(.05,-1,0)),solid:{is:'rod',r:.0085,axis:z.clone(),along:-.004}}
+      place('Right',hold,w,[-.8,-.7,-.2]);hands.Right.take(hold,w)
+      kettle.position.copy(holder.worldToLocal(grip.clone()))
+      kettle.quaternion.copy(holder.getWorldQuaternion(turn).invert().multiply(new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))))
+      kettle.updateWorldMatrix(true,true)
+      const from=kettle.localToWorld(new V(0,-.12,.218)),long=Math.max(.01,from.y-at.y+.02)
+      kettle.stream.visible=run>.1;kettle.stream.position.copy(kettle.worldToLocal(from.clone()));kettle.stream.quaternion.copy(kettle.getWorldQuaternion(new Q()).invert());kettle.stream.scale.set(1,long,1)
+      glass.children[1].scale.y=Math.max(.05,ease(t,1.4,3.1));glass.children[1].position.y=-.034*(1-glass.children[1].scale.y)
+      bones.Head.rotateX(.22*w);bones.Spine2.rotateX(.08*w)
+    },
+    // Both hands busy at a place on the counter: weighing, wrapping, cutting.
+    work(t,w){
+      if(now.meet.until&&t>now.meet.until&&!now.out)now.out=1e-6
+      const p=now.meet.point,s=now.meet.pace||1
+      for(const [side,k] of [['Left',1],['Right',-1]]){
+        const b=t*3.1*s+(k>0?0:1.7),at=p.clone().add(off(k*(.085+.03*Math.sin(b*.7)),.045+.025*Math.sin(b),.03*Math.cos(b*.9)))
+        const way=g(at,dir(-k*.35,-.45,.82),dir(-k*.75,-.55,-.2));place(side,way,w,[k*.8,-1,-.1]);hands[side].close(.35+.2*Math.sin(b),w)
+      }
+      bones.Head.rotateX(.25*w);bones.Spine2.rotateX(.06*w)
+    },
+    // From a shelf into the hand.
+    fetch(t,w){
+      const u=bell(t,.1,.75,1.0,1.65),low=g(chestPoint(-.10,-.12,.26),dir(.35,.25,.9),dir(.80,-.05,-.60)),high=g(now.meet.shelf||chestPoint(-.12,.12,.48),dir(.1,.25,.96),dir(.9,-.2,-.35))
+      const o=act.hold(low,high,u,w);if(o)o.visible=t>.85
+      bones.Head.rotateX(-.05*u*w)
+    },
     // Hand raised towards the brow with a small bow of the head.
     salam(t){
       const w=bell(t,0,.62,1.35,2.2)
@@ -199,10 +301,11 @@ export function createActivities(rig,model,holder){
       bones.Head.rotateX(.17*w);bones.Neck.rotateX(.06*w);bones.Spine2.rotateX(.05*w)
     }
   }
-  function hide(){for(const p of Object.values(props))p.visible=false}
+  function hide(){for(const p of Object.values(props))p.visible=false;now?.meet?.thing?.removeFromParent()}
   function start(id,meet=null){
     if(!plans[id])return false
-    hide();now={id,plan:plans[id],t:plans[id].from,age:0,out:0,meet,dt:1/60};return true
+    const on=id==='give'&&now?.id==='carry'?.55:0
+    hide();now={id,plan:plans[id],t:plans[id].from,age:on,out:0,meet,dt:1/60};return true
   }
   // Sitting on a bench the hands lie on the thighs, a little above the knees.
   function lap(w){
@@ -215,6 +318,7 @@ export function createActivities(rig,model,holder){
   }
   return {hands,lap,place,grips,taken,
     seat(){if(now)for(const [o,[side,g]] of laid)if(o.visible)lean(o,hands[side].seat(g))},
+    get puff(){return now?.puff},get time(){return now?.t||0},
     get id(){return now?.id||null},get weight(){return held},get leaving(){return !!now?.out},
     get progress(){return now?clamp((now.t-now.plan.from)/(now.plan.to-now.plan.from),0,1):0},
     start,
@@ -245,7 +349,8 @@ export function createActivities(rig,model,holder){
       if(n.out>=.55||n.t>=p.to){
         const id=n.id
         hide();now=null;held=0
-        if(p.then)start(p.then)
+        const then=p.then||n.meet?.then
+        if(then){start(then);if(!p.then)now.age=.4}
         return id
       }
       return null

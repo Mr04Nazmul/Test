@@ -13,3 +13,4 @@ for (const id of ['grove2.glb','delta-leaves.png','delta-spray.png','delta-blade
 fs.copyFileSync('../floodplain.glb','public/floodplain.glb')
 fs.copyFileSync('../crowns.glb','public/crowns.glb')
 fs.cpSync('../sound','public/sound',{recursive:true})
+fs.cpSync('../village','public/village',{recursive:true})

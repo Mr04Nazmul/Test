@@ -12,7 +12,9 @@ import {review,runWeight} from './capture'
 import * as T from 'three'
 import layout from '../layout.json'
 import {sound} from './audio'
+import {homes,swing} from '../structures.js'
 const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils.clamp
+const SWING=1.75
 const spawn=[-32,2.15,100]
 export const vehicle=new URLSearchParams(location.search).get('transport')
 export const cartMode=review&&['roadster','rickshaw','van','handcart'].includes(vehicle)
@@ -29,9 +31,9 @@ export function state(){
  if(cartMode&&!data.pos&&vehicle!=="handcart")p.z=97.11
  if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)
  if(new URLSearchParams(location.search).has("precinct")){p.set(102,2.2,99.6);data.yaw=Math.PI;data.angle=Math.PI}
- return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,hygiene:89,mood:86,injury:0,money:500,level:1,
+ return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,cigs:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
- yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},crate:[-30,2.48,101.52],
+ yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},lights:{},crate:[-30,2.48,101.52],
  ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,voice:0,message:'',action:null,expression:null}
 }
 export function controller(s,ph,bank){
@@ -46,15 +48,13 @@ export function controller(s,ph,bank){
  for(let b of layout.buildings){
   let angle=b.rotation*PI/180
   if(b.type==='home'){
-   point('bed',local(b,-.956,2.966,-.98),angle+PI/2)
-   point('chair',local(b,1.47,2.73,3.58),angle)
    point('pump',local(b,5.63,2.15,4.58),angle)
   }
-  if(['tea','restaurant','sweets'].includes(b.type))point('bench',local(b,-1.3,2.52,4.47),angle)
  }
+ for(const h of homes)for(const f of h.floors)for(const b of f.beds)point('bed',b.p.clone().lerp(b.side,.35).setY(b.p.y),Math.atan2(b.side.x-b.p.x,b.side.z-b.p.z))
  for(let d of ph.moving){
-  d.open=s.doors[d.hinge.name]??true;d.goal=d.open?PI/2:0;d.hinge.rotation.y=d.goal
-  targets.push({id:'door',pos:d.hinge.parent.position.clone().add(new V(0,0,3).applyQuaternion(d.hinge.parent.quaternion)),d})
+  d.open=!!s.doors[d.id];d.goal=d.open?SWING:0;swing(d,d.goal)
+  targets.push({id:'door',pos:d.door.clone(),d})
  }
  const patch=new V(-27.1,2.05,104.45)
  point('sweep',new V(-28.9,2.14,99));point('plot',patch);point('shop',new V(-24,2.23,89))
@@ -63,7 +63,7 @@ export function controller(s,ph,bank){
  function save(){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   const out={pos:p.toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }
@@ -85,9 +85,10 @@ export function controller(s,ph,bank){
   if(review&&id==='ground')return rest()
   if(review&&id==='wave'&&!s.rest&&!s.fall&&s.ground&&!s.swim){s.gesture='Wave';return true}
   if(review&&id==='strafe'){s.strafe=!s.strafe;tell(s.strafe?'সামনে তাকিয়ে পাশে ও পেছনে হাঁটা':'স্বাভাবিক হাঁটা');return true}
-  if(review&&['eat','tea','water','phone','salam','greet'].includes(id)){
+  if(review&&['eat','tea','water','phone','salam','greet','smoke'].includes(id)){
    if(s.fall||s.swim||s.jumpStage||s.strike||s.carry||s.meet||!s.ground)return false
    if(s.using){s.use='stop';return true}
+   if(id==='smoke'){if(!(s.cigs>0))return deny('সিগারেট নেই। চায়ের দোকানে পাবেন');s.cigs--}
    if(id==='greet')return !s.rest&&(ph.greet?.()??false)
    s.use=id;return true
   }
@@ -135,6 +136,7 @@ export function controller(s,ph,bank){
   if(['happy','angry','sad','fear','yawn','surprise','cry','pain','tired'].includes(id))s.expression=id
   return true
  }
+ function door(d){d.open=!d.open;d.goal=d.open?SWING:0;s.doors[d.id]=d.open;a.play('door')}
  // What stands in the way of it, in his own words.
  function why(id){
   if(s.boating||s.riding||s.pushing)return 'আগে নামুন'
@@ -256,7 +258,7 @@ export function controller(s,ph,bank){
    if(u>=1)complete(task)
   }
   if(s.rest){
-   if(s.rest==='down'&&s.seated==='sit'&&Math.hypot(input.x,input.y)>.3||jump)s.rest='up'
+   if(s.rest==='down'&&['sit','lie'].includes(s.seated)&&Math.hypot(input.x,input.y)>.3||jump)s.rest='up'
    jump=false
   }
   s.reel=max(0,(s.reel||0)-dt*12)
@@ -266,8 +268,8 @@ export function controller(s,ph,bank){
   s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
   s.hunger=min(100,s.hunger+dt*.014);s.thirst=min(100,s.thirst+dt*.021)
-  s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='sit'?-.6:.009),0,100)
-  s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='sit'?.47:(review&&s.speed<2?.05:-.004)),0,100)
+  s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='lie'?-2.4:s.seated==='sit'?-.6:.009),0,100)
+  s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='lie'?1.4:s.seated==='sit'?.47:(review&&s.speed<2?.05:-.004)),0,100)
   if(!review&&(s.hunger>96||s.thirst>96))s.energy=max(0,s.energy-dt*.12)
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
@@ -307,6 +309,7 @@ export function controller(s,ph,bank){
   s.meddle=Math.hypot(input.x,input.y)>.4
   if(s.used){
    if(s.used==='eat'){s.hunger=max(0,s.hunger-32);s.energy=min(100,s.energy+4)}
+   if(s.used==='smoke'){s.mood=min(100,s.mood+6);s.health=max(5,s.health-1.5)}
    if(s.used==='tea'||s.used==='water')s.thirst=max(0,s.thirst-36)
    s.used=null
   }
@@ -353,10 +356,11 @@ export function controller(s,ph,bank){
   if(s.walkTo)desired.copy(s.walkTo.go)
   if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
   if(s.seek){
-   const to=s.seek.p.clone().sub(p).setY(0),l=to.length()
+   if(s.seek.via&&Math.hypot(s.seek.via.x-p.x,s.seek.via.z-p.z)<.2)s.seek.via=null
+   const to=(s.seek.via||s.seek.p).clone().sub(p).setY(0),l=s.seek.via?1:to.length()
    s.seek.face=l>.45&&!s.seek.near?null:s.seek.angle
    if(l<.45)s.seek.near=true
-   desired.copy(to).multiplyScalar(l>.03?min(.95,max(.22,l*2.4))/l:0)
+   desired.copy(to).multiplyScalar(s.seek.via?.95/to.length():l>.03?min(.95,max(.22,l*2.4))/l:0)
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek.floor?null:s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
@@ -446,5 +450,5 @@ export function controller(s,ph,bank){
  ph.footfall=footfall
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
- return {canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
+ return {door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
 }

@@ -217,8 +217,8 @@ export function gardens(ctx, kit) {
         if (j % 2 === 0) spray(x, 2.21, z + 0.37, 0.61);
       }
       for (let j = 0; j < 11; j++) {
-        let x = s * (3.86 + 0.31 * sin(j)),
-          z = 2 + j * 0.37;
+        let x = s * (4.75 + 0.2 * sin(j)),
+          z = 2.4 + j * 0.37;
         rail([x, 1.97, z], [x, 2.82, z], 0.021, 0x425731, plain);
         spray(x, 2.53, z, 0.63);
         if (j % 2 === 0)
@@ -238,9 +238,6 @@ export function gardens(ctx, kit) {
             );
       }
     }
-    prop("broom", -2.49, 2.28, 3.33, 1.28);
-    prop("pot", 2.37, 2.28, 3.4, 0.46);
-    prop("stool", 1.47, 2.28, 3.58, 0.45);
     prop("bucket", 5.1, 2.15, 4.85, 0.41);
     box(moss, 0xe8e1c7, 5.69, 2.051, 4.66, 1.84, 0.19, 1.93);
     const green = 0x16604e;
@@ -282,7 +279,6 @@ export function gardens(ctx, kit) {
     for (let s of [-1, 1]) {
       for (let k = 0; k < 5; k++) spray(3.64 * s, 2.21, -2 + k * 1.41, 0.56, 9);
       if (s === 1) prop("fern", 3.45, 1.98, 3.41, 1.03);
-      rail([s * 2.86, 4.49, 3.89], [s * 2.86, 4.17, 4.87], 0.06);
     }
     const shopIndex = Number(b.id.slice(-2));
     // Keep the shade trees between adjacent roofs. Crown starts above the cable.
@@ -292,13 +288,6 @@ export function gardens(ctx, kit) {
       banana(4.84, 4.18, shopIndex);
     for (let k = 0; k < 9; k++)
       spray(4.6 + 0.2 * cos(k), 2.22, 4.8 - k * 0.68, 0.71, 9);
-    for (let j = 0; j < 7; j++) {
-      const col = [0x7d3228, 0xb6a075, 0x1e5045][
-        (j + Number(b.id.slice(-2))) % 3
-      ];
-      box(plain, col, j * 0.82 - 2.46, 4.38, 4.22, 0.82, 0.047, 1.73, 0.2);
-      box(plain, col, j * 0.82 - 2.46, 4.1, 5.06, 0.82, 0.27, 0.032);
-    }
     parent.identity();
   }
   for (let x of [-30, -10, 10, 30, 50, 70]) {

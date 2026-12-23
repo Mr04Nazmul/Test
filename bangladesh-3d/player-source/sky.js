@@ -3,6 +3,7 @@ import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { homes, nightfall } from "./structures.js";
 import { bank, scene, time, V, lamps, flotilla, mud } from "./world.js";
 let sun = new T.DirectionalLight(),
   fill = new T.HemisphereLight();
@@ -124,19 +125,10 @@ export function takeTurns(renderer,q){
   if(shadowTurn)map.needsUpdate=true
 }
 const reflect = water.onBeforeRender;
-const houses = layout.buildings.filter((b) => b.type === "home");
-function underRoof(p) {
-  if (p.y > 5.1) return false;
-  return houses.some((b) => {
-    const x = p.x - b.x,
-      z = p.z - b.z,
-      a = (b.rotation * Math.PI) / 180;
-    return (
-      Math.abs(x * Math.cos(a) - z * Math.sin(a)) < 2.89 &&
-      Math.abs(z * Math.cos(a) + x * Math.sin(a)) < 2.81
-    );
-  });
-}
+const underRoof = (p) => p.y < 7.6 && p.y > 2 && homes.some((h) => {
+  const x = p.x - h.x, z = p.z - h.z;
+  return Math.abs(x * Math.cos(h.a) - z * Math.sin(h.a)) < 3.4 && Math.abs(z * Math.cos(h.a) + x * Math.sin(h.a) + 2.7) < 2.7;
+});
 const ridingView=new URLSearchParams(location.search).has("transport")
 
 water.onBeforeRender = function (...args) {
@@ -242,12 +234,17 @@ climates.Cycle=[...climates.Daylight]
 export let weather = new URLSearchParams(location.search).has("play") && !location.search.includes('capture') ? "Cycle":"Daylight";
 const stops=[[0,'Daylight'],[.24,'Daylight'],[.36,'Sunset'],[.48,'Night'],[.69,'Night'],[.8,'Sunrise'],[1,'Daylight']]
 const nextTint=new T.Color()
+// The hour of the village day: 0 noon, .5 to .7 night. It can be set by hand.
+let shift=0
+export const hour=()=>((time.value+shift)/1200%1+1)%1
+export function setHour(t){shift=t*1200-time.value;dawn.from=-1e9;if(weather!=='Cycle')climate('Cycle')}
+export const isNight=()=>weather==='Night'||weather==='Cycle'&&climates.Cycle[6]<.18
 // The opening flies through a sunrise. Released, it turns into the hour of the
 // cycle over a minute and a half, slowly enough for the shadows.
 export const dawn={hold:false,from:-1e9,release(){dawn.hold=false;dawn.from=time.value}}
 const early=new T.Vector3(.48,climates.Sunrise[0],-.92).normalize()
 function cycle(){
- const t=Math.max(0,time.value/1200)%1, i=stops.findIndex(([f])=>f>t)
+ const t=hour(), i=stops.findIndex(([f])=>f>t)
  const [a,from]=stops[i-1],[b,to]=stops[i],f=T.MathUtils.smoothstep(t,a,b)
  const A=climates[from],B=climates[to],v=climates.Cycle
  for(let j of [0,2,5,6])v[j]=T.MathUtils.lerp(A[j],B[j],f)
@@ -264,11 +261,11 @@ function cycle(){
  scene.fog.color.copy(uniforms.haze.value)
  uniforms.power.value=fill.intensity=v[6]*2
  scene.environmentIntensity=v[6]
- lamps(v[6]<.18)
+ lamps(v[6]<.18);nightfall(v[6]<.18)
 }
 export function climate(name) {
   weather = name;
-  lamps(name === "Night");
+  lamps(name === "Night");nightfall(name === "Night");
   let [h, c, l, f, z, d, b] = climates[name];
   sun.color.set(c);
   sun.intensity = l;

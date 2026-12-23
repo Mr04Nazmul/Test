@@ -1,0 +1,230 @@
+// Houses and shops modelled in Blender (village_kit.py). Every unit is a set of
+// meshes, one per material, drawn as instances and streamed round the camera.
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
+const V = T.Vector3, texture = (url, ...rep) => {
+  const map = new T.TextureLoader().load(url);
+  map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = 4;
+  map.flipY = false;
+  return map;
+};
+export const units = {}, info = {};
+const make = (o, K = T.MeshLambertMaterial) => {
+  const m = new K({ vertexColors: true, side: T.DoubleSide, ...o });
+  m.userData.preserve = true;
+  return m;
+};
+export const materials = {};
+if (typeof document !== "undefined") {
+  for (const n of ["wood", "tin", "plaster", "bera", "thatch", "clay"]) materials[n] = make({ map: texture("./village/" + n + ".jpg") });
+  materials.limewash = make({ map: materials.plaster.map });
+  materials.joinery = make({ map: materials.wood.map });
+  materials.brick = make({ map: texture("./market/brickc.jpg") });
+  materials.label = make({ map: texture("./village/labels.jpg"), alphaTest: 0 });
+  materials.paint = make({});
+  materials.grain = make({});
+  materials.cloth = make({});
+  materials.metal = make({ specular: 0x777770, shininess: 38 }, T.MeshPhongMaterial);
+  materials.mirror = make({ specular: 0xffffff, shininess: 90, emissive: 0x20282b }, T.MeshPhongMaterial);
+  materials.glass = make({ transparent: true, opacity: 0.3, depthWrite: false }, T.MeshPhongMaterial);
+  materials.net = make({ transparent: true, opacity: 0.35, depthWrite: false });
+  materials.glow = new T.MeshBasicMaterial({ color: 0xffb765, toneMapped: false });
+  // Lit by sun and sky alone, without the reflections the other materials have.
+  for (const [k, m] of Object.entries(materials)) if (k !== "glow") m.color.setScalar({ tin: 2.3, wood: 2.1, joinery: 2, clay: 1.75, thatch: 1.7, bera: 1.6, brick: 1.6, plaster: 1.55, limewash: 1.55, metal: 1.6 }[k] || 1.35);
+  // Grains of rice and lentils, woven sacking: too fine for a picture, so a pattern.
+  const pattern = (m, code) => {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = "varying vec2 cloth;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ncloth=uv;");
+      s.fragmentShader = "varying vec2 cloth;\n" + s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + code);
+    };
+    m.customProgramCacheKey = () => code.length + "cloth";
+  };
+  pattern(materials.grain, "vec2 g=floor(cloth*46.);float n=fract(sin(dot(g,vec2(12.9,78.2)))*43758.5);float f=1.-smoothstep(.2,.9,fwidth(cloth.x*46.));diffuseColor.rgb*=1.+f*(n*.62-.31);");
+  pattern(materials.cloth, "vec2 g=cloth*220.;float f=1.-smoothstep(.2,.7,fwidth(g.x)+fwidth(g.y));diffuseColor.rgb*=1.+f*.16*(sin(g.x*6.283)*sin(g.y*6.283))-.05*sin(cloth.y*31.+sin(cloth.x*9.));");
+  new T.FileLoader().setResponseType("json").load("./village/kit.json", (d) => Object.assign(info, d));
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./village/kit.glb", ({ scene }) => {
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const name = o.userData.name.split(".")[0], kind = o.material.name;
+      // Quantised positions carry their scale in the node; fold it in.
+      const g = o.geometry, unit = g.clone();
+      const p = g.attributes.position, out = new Float32Array(p.count * 3), v = new V();
+      for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(out, i * 3);
+      unit.setAttribute("position", new T.BufferAttribute(out, 3));
+      unit.computeBoundingSphere();
+      (units[name] ??= []).push({ g: unit, kind });
+    });
+  });
+}
+
+// ---- the village's houses and shops ---------------------------------------
+import layout from "./layout.json" with { type: "json" };
+import parcels from "./parcels.json" with { type: "json" };
+import { shops as trades } from "./trades.js";
+const TINTED = new Set(["tin", "limewash", "joinery", "cloth"]);
+const HOMES = ["HomeTin", "HomeBera", "HomeSemi", "HomeMud", "HomePucca", "HomeTwo"];
+const LIFT = 2.73; // from one floor to the next
+// Where the front wall stands on the plot, and the kitchen beside it.
+export const FRONT = { main: 2.9, parcel: 0.7, shop: 2.9, branch: 1.7 };
+export const homes = [], stores = [], lamps = [];
+const places = [], pools = new Map(), up = new V(0, 1, 0), one = new V(1, 1, 1);
+const sheetTone = [0xffffff, 0xd9c2ae, 0xbfd0d6, 0xc7a48f, 0xe6e2d6], wallTone = [0xffffff, 0xd2e6dc, 0xf6e2b8, 0xd6e4f0, 0xf3d6c4, 0xe9efc9], doorTone = [0x6fae9c, 0xb9795a, 0x7d9fc4, 0xc8a06a, 0x8f7ab0, 0x5f9a62], clothTone = [0xffffff, 0xd8c89a, 0xc4664a, 0x7fae72, 0xb7a0c8];
+const color = (h) => new T.Color(h);
+function put(unit, far, matrix, range, tint) {
+  const at = new V().setFromMatrixPosition(matrix), p = { unit, far, matrix, at, range, tint, sphere: new T.Sphere(at.clone().add(new V(0, 2.6, 0)), 6.4), shown: true };
+  places.push(p); return p;
+}
+function solids(unit, matrix, out) {
+  const turn = new T.Quaternion().setFromRotationMatrix(matrix);
+  for (const [x, y, z, w, h, d, a, type, tilt = 0] of info[unit]?.solids || [])
+    out.push({ pos: new V(x, y, z).applyMatrix4(matrix), size: new V(w, h, d), q: turn.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt, a, 0, "YXZ"))), type });
+}
+const mark = (unit, name) => info[unit]?.marks[name] || [];
+const frame = (x, z, a, dx, dz, y = 2) => new T.Matrix4().makeRotationY(a).setPosition(x + dx * Math.cos(a) + dz * Math.sin(a), y, z - dx * Math.sin(a) + dz * Math.cos(a));
+const seat = ([x, y, z, a], m, yaw, chair) => Object.assign(new V(x, y, z).applyMatrix4(m), { a: a + yaw, chair });
+function lamp(id, matrix, at, kind) {
+  const l = { id, kind, pos: new V(...at).applyMatrix4(matrix), on: null };
+  l.matrix = new T.Matrix4().setPosition(l.pos); lamps.push(l); return l;
+}
+export function settle(scene) {
+  const out = (scene.userData.extensionSolids ??= []);
+  const sites = [
+    ...layout.buildings.filter((b) => b.type === "home").map((b, i) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, n: i, front: FRONT.main, kitchen: [5.3, -5.7] })),
+    ...parcels.sites.filter((b) => b.kind === "home").map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, n: b.variant, front: FRONT.parcel, kitchen: [6.1, -2.4] })),
+  ];
+  for (const b of sites) {
+    const kind = HOMES[b.n % 6], m = frame(b.x, b.z, b.a, 0, b.front), pick = (list, k = 1) => color(list[Math.floor(b.n / 6 + k) % list.length]);
+    const tint = { tin: kind === "HomeSemi" ? color(0xffffff) : pick(sheetTone), limewash: pick(wallTone, b.n % 6), joinery: pick(doorTone, b.n % 5) };
+    put(kind, kind + "Far", m, 1, tint); solids(kind, m, out);
+    const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
+    const glow = put(null, "Glow", m, 1); glow.window = true;
+    const home = { id: b.id, benches: mark(kind, "bench").map((q) => seat(q, m, b.a)), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
+    for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {
+      const fm = m.clone().setPosition(m.elements[12], 2 + f * LIFT, m.elements[14]), room = (b.n + (b.n >> 3) + f) % 2 ? "RoomB" : "RoomA", id = b.id + (f ? ".2" : "");
+      put(room, null, fm, 0.42); solids(room, fm, out);
+      const light = lamp(id, fm, mark(room, "bulb")[0] || [0, 2.3, -2.4], "home");
+      if (!f) glow.lamp = light;
+      const leaves = [["LeafL", -0.5, 1], ["LeafR", 0.5, -1]].map(([unit, x, s]) => { const p = put(unit, null, new T.Matrix4(), 1, tint); p.side = s; p.hinge = [x, 0.32, -0.05]; return p; });
+      const floor = { id, home, matrix: fm, lamp: light, room, leaves, angle: 0, goal: 0, open: false, y: 2 + f * LIFT + 0.32,
+        door: new V(0, 0.32, 0).applyMatrix4(fm), beds: mark(room, "bed").map(([x, y, z], i) => { const out = x < 0 ? (i || room === "RoomA" ? 1.07 : 1.02) : -0.845; // The head lies at the back wall; he gets in near the foot.
+          return { p: new V(x, y, z).applyMatrix4(fm), side: new V(x + out, 0.32, z + 0.93).applyMatrix4(fm), a: b.a, face: b.a + (Math.sign(out) * Math.PI) / 2 }; }),
+        chairs: mark(room, "chair").map(([x, y, z]) => new V(x, y, z).applyMatrix4(fm)), inverse: fm.clone().invert() };
+      swing(floor, 0); home.floors.push(floor);
+    }
+    homes.push(home);
+  }
+  const branches = parcels.sites.filter((b) => b.kind === "shop");
+  const all = layout.buildings.filter((b) => b.id.startsWith("shop")).map((b) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, front: FRONT.shop }))
+    .concat(branches.map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, front: FRONT.branch })));
+  all.forEach((b, serial) => {
+    const branch = serial >= 17, k = serial - 17, type = branch ? [1, 0, 3, 2, 4, 5, 8, 10, 9, 7, 13, 12, 16, 17][k % 14] : serial;
+    // Cloth and phones are kept behind masonry, tea and vegetables under tin.
+    const kind = [0, 1, 0, 0, 1, 0, 2, 1, 2, 0, 1, 2, 0, 2, 1, 1, 1, 0][type], shell = ["ShopTin", "ShopBrick", "ShopPucca"][(kind + (branch && k > 13 ? 1 : 0)) % 3];
+    const m = frame(b.x, b.z, b.a, 0, b.front), fit = "Fit" + type;
+    put(shell, shell + "Far", m, 1, { tin: color(sheetTone[serial % 5]), cloth: color(clothTone[serial % 5]) }); put(fit, null, m, 0.62); solids(shell, m, out); solids(fit, m, out);
+    if (type === 1) { const [x, y, z] = mark(fit, "kettle")[0]; b.kettle = put("Kettle", null, m.clone().multiply(new T.Matrix4().makeRotationY(0.4).setPosition(x, y, z)), 0.5); }
+    stores.push({ ...b, marks: info[fit]?.marks || {}, benches: ["bench", "chair"].flatMap((n) => mark(fit, n).map((q) => seat(q, m, b.a, n === "chair"))), serial, branch, type, shell, matrix: m, inverse: m.clone().invert(), name: trades[type][branch ? 1 + (k >= 14 ? 1 + (Math.floor(k / 14) - 1) % 2 : 0) : 0], lamp: lamp(b.id, m, mark(shell, "bulb")[0], "shop") });
+  });
+  for (const b of stores) b.title = b.name.split("|")[0];
+  signs(scene);
+  for (const p of places) for (const u of [p.unit, p.far]) if (u) { const n = pools.get(u)?.n || 0; pools.set(u, { n: n + 1 }); }
+  const light = info.HomeTin ? new T.SphereGeometry(0.042, 12, 9).scale(1, 1.2, 1) : null;
+  units.BulbOn = [{ g: light, kind: "lit" }]; units.BulbOff = [{ g: light, kind: "dull" }];
+  materials.lit = new T.MeshBasicMaterial({ color: 0xffe2a4, toneMapped: false }); materials.dull = new T.MeshLambertMaterial({ color: 0xd8d6cc });
+  for (const u of ["BulbOn", "BulbOff"]) pools.set(u, { n: lamps.length });
+  const group = new T.Group(); group.name = "Village houses"; scene.add(group);
+  for (const [name, pool] of pools) {
+    const far = name.endsWith("Far"), limit = far || /Bulb|Glow/.test(name) ? pool.n : Math.min(pool.n, /Leaf/.test(name) ? 40 : 14);
+    const at = new T.InstancedBufferAttribute(new Float32Array(limit * 16), 16).setUsage(T.DynamicDrawUsage);
+    pool.limit = limit; pool.at = at; pool.count = 0; pool.meshes = [];
+    for (const { g, kind } of units[name] || []) {
+      const o = new T.InstancedMesh(g, materials[kind], 0); o.instanceMatrix = at; o.userData.preserve = true; o.userData.kind = kind;
+      o.frustumCulled = false; o.visible = false; o.matrixAutoUpdate = false;
+      o.castShadow = !["glass", "net", "label", "mirror", "glow", "lit", "dull", "grain"].includes(kind) && !/Fit|Room/.test(name) && !(far && kind === "joinery");
+      o.receiveShadow = !["glow", "lit"].includes(kind);
+      if (TINTED.has(kind) && /^(Home|Shop|Leaf)/.test(name)) o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(limit * 3).fill(1), 3).setUsage(T.DynamicDrawUsage);
+      if (kind === "glass" || kind === "net") o.renderOrder = 3;
+      group.add(o); pool.meshes.push(o);
+    }
+  }
+}
+const turn = new T.Matrix4();
+/** Swing the two leaves of a door to an angle, 0 shut. */
+export function swing(floor, angle) {
+  floor.angle = angle;
+  for (const p of floor.leaves) {
+    p.matrix.copy(floor.matrix).multiply(turn.makeRotationY(p.side * angle).setPosition(...p.hinge));
+    p.at.setFromMatrixPosition(p.matrix); p.sphere.center.copy(p.at).y += 1; p.sphere.radius = 1.5;
+  }
+}
+// All names painted on one sheet, so all the boards are one draw.
+function signs(scene) {
+  const names = [...new Set(stores.map((s) => s.name))], rows = Math.ceil(names.length / 2), W = 768, H = 110;
+  const canvas = document.createElement("canvas"); canvas.width = W * 2; canvas.height = H * rows;
+  const ctx = canvas.getContext("2d"), ground = ["#0b5a4f", "#1b4478", "#a3271a", "#5b2f6d", "#c07a10", "#173a24"], ink = ["#ffe9a8", "#ffffff", "#ffe34d"];
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const paint = () => names.forEach((name, i) => {
+    const x = (i % 2) * W, y = Math.floor(i / 2) * H, [title, line] = name.split("|");
+    const shade = ctx.createLinearGradient(0, y, 0, y + H); shade.addColorStop(0, ground[i % 6]); shade.addColorStop(1, ground[(i + 1) % 6] + "cc");
+    ctx.fillStyle = "#222"; ctx.fillRect(x, y, W, H); ctx.fillStyle = shade; ctx.fillRect(x, y, W, H);
+    ctx.strokeStyle = "#f3c74a"; ctx.lineWidth = 5; ctx.strokeRect(x + 7, y + 7, W - 14, H - 14);
+    ctx.fillStyle = "#0008"; ctx.font = '800 56px "Baloo Da 2","Noto Sans Bengali",sans-serif'; ctx.fillText(title, x + W / 2 + 3, y + 45, W - 60);
+    ctx.fillStyle = ink[i % 3]; ctx.fillText(title, x + W / 2, y + 42, W - 60);
+    ctx.font = '600 24px "Noto Sans Bengali",sans-serif'; ctx.fillStyle = "#fff"; ctx.fillText(line, x + W / 2, y + 87, W - 60);
+  });
+  paint();
+  const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+  document.fonts?.ready.then(() => { paint(); map.needsUpdate = true; });
+  const pos = [], uv = [], index = [], normal = [];
+  stores.forEach((s, k) => {
+    const [y, z] = { ShopTin: [3.02, 0.196], ShopBrick: [3.06, 0.246], ShopPucca: [3.2, 0.596] }[s.shell], i = names.indexOf(s.name), u = (i % 2) / 2, v = 1 - (Math.floor(i / 2) + 1) / rows, n = new V(0, 0, 1).transformDirection(s.matrix);
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(...new V((a - 0.5) * 4.98, y + (b - 0.5) * 0.69, z).applyMatrix4(s.matrix).toArray()); uv.push(u + a / 2, v + b / rows); normal.push(...n.toArray()); }
+    index.push(4 * k, 4 * k + 1, 4 * k + 2, 4 * k, 4 * k + 2, 4 * k + 3);
+  });
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3)); g.setIndex(index);
+  const o = new T.Mesh(g, new T.MeshLambertMaterial({ map })); o.name = "Shop signs"; o.userData.preserve = true; o.frustumCulled = false;
+  const holder = new T.Group(); holder.name = "Shop signs"; holder.add(o); scene.add(holder);
+}
+const view = new T.Matrix4(), frustum = new T.Frustum(), pool3 = [];
+export const bright = (l, night) => (l.on ?? (night && l.dim !== true));
+let night = false;
+export const nightfall = (v) => { night = v; };
+export const dark = () => night;
+export function streamStructures(cam, q, scene) {
+  cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  for (const p of pools.values()) p.count = 0;
+  const eye = cam.position, near = 27 + 7 * q, reach = Math.max(150 + 55 * q, eye.y * 3.2);
+  const add = (name, matrix, tint) => {
+    const pool = pools.get(name); if (!pool || pool.count >= pool.limit) return;
+    matrix.toArray(pool.at.array, pool.count * 16);
+    if (tint) for (const o of pool.meshes) { const c = o.instanceColor && tint[o.userData.kind]; if (o.instanceColor) (c || white).toArray(o.instanceColor.array, pool.count * 3); }
+    pool.count++;
+  };
+  for (const p of places) {
+    if (p.hidden) continue;
+    const d = p.sphere.center.distanceTo(eye) - p.sphere.radius * 0.6;
+    if (d > reach || (d > 9 && !frustum.intersectsSphere(p.sphere))) continue;
+    if (p.window) { if (d > near * 0.42 && bright(p.lamp, night)) add("Glow", p.matrix); continue; }
+    if (d < near * p.range) add(p.unit, p.matrix, p.tint);
+    else if (p.far) add(p.far, p.matrix, p.tint);
+  }
+  for (const l of lamps) if (l.pos.distanceToSquared(eye) < 34 * 34) add(bright(l, night) ? "BulbOn" : "BulbOff", l.matrix);
+  for (const pool of pools.values()) {
+    pool.at.clearUpdateRanges(); pool.at.addUpdateRange(0, pool.count * 16); if (pool.count) pool.at.needsUpdate = true;
+    for (const o of pool.meshes) { o.count = pool.count; o.visible = pool.count > 0; if (o.instanceColor && pool.count) o.instanceColor.needsUpdate = true; }
+  }
+  // The nearest three lamps that are burning really shine.
+  if (!pool3.length) for (let i = 0; i < 3; i++) { const l = new T.PointLight(0xffc477, 0, 9, 1.5); pool3.push(l); scene.add(l); }
+  const lit = lamps.filter((l) => bright(l, night)).map((l) => [l.pos.distanceToSquared(eye), l]).filter(([d]) => d < 1300).sort((a, b) => a[0] - b[0]);
+  pool3.forEach((l, i) => {
+    const on = lit[i]?.[1] || (!i && !night && lamps.find((l) => l.pos.distanceToSquared(eye) < 16));
+    // By day the light of the open door fills a room.
+    const lamp = on && bright(on, night); l.intensity = on ? (night ? 9 : lamp ? 6 : 3.4) : 0; l.color.setHex(on && !lamp ? 0xe6ecf5 : 0xffc477);
+    // Kept in the scene even when dark: adding a light makes every shader anew.
+    if (on) l.position.copy(on.pos);
+  });
+}
+const white = new T.Color(1, 1, 1);
