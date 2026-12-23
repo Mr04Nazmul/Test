@@ -2,6 +2,8 @@ import {second} from '../cast.js'
 import {inspectRail,crossRail,inspectSeat,inspectFloor} from './vault'
 import {driveClips,stride} from './gait'
 import {swimStep} from './water-motion.js'
+import {ripple} from '../real.js'
+import {time} from '../world.js'
 import {Engine} from './rge/core.js'
 import {friction,PACE} from './body/momentum.js'
 import {weather} from '../sky'
@@ -260,6 +262,7 @@ export function controller(s,ph,bank){
   s.reel=max(0,(s.reel||0)-dt*12)
   if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
   if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.06:.022))
+  s.wetGround=weather==='Rain'
   s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
   s.hunger=min(100,s.hunger+dt*.014);s.thirst=min(100,s.thirst+dt*.021)
@@ -428,10 +431,19 @@ export function controller(s,ph,bank){
    s.phase=(s.phase+actual/s.stride)%(driveClips?2:1)
    let next=Math.floor(s.phase*2)
    if(!s.swim&&next!==step){
-    step=next;s.surface=ph.floor(p)?.type||'grass';a.play(p.y<-.05?'wade':s.surface);a.play('cloth')
+    step=next;s.surface=ph.floor(p)?.type||'grass'
+    if(!ph.stepping?.())footfall(.6)
    }
   }
  }
+ // `force`: 0 a careful step, 1 the full weight at a run.
+ function footfall(force){
+  if(s.swim||s.riding||s.boating)return
+  s.surface=ph.floor(p)?.type||'grass';s.tread=force
+  a.play(p.y<-.05?'wade':s.surface)
+  if(p.y<-.05)ripple(p.x,p.z,time.value,.55)
+ }
+ ph.footfall=footfall
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
  return {canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}

@@ -1,3 +1,4 @@
+import {press,tread,springBack,wader} from '../real.js'
 import {life} from './life'
 import {villagers} from './villagers'
 import {overview} from "./overview"
@@ -82,7 +83,7 @@ export async function start({scene,cam,canvas,bank}){
  // the second one nearer or takes it further off.
  const BACK=3.6
  const seen={how:'',at:new V(),off:new V()}
- let d=BACK,tall=1.02,stand,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
+ let d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
  function update(dt,manual=false){
   if(orbit(dt))return
   if(!manual)ui.read(dt)
@@ -91,6 +92,16 @@ export async function start({scene,cam,canvas,bank}){
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);air(dt)
   ph.transport?.paint();ph.boats?.paint()
+  // Grass gives way to him and to wheels, and the water shows his legs.
+  springBack(dt)
+  if(s.boating||ph.police.driving)press.value[0].w=0;else tread('player',s.p.x,s.p.z,.46,dt)
+  const deep=!s.boating&&!s.riding&&(s.swim||s.p.y<-.03)
+  wader.value.set(s.p.x,s.p.z,s.p.y,deep?Math.min(1,wader.value.w+dt*4):Math.max(0,wader.value.w-dt*4))
+  const wheels=s.riding||s.pushing?ph.transport?.cart?.body:ph.police.driving?ph.police.seat.car?.car.body:null
+  if(wheels){
+   const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:ph.transport.id==='roadster'?.42:.85
+   for(const [i,k] of [wide>1?1.5:.6,wide>1?-1.5:-.75].entries())tread('wheel'+i,o.x+f.x*k,o.z+f.z*k,wide,dt)
+  }
   const yaw=s.yaw+(s.look?Math.PI:0)
   const drives=ph.police.driving,height=s.boating?1.48:s.swim?1.35:s.riding?s.first&&!drives?1.62:1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02
   // Getting on or into something the view rises and draws back with him.
@@ -155,10 +166,24 @@ export async function start({scene,cam,canvas,bank}){
   // A wall behind him is looked through, not jumped over: whatever stands
   // between it and the camera is cut away and the distance stays.
   let gap=range,near=cartMode?.075:.035,goal=range
-  if(!s.first&&look(aim+lift)<range){
+  // A door leaf, a post or a trunk may pass through the view. One that stays
+  // between him and the camera is looked through like a wall.
+  let slim=false
+  if(!s.first&&!s.boating&&!s.swim){
+   look(aim+lift)
+   const own=s.pushing||s.riding?ph.transport?.cart?.body:null
+   // Under a roof everything is close: look wider there.
+   roofed=!!ph.cast(focus,Y,4.6)
+   for(const x of roofed?[-.75,-.34,-.12,.12,.34,.75]:[-.34,-.12,.12,.34]){
+    const hit=ph.cast(focus.clone().addScaledVector(new V(Math.cos(yaw),0,Math.sin(yaw)),x),dir,range,own)
+    if(hit&&hit.timeOfImpact>.5&&hit.timeOfImpact<range-.15){slim=true;break}
+   }
+  }
+  veil=slim?Math.min(.5,veil+dt):Math.max(0,veil-dt*.8)
+  if(!s.first&&(look(aim+lift)<range||veil>.16)){
    const side=new V(Math.cos(yaw),0,Math.sin(yaw)),own=s.pushing?ph.transport?.cart?.body:null
    look(aim+lift)
-   for(const [x,y] of [[0,0],[-.3,0],[.3,0],[0,.55],[0,-.45]]){
+   for(const [x,y] of [[0,0],[-.3,0],[.3,0],[0,.55],[0,-.45],[-.12,0],[.12,0],...(roofed?[[-.75,0],[.75,0]]:[])]){
     const hit=ph.cast(focus.clone().addScaledVector(side,x).setY(focus.y+y),dir,range+.18,own)
     if(hit&&hit.timeOfImpact>.05)gap=Math.min(gap,hit.timeOfImpact)
    }

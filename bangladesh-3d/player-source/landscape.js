@@ -1,3 +1,4 @@
+import { press, presses, aside, wader } from "./real.js";
 import {grasses} from "./delta.js"
 import {pasture} from './player/habitat.js'
 import {clearance} from './nature.js'
@@ -32,11 +33,13 @@ export function gardens(ctx, kit) {
   const mat = plants;
   mat.onBeforeCompile = (s) => {
     s.uniforms.windTime = time;
+    s.uniforms.pressed = press;
+    s.uniforms.wader = wader;
     s.vertexShader =
-      "uniform float windTime;\n" +
+      presses + "uniform float windTime;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n transformed.x+=.036*uv.y*(sin(windTime*1.6+dot(instanceMatrix[3].xz,vec2(.31,.59))+position.y*1.3)+.34*cos(windTime*2.2+instanceMatrix[3].x));",
+        "#include <begin_vertex>\n transformed.x+=.036*uv.y*(sin(windTime*1.6+dot(instanceMatrix[3].xz,vec2(.31,.59))+position.y*1.3)+.34*cos(windTime*2.2+instanceMatrix[3].x));" + aside,
       );
   };
   const leaves = grid(4, 7, (u, v) => [

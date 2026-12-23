@@ -1,3 +1,6 @@
+import { spray } from "../player/spray.js";
+import { ripple as ring } from "../real.js";
+import { time } from "../world.js";
 import { key, say } from "../player/touch.js";
 import {surface} from '../player/water-motion.js'
 import * as T from "three";
@@ -408,42 +411,50 @@ export function boats(scene, ph, s, man) {
     s.verticalSpeed = 0;
     return true;
   }
-  const ring = new T.RingGeometry(0.945, 1, 36);
-  const wakes = Array.from({ length: 12 }, () => {
-    const mesh = new T.Mesh(
-      ring,
-      new T.MeshBasicMaterial({
-        color: 0xd2f7ee,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.visible = false;
-    scene.add(mesh);
-    return { mesh, born: -10 };
-  });
-  let next = 0,
-    lastStroke = -2,
-    lastKick = -2;
-  function ripple(p) {
-    const w = wakes[next++ % wakes.length];
-    w.born = s.t;
-    w.mesh.position.set(p.x, 0.018, p.z);
-  }
+  const drops = spray(scene),
+    wetOar = [false, false],
+    dripping = [-9, -9];
+  let lastStroke = -2,
+    lastKick = -2,
+    lastBow = -2,
+    painted = time.value,
+    was = false;
+  const ripple = (p, k = 1) => ring(p.x, p.z, time.value, k);
   function paint() {
     document.body.classList.toggle("swimming", !!s.swim);
-    if (s.swim && s.t - lastKick > (s.speed > 0.2 ? 0.36 : 0.88)) {
-      lastKick = s.t;
-      ripple(s.p);
-    }
-    for (const { mesh, born } of wakes) {
-      const age = s.t - born;
-      mesh.visible = age < 1.15;
-      if (mesh.visible) {
-        mesh.scale.setScalar(0.12 + age * 0.69);
-        mesh.material.opacity = 0.39 * (1 - age / 1.15);
+    const step = Math.min(0.05, Math.max(0, time.value - painted));
+    painted = time.value;
+    drops.update(step);
+    if (s.swim !== was) {
+      if (s.swim) {
+        ripple(s.p, 1);
+        drops.burst(s.p, 26, 2.6, 1.3);
       }
+      was = s.swim;
+    }
+    const moving = s.speed > 0.2,
+      ahead = new V(Math.sin(s.angle), 0, Math.cos(s.angle));
+    if (s.swim && s.t - lastKick > (moving ? 0.42 : 1.3)) {
+      lastKick = s.t;
+      ripple(s.p.clone().addScaledVector(ahead, 0.45), moving ? 0.6 : 0.32);
+      if (moving) {
+        // The legs drive back and break the surface; the arms part it in front.
+        const feet = s.p.clone().addScaledVector(ahead, -0.75);
+        ripple(feet, 0.75);
+        drops.burst(feet, 5, 1.1, 0.35, ahead.clone().multiplyScalar(-0.5));
+      }
+    }
+    // Wading: the water closes behind each leg.
+    if (!s.swim && !s.boating && s.p.y < -0.05 && s.speed > 0.25 && s.t - lastKick > 0.45) {
+      lastKick = s.t;
+      ripple(s.p, 0.6);
+      drops.burst(s.p, s.speed > 2 ? 7 : 2, 0.7 + 0.35 * s.speed, 0.5, ahead.clone().multiplyScalar(0.5 * s.speed));
+    }
+    // A boat under way pushes a wave out from the stem.
+    if (boat && Math.abs(speed(boat)) > 0.5 && s.t - lastBow > 0.55) {
+      lastBow = s.t;
+      const f = new V(0, 0, Math.sign(speed(boat))).applyQuaternion(boat.body.rotation());
+      ripple(new V().copy(boat.body.translation()).addScaledVector(f, 2.1), 0.45);
     }
     for (const b of fleet) {
       b.group.position.copy(b.body.translation());
@@ -549,8 +560,14 @@ export function boats(scene, ph, s, man) {
       if (boat && lift === 1) {
         s.grips[i ? "L" : "R"] = { ...grasp(i), w: 1 };
         const tip = blade(boat, i ? 1 : -1);
-        if (tip.y < 0 && s.t - lastStroke > 0.19) {
-          ripple(tip);
+        // Out of the water the blade drips for a moment.
+        if (tip.y >= 0 && wetOar[i]) dripping[i] = s.t;
+        if (tip.y >= 0 && s.t - dripping[i] < 0.7 && Math.random() < 0.35) drops.drip(tip);
+        const entered = tip.y < 0 && !wetOar[i];
+        if (entered) drops.burst(tip, 6, 1, 0.4);
+        wetOar[i] = tip.y < 0;
+        if (tip.y < 0 && s.t - lastStroke > 0.34) {
+          ripple(tip, 0.55);
           if (i === 1) lastStroke = s.t;
         }
       }

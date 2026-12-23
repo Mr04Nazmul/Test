@@ -13,9 +13,15 @@ export function sound(s){
  const vary=(n,k=.07)=>n*(1-k+2*k*Math.random())
  function recorded(id){
   const under=ground[id]
-  if(under){foot=(foot+1+Math.floor(Math.random()*3))%4;return world.once(under+(foot+1),{gain:vary(Math.min(.62,.2+s.speed*.085),.15),rate:vary(1)})}
+  if(under){
+   // Never the same step twice running. Harder and a little brighter at a run.
+   foot=(foot+1+Math.floor(Math.random()*4))%5
+   const k=s.tread??.5
+   if(s.wetGround&&under!=='hard'&&under!=='wood'&&Math.random()<.5)world.once('wade'+(1+Math.floor(Math.random()*3)),{gain:.10+.12*k,rate:vary(1.3)})
+   return world.once(under+(foot+1),{gain:vary(.16+.5*k*k,.18),rate:vary(.95+.12*k,.06)})
+  }
   if(id==='land')return world.once((ground[s.surface]||'soil')+'2',{gain:.9,rate:.74})
-  if(id==='wade')return world.once('swim',{gain:.4,rate:vary(1.25)})
+  if(id==='wade')return world.once('wade'+(1+Math.floor(Math.random()*3)),{gain:vary(.45),rate:vary(1,.1)})
   if(['jab','cross','hook','body','pound','stomp','kick'].includes(id))return world.once('hit'+(1+Math.floor(Math.random()*3)),{gain:.8,rate:vary(1)})
  }
  function play(id){

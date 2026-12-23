@@ -1,3 +1,4 @@
+import { press, presses, aside, wader } from "./real.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -101,11 +102,13 @@ export function plant(
  #include <opaque_fragment>`,
         );
         s.uniforms.windClock = clock;
+        s.uniforms.pressed = press;
+        s.uniforms.wader = wader;
         s.vertexShader =
-          "uniform float windClock;\n" +
+          presses + "uniform float windClock;\n" +
           s.vertexShader.replace(
             "#include <begin_vertex>",
-            "#include <begin_vertex>\ntransformed.x+=.012*position.y*sin(1.4*windClock+position.z*2.+instanceMatrix[3].x);",
+            "#include <begin_vertex>\ntransformed.x+=.012*position.y*sin(1.4*windClock+position.z*2.+instanceMatrix[3].x);" + aside,
           );
       };
     }

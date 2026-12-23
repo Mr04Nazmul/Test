@@ -22,7 +22,7 @@ import {
   bank,
   height,
 } from "./world.js";
-import { sunlight, climate, climates, weather, dawn } from "./sky.js";
+import {takeTurns, sunlight, climate, climates, weather, dawn } from "./sky.js";
 import {
   createElement,
   Sunset,
@@ -567,6 +567,7 @@ function draw(ms) {
     sunlight(cam, q);
     stream(cam, q);
     if(eco&&!hd)economy(scene)
+    takeTurns(renderer, q);
     if (survey) renderPlan(renderer, scene);
     else renderer.render(scene, cam);
   }

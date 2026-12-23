@@ -1,5 +1,6 @@
 import alignments from "./alignments.json" with {type:"json"}
 import {grasses} from "./delta.js"
+import {press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
 import plan from './parcels.json' with {type:'json'}
 import layout from './layout.json' with {type:'json'}
@@ -70,12 +71,12 @@ export function meadow(scene,cam,q,time,height,bank){
   ready=true
   mat.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*.37;\n#include <opaque_fragment>')
-   s.uniforms.breeze=time
-   s.vertexShader='uniform float breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   s.uniforms.breeze=time;s.uniforms.pressed=press;s.uniforms.wader=wader
+   s.vertexShader=presses+'uniform float breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec2 seed=instanceMatrix[3].xz;
    float wind=sin(dot(seed,vec2(.63,.37))+breeze*1.7)+.37*sin(breeze*3.1+seed.x*2.);
    transformed.x+=wind*position.y*position.y*.58;
-   transformed.z+=wind*position.y*.058;`)
+   transformed.z+=wind*position.y*.058;`+trodden+aside)
   }
  }
  const {x,y,z}=cam.position,range=[12,18,24,30,36][q],wanted=new Set()
@@ -112,18 +113,19 @@ export function meadow(scene,cam,q,time,height,bank){
     if(kind===0&&botanical[3])kind=6
    }
    if(grasses.Short&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
-   const scale=.69+.74*rand()+.38*density
-   groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand()])
+   const wild=.5+.27*sin(u*.41+1.7*sin(v*.23))+.23*sin(v*.67-u*.19+sin(u*.9))
+   const scale=(.69+.74*rand()+.38*density)*(.80+.36*wild)
+   groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand(),.70+.85*wild*wild+.3*rand()])
   }
   let parts=[]
   groups.forEach((g,k)=>{
    if(!g.length)return
    const o=new T.InstancedMesh([grasses.Short,grasses.Tall,grasses.Dry][k-7]||botanical[k-3]?.g||shapes[k],botanical[k-3]?.m||mat,g.length)
-   o.name='Meadow '+key;o.receiveShadow=true;o.userData.preserve=true
-   g.forEach(([u,h,v,r,a,c],idx)=>{
-    tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.updateMatrix()
+   o.name='Meadow '+key;o.layers.set(1);o.receiveShadow=true;o.userData.preserve=true
+   g.forEach(([u,h,v,r,a,c,tall],idx)=>{
+    tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.scale.y*=tall;tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.72+c*.4,.89+c*.22,.65+c*.23):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
+    o.setColorAt(idx,k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
    })
    parts.push(o);scene.add(o)
   })

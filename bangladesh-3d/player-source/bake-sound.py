@@ -16,7 +16,7 @@ borrowed = {
     'goat1': 'actor/fauna/animal/sheep_10', 'goat2': 'actor/fauna/death/goat_13',
     'thunder1': 'ambient/weather/thunder_10', 'thunder2': 'ambient/weather/thunder_11',
     **{'hit%d' % (i + 1): 'attack/impact/fleshimp_1%d' % i for i in range(3)},
-    **{n + str(i): 'actor/singlesteps/fs_%s%d' % (f, i) for n, f in [('grass', 'grass'), ('soil', 'sand'), ('hard', 'rock'), ('wood', 'wood')] for i in range(1, 5)},
+    # Footsteps: bake-steps.py
 }
 # name: (file, start, seconds, high pass)
 loops = {

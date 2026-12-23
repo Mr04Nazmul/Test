@@ -40,6 +40,8 @@ const brick = pbr("brick", 0.022),
   earth = pbr("earth", 0.033),
   plank = pbr("plank", 0.005),
   moss = pbr("moss", 0.03);
+// The scan is of a red wood; ours has weathered to brown grey.
+plank.color.setRGB(0.84, 1.03, 1.14);
 const packets = Array.from(
   { length: 8 },
   (_, i) =>

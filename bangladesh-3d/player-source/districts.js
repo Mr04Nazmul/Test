@@ -2,14 +2,14 @@ import {household} from "./household.js";
 import {clearance} from "./nature.js"
 import {kit,worn,gamcha,yard,homestead} from './rural.js'
 let cloth,packed
-const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8)
+const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7,true)
 import * as T from "three";
 import plan from "./parcels.json";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
 const { sin, cos, PI } = Math,
   V = T.Vector3;
 const white = 0xfff2d0,
-  timber = 0xa16034,
+  timber = 0x8b6a4a,
   jade = 0x167771,
   ink = 0x233133,
   red = 0xb4442a;
@@ -380,7 +380,8 @@ function house(s, i) {
     veranda(w, f, y, color, n);
     enclosure(m, wall, 0, y + 1.5, z - d / 2, w, 3, 0.17);
     enclosure(m, wall, 0, y + 2.6, f, 1.4, 0.8, 0.17);
-    block(plank, color, 0.65, y + 1.09, f - 0.58, 0.08, 2.18, 1.17);
+    // The door stands right back against the wall, out of the way and the view.
+    block(plank, color, 1.3, y + 1.09, f - 0.2, 1.17, 2.18, 0.08);
     if(kit.Galvanized)put(kit.Galvanized,sheet,0xb4afa1,0,y+2.81,f+1.07,(w+.7)/6.08,1,2.45/2.74,.16)
     else box(sheet, tin, 0, y + 2.81, f + 1.07, w + 0.7, 0.11, 2.45, 0.16);
     if (j || floors === 2 || k === 4)
@@ -544,9 +545,13 @@ function shop(s, i) {
   box(dark, white, 0, 2.55, 2.15, 1.84, 0.047, 0.12);
 
   block(lime, 0xa29c8e, 0, 0.013, -1, 6, 0.25, 7.7);
-  block(wallBrick, 0xfcd5ab, 0, 1.71, -4.79, 6, 3.36, 0.16);
+  // Most village shops are tin nailed to a wooden frame; a few are masonry.
+  const tinny = i % 5 !== 3, shell = tinny ? tinWall : plaster,
+    tone = tinny ? [0xb9c3c2, 0x8fa9a6, 0xa8b4ba, 0xc0ab93][i % 4] : [0xe9dcc0, 0xb9d3c4, 0xd9c3a4][i % 3];
+  block(tinny ? tinWall : wallBrick, tinny ? tone : 0xfcd5ab, 0, 1.71, -4.79, 6, 3.36, 0.16);
   for (const a of [-1, 1]) {
-    block(plaster, white, a * 2.96, 1.7, -1.63, 0.15, 3.4, 6.5);
+    block(shell, tone, a * 2.96, 1.7, -1.63, 0.15, 3.4, 6.5);
+    if (tinny) for (const z of [-4.7, -1.6, 1.55]) box(plank, 0x7d6248, a * 2.9, 1.7, z, 0.16, 3.4, 0.12);
     if(kit.Bansh)put(kit.Bansh,plank,0xe2c694,a*2.85,1.255,3.4,.099,2.51,.099,0,0,0,true)
     else block(iron, c, a * 2.85, 1.28, 3.4, 0.09, 2.51, 0.09);
   }
@@ -624,6 +629,17 @@ function shop(s, i) {
         );
     }
   }
+  // Strings of small packets under the eave, the drum with drinking water, and
+  // the boards that close the front at night stacked beside it.
+  if ([0, 1, 5, 7, 13].includes(k) || k > 8)
+    for (let a = 0; a < 5; a++) {
+      const x = -2.45 + a * 0.36 + (a > 2 ? 2.95 : 0);
+      for (let l = 0; l < 6; l++)
+        put(plane, packets[(a + i) % 3], white, x + 0.012 * sin(l * 2 + a), 2.27 - l * 0.165, 1.95 + 0.01 * (l % 2), 0.135, 0.155, 1, 0.08 * sin(l + a), 0.25 * sin(a * 3 + l));
+    }
+  post(plain, [0x2c5f8f, 0x3c6b4f, 0x8f3a2c][i % 3], 2.42, 0.56, 2.72, 0.54, 0.86);
+  post(iron, 0x9aa09c, 2.42, 1.0, 2.72, 0.56, 0.03);
+  for (let l = 0; l < 4; l++) box(plank, [0x87694a, 0x6f5b45, 0x93775a][l % 3], -2.72 + l * 0.05, 1.12, 2.45 + l * 0.055, 0.42, 2.1, 0.035, -0.07);
   if(selfServe){
     if([0,7,13].includes(k))bench(-1.5,3.1,2.3)
     if(k===8)box(iron,0xc3e4ed,2.82,1.59,-1,.08,1.64,2.44)

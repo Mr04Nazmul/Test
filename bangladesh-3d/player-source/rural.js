@@ -17,11 +17,22 @@ if (typeof document !== "undefined")
     () => console.warn("Rural mesh fallback"),
   );
 
+// Galvanized sheets nailed upright: ribs 76 mm apart, an overlap every 0.8 m,
+// a row of nails, rust creeping up from the ground and down from the nails.
+const corrugated = `
+ float run=vMapUv.x*1.7, fine=1.-smoothstep(.12,.5,fwidth(run/.076));
+ float rib=sin(run*82.67);
+ float grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+ vec3 zinc=vColor*(.50+.55*patchiness);
+ float seam=smoothstep(.985,1.,abs(fract(run/.8)*2.-1.));
+ float rust=smoothstep(.50,.78,texture2D(map,coord*.33+.21).r*1.15+.42*(1.-smoothstep(1.9,3.,facade.y))+.18*seam);
+ diffuseColor.rgb=mix(zinc,vec3(.25,.115,.055)*(.6+.9*grey),clamp(rust,0.,.85));
+ diffuseColor.rgb*=(1.+.36*rib*fine)*(1.-.4*seam);`;
 // Repeat the masonry finish at a constant physical scale, including on reveals.
-export function worn(material, size) {
+export function worn(material, size, ribs) {
   const m = material.clone();
   m.userData.preserve = true;
-  m.customProgramCacheKey = () => "masonry" + size;
+  m.customProgramCacheKey = () => "masonry" + size + !!ribs;
   m.onBeforeCompile = (s) => {
     s.vertexShader =
       "varying vec3 facade;\n" +
@@ -49,7 +60,7 @@ export function worn(material, size) {
  vec2 coord=vec2(facade.x+facade.z,facade.y);
  float patchiness=texture2D(map,coord*.19).g;
  float stain=1.-smoothstep(2.05,2.45+.48*patchiness,facade.y);
- diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.51,.32),stain)*(.81+.37*patchiness);`,
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.51,.32),stain)*(.81+.37*patchiness);` + (ribs ? corrugated : ""),
       );
   };
   return m;

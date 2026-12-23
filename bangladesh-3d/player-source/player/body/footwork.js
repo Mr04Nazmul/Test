@@ -123,12 +123,55 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     model.updateMatrixWorld(true)
     legs.forEach((l,i)=>{
       const s=i?-1:1,own=pos(l.foot),w=ease(k,0,.35)
-      const at=local(new V(s*.115,0,.03)).add(group.position);at.y=ground+.078
-      reach(l.thigh,l.knee,l.foot,own.lerp(at,Math.max(w,.0)),local(new V(s*.16,.35,1)))
+      const at=local(new V(s*(.115+.07*w),0,.05-.03*i)).add(group.position);at.y=ground+.078
+      reach(l.thigh,l.knee,l.foot,own.lerp(at,Math.max(w,.0)),local(new V(s*(.16+.30*w),.35,1)))
       setRot(l.foot,l.foot.getWorldQuaternion(new T.Quaternion()).slerp(model.getWorldQuaternion(new T.Quaternion()).multiply(flat[i]),Math.max(w,.4)))
     })
     model.updateMatrixWorld(true)
     return true
+  }
+  // Down on the ground the way men sit in the village: feet apart, a deep squat,
+  // one hand to the ground behind, down on the seat, knees up and wide, forearms
+  // resting on them. The feet never leave their place. Drawn by hand, no recording.
+  // u, hips up, hips back, trunk forward, hands to: knees, ground behind
+  const LOW=[[0,0,0,0,0,0],[.30,.62,.13,.62,.75,0],[.56,.32,.12,.70,1,0],[.76,.21,.25,.42,.35,1],[.90,.125,.33,.20,.4,.9],[1,.118,.335,.30,1,0]]
+  function low5(u){
+    const i=Math.max(1,LOW.findIndex(k=>k[0]>=u)),a=LOW[i-1],b=LOW[i],w=ease(u,a[0],b[0])
+    return a.map((n,k)=>n+(b[k]-n)*w)
+  }
+  const upright=[]
+  function groundPose(u,t){
+    if(!upright.length){rig.sample('SitRise',rig.clips.SitRise.duration,pose);pose.forEach(q=>upright.push(q.clone()));upright.y=pose.hips.y}
+    const [,up,back,lean,knees,ground]=low5(u),w=ease(u,0,.22),breath=.012*Math.sin(t*1.5),high=u<.30?T.MathUtils.lerp(upright.y,.62,ease(u,0,.30)):up
+    joints.forEach((b,i)=>b.quaternion.copy(upright[i]))
+    model.position.copy(origin);model.updateMatrixWorld(true)
+    // The bend is shared between the hips and the back; the face stays up.
+    bones.Hips.rotateX(lean*.42);bones.Spine.rotateX(lean*.24+breath);bones.Spine1.rotateX(lean*.20);bones.Spine2.rotateX(lean*.14)
+    bones.Neck.rotateX(-lean*.32);bones.Head.rotateX(-lean*.42)
+    model.updateMatrixWorld(true)
+    bones.Head.rotateY(.16*Math.sin(t*.37)*Math.min(1,t/3))
+    const base=group.position.y-.85,goal=local(new V(0,0,-back)).add(group.position)
+    goal.y=base+high
+    model.position.add(goal.sub(pos(bones.Hips)));model.updateMatrixWorld(true)
+    legs.forEach((l,i)=>{
+      const s=i?-1:1,at=local(new V(s*.165,0,.14-.02*i)).add(group.position);at.y=base+.082
+      reach(l.thigh,l.knee,l.foot,pos(l.foot).lerp(at,w),local(new V(s*(.30+.12*w),.25+1.1*ease(u,.5,.95),1-.6*ease(u,.5,.95))))
+      const out=new T.Quaternion().setFromAxisAngle(Y,s*.30)
+      setRot(l.foot,l.foot.getWorldQuaternion(new T.Quaternion()).slerp(model.getWorldQuaternion(new T.Quaternion()).multiply(out).multiply(flat[i]),w))
+    })
+    model.updateMatrixWorld(true)
+    for(const [side,s] of [['Left',1],['Right',-1]]){
+      const knee=pos(bones[side+'Leg']),hand=bones[side+'Hand']
+      // Forearm across the knee, the hand hanging loose in front of it.
+      const rest=knee.clone().add(local(new V(-s*.07,.035,.13)))
+      reach(bones[side+'Arm'],bones[side+'ForeArm'],hand,pos(hand).lerp(rest,knees*(s<0?1-ground:1)),local(new V(s*.75,-.55,-.2)))
+      if(s<0&&ground>.01){
+        const prop=local(new V(-.27,0,-back-.20)).add(group.position);prop.y=base+.085
+        reach(bones[side+'Arm'],bones[side+'ForeArm'],hand,pos(hand).lerp(prop,ground),local(new V(-.5,0,-1)))
+      }
+      hand.rotateX(.25*knees*(1-(s<0?ground:0)))
+    }
+    model.updateMatrixWorld(true)
   }
   return {
     get leaping(){return leap?.w||0},
@@ -218,34 +261,18 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     sit(bench){
       if(seat)return false
       if(bench)seat={stage:'down',t:0,time:0,bench,feet:legs.map(l=>pos(l.foot)),turn:model.rotation.y}
-      else seat={stage:'down',t:rig.clips.SitRise.duration,time:0}
+      else seat={stage:'down',t:0,time:0}
       return true
     },
     stand(){if(seat?.bench){if(seat.stage!=='up'){seat.t=seat.stage==='down'?Math.max(BENCH.up,BENCH.end-seat.t):Math.max(BENCH.up,seat.t);seat.stage='up'}}
-      else if(seat&&seat.stage!=='up')seat={stage:'up',t:seat.stage==='down'?seat.t:0,time:0}},
+      else if(seat&&seat.stage!=='up')seat={stage:'up',t:seat.stage==='down'?seat.t:1,time:0}},
     sitting(dt){
       if(!seat)return false
       if(seat.bench)return benchPose(dt)
-      const rise=rig.clips.SitRise,hold=rig.clips.SitGround
       seat.time+=dt
-      if(seat.stage==='down'){
-        // Lowering is the recorded rise run backwards.
-        seat.t-=dt*1.55
-        rig.sample('SitRise',Math.max(0,seat.t),pose)
-        if(seat.t<=0)seat={stage:'sit',t:0,time:0}
-      }else if(seat.stage==='sit'){
-        const u=seat.time/4.2,d=hold.duration
-        rig.sample('SitGround',d*(.5+.5*Math.cos(u*Math.PI)),pose)
-      }else{
-        seat.t+=dt*1.35
-        rig.sample('SitRise',Math.min(rise.duration,seat.t),pose)
-        if(seat.t>=rise.duration){seat=null;return false}
-      }
-      joints.forEach((b,i)=>b.quaternion.copy(pose[i]))
-      // Meet the ordinary standing height at either end.
-      const near=seat.stage==='sit'?0:1-ease(rise.duration-seat.t,0,.5)
-      model.position.copy(origin)
-      carry(pose.hips.x*(1-near),pose.hips.y,pose.hips.z*(1-near),1-near)
+      if(seat.stage==='down'){seat.t+=dt/1.55;if(seat.t>=1)seat={stage:'sit',t:1,time:0}}
+      else if(seat.stage==='up'){seat.t-=dt/1.3;if(seat.t<=0){seat=null;return false}}
+      groundPose(seat.t,seat.stage==='sit'?seat.time:0)
       return true
     }
   }

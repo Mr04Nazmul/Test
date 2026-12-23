@@ -89,7 +89,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   }
   function toggle() {
     if (state === "walk") {
-      if (s.pushing || lying(cart.body) || !near() || !atRest()) return false;
+      if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35) return false;
       if (!ph.footing(sides.stand(sides.k), cart.body)) return false;
       const k = sides.k,
         at = inside(s.p),
@@ -146,6 +146,19 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     s.health = Math.max(1, s.health - speed * 1.5);
     s.limp = Math.min(1, speed * 0.16);
   }
+  // How deep the wheels stand in the water.
+  const wet = () => -cart.body.translation().y;
+  // No firm ground beside it: off into the water.
+  function leave() {
+    s.poles = null;
+    s.p.copy(local(sides.k * 0.7, 0.05, 0));
+    ph.offBoard();
+    cart.load(0);
+    state = "walk";
+    t = 0;
+    brake = s.riding = false;
+    s.speed = 0;
+  }
   const stop = document.createElement("button");
   stop.className = "ride-brake";
   stop.textContent = "ব্রেক";
@@ -183,6 +196,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     const turn = pilot
       ? -input.x * Math.min(1, 3 / Math.max(1, Math.abs(cart.speed)))
       : 0;
+    // Nobody rides on through deep water: he stops and gets off.
+    if (pilot && wet() > 0.45) state = "braking";
     const before = new V().copy(cart.body.linvel());
     cart.step(dt, { power, turn, brake: slow ? 1 : 0 });
     ph.advanceRide();
@@ -201,7 +216,10 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     }
     if (state === "braking" && atRest()) {
       const way = exit();
-      if (!way) {
+      if (!way && wet() > 0.45) {
+        leave();
+        return true;
+      } else if (!way) {
         state = "ride";
         blocked = true;
       } else {

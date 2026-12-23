@@ -81,9 +81,10 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   }
   const special=()=>s.short&&!ph.actor?.low||s.riding||s.pushing||s.boating||s.swim||s.seat||
     s.action||s.carry||s.sleep||s.fall||ph.police?.driving
+  ph.stepping=()=>enabled
   ph.playerRig=()=>enabled?human.rig:null
   const fighter=createFighter(human.rig,human.model,human.acting.hands),flinch=createFlinch(human.rig,human.model)
-  const firm={},steady={}
+  const firm={},steady={},down=[0,0],since=[9,9]
   // How much room there is ahead for a kick: 0 a wall before his knees, 1 plenty.
   function space(){
     const c=ph.actor.body.translation(),a=human.model.rotation.y,ball=new ph.R.Ball(.14),way={x:Math.sin(a),y:0,z:Math.cos(a)}
@@ -159,6 +160,14 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     flinch.update(dt,!s.strike)
     // Shopping in the hand, or the rod.
     const free=!s.using&&!s.meet&&!s.rest&&!s.vault&&!s.strike&&!s.jumpStage&&s.ground
+    // A foot takes the weight: that is the moment it is heard.
+    for(const i of [0,1]){
+      const on=human.support(i),v=ph.actor.speed;since[i]+=dt
+      if(on>.5&&down[i]<=.5&&since[i]>.2&&s.ground&&!s.jumpStage&&!s.vault&&!s.rest&&v>.22){
+        since[i]=0;ph.footfall?.(MathUtils.clamp(.32+v*.11,.3,1))
+      }
+      down[i]=on
+    }
     bearing.update(dt,{thing:s.using||s.meet?null:human.goods||null,cast:s.cast||null,busy:!free,quick:ph.actor.speed})
     human.finish(dt,s.strike?2.2:1,true,s.vault?3:1)
     // What the hands have hold of outside himself: the rod, another hand.

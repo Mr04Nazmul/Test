@@ -151,6 +151,16 @@ export function running(
     // Bound target lateral acceleration on fast turns.
     const lock=!patrol?.53:Math.min(.53,Math.atan(4.1*(rear+.55)/Math.max(1,speed*speed)))
     steer += clamp(clamp(turn, 1) * lock - steer, dt * (patrol ? 2.5 : 1.85));
+    // Water over the hubs holds it back harder the deeper it is. Below that it
+    // rolls no further down the bank.
+    const deep = -p.y,
+      downhill = new V();
+    if (deep > 0.12) {
+      const k = Math.exp(-dt * 9 * Math.min(1, (deep - 0.12) / 0.55));
+      body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
+      v.x *= k;
+      v.z *= k;
+    }
     let contacts = 0;
     for (const w of axles) {
       const start = new V(w.x, 0.63, w.z).applyQuaternion(rot).add(p);
@@ -167,6 +177,7 @@ export function running(
       w.y = w.ground ? clamp(0.63 - hit.timeOfImpact, 0.085) + 0.35 : 0.278;
       if (!w.ground) continue;
       contacts++;
+      downhill.add(new V(hit.normal.x, 0, hit.normal.z));
       const n = new V().copy(hit.normal),
         a = start.addScaledVector(normal, -hit.timeOfImpact);
       const velocity = omega.clone().cross(a.clone().sub(new V().copy(body.worldCom()))).add(v);
@@ -235,6 +246,17 @@ export function running(
         true,
       );
       w.spin += (long * dt) / 0.35;
+    }
+    // On its side in the mud it stays where it is.
+    if (deep > 0.62 && !contacts) {
+      const go = body.linvel(),
+        k = Math.exp(-dt * 14);
+      body.setLinvel({ x: go.x * k, y: Math.max(-0.6, go.y), z: go.z * k }, true);
+    }
+    if (deep > 0.62 && downhill.lengthSq() > 1e-4) {
+      const go = new V().copy(body.linvel()),
+        on = go.dot(downhill.normalize());
+      if (on > 0) body.setLinvel(go.addScaledVector(downhill, -on), true);
     }
     if (!cart && !walking && power > 0 && contacts)
       crank += (Math.max(0, speed) * dt) / (0.35 * 2.07);

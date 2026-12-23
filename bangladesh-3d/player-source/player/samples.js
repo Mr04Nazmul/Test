@@ -2,7 +2,7 @@ import turn from './loops.json'
 // Recorded sounds: single ones with a place in the world, and loops that swell
 // and fade. Everything goes through one volume and one limiter.
 // Short ones must be there when they are wanted; loops are sent for on the way.
-const FIRST=['birds','koel','doel','dove','bulbul','sparrow','crow','bell','splash','swim','paddle','sip','rooster','dog','duck','frog','owl','cow1','cow2','hen1','hen2','goat1','goat2','hit1','hit2','hit3',...['grass','soil','hard','wood'].flatMap(k=>[1,2,3,4].map(i=>k+i))]
+const FIRST=['birds','koel','doel','dove','bulbul','sparrow','crow','bell','splash','swim','paddle','sip','rooster','dog','duck','frog','owl','cow1','cow2','hen1','hen2','goat1','goat2','hit1','hit2','hit3',...['grass','soil','hard','wood'].flatMap(k=>[1,2,3,4,5].map(i=>k+i)),'wade1','wade2','wade3']
 export function samples(s){
  const kept={},beds={},live=new Set()
  let ctx,master,ear

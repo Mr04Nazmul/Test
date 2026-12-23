@@ -1,4 +1,5 @@
 import layout from "./layout.json";
+import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
@@ -19,6 +20,7 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.019;
 sun.shadow.bias = -0.00016;
 new RGBELoader().load("./dawn.hdr", (t) => {
+  daySky(t);
   t.mapping = T.EquirectangularReflectionMapping;
   scene.environment = t;
 });
@@ -105,8 +107,22 @@ const wakes = Array.from({ length: 3 }, () => new T.Vector3());
 Object.assign(water.material.uniforms, uniforms, {
   mudBed: { value: mud.map },
   wakes: { value: wakes },
+  waveMap: { value: waves() },
+  rings,
+  wader,
 });
-let reflectionInterval=0,lastReflection=-2
+// Only where he stands in the water does it let his legs show through.
+water.material.transparent = true;
+water.material.depthWrite = true;
+let reflectionInterval=0,lastReflection=-2,shadowTurn=false
+// On phones the shadows and the mirror of the water take turns, so that no
+// frame has to draw the village three times.
+export function takeTurns(renderer,q){
+  const map=renderer.shadowMap
+  map.autoUpdate=q>1
+  shadowTurn=q<2&&(!shadowTurn||!sun.shadow.map)
+  if(shadowTurn)map.needsUpdate=true
+}
 const reflect = water.onBeforeRender;
 const houses = layout.buildings.filter((b) => b.type === "home");
 function underRoof(p) {
@@ -131,21 +147,21 @@ water.onBeforeRender = function (...args) {
     !underRoof(p) &&
     !(p.x < -21 && p.x > -27 && p.z < 92 && p.z > 86 && p.y < 5)
   )
-    if(time.value-lastReflection>=Math.max(reflectionInterval,ridingView&&bank(p.x,p.z)>18?.25:0)){reflect.apply(this,args);lastReflection=time.value}
+    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView&&bank(p.x,p.z)>18?.25:0)){reflect.apply(this,args);lastReflection=time.value}
 };
 water.material.vertexShader = `uniform mat4 textureMatrix; varying vec4 proj; varying vec3 wp;
 void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
 water.material.fragmentShader =
   noise +
   `
-uniform sampler2D mudBed;uniform vec3 wakes[3];uniform sampler2D tDiffuse;varying vec4 proj;
+uniform sampler2D mudBed,waveMap;uniform vec4 rings[12],wader;uniform vec3 wakes[3];uniform sampler2D tDiffuse;varying vec4 proj;
 void main(){
 vec3 d=normalize(cameraPosition-wp);
 float dist=length(wp-cameraPosition);
 float detail=1.-smoothstep(35.,140.,dist);
 vec2 flow=wp.xz+vec2(.08,-.32)*clock;
 vec2 p=flow*vec2(1.65,3.7);
-vec2 slope=vec2(fb(p),fb(p+25.))-.5;
+vec2 slope=(texture2D(waveMap,p*.055).xy-.5)*.72;
 slope+=detail*.19*vec2(sin(flow.x*8.+flow.y*21.+clock),sin(flow.y*25.+flow.x*11.+clock*1.68));
 slope+=.19*vec2(cos(flow.x*2.3+flow.y*4.),sin(flow.y*6.2-flow.x*3.2));
 float wake=0.;
@@ -160,10 +176,26 @@ for(int i=0;i<3;i++){
 float swell=sin(4.8*flow.y+1.6*flow.x+2.7*fb(flow*.67)+clock*.4);
 slope=slope*.78+vec2(.16,.33)*swell+vec2(.04,.12)*sin(11.*flow.y+3.*sin(flow.x*.84)+clock*2.6);
 slope+=wake*.22;
-vec3 normal=normalize(vec3(slope.x*.037,1.,slope.y*.068));
+// Waves that travel: two trains crossing, steeper close by, and rings around
+// whatever moves in the water.
+float close=1.-smoothstep(5.,42.,dist);
+vec2 roll=(texture2D(waveMap,wp.xz*.085+vec2(-.018,.034)*clock).xy-.5)*.9
+ +(texture2D(waveMap,mat2(.8,.6,-.6,.8)*wp.xz*.27+vec2(.043,.058)*clock).xy-.5)*.75*close;
+float lift=0.;
+for(int i=0;i<12;i++){
+ float age=clock-rings[i].z;
+ if(age>3.4||age<0.)continue;
+ vec2 v=wp.xz-rings[i].xy;float r=length(v),front=.14+age*.85;
+ if(r>front+.7)continue;
+ float k=rings[i].w*exp(-age*1.05)*smoothstep(0.,.1,age),q=(r-front)*4.2;
+ float crest=exp(-q*q*.4);
+ roll+=v/max(r,.05)*k*2.1*cos((r-front)*14.)*crest;
+ lift+=k*crest*max(0.,sin((r-front)*14.));
+}
+vec3 normal=normalize(vec3(slope.x*.037+roll.x*.085,1.,slope.y*.068+roll.y*.085));
 float incidence=clamp(dot(d,normal),0.,1.);
 float fres=.021+.979*pow(1.-incidence,5.);
-vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005);
+vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005)+roll*vec2(.010,.024)*(.4+.6*close);
 vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
 float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
 float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
@@ -180,13 +212,17 @@ float path=min(6.,depth/max(.16,-ray.y));
 vec3 bottom=texture2D(mudBed,(wp.xz+ray.xz*path)*.4).rgb*vec3(1.25,1.05,.85);
 vec3 turbidity=exp(-vec3(1.28,.85,1.04)*path);
 vec3 body=mix(vec3(.037,.065,.034),bottom,turbidity)*power;
-vec3 c=mix(body,ref,.17+.64*fres)+power*.065*abs(wake);
+vec3 c=mix(body,ref,.17+.64*fres)+power*(.065*abs(wake)+.045*lift);
 c=mix(c,vec3(.042,.104,.104)*power*(.87+.23*fb(wp.xz*.012)),smoothstep(120.,179.,cameraPosition.y));
 float spec=max(dot(reflect(-d,normal),sunDir),0.);
 c=mix(c,vec3(.072,.119,.032)*power,.43*(1.-smoothstep(.09,.58,depth))*smoothstep(.33,.71,fb(wp.xz*2.4)));
 c+=lightCol*power*(pow(spec,2300.)*6.+pow(spec,120.)*.15);
 c=mix(c,haze,1.-exp(-pow(min(dist,5000.)*min(.005,.35/max(cameraPosition.y,1.)),2.)));
-gl_FragColor=vec4(c,1.);
+// The body stands behind the surface as seen from here, so look along the ray.
+vec2 there=wp.xz-d.xz/max(.12,d.y)*min(depth,.55);
+float body2=wader.w*(1.-smoothstep(.2,mix(1.,.72,step(wader.z,-.9)),min(length(wp.xz-wader.xy),length(there-wader.xy))));
+float alpha=1.-body2*.66*(1.-smoothstep(.35,.9,fres));
+gl_FragColor=vec4(c,alpha);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
@@ -257,6 +293,8 @@ climate(weather);
 export function sunlight(cam, q) {
   if(weather==="Cycle")cycle()
   water.material.uniforms.mudBed.value = mud.map;
+  cam.layers.enable(1);
+  rain.value = T.MathUtils.lerp(rain.value, weather === "Rain" ? 1 : 0, 0.01);
   let v = cam.position,
     high = v.y > 180;
   flotilla.forEach(({ group }, i) =>
@@ -264,7 +302,7 @@ export function sunlight(cam, q) {
   );
   cam.updateMatrixWorld()
   visibleWater.setFromProjectionMatrix(waterMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-  reflectionInterval=[.09,.044,0,0,0][q]
+  reflectionInterval=[.09,.06,0,0,0][q]
   const reach=Math.max([176,270,355,440,520][q],v.y*4)
   water.visible=regions.some(t=>v.distanceToSquared(t.center)<reach*reach&&visibleWater.intersectsSphere(t))
   let rt = water.getRenderTarget(),
