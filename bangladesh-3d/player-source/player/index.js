@@ -7,6 +7,7 @@ import {actor} from './pose'
 import {physics} from './physics'
 import {state,controller,cartMode,vehicle} from './controller'
 import {hud} from './hud'
+import {soundscape} from './soundscape'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.66})
@@ -75,6 +76,7 @@ export async function start({scene,cam,canvas,bank}){
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
+ const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
  // the second one nearer or takes it further off.
@@ -87,7 +89,7 @@ export async function start({scene,cam,canvas,bank}){
   c.update(dt)
   people.update(dt)
   ph.transport?.restore()
-  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt)
+  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);air(dt)
   ph.transport?.paint();ph.boats?.paint()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const drives=ph.police.driving,height=s.boating?1.48:s.swim?1.35:s.riding?s.first&&!drives?1.62:1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02

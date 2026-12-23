@@ -366,7 +366,7 @@ export function life(scene, cam, canvas, s, c, man, bank) {
     meadow(dt);
     birds(dt);
     ducks(dt);
-    herd.tick(dt, cam);
+    herd.tick(dt);
 
     for (let a of stalls) {
       a.g.visible = dist(a) < 18;
@@ -397,5 +397,5 @@ export function life(scene, cam, canvas, s, c, man, bank) {
         !s.carry && !s.action && !s.riding && !s.boating && !s.pushing && !s.swim &&
         !(man.rge && (s.using || s.meet));
   }
-  return { update, menu, near, stalls, herd };
+  return { update, menu, near, stalls, herd, ducks: ducks.groups, night };
 }

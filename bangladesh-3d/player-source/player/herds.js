@@ -171,47 +171,9 @@ export function herds(scene, s, night) {
       phase: i * 0.52,
       delay: 0,
     });
-  let listener,
-    unlocked = false;
-  const sounds = {};
-  function init() {
-    if (unlocked) return;
-    listener = new T.AudioListener();
-    listener.context.resume();
-    unlocked = true;
-    for (const k of ["cattle_01", "chicken_10", "day_tropical_10"])
-      new T.AudioLoader().load("./fauna/" + k + ".mp3", (a) => (sounds[k] = a));
-  }
-  window.addEventListener("pointerdown", init, { once: true });
-  window.addEventListener("keydown", init, { once: true });
-  let nextSound = 3,
-    ambient;
-  function voice(b, k) {
-    if (!listener || !sounds[k] || !s.volume) return;
-    const src = new T.PositionalAudio(listener);
-    src.setBuffer(sounds[k]);
-    src.setRefDistance(4);
-    src.setRolloffFactor(1.65);
-    src.setVolume(s.volume * 0.64);
-    b.body.o.add(src);
-    src.onEnded = () => {
-      src.isPlaying = false;
-      src.removeFromParent();
-      src.disconnect();
-    };
-    src.play();
-  }
-  function tick(dt, cam) {
+  function tick(dt) {
     const dark = night(),
       rain = weather === "Rain";
-    if (listener && !listener.parent) cam.add(listener);
-    if (listener && sounds.day_tropical_10 && !ambient) {
-      ambient = new T.Audio(listener);
-      ambient.setBuffer(sounds.day_tropical_10);
-      ambient.setLoop(true);
-      ambient.play();
-    }
-    if (ambient) ambient.setVolume(dark || rain ? 0 : s.volume * 0.19);
     for (const b of animals) {
       const { kind, id, fly } = b;
       if (fly) {
@@ -301,16 +263,6 @@ export function herds(scene, s, night) {
             b.mode = "idle";
             b.think = 1;
           }
-        }
-        if (
-          !dark &&
-          s.t > nextSound &&
-          d < 16 &&
-          (kind === "cow" || kind === "hen") &&
-          unlocked
-        ) {
-          voice(b, kind === "cow" ? "cattle_01" : "chicken_10");
-          nextSound = s.t + 9 + 4 * sin(s.t);
         }
       }
       o.position.set(

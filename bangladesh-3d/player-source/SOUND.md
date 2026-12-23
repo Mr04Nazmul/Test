@@ -1,0 +1,11 @@
+# Sound
+
+`player/samples.js` plays the files in `../sound`: single sounds placed in the world and loops that swell and fade, through one volume (the Settings slider) and one limiter. `player/soundscape.js` decides what is heard where. `player/audio.js` holds the one AudioContext, started by the first touch, and falls back to synthetic noise while a file is missing.
+
+- Day, everywhere: a bed of birds plus single koel, doel, dove, bulbul, sparrow and crow calls from trees nearby. The mix follows the place; most at sunrise, few in rain.
+- Night: crickets, frogs near water, an owl, a dog far off.
+- Places: river, ponds, bazaar, tea stalls. Weather: rain, thunder, wind.
+- Things: footsteps by surface, wading, swimming, oars, cycle and cart wheels, bell (N), police engine and siren, blows, sips, and the animals in sight.
+
+Rebuild the files with `bake-sound.py`; it also writes `player/loops.json`. The generated originals are not kept here.
+Check a served build with `CHROME=/path/to/chrome node check-sound.mjs <url> [folder for recordings] [scenes]`. It measures what comes out; it does not judge whether it sounds right.

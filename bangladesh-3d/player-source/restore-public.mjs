@@ -12,3 +12,4 @@ for (const id of ['tin-homestead','tin-homestead-far']) fs.copyFileSync('../'+id
 for (const id of ['grove2.glb','delta-leaves.png','delta-spray.png','delta-blades.glb','lanes.glb']) fs.copyFileSync('../'+id,'public/'+id)
 fs.copyFileSync('../floodplain.glb','public/floodplain.glb')
 fs.copyFileSync('../crowns.glb','public/crowns.glb')
+fs.cpSync('../sound','public/sound',{recursive:true})

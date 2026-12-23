@@ -426,6 +426,9 @@ export async function manual(scene, s, ph, man, id) {
     get cart() {
       return current.cart;
     },
+    get id() {
+      return current.id;
+    },
     get model() {
       return current.model;
     },

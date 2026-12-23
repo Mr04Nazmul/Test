@@ -165,7 +165,7 @@ export function swimming(scene, s, night) {
       groups.push({ mesh, x, z, w, d, i, phase: 0 });
     }
   }
-  return (dt) => {
+  const tick = (dt) => {
     for (const b of groups) {
       const { mesh, x, z, w, d, i } = b;
       mesh.visible = hypot(s.p.x - x, s.p.z - z) < Math.max(w, d) + 38;
@@ -190,4 +190,5 @@ export function swimming(scene, s, night) {
       mesh.children[2].material.opacity = 0.24;
     }
   };
+  return Object.assign(tick, { groups });
 }

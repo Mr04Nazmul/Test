@@ -428,7 +428,7 @@ export function controller(s,ph,bank){
    s.phase=(s.phase+actual/s.stride)%(driveClips?2:1)
    let next=Math.floor(s.phase*2)
    if(!s.swim&&next!==step){
-    step=next;s.surface=ph.floor(p)?.type||'grass';a.play(s.surface);a.play('cloth')
+    step=next;s.surface=ph.floor(p)?.type||'grass';a.play(p.y<-.05?'wade':s.surface);a.play('cloth')
    }
   }
  }

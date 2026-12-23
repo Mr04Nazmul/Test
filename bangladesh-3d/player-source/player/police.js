@@ -51,12 +51,6 @@ export async function police(scene,s,c,ph,man){
    const a=driven()||closest()
    if(a&&Math.abs(a.car.speed)<.35)a.door=!a.door
  })
- let audio,osc,gain
- function sound(){
-  if(!window.AudioContext||audio)return
-  audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain()
-  osc.type='triangle';osc.connect(gain);gain.connect(audio.destination);gain.gain.value=0;osc.start()
- }
  const enter=button('চালান',()=>{
   if(seat.state==='going')return seat.enter()
   if(seat.driving){
@@ -70,7 +64,6 @@ export async function police(scene,s,c,ph,man){
   const a=closest()
   if(!a||!idle()||Math.abs(a.car.speed)>.35)return
   if(!seat.enter(a))return c.tell('দরজা খোলার জায়গা নেই')
-  sound()
  })
  const siren=button('সাইরেন',()=>{const a=driven();if(a)a.siren=!a.siren})
  const lamp=button('আলো',()=>{const a=driven();if(a)a.head=!a.head})
@@ -92,7 +85,7 @@ export async function police(scene,s,c,ph,man){
   if(!drive){seat.walk(dt,input);if(!seat.driving)return false}
   ph.advanceRide()
   const done=seat.tick(dt)
-  if(done&&done!==true){done.door=false;if(gain)gain.gain.value=0;return true}
+  if(done&&done!==true){done.door=false;return true}
   if(seat.state==='in')seat.car.door=false
   round(s,Math.PI-s.angle,dt,3,seat.ready?4:1.7)
   return true
@@ -121,10 +114,6 @@ export async function police(scene,s,c,ph,man){
   }
   if(drive)drive.g.updateMatrixWorld(true)
   seat.paint(dt,c.input)
-  if(drive&&osc){
-    osc.frequency.value=drive.siren?740+245*Math.sin(s.t*6):42+Math.abs(drive.car.speed)*5
-    gain.gain.value=s.volume*(drive.siren?.24:.08)
-  }
   const a=drive||closest()
   door.hidden=!a||(drive?!seat.ready||Math.abs(drive.car.speed)>.35:!idle()||seat.state==='going')
   enter.hidden=!drive&&seat.state!=='going'&&(!idle()||!a)

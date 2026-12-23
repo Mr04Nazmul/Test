@@ -1,0 +1,8 @@
+Animals (cow, hen, goat), birds.mp3, river, rain, wind, thunder, footsteps (grass, soil, hard, wood) and hit:
+adapted from 0 A.D. by Wildfire Games http://www.wildfiregames.com/
+https://github.com/0ad/0ad/tree/master/binaries/data/mods/public/audio
+CC BY-SA 3.0 http://creativecommons.org/licenses/by-sa/3.0/ ; so are these adaptations. Original terms: ../fauna/audio.txt
+Changes by Amar Gram: trimmed, levelled, looped, mono MP3. See player-source/bake-sound.py.
+
+koel, doel, dove, bulbul, sparrow, crow, rooster, dog, duck, frog, owl, night, bell, chain, cart, paddle, splash,
+swim, engine, siren, bazaar, tea and sip: generated with ElevenLabs sound effects. Not field recordings.

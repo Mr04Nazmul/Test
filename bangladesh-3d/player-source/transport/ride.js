@@ -149,7 +149,11 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   const stop = document.createElement("button");
   stop.className = "ride-brake";
   stop.textContent = "ব্রেক";
-  panel.append(stop);
+  const bell = document.createElement("button");
+  bell.className = "ride-bell";
+  bell.textContent = "বেল" + key("N");
+  bell.onclick = () => (s.bell = true);
+  panel.append(stop, bell);
   stop.onpointerdown = (e) => {
     stop.setPointerCapture(e.pointerId);
     brake = true;
@@ -161,6 +165,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   window.addEventListener("blur", () => (brake = false));
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" && state === "ride") brake = true;
+    if (e.code === "KeyN" && !e.repeat && state === "ride") s.bell = true;
   });
   window.addEventListener("keyup", (e) => {
     if (e.code === "Space") brake = false;
@@ -266,7 +271,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   }
   function paint() {
     button.hidden = s.pushing;
-    stop.hidden = !active() || lift.active;
+    stop.hidden = bell.hidden = !active() || lift.active;
     if (!active()) {
       return false;
     }
