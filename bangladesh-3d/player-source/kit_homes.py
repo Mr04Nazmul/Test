@@ -210,7 +210,7 @@ def khat(u, x, z, w=1.5, l=2.05, cover='kantha', net=True, ry=0):
         u.surface('label', 0xffffff, 12, 14, lambda a, v: ((a - .5) * (w - .03), top(a, v), (.5 - v) * (l - .08)), U)
         for s in (-1, 1): u.surface('label', 0xd8d8d8, 10, 2, lambda a, v: (s * (w / 2 + .005 + .012 * sin(a * 23)), H - .02 - .16 * v, s * (.5 - a) * (l - .08)), lambda a, v: U(v * .2, a))
         u.surface('label', 0xd8d8d8, 8, 2, lambda a, v: ((a - .5) * (w - .03), H - .02 - .16 * v, l / 2 - .035 + .01 * sin(a * 19)), lambda a, v: U(a, v * .2))
-        for s in (-1, 1): u.surface('cloth', [0xf0ead8, 0xe8d8c0][s > 0], 12, 7, lambda a, v: (s * w * .23 + .30 * e(cos(-2 * pi * a)) * sin(pi * v) ** .4, H + .075 - .075 * cos(pi * v), -l * .36 + .19 * e(sin(-2 * pi * a)) * sin(pi * v) ** .4), lambda a, v: (a * 2, v))
+        for s in ((-1, 1) if w > 1.2 else (0,)): u.surface('cloth', [0xf0ead8, 0xe8d8c0][s > 0], 12, 7, lambda a, v: (s * w * .23 + .30 * e(cos(-2 * pi * a)) * sin(pi * v) ** .4, H + .075 - .075 * cos(pi * v), -l * .36 + .19 * e(sin(-2 * pi * a)) * sin(pi * v) ** .4), lambda a, v: (a * 2, v))
         u.solid(0, .25, 0, w, .5, l); u.solid(0, .5, -l / 2, w, 1.0, .06); u.mark('bed', 0, H + .015, 0, ry); u.mark('bedside', w / 2 + .32, 0, .25, ry)
         if net:
             for s in (-1, 1): u.tube('cloth', 0xe8efe8, [(s * w / 2, 2.1, -l / 2), (s * w / 2 + s * .02, 1.5, -l / 2 + .02), (s * w / 2 + s * .04, 1.05, -l / 2 + .03)], .05, 8, .09); u.pole((s * w / 2, 1.0, -l / 2), (s * w / 2, 2.15, -l / 2), .012, 0xb58c58); u.pole((s * w / 2, .6, l / 2), (s * w / 2, 2.15, l / 2), .012, 0xb58c58)
@@ -285,7 +285,7 @@ def room_a():
     # A woven screen makes the sleeping corner, with a curtain at its end.
     u.box('bera', 0xc9a878, -1.12, FL + 1.05, -4.25, .035, 2.1, 2.0, 0); [u.box('wood', OLD, -1.12, FL + 1.07, z, .06, 2.14, .06) for z in (-5.2, -3.25)]; u.box('wood', OLD, -1.12, FL + 2.13, -4.22, .05, .05, 2.0); u.solid(-1.12, FL + 1.05, -4.25, .07, 2.1, 2.0)
     almirah(u, -.35, -5.05); showcase(u, .95, -5.1); alna(u, 3.2, -3.0, -pi / 2)
-    table(u, 2.35, -.95, 1.15, .65, .74, FL, 0xb87a4b, 0x9cc0b4); chair(u, 2.35, -1.62, 0); chair(u, 1.5, -.95, pi / 2)
+    table(u, 2.35, -.95, 1.15, .65, .74, FL, 0xb87a4b, 0x9cc0b4); chair(u, 2.3, -1.62, -pi / 2); chair(u, 1.42, -.98, pi)
     y = FL + .75; u.lathe('glass', 0xb8d8e0, [(0, 0), (.06, 0), (.085, .08), (.06, .2), (.07, .24), (.065, .24), (.055, .2), (.078, .08), (0, .01)], 2.6, y, -.9, 14); [cutglass(u, 2.35 + .1 * k, y, -.75, True, 1.15) for k in range(2)]; u.lathe('paint', 0xf4f2ea, [(0, .004), (.07, .004), (.1, .02), (.07, 0), (0, 0)], 2.1, y, -.95, 16); heap(u, fruit(u, 0xe5bd2a, .022), 2.1, y + .012, -.95, .06, 2, .046); [u.pack(c, 2.75, y + .025 * k, -1.1, .19, .024, .26, .1 * k, 0xf0ead8) for k, c in enumerate(('book1', 'book3', 'book2'))]
     # Trunk with quilts on it, clay pots, rice drum and the prayer mat on its nail.
     with u.at(-2.6, FL, -.75): u.box('paint', 0x2c5a7a, 0, .2, 0, .9, .38, .5, .01); u.box('metal', 0xb0b3ae, 0, .3, .255, .08, .1, .012); [u.box('metal', 0xb0b3ae, s * .3, .2, .252, .03, .38, .008, 0) for s in (-1, 1)]; u.solid(0, .2, 0, .9, .4, .5)

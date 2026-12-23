@@ -1,6 +1,6 @@
 .playing header,.playing footer,.playing aside{display:none!important}
 .playing{touch-action:none;overscroll-behavior:none;-webkit-user-select:none}
-#game{position:fixed;inset:0;transform-origin:0 0;pointer-events:none;font:600 17px Arial,"Noto Sans Bengali",sans-serif;color:white;text-shadow:0 1px 3px #000;--gold:#ffcd59;--pad:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));--bottom:max(14px,env(safe-area-inset-bottom))}
+#game{position:fixed;inset:0;transform-origin:0 0;pointer-events:none;font:600 17px Arial,"Noto Sans Bengali",sans-serif;color:white;text-shadow:0 1px 3px #000;--gold:#ffcd59;/* the frame is drawn smaller; the edges of the phone are not */--pad:max(14px,calc(env(safe-area-inset-left)/var(--k,1)),calc(env(safe-area-inset-right)/var(--k,1)));--bottom:max(14px,env(safe-area-inset-bottom))}
 #game button,#game .joy,#game .panel,#game .mini{pointer-events:auto;touch-action:none}
 #game button{color:white;display:inline-flex;align-items:center;justify-content:center;padding:0;min-width:0;height:auto;gap:6px;background:#161815c2;border-radius:50%;border:2px solid #ffffff70;font:inherit;text-shadow:inherit;cursor:pointer}
 #game button.on,#game .lit{border-color:var(--gold);color:var(--gold)}

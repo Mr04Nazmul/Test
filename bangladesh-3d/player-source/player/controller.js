@@ -157,6 +157,7 @@ export function controller(s,ph,bank){
   if(s.seek){s.seek=null;return true}
   // A bench within a step or two is better than the ground: walk to it, turn round, sit.
   s.bench=null
+  if(ph.seatNear?.())return true
   const seat=review&&inspectSeat(ph,s)
   if(seat){s.seek={...seat,time:0};return true}
   if(review){
@@ -313,7 +314,7 @@ export function controller(s,ph,bank){
    if(s.used==='tea'||s.used==='water')s.thirst=max(0,s.thirst-36)
    s.used=null
   }
-  if(s.seek&&(Math.hypot(input.x,input.y)>.4||s.fall||jump||(s.seek.time+=dt)>5))s.seek=null
+  if(s.seek&&(Math.hypot(input.x,input.y)>.4||s.fall||jump||(s.seek.time+=dt)>5+(s.seek.long||0)))s.seek=null
   const x=locked||s.meet||s.seek||s.approach?0:input.x,y=locked||s.meet||s.seek||s.approach?0:input.y,n=min(1,Math.hypot(x,y))
   if(s.stamina<3)s.winded=true;else if(s.stamina>(review?46:24))s.winded=false
   // Running, jumping or losing the ground ends a crouch.
@@ -356,7 +357,8 @@ export function controller(s,ph,bank){
   if(s.walkTo)desired.copy(s.walkTo.go)
   if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
   if(s.seek){
-   if(s.seek.via&&Math.hypot(s.seek.via.x-p.x,s.seek.via.z-p.z)<.2)s.seek.via=null
+   const path=s.seek.path;if(path?.length>1&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<.16)path.shift()
+   s.seek.via=path?.length>1?path[0]:null
    const to=(s.seek.via||s.seek.p).clone().sub(p).setY(0),l=s.seek.via?1:to.length()
    s.seek.face=l>.45&&!s.seek.near?null:s.seek.angle
    if(l<.45)s.seek.near=true

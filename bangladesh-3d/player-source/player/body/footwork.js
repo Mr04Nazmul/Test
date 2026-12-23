@@ -106,8 +106,8 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     // The performer folded right over a low stool. A bench needs less.
     model.updateMatrixWorld(true)
     const nose=b=>Math.asin(clamp(-rig.live(b,new V(0,0,1)).y,-1,1))
-    const over=Math.max(0,nose('Spine2')-.52)
-    if(over){for(const n of ['Spine','Spine1','Spine2'])bones[n].rotateX(-over*.27);model.updateMatrixWorld(true)}
+    const over=Math.max(0,nose('Spine2')-(bench.upright?.04:.52))*(bench.upright?ease(seat.t,.9,1.5)*(1-ease(seat.t,BENCH.up,BENCH.up+.4)):1)
+    if(over){for(const n of ['Spine','Spine1','Spine2'])bones[n].rotateX(-over*(bench.upright?.33:.27));model.updateMatrixWorld(true)}
     const down=Math.max(0,nose('Head')-.38)
     if(down){bones.Neck.rotateX(-down*.35);bones.Head.rotateX(-down*.6)}
     // 0 standing, 1 on the seat.
@@ -123,7 +123,7 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     model.updateMatrixWorld(true)
     legs.forEach((l,i)=>{
       const s=i?-1:1,own=pos(l.foot),w=ease(k,0,.35)
-      const over=bench.over||0,far=over*ease(k,.04+.10*i,.62+.12*i),at=local(new V(s*(.115+.07*w),0,.05-.03*i+far)).add(group.position)
+      const over=bench.over||0,far=over*ease(k,.04+.10*i,.62+.12*i),at=local(new V(s*(.115+.07*w),0,.05-.03*i+far-(bench.upright?.13*w:0))).add(group.position)
       // Over a bench that stands at a table the feet are lifted one after the other.
       at.y=ground+.078+(over?.44*Math.sin(Math.PI*far/over):0)
       reach(l.thigh,l.knee,l.foot,own.lerp(at,Math.max(w,.0)),local(new V(s*(.16+.30*w),.35,1)))
@@ -147,14 +147,14 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
     const flat=m(head.clone().cross(Y),head,Y.clone()).multiply(m(Y.clone().cross(f),Y.clone(),f).invert()).multiply(hips.getWorldQuaternion(new T.Quaternion()))
     joints.forEach((b,i)=>b.quaternion.slerpQuaternions(sat[i],upright[i],/Leg|Foot|Toe/.test(rig.names[i])?late:u))
     hips.quaternion.copy(hips.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(turn.slerp(flat,u)))
-    const goal=from.lerp(bed.p.clone().add(new V(0,.115,0)).addScaledVector(head,-.10),u);goal.y+=.07*Math.sin(Math.PI*u)
+    const goal=from.lerp(bed.p.clone().add(new V(0,.075,0)).addScaledVector(head,.03),u);goal.y+=.07*Math.sin(Math.PI*u)
     // On his back: a pillow under the head, arms beside him, slow breath.
-    bones.Head.rotateX(.22*u);bones.Spine1.rotateX(.014*u*Math.sin(seat.time*1.25))
+    bones.Head.rotateX(.16*u);bones.Spine.rotateX(.07*u);bones.Spine2.rotateX(.05*u);bones.Spine1.rotateX(.014*u*Math.sin(seat.time*1.25))
     model.updateMatrixWorld(true);model.position.add(goal.sub(pos(hips)));model.updateMatrixWorld(true)
     const belly=late*ease(u,.5,1)
     for(const [side,s] of [['Left',1],['Right',-1]]){
-      const right=head.clone().cross(Y).normalize(),rest=pos(hips).add(new V(0,.0,0)).addScaledVector(right,-s*.30).addScaledVector(head,.02)
-      reach(bones[side+'Arm'],bones[side+'ForeArm'],bones[side+'Hand'],pos(bones[side+'Hand']).lerp(rest,belly),right.clone().multiplyScalar(-s).addScaledVector(Y,.05))
+      const left=head.clone().cross(Y).normalize(),rest=pos(bones[side+'Arm']).addScaledVector(head,-.62*rig.leg).addScaledVector(left,s*.11).setY(bed.p.y+.075)
+      reach(bones[side+'Arm'],bones[side+'ForeArm'],bones[side+'Hand'],pos(bones[side+'Hand']).lerp(rest,belly),left.clone().multiplyScalar(s).addScaledVector(Y,.12))
       bones[side+'Hand'].quaternion.slerp(new T.Quaternion(),belly)
     }
     model.updateMatrixWorld(true)

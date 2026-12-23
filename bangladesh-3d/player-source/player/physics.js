@@ -119,6 +119,28 @@ export async function physics(scene,p){
   const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
   return block?null:new V(pos.x,y,pos.z)
  }
+ // The way on foot over a few metres, round furniture: corners to walk to, the
+ // last of them `to`. Null if there is none.
+ function route(from,to,far=4.6){
+  const cell=.13,n=Math.ceil(far/cell),w=2*n+1,seen=new Int32Array(w*w).fill(-2),y=from.y+cfg.height/2+.13,shape=new R.Capsule(cfg.height/2-.40,.25),turn=body.rotation()
+  const open=(x,z)=>!world.intersectionWithShape(new V(x,y,z),turn,shape,R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule,body,excludePuppet)
+  const clear=(a,b)=>{const l=Math.hypot(b.x-a.x,b.z-a.z),k=Math.ceil(l/.1);for(let i=1;i<k;i++)if(!open(a.x+(b.x-a.x)*i/k,a.z+(b.z-a.z)*i/k))return false;return true}
+  if(clear(from,to))return [to.clone()]
+  const at=i=>new V(from.x+(i%w-n)*cell,from.y,from.z+((i/w|0)-n)*cell),list=[n*w+n];seen[list[0]]=-1
+  let end=-1
+  for(let h=0;h<list.length&&end<0;h++){
+   const i=list[h],p=at(i);if(Math.hypot(p.x-to.x,p.z-to.z)<.24){end=i;break}
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+    const x=i%w+dx,z=(i/w|0)+dz,j=z*w+x;if(x<0||z<0||x>=w||z>=w||seen[j]!==-2)continue
+    const q=at(j);if(!open(q.x,q.z)&&Math.hypot(q.x-from.x,q.z-from.z)>.3){seen[j]=-3;continue}
+    seen[j]=i;list.push(j)
+   }
+  }
+  if(end<0)return null
+  const path=[to.clone()];for(let i=seen[end];i>=0;i=seen[i])path.unshift(at(i))
+  const out=[];let here=from;for(let i=0;i<path.length;){let k=path.length-1;while(k>i&&!clear(here,path[k]))k--;out.push(here=path[k]);i=k+1}
+  return out
+ }
  // Room for a standing person at pos, on much the same level.
  function standing(pos){
   const y=pos.y+cfg.height/2+.12
@@ -193,7 +215,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,runtime,footing,standing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ const simulation={R,actor,runtime,footing,route,standing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b

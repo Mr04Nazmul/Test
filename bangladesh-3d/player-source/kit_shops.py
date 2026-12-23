@@ -371,7 +371,7 @@ def fruits(u, r):
     P = lambda c, a, b=None, **k: fruit(u, c, a, b, **k)
     items = [(P(0xc43524, .038), 3, .082), (P(0xe08a1e, .037, .034), 3, .08), (P(0x9fb23a, .036), 3, .078), (P(0xd8b32a, .045, .037), 3, .095), (P(0x8fbf3f, .03), 3, .066), (P(0xd9772a, .036), 4, .078), (P(0x6e1a33, .036), 3, .078), (P(0x9a6a3a, .05), 3, .1)]
     slope_baskets(u, r, items)
-    for j, x in enumerate((-2.6, -2.1, -1.6, .2, .7)): bananas(u, x, 2.1, .1, 4 if j % 2 else 3)
+    for j, x in enumerate((-2.62, -2.2, -1.8, .55, .95)): bananas(u, x, 2.1, .1, 4 if j % 2 else 3)
     for j in range(4): u.box('wood', PALE, -2.2 + j * .62, FL + .17, -2.9, .55, .3, .42, .006); heap(u, items[j][0], -2.2 + j * .62, FL + .31, -2.9, .17, 2, .085)
     for i in range(4): u.ball('paint', [v * r.uniform(.8, 1.1) for v in rgb(0x2f6a2a)], 1.2 + .33 * (i % 3), FL + .16 + .24 * (i // 3), -2.7, .17, .16, None, 14, 9)
     shelf(u, -2.75, 2.75, [FL + 1.1, FL + 1.6], -3.35, .3)
@@ -417,7 +417,8 @@ def clothing(u, r):
         for j, x in enumerate(row(11, -2.72, 2.72)): cloth_fold(u, FABRIC[(j * 3 + l * 5) % 8], x, y + .013, -3.33, .4, r.uniform(.2, .33), .34)
     y = counter(u, color=0x9c7f5c)
     for j, x in enumerate(row(5, -2.4, .6)): cloth_fold(u, FABRIC[(j * 5 + 1) % 8], x, y, -.42, .42, .06 + .05 * (j % 3), .34)
-    for j, x in enumerate(row(9, -2.75, 2.75)): garment(u, ['shirt', 'print1', 'lungi1', 'print3', 'saree', 'shirt', 'lungi2', 'print2', 'gamcha'][j], x, 2.3, .08 - .1 * (j % 2), kind='shirt' if j in (0, 2, 5, 6) else 'cloth', w=.52, h=.7 if j in (0, 2, 5, 6) else .85)
+    # Nothing hangs where the shopkeeper stands and looks out.
+    for j, x in ((j, x) for j, x in enumerate(row(9, -2.75, 2.75)) if j not in (2, 3, 4)): garment(u, ['shirt', 'print1', 'lungi1', 'print3', 'saree', 'shirt', 'lungi2', 'print2', 'gamcha'][j], x, 2.3, .08 - .1 * (j % 2), kind='shirt' if j in (0, 2, 5, 6) else 'cloth', w=.52, h=.7 if j in (0, 2, 5, 6) else .85)
     for s in (-1, 1): u.pole((-W, 2.41, .08 - .05 * (s + 1)), (W, 2.41, .08 - .05 * (s + 1)), .012, 0x777777, 'metal')
     stool(u, 1.9, -1.4); u.label('calendar', 1.9, 2.3, -3.1, .3, .38)
 def tailor(u, r):
@@ -440,7 +441,7 @@ def tailor(u, r):
     ys = [FL + .5, FL + 1.0, FL + 1.5]; shelf(u, -2.75, 2.75, ys, -3.36, .34)
     for l, y in enumerate(ys):
         for j, x in enumerate(row(9, -2.7, 2.7)): cloth_fold(u, FABRIC[(j * 5 + l * 3) % 8], x, y + .013, -3.36, .44, r.uniform(.15, .32), .28)
-    for j, x in enumerate(row(7, -2.7, 2.7)): garment(u, ['shirt', 'print2', 'shirt', 'saree', 'lungi1', 'print1', 'shirt'][j], x, 2.3, -.05, kind='shirt', h=.7)
+    for j, x in ((j, x) for j, x in enumerate(row(7, -2.7, 2.7)) if j not in (2, 3)): garment(u, ['shirt', 'print2', 'shirt', 'saree', 'lungi1', 'print1', 'shirt'][j], x, 2.3, -.05, kind='shirt', h=.7)
     u.pole((-W, 2.41, -.05), (W, 2.41, -.05), .012, 0x777777, 'metal')
     for j in range(10): u.cyl('paint', [0xc02a2a, 0x2a5ac0, 0xe0b020, 0x2a8a4a, 0xf2f2f2][j % 5], -2.55 + .055 * (j % 5), FL + 1.93, -2.9 + .06 * (j // 5), .018, .05, 7)
     u.box('wood', OLD, -2.44, FL + 1.915, -2.87, .4, .025, .18)

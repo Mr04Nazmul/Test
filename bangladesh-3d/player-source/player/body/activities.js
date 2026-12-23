@@ -55,6 +55,14 @@ const make={
     const ash=mesh(new T.CylinderGeometry(.0034,.0037,.007,10),0x8b8882,.95),ember=new T.Mesh(new T.CylinderGeometry(.0040,.0040,.0032,10),new T.MeshBasicMaterial({color:0xff5a1c,toneMapped:false}))
     stick.ash=ash;stick.ember=ember;stick.add(filter,paper,ash,ember);return g
   },
+  scissors(){
+    const g=new T.Group();g.blades=[-1,1].map(s=>{
+      const b=new T.Group(),steel=mesh(new T.ConeGeometry(.0055,.095,6).scale(1,1,.3).translate(0,.0675,0),0xc9ced2,.25,.9),loop=mesh(new T.TorusGeometry(.0115,.0022,6,16).translate(-s*.012,-.022,0),0x23282b,.4,.5),arm=mesh(new T.CylinderGeometry(.002,.0025,.035,6).translate(-s*.004,.004,0),0xc9ced2,.25,.9)
+      b.add(steel,loop,arm);g.add(b);return b});return g
+  },
+  comb(){
+    const g=new T.Group();g.add(mesh(new T.BoxGeometry(.010,.15,.003).translate(0,.045,0),0x14171a,.5));for(let i=0;i<20;i++)g.add(mesh(new T.BoxGeometry(.018,.0016,.002).translate(.013,-.02+i*.0068,0),0x14171a,.5));return g
+  },
   kettle(){
     const g=new T.Group(),steel={side:T.DoubleSide},at=-.285
     g.add(mesh(lathe([[0,0],[.10,0],[.13,.025],[.135,.08],[.115,.135],[.075,.16],[.05,.18],[.012,.186],[.012,.2],[.02,.21],[0,.22]].map(([x,y])=>[x,y+at]),22),0xb9bdbb,.34,.8,steel))
@@ -81,7 +89,7 @@ const plans={
   handshake:{clip:'Shake',from:0,to:2.05,then:'heart',props:[]},
   heart:{from:0,to:1.35,props:[]},
   salam:{from:0,to:2.3,props:[]},
-  smoke:{from:0,to:47,props:['cig']},
+  smoke:{from:0,to:47,props:['cig']},trim:{from:0,to:1e6},
   // Shopkeeping: what one hands over and the other takes, and work at the counter.
   give:{from:0,to:1.5},take:{from:0,to:1.35},carry:{from:0,to:1e6},
   pour:{from:0,to:4.6},work:{from:0,to:1e6},fetch:{from:0,to:1.7}
@@ -99,7 +107,7 @@ export function createActivities(rig,model,holder){
   const PALM={is:'box',x:.040,y:.09,z:.0135,e:.012,along:-.030,aside:0,frame:new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(along.clone().cross(r0.palm),along,r0.palm))}
   const SMOKE={is:'rod',r:.0052,h:.02,along:.026,lift:.066,thumb:'pinch',frame:new Q().setFromUnitVectors(Y,r0.thumb)}
   const size=rig.leg/.8 // Figures are of different heights.
-  let now=null,held=0
+  let now=null,held=0,free=null
   const dir=(x,y,z)=>new V(x,y,z).normalize().applyQuaternion(model.getWorldQuaternion(new Q()))
   const off=(x,y,z)=>new V(x,y,z).multiplyScalar(size).applyQuaternion(model.getWorldQuaternion(new Q()))
   // A point on the head, following its tilt.
@@ -108,9 +116,12 @@ export function createActivities(rig,model,holder){
   const mouth=()=>onHead(0,.047,.124),ear=s=>onHead(s*.094,.086,.004)
   function place(side,g,w,pole){
     if(w<=.001)return
+    const h=hands[side],q=h.turn(g);placeAt(side,h.wrist(g,q),q,w,pole)
+  }
+  // The wrist to `goal`, the hand turned to `q`.
+  function placeAt(side,goal,q,w,pole){
+    if(w<=.001)return
     const h=hands[side],s=side==='Left'?1:-1
-    const q=h.turn(g)
-    const goal=h.wrist(g,q)
     // The hand travels close to the body, and the elbow moves over with it.
     const arm=bones[side+'Arm'],fore=bones[side+'ForeArm'],from=pos(h.hand),shoulder=pos(arm)
     const line=from.clone().sub(shoulder).normalize(),bend=pos(fore).sub(shoulder).projectOnPlane(line)
@@ -214,24 +225,48 @@ export function createActivities(rig,model,holder){
       hands.Right.close(.10,w)
       bones.Head.rotateX(.13*w);bones.Spine2.rotateX(.05*w)
     },
-    // Between thumb and finger, up to the lips, a slow draw, down again, and
-    // the smoke let out after it.
+    // Between the first two fingers, up to the lips, a slow draw, down again, and
+    // the smoke let out after it. Standing the arm hangs, seated it lies on the thigh.
     smoke(t,w){
-      const cig=prop('cig'),k=t%DRAW,u=bell(k,.35,1.25,2.35,3.2),side=.5+.5*Math.sin(t*.7)
-      const low=g(chestPoint(-.155,-.255+.012*side,.265),dir(.42,.35,.84),dir(.78,.05,-.52))
-      const lips=mouth(),top=g(lips.clone().add(off(-.008,-.004,.030)),dir(.52,.56,-.62),dir(.35,.42,.82))
-      const way={...mixed(low,top,u),solid:SMOKE};way.point.addScaledVector(dir(-.25,0,1),.035*size*Math.sin(Math.PI*u))
-      place('Right',way,w,[lerp(-.45,-.75,u),-1,-.05]);hands.Right.take(way,w);hands.Right.hand.updateMatrixWorld(true)
-      rest(cig,'Right',way)
-      // It points away from his face there, and up and out when the hand is down.
-      const long=dir(-.34,.62,.70).lerp(dir(-.10,-.10,1),ease(u,.35,1)).normalize(),stick=cig.stick,left=lerp(.058,.012,clamp(t/44,0,1))
-      cig.updateWorldMatrix(true,false)
-      stick.quaternion.copy(cig.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromUnitVectors(Y,long)))
-      stick.position.set(0,0,0).addScaledVector(Y.clone().applyQuaternion(stick.quaternion),-.018)
+      const cig=prop('cig'),k=t%DRAW,u=bell(k,.35,1.35,2.35,3.3),h=hands.Right,stick=cig.stick,left=lerp(.058,.012,clamp(t/44,0,1))
+      const hip=pos(bones.RightUpLeg),knee=pos(bones.RightLeg),sits=1-clamp((hip.y-knee.y)/(.26*size),0,1)
+      bones.Head.rotateX((-.03*u-.10*bell(k,3.3,3.7,4.6,5.2))*w);bones.Head.updateMatrixWorld(true)
+      h.shape({Index:.16,Middle:.20,Ring:.42,Pinky:.50,Thumb:.30},w,{Index:.05,Middle:-.05})
+      // Directions of the fingers and the palm: hanging, on the thigh, at the lips.
+      const mix=(a,b,c)=>dir(...a).lerp(dir(...b),sits).lerp(dir(...c),u).normalize()
+      const f=mix([.10,-.86,.50],[.30,-.30,.90],[.70,.68,.22]),p=mix([.55,-.10,-.82],[.42,-.90,-.10],[.28,-.10,-.95])
+      const q=h.turn(g(null,f,p)),lit=p.clone().projectOnPlane(f).normalize().negate()
+      // The filter reaches through to the side of the palm, the lit end is outside.
+      const lips=onHead(-.010,.043,.118),hang=pos(bones.RightArm).add(off(-.075,-.60+.006*Math.sin(t*.8),.10)),lap=knee.clone().lerp(hip,.22).add(off(-.01,.125,0))
+      const goal=hang.lerp(lap,sits).lerp(lips.clone().addScaledVector(lit,.020),u).addScaledVector(dir(-.3,0,1),.07*size*Math.sin(Math.PI*u))
+      const held=h.between().sub(pos(h.hand)).applyQuaternion(rot(h.hand).invert())
+      placeAt('Right',goal.sub(held.applyQuaternion(q)),q,w,[lerp(-.35,-.80,u),lerp(-.3,-1,u),lerp(-1,-.1,u)])
+      free=()=>{ // It goes with the fingers, also after the body has settled.
+        const out=h.palm.clone().negate().applyQuaternion(rot(h.hand)).normalize(),at=h.between()
+        cig.position.copy(holder.worldToLocal(at));cig.quaternion.copy(holder.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromUnitVectors(Y,out)));cig.updateWorldMatrix(true,true)
+      }
+      free();stick.quaternion.identity();stick.position.set(0,-.020,0)
       stick.paper.scale.y=left;stick.ash.position.y=.022+left+.0045;stick.ember.position.y=.022+left
-      const pull=bell(k,1.25,1.5,2.1,2.35);stick.ember.material.color.setRGB(1.1+2.2*pull,.22+.5*pull,.06)
-      bones.Head.rotateX((-.05*u-.10*bell(k,3.1,3.6,4.6,5.2))*w)
-      now.puff={tip:stick.localToWorld(new V(0,.022+left+.008,0)),mouth:mouth().add(off(0,-.004,.02)),ahead:headTurn(),pull,breath:w>.6?bell(k,3.05,3.3,4.5,5.1):0,lit:w>.3}
+      const pull=bell(k,1.4,1.6,2.1,2.35);stick.ember.material.color.setRGB(1.1+2.2*pull,.22+.5*pull,.06)
+      now.puff={tip:stick.localToWorld(new V(0,.022+left+.008,0)),mouth:mouth().add(off(0,-.004,.02)),ahead:headTurn(),pull,breath:w>.6?bell(k,3.25,3.5,4.6,5.2):0,lit:w>.3}
+    },
+    // Scissors and comb at someone's hair, going slowly round it.
+    trim(t,w){
+      if(now.meet.until&&t>now.meet.until&&!now.out)now.out=1e-6
+      const head=now.meet.scalp().add(new V(0,.10*size,0)),me=pos(bones.Spine2),to=head.clone().sub(me).setY(0).normalize(),side=new V(to.z,0,-to.x)
+      const cut=prop('scissors'),comb=prop('comb'),go=.5*Math.sin(t*.55),snip=.5+.5*Math.sin(t*13)*(Math.sin(t*1.7)>-.5?1:0)
+      for(const [name,s,o] of [['Right',-1,cut],['Left',1,comb]]){
+        const a=go*s*.6+s*.95,round=to.clone().multiplyScalar(-Math.cos(a)).addScaledVector(side,Math.sin(a)),h=hands[name]
+        const tip=head.clone().addScaledVector(round,.105+.012*Math.sin(t*2.1+s)).add(new V(0,.035*Math.sin(t*.9+s),0))
+        const point=to.clone().addScaledVector(side,-s*.45).add(new V(0,.12,0)).normalize(),palm=side.clone().multiplyScalar(-s).add(new V(0,-.55,0)).projectOnPlane(point).normalize()
+        h.shape({Index:.42,Middle:.48,Ring:.58,Pinky:.62,Thumb:.55},w)
+        const q=h.turn(g(null,point,palm)),held=h.between().sub(pos(h.hand)).applyQuaternion(rot(h.hand).invert())
+        const mid=tip.clone().addScaledVector(point,-.115);placeAt(name,mid.clone().sub(held.applyQuaternion(q)),q,w,[s*.9,-.8,-.1])
+        const at=h.between(),y=tip.clone().sub(at).normalize(),z=palm.clone().projectOnPlane(y).normalize(),x=y.clone().cross(z)
+        o.position.copy(holder.worldToLocal(at));o.quaternion.copy(holder.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))));o.visible=w>.5
+      }
+      cut.blades.forEach((b,i)=>b.rotation.z=(i?1:-1)*(.05+.16*snip))
+      bones.Head.rotateX(.16*w);bones.Spine2.rotateX(.05*w)
     },
     // `with.point` is where the hands meet; `with.thing` what goes across.
     hold(low,high,u,w){
@@ -301,7 +336,7 @@ export function createActivities(rig,model,holder){
       bones.Head.rotateX(.17*w);bones.Neck.rotateX(.06*w);bones.Spine2.rotateX(.05*w)
     }
   }
-  function hide(){for(const p of Object.values(props))p.visible=false;now?.meet?.thing?.removeFromParent()}
+  function hide(){free=null;laid.clear();for(const p of Object.values(props))p.visible=false;now?.meet?.thing?.removeFromParent()}
   function start(id,meet=null){
     if(!plans[id])return false
     const on=id==='give'&&now?.id==='carry'?.55:0
@@ -317,7 +352,7 @@ export function createActivities(rig,model,holder){
     }
   }
   return {hands,lap,place,grips,taken,
-    seat(){if(now)for(const [o,[side,g]] of laid)if(o.visible)lean(o,hands[side].seat(g))},
+    seat(){if(now)free?.();if(now)for(const [o,[side,g]] of laid)if(o.visible)lean(o,hands[side].seat(g))},
     get puff(){return now?.puff},get time(){return now?.t||0},
     get id(){return now?.id||null},get weight(){return held},get leaving(){return !!now?.out},
     get progress(){return now?clamp((now.t-now.plan.from)/(now.plan.to-now.plan.from),0,1):0},

@@ -54,6 +54,7 @@ export function hud(s,c,canvas){
   root.classList.toggle('portrait',portrait)
   root.classList.toggle('lefty',s.left)
   Object.assign(root.style,{width:innerWidth/scale+'px',height:innerHeight/scale+'px',transform:'scale('+scale+')'})
+  root.style.setProperty('--k',scale)
   // Never smaller than a thumb, whatever the size of the screen.
   root.style.setProperty('--b',max(64,47/scale)+'px');root.style.setProperty('--j',max(200,122/scale)+'px')
   root.style.setProperty('--sz',s.size);root.style.setProperty('--alpha',s.opacity)

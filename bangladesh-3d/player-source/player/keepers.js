@@ -15,7 +15,7 @@ const DOWN=new V(0,-1,0),figures=['03','05','06'],TALL=1.67,MOST=2,HOME=[-.6,-1.
 // In front of the counter there is a way between the two benches.
 const GATE=[1.2,-1],DOOR=[1.2,.36],GAP=[.05,.42],YARD=[.05,1.8]
 export const calls=['আসেন ভাই, কী লাগবে?','বসেন ভাই, চা দেই?','তাজা সবজি আছে ভাই','নদীর তাজা মাছ, দেখেন','মিষ্টি আম আছে ভাই','কোন চাল নিবেন ভাই?','আসেন, কাপড় দেখেন','মাপ দিবেন ভাই?','কী ওষুধ লাগবে?','বসেন ভাই, চুল কাটবেন?','বসেন ভাই, গরম ভাত আছে','টাটকা মিষ্টি আছে ভাই','চাকায় হাওয়া লাগবে?','রিচার্জ লাগবে ভাই?','কী জিনিস লাগবে?','খাতা কলম লাগবে?','ভালো বীজ আছে ভাই','বসেন, ফুচকা দেই?']
-export function keepers(scene,ph,s,tell,sound){
+export function keepers(scene,ph,s,tell,sound,skull=()=>null){
  const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder),files=new Map(),staff=new Map()
  const {world,R}=ph;let captures=null,loading=false,look=0,clock=0,retry=0
  const local=(b,p)=>p.clone().applyMatrix4(b.inverse),there=(b,x,y,z)=>new V(x,y,z).applyMatrix4(b.matrix)
@@ -126,16 +126,17 @@ export function keepers(scene,ph,s,tell,sound){
   serve:(time,height,pace=1)=>{
    let path,to,t=0,on=false,done=false
    return [(a,dt)=>{
-    const b=a.b,p=local(b,s.p),f=new V(sin(s.angle-b.a),0,cos(s.angle-b.a)),k=s.rest?-(s.bench?.back||.5)-.64:.62
+    const b=a.b,p=local(b,s.p),f=new V(sin(s.angle-b.a),0,cos(s.angle-b.a)),hair=b.type===9,k=hair?-(s.bench?.back||.5)-.40:.62,w=hair?.40:0
     if(hypot(p.x,p.z)>8){settle(a,false);return true}
-    const goal=height?[p.x+f.x*k,p.z+f.z*k]:[-.5,-1]
+    const goal=height?[p.x+f.x*k-f.z*w,p.z+f.z*k+f.x*w]:[-.5,-1]
     if(!on){
      if(!to||hypot(goal[0]-to[0],goal[1]-to[1])>.25){to=goal;path=way(a,...to)}
      while(path.length&&walk(a,...path[0],dt))path.shift()
      if(path.length)return false
      if(!turn(a,height?atan2(p.x-a.x,p.z-a.z):0,dt))return false
      on=true;if(height&&!s.rest)s.meet={go:new V(),face:s.angle,errand:true}
-     const point=height?s.p.clone().setY(s.p.y+height):at(b,-.5,1.06,-.52);a.acting.start('work',{point,until:time,pace})
+     if(hair)a.acting.start('trim',{until:time,scalp:()=>skull()?.getWorldPosition(new V())||s.p.clone().setY(s.p.y+height)})
+     else a.acting.start('work',{point:height?s.p.clone().setY(s.p.y+height):at(b,-.5,1.06,-.52),until:time,pace})
     }
     a.want=0;t+=dt;if(!a.acting.id&&t>.5&&!done){done=true;if(s.meet?.errand)s.meet=null;a.order?.done?.();settle(a,true);return true}
     return done
@@ -165,7 +166,11 @@ export function keepers(scene,ph,s,tell,sound){
    }
    a.speed=T.MathUtils.damp(a.speed,a.want,9,dt);a.mix=T.MathUtils.damp(a.mix,min(1,a.speed/.55),10,dt)
    a.walk.setEffectiveWeight(a.mix);a.idle.setEffectiveWeight(1-a.mix);a.walk.timeScale=max(.3,a.speed/a.pace)
-   place(a);a.mixer.update(dt);a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
+   place(a)
+   // The mixer leaves alone what the clip holds still: undo what the hands and head did.
+   if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
+   a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
+   a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
  return {update,order,staff,at:b=>staff.get(b.id),jobs}

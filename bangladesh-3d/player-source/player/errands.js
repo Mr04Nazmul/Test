@@ -8,7 +8,7 @@ import {fumes} from './fumes.js'
 const V=T.Vector3,CREDIT=300,WAGE=300,CIG=10
 const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])
 export function errands(scene,s,c,ph,man,stalls,near){
- const shop=keepers(scene,ph,s,c.tell,c.a),smoke=fumes(scene),floors=homes.flatMap(h=>h.floors)
+ const shop=keepers(scene,ph,s,c.tell,c.a,()=>man.rge?.bones.Head),smoke=fumes(scene),floors=homes.flatMap(h=>h.floors)
  s.lights??={};s.due??=0;s.cigs??=0
  for(const f of floors)if(f.id in s.lights)f.lamp.on=s.lights[f.id]
  const dim=document.createElement('div');dim.id='sleep';document.body.append(dim)
@@ -58,10 +58,15 @@ export function errands(scene,s,c,ph,man,stalls,near){
  const inside=f=>{const q=s.p.clone().applyMatrix4(f.inverse);return Math.abs(q.x)<3.5&&q.z<.05&&q.z>-5.5&&Math.abs(q.y-.32)<.7}
  const at=(p,r,h=.9)=>Math.hypot(p.x-s.p.x,p.z-s.p.z)<r&&Math.abs(p.y-s.p.y)<h
  function lamp(f){const on=!bright(f.lamp,dark());f.lamp.on=on;s.lights[f.id]=on;c.a.play('wood');c.tell(on?'বাতি জ্বলল':'বাতি নিভল')}
+ // Round whatever stands in the way.
+ function head(goal){
+  const path=ph.route(s.p,goal.p);if(!path){c.tell('ওখানে যাওয়ার পথ নেই, একটু সরে দাঁড়ান');return false}
+  let long=0,at=s.p;for(const q of path){long+=at.distanceTo(q);at=q}
+  s.seek={...goal,path,long:long*1.4,time:0,distance:0};return true
+ }
  function bed(f,b){
   if(shut()||s.rest||s.jumpStage||!s.ground)return false
-  s.seek={p:b.side.clone(),angle:b.face,back:.54,top:b.p.y-b.side.y,bed:{p:b.p,a:b.a},time:0,distance:0}
-  s.lay=true;return true
+  return s.lay=head({p:b.side.clone(),angle:b.face,back:.54,top:b.p.y-b.side.y,bed:{p:b.p,a:b.a}})
  }
  // The seats are known: which side has room for the feet, and whether there is
  // a table in front, over which bench he then steps.
@@ -73,17 +78,16 @@ export function errands(scene,s,c,ph,man,stalls,near){
    const face=out.clone().multiplyScalar(f),table=!q.chair&&ph.cast(mid.clone().setY(q.y+.18),face,.62),angle=Math.atan2(face.x,face.z)
    const from=mid.clone().addScaledVector(face,table?-.48:q.chair?.60:.46),floor=ph.footing(from.clone().setY(s.p.y))
    if(!floor||Math.abs(floor.y-s.p.y)>.35)continue
-   ways.push({p:floor,angle,back:table?-.50:q.chair?.62:.51,top:q.y-floor.y,over:table?.90:0,cost:from.distanceTo(s.p)-(table?1.5:0)})
+   ways.push({p:floor,angle,back:table?-.50:q.chair?.68:.51,upright:!!q.chair,top:q.y-floor.y,over:table?.90:0,cost:from.distanceTo(s.p)-(table?1.5:0)})
   }
-  const best=ways.sort((a,b)=>a.cost-b.cost)[0];if(!best)return c.act('ground')
-  // Round the end of it, if it stands in his way.
-  const way=best.p.clone().sub(s.p).setY(0),l=way.length()
-  if(l>.3&&ph.cast(s.p.clone().setY(s.p.y+.3),way.normalize(),l)){
-   const ends=(q.chair?[-.72,.72]:[-1.3,1.3]).map(e=>q.clone().addScaledVector(along,e).setY(s.p.y)).filter(e=>ph.footing(e)).sort((a,b)=>a.distanceTo(s.p)-b.distanceTo(s.p))
-   if(ends[0])best.via=ends[0]
-  }
-  s.seek={...best,time:0,distance:0};return true
+  const best=ways.sort((a,b)=>a.cost-b.cost)[0];if(!best){c.tell('এখানে বসার জায়গা নেই');return false}
+  return head(best)
  }
+ function seat(r){
+  const seats=[...stalls.filter(b=>Math.hypot(b.g.position.x-s.p.x,b.g.position.z-s.p.z)<12).flatMap(b=>b.store.benches),...homes.filter(h=>Math.hypot(h.x-s.p.x,h.z-s.p.z)<9).flatMap(h=>[...h.benches,...h.floors.flatMap(f=>f.chairs)])]
+  return seats.filter(q=>at(q,r)).sort((a,b)=>a.distanceToSquared(s.p)-b.distanceToSquared(s.p))[0]
+ }
+ ph.seatNear=()=>{const q=seat(1.35);return q?sit(q):false}
  function sleep(){
   if(asleep||s.seated!=='lie')return false
   asleep={t:0,done:false};return true
@@ -123,9 +127,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
      add('lamp',bright(f.lamp,dark())?'বাতি নেভান':'বাতি জ্বালান',()=>{lamp(f);return true})
     }
    }
-   const seats=[...(b?.store.benches||[]),...homes.filter(h=>Math.hypot(h.x-s.p.x,h.z-s.p.z)<9).flatMap(h=>[...h.benches,...h.floors.flatMap(f=>f.chairs)])]
-   const q=!s.seek&&seats.filter(q=>at(q,1.6)).sort((a,b)=>a.distanceToSquared(s.p)-b.distanceToSquared(s.p))[0]
-   if(q)add('sit',q.chair?'চেয়ারে বসুন':q.a!==undefined?'বেঞ্চে বসুন':'বসুন',()=>q.a!==undefined?sit(q):c.act('ground'))
+   const q=!s.seek&&seat(1.6);if(q)add('sit',q.chair?'চেয়ারে বসুন':'বেঞ্চে বসুন',()=>sit(q))
   }else if(s.rest&&s.seated==='sit')add('up','উঠুন',()=>c.act('ground'))
   if(s.using==='smoke')add('stub','সিগারেট ফেলুন',()=>c.act('smoke'))
   else if(s.cigs>0&&!s.using&&(b||s.rest))add('smoke','সিগারেট ধরান ('+bn(s.cigs)+'টা)',()=>c.act('smoke'))
@@ -165,5 +167,5 @@ export function errands(scene,s,c,ph,man,stalls,near){
   if(clock>next){next=clock+.15;list=find()}
  }
  function choose(id){const v=id==null?list[0]:list.find(x=>x.id===id);if(!v)return false;const ok=v.run();next=0;return ok!==false}
- return {bn,update,choose,get list(){return list},services,serve,buy,shop,smoke,find}
+ return {bn,update,choose,lieOn:bed,sitOn:sit,get list(){return list},services,serve,buy,shop,smoke,find}
 }

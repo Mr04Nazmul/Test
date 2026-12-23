@@ -213,6 +213,20 @@ export function createHand(bones,side){
       hand.getWorldScale(scale)
       return g.point.clone().sub(hold.clone().multiply(scale).applyQuaternion(q))
     },
+    // Each finger bent by its own amount, as in `close`; `apart` spreads them.
+    shape(k,w=1,apart={}){
+      for(const [bone,d,i,q,hinge] of rest){
+        const full=d==='Thumb'?[.34,.52,.70][i-1]:[1.02,1.36,.80][i-1],bent=q.clone()
+        if(i===1&&apart[d])bent.multiply(new Q().setFromAxisAngle(palm.clone().applyQuaternion(q.clone().invert()),apart[d]))
+        bone.quaternion.slerp(bent.multiply(new Q().setFromAxisAngle(hinge,full*(k[d]??0))),w)
+      }
+      hand.updateMatrixWorld(true)
+    },
+    // Where something lies between the first two fingers, by their middle joints.
+    between(){
+      const at=(d,i)=>bones[side+'Hand'+d+i].getWorldPosition(new V())
+      return at('Index',2).add(at('Index',3)).add(at('Middle',2)).add(at('Middle',3)).multiplyScalar(.25)
+    },
     // 0 is an open hand, 1 a fist round a handlebar.
     close(k,w=1){
       for(const [bone,d,i,q,hinge] of rest){

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 
 // Houses and shops as he uses them: doors, lamps, beds, benches, tea, a smoke, a meal, a haircut.
-// node check-village.mjs http://localhost:8111/ [home|shops|goods|opening]
+// node check-village.mjs http://localhost:8111/ [home|rooms|shops|goods|opening]
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({...(process.env.CHROME?{executablePath:process.env.CHROME}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']}),bad=[]
 async function open(extra=''){
@@ -48,6 +48,22 @@ const jobs={
   assert.ok(r.stairs[0]<400&&r.stairs[3]>2.9,'climbs the stairs '+r.stairs)
   assert.ok(r.lies&&r.over<.4&&Math.abs(r.high)<.3&&r.stood,'lies on the bed and gets up');assert.deepEqual([...r.rested,...r.saved],[true,true,true,true])
  },
+ async rooms(){
+  const r=await (await open()).evaluate(async()=>{
+   const {s,c,ph,man,V,t,go,at,until}=T,out={}
+   // From anywhere in the room, round the furniture, on to every bed and chair.
+   out.beds=[];for(const room of ['RoomA','RoomB']){const f=ph.moving.filter(f=>f.room===room)[1]
+    for(const [bi,b] of f.beds.entries())for(const [x,z] of [[0,-.7],[1.4,-2.2],[-.6,-2.6]]){at(f.matrix,x,.36,z,1);await go(12);t.lieOn(f,b);const time=await until(()=>s.seated==='lie',900);await go(150)
+     const q=n=>man.rge.bones[n].getWorldPosition(new V()).applyMatrix4(f.inverse),h=q('Head'),p=b.p.clone().applyMatrix4(f.inverse),hands=[q('LeftHand'),q('RightHand')]
+     out.beds.push([room+bi,!!time,h.y>p.y+.08&&h.y<p.y+.32,Math.abs(h.x-p.x)<.2,hands.every(v=>Math.abs(v.y-p.y)<.2)]);c.act('ground');await until(()=>!s.rest,900)}
+    for(const [ci,q] of f.chairs.entries()){at(f.matrix,0,.36,-1,1);await go(12);t.sitOn(q);const ok=await until(()=>s.seated==='sit',900);await go(60);out.beds.push([room+' chair '+ci,!!ok,Math.cos(s.angle-q.a)>.98]);c.act('ground');await until(()=>!s.rest,900)}}
+   // He stands on the yard, not in it.
+   const f=ph.moving.findLast(f=>!f.id.endsWith('.2'));out.yard=[];for(const [x,z] of [[2.6,3.4],[-3,4.6],[3,2.6]]){at(f.matrix,x,.3,z,0);await go(40);out.yard.push(+(s.p.y-2).toFixed(3))}
+   return out})
+  console.log(JSON.stringify(r))
+  for(const b of r.beds)assert.ok(b.slice(1).every(Boolean),'bed or chair '+b)
+  for(const y of r.yard)assert.ok(y>.05,'feet in the yard '+r.yard)
+ },
  async shops(){
   const page=await open(),r=await page.evaluate(async()=>{
    const {s,c,t,go,at,until,offers}=T,out={},st=c.life.stalls
@@ -56,12 +72,15 @@ const jobs={
    await stand(st[1],-.4,.8);let cash=s.money
    out.tea=[serve(st[1],'দুধ চা'),await until(()=>s.using==='tea',1800),cash-s.money];await until(()=>!s.using,900)
    cash=s.money;out.cig=[serve(st[1],'একটা'),await until(()=>s.using==='smoke',1800),cash-s.money];let puffs=0;for(let i=0;i<60;i++){await go(10);puffs=Math.max(puffs,s.puff?.breath||0)}out.smoke=[puffs,t.smoke.points.geometry.drawRange.count];c.act('smoke');await until(()=>!s.using,300)
+   // A shopkeeper who has worked a while still holds his head up.
+   {const a=t.shop.at(st[1].store);out.heads=[];for(let i=0;i<6;i++){a.acting.start('work',{point:s.p.clone().setY(s.p.y+1),until:2,pace:1});await go(170)}const h=a.rig.bones.Head,u=new s.p.constructor(0,1,0).applyQuaternion(h.getWorldQuaternion(h.quaternion.clone()));out.heads.push(+u.y.toFixed(2))}
    await stand(st[1],-1.4,1.9,0);out.bench=[t.choose('sit'),await until(()=>s.seated==='sit',900)];out.seated=[serve(st[1],'দুধ চা'),await until(()=>s.using==='tea',2400)];await until(()=>!s.using,900);c.act('ground');await until(()=>!s.rest,600)
    await stand(st[10],.9,-1.2);out.refuse=serve(st[10],'ভাত');t.choose('sit');await until(()=>s.seated==='sit',900);out.meal=[serve(st[10],'ভাত'),await until(()=>s.using==='eat',2400)];c.act('eat');await go(60);c.act('ground');await until(()=>!s.rest,600)
    await stand(st[9],-.7,-1.2);t.choose('sit');out.chair=await until(()=>s.seated==='sit',900);s.hygiene=20;out.hair=[serve(st[9],'চুল'),await until(()=>s.hygiene>90,2400)];c.act('ground');await until(()=>!s.rest,600)
    s.money=0;s.due=300;await stand(st[1],-.4,.8);out.broke=serve(st[1],'দুধ চা');return out})
   console.log(JSON.stringify(r))
   assert.ok(!r.tea[0]&&r.tea[1]&&r.tea[2]===10,'tea is made and paid');assert.ok(!r.cig[0]&&r.cig[1]&&r.smoke[0]>.9&&r.smoke[1]>5,'a smoke');assert.ok(r.bench[1]&&r.seated[1],'tea brought to the bench')
+  assert.ok(r.heads[0]>.8,'head up '+r.heads)
   assert.ok(r.refuse&&r.meal[1],'a meal at the table');assert.ok(r.chair&&r.hair[1],'a haircut');assert.ok(r.broke,'no money, no tea')
  },
  async goods(){

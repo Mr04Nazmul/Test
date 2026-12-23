@@ -189,7 +189,7 @@ function pump(x, z) {
 function house(s) {
   const n = s.variant, color = paint[n % paint.length],
     tin = [0xb34d30, 0x69949f, 0xd29661, 0x61766b, 0xc4bba8][n % 5];
-  box(packed, 0xd3cebd, 0, -0.015, 4.9, 10, 0.145, 5.6);
+  block(packed, 0xd3cebd, 0, -0.015, 4.9, 10, 0.145, 5.6); // he stands on it
   range = 1;
   pump(-5.67, 3.65 + (n % 4) * 0.45);
   for (let a of [-1, 1]) {
@@ -498,7 +498,7 @@ function farmVehicle(i) {
 function farm(s, i) {
   if (i % 3 !== 2) farmVehicle(i);
 
-  box(soil, 0x916443, 0, 0, 0, 29, 0.1, 32);
+  block(soil, 0x916443, 0, 0, 0, 29, 0.1, 32);
   for (let a of [-1, 1])
     for (let j = 0; j < 9; j++) {
       const x = a * (1.58 + j * 1.41);
@@ -525,6 +525,7 @@ function farm(s, i) {
       }
       range = 0;
       box(plain, 0x637834, x, 0.18, -1, 1.04, 0.08, 27.8);
+      put(null, soil, 0, x, 0.11, -1, 1.19, 0.22, 28, 0, 0, 0, true);
     }
   box(iron, 0x549492, 0, 0.06, 14.12, 28, 0.04, 1.07);
   block(plank, timber, 0, 0.13, 14.12, 2.08, 0.19, 1.45);
