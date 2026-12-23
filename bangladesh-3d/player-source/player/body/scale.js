@@ -4,6 +4,7 @@
 // that carry them, and with nothing to stand on the body falls at 9.8 m/s².
 import * as T from 'three'
 import {reach,pos,rot,setRot} from './reach.js'
+import {openKnee} from './solid.js'
 const V=T.Vector3,Q=T.Quaternion,Y=new V(0,1,0),{smoothstep:soft,clamp,lerp}=T.MathUtils
 const G=9.8,ANKLE=.078,PALM=.035,STEP=1/60,FRAME=1/30
 
@@ -62,7 +63,7 @@ export function createScaling({rig,model,legs}){
     limbs[s+'Hand']={root:bones[s+'Arm'],bend:bones[s+'ForeArm'],tip:bones[s+'Hand'],side:i?-1:1}
   }
   const straight=legs.map(l=>l.foot.getWorldQuaternion(new Q()).premultiply(model.getWorldQuaternion(new Q()).invert()))
-  let job=null,way,back,show,hips,film,paths,shown,before=0,mirror=false
+  let job=null,way,back,show,hips,film,paths,shown,before=0,mirror=false,extra=0,wide=0
   const other=n=>mirror?n.replace(/^(Left|Right)/,s=>s==='Left'?'Right':'Left'):n
   // The recorded pose at a moment, melting from one stretch into the next.
   function pose(t){
@@ -122,6 +123,8 @@ export function createScaling({rig,model,legs}){
     hips.forEach((p,i)=>p.addScaledVector(gap,1-T.MathUtils.smootherstep(i*STEP,0,Math.min(.5,(show.flights[0]?.[0]??9)+.1))))
   }
   const clear=(p,m)=>p.z<job.d-m||p.z>job.d+job.w+m||p.y>job.h+m
+  // How far a knee may have to go out to the side before he pushes himself up instead.
+  const ROOM=.45
   function put(l,goal,k,keep=true){
     // Bend the way the recording bends.
     const r=pos(l.root),m=pos(l.bend),m0=m.clone(),q=pos(l.tip),line=q.clone().sub(r).normalize()
@@ -133,6 +136,7 @@ export function createScaling({rig,model,legs}){
     const long=pos(l.root).distanceTo(m0)+m0.distanceTo(q),full=goal.distanceTo(r),from=long*.93,give=long*.06
     if(full>from)goal=r.clone().addScaledVector(goal.clone().sub(r).normalize(),from+give*(1-Math.exp((from-full)/give)))
     reach(l.root,l.bend,l.tip,goal,pole,k)
+    if(l.foot){l.root.updateMatrixWorld(true);wide=Math.max(wide,openKnee(rig,l.root,l.bend,l.tip,l.side))}
     if(keep)setRot(l.tip,turn)
     l.root.updateMatrixWorld(true)
   }
@@ -157,13 +161,13 @@ export function createScaling({rig,model,legs}){
   }
   // The whole figure at one moment, limbs fitted to the obstacle.
   function figure(t){
-      const tips={}
+      const tips={};wide=0
       model.rotation.y=job.angle
       pose(t)
       // Look at the wall, not at the sky.
       const f=rig.live('Head',new V(0,0,1)),high=Math.asin(clamp(f.y,-1,1))-.18
       if(high>0){bones.Neck.rotateX(high*.35);bones.Head.rotateX(high*.6)}
-      model.position.add(world(hipsAt(t)).sub(pos(bones.Hips)))
+      model.position.add(world(hipsAt(t)).sub(pos(bones.Hips))).y+=extra
       model.updateMatrixWorld(true)
       for(const [name,l] of Object.entries(limbs)){
         const [k,goal]=grip(name,t),free=local(pos(l.tip))
@@ -203,15 +207,22 @@ export function createScaling({rig,model,legs}){
   // Work the motion out once, then smooth it over time: no joint may jump.
   function record(){
     const raw=[],ends=[],n=Math.ceil(show.total/FRAME)+1,home=model.position.clone()
-    // Kneeling on top: raise the hips by what the knees would sink in.
-    if(job.w>.3)for(let pass=0;pass<2;pass++){
+    // Kneeling on top: raise the hips by what the knees would sink in. And a foot
+    // is drawn up under him only as far as he pushes himself up on his arms.
+    for(let pass=job.w>.3?0:1;pass<2;pass++){
       const lift=[]
       for(let i=0;i<n;i++){
-        model.position.copy(home);figure(i*FRAME)
-        lift.push(Math.max(0,...legs.map(l=>{const p=local(pos(l.knee));return p.z>job.d+.03&&p.z<job.d+job.w&&p.y<job.h+.09?Math.min(.16,job.h+.09-p.y):0})))
+        if(i%2&&i<n-1){lift.push(0);continue}
+        const at=()=>{model.position.copy(home);figure(i*FRAME);return wide}
+        extra=0;at()
+        const kneel=Math.max(0,...legs.map(l=>{const p=local(pos(l.knee));return job.w>.3&&p.z>job.d+.03&&p.z<job.d+job.w&&p.y<job.h+.09?Math.min(.16,job.h+.09-p.y):0}))
+        // Near what the moment before needed, then up until there is room.
+        if(pass&&wide>ROOM){extra=Math.max(0,(lift[i-2]||0)-.05);do{extra+=.03;at()}while(wide>ROOM&&extra<.27)}
+        lift.push(Math.max(kneel,extra));extra=0
       }
-      const wide=lift.map((_,i)=>Math.max(...lift.slice(Math.max(0,i-2),i+3)))
-      const even=wide.map((_,i)=>{let m=0,w=0;for(let k=-4;k<=4;k++){const g=Math.exp(-k*k/6);m+=g*wide[clamp(i+k,0,n-1)];w+=g}return m/w})
+      for(let i=1;i<n-1;i+=2)lift[i]=(lift[i-1]+lift[i+1])/2
+      const most=lift.map((_,i)=>Math.max(...lift.slice(Math.max(0,i-2),i+3)))
+      const even=most.map((_,i)=>{let m=0,w=0;for(let k=-4;k<=4;k++){const g=Math.exp(-k*k/6);m+=g*most[clamp(i+k,0,n-1)];w+=g}return m/w})
       hips.forEach((p,i)=>{const f=Math.min(n-1,i*STEP/FRAME),j=Math.floor(f);p.y+=lerp(even[j],even[Math.min(n-1,j+1)],f-j)})
     }
     for(let i=0;i<n;i++){model.position.copy(home);ends.push(figure(i*FRAME));raw.push(joints.map(j=>j.quaternion.clone()))}
@@ -245,7 +256,7 @@ export function createScaling({rig,model,legs}){
       if(mirror)for(const c of show.touch){c.limb=other(c.limb);c.at.x*=-1}
       model.rotation.y=vault.angle
       solve(first)
-      record()
+        record()
       vault.span=show.total
       vault.path=t=>hipsAt(t)
       joints.forEach((j,i)=>j.quaternion.copy(keep[i]));model.rotation.y=turn;model.updateMatrixWorld(true)

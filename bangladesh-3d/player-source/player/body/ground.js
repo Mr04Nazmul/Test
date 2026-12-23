@@ -36,10 +36,17 @@ export function createGround({rig,bones,model,actor,world,soles}){
     const flat=Math.hypot(F.x-A.x,F.z-A.z)
     return flat<least&&A.y>F.y-.05?Math.max(0,Math.sqrt(least*least-flat*flat)-(A.y-F.y)):0
   }
+  // Something low beside him is a floor for his foot only as far as the leg has
+  // room to fold: a foot is not put up beside the hip.
+  const NEAR=.42
+  function room(A,F){
+    const flat=Math.hypot(F.x-A.x,F.z-A.z),down=A.y-F.y,near=Math.min(NEAR,Math.hypot(flat,down))
+    return flat>=near?9:Math.max(.05,down-Math.sqrt(near*near-flat*flat))
+  }
   function leg(i,dt,w){
     const [a,b,c]=['UpLeg','Leg','Foot'].map(n=>bones[sides[i]+n])
     let q=rot(c);const F=pos(c)
-    feet[i]=ease(feet[i],sunk(i,F)*w,dt)
+    feet[i]=Math.min(ease(feet[i],sunk(i,F)*w,dt),room(pos(a),F))
     const goal=F.clone();goal.y+=feet[i]
     // A leg that is nearly straight folds the way its knee points.
     const bow=pos(b).sub(pos(a)).addScaledVector(rig.live(sides[i]+'UpLeg',new V(0,0,1)).normalize(),.08)

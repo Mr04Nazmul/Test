@@ -166,7 +166,8 @@ export function createRoom({rig,bones,model,group,actor,world}){
         p.copy(E);bow.copy(fit(p,.05,out)).sub(p)
         p.copy(E).lerp(W,.5).addScaledVector(by,.5);const mid=fit(p,.042,out).sub(p);by.add(mid);bow.add(mid)
         if(by.length()+bow.length()<.003)break
-        by.clampLength(0,most);bow.clampLength(0,most)
+        // Where there is no room at all he is squeezed, not twisted.
+        by.clampLength(0,Math.min(most,.12));bow.clampLength(0,Math.min(most,.05))
         reach(a,b,c,W.add(by),E.addScaledVector(bow,1.2).sub(S));a.updateMatrixWorld(true)
         setRot(c,held);c.updateMatrixWorld(true)
       }

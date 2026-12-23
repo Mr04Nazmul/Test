@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import {drawnSkin} from './check-skin.mjs'
 
 // Measures the player's movement in the built game, at the fixed 60 Hz step.
-// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors, hung, upset, pinned
+// node check-movement.mjs http://localhost:8111/ [group]   groups: gait, hold, grip, falls, body, ride, climb, car, boat, skin, room, floor, indoors, hung, upset, pinned, whole
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 const groups={
@@ -205,7 +205,7 @@ const groups={
   s.p.copy(van.p).add(new V(1.3,0,0).applyQuaternion(van.q));s.p.y=van.p.y+.2;ph.place();go(60);out.van={id:tr.cart===van.live?.cart};once('van',1)
   tr.ride.toggle();for(let i=0;i<900&&tr.ride.metrics.state!=='ride';i++)go(1)
   go(60,1);heel(1.5);let t=null;go(3);const fell=s.fall>0;go(780,0,0,false,0,i=>{if(t===null&&!s.fall&&s.ground)t=i/60})
-  out.over={fell,recovered:t,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y,state:tr.ride.metrics.state}
+  out.capsize={fell,recovered:t,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y,state:tr.ride.metrics.state}
  },
  // Into the police car from the far side of it, a turn of the wheel, and out;
  // then in with the driver's door against a wall.
@@ -280,10 +280,23 @@ Object.assign(groups,{
  },
  // Down where there is no room to stand for a long time: nothing breaks, and he
  // walks on afterwards.
+ whole(){
+  // His own limbs stay out of his own body: climbing, turning sharply, in a narrow place, falling.
+  const {s,c,ph,h,V,R,go,reset,out}=K,skin=drawnSkin(),P=n=>h.bones[n].getWorldPosition(new V());let m,n=0
+  const own=()=>{const H=P('Hips'),L=P('Spine2').sub(H),up=P('Spine').sub(P('LeftUpLeg').lerp(P('RightUpLeg'),.5)).normalize()
+   const off=p=>{const u=p.clone().sub(H);return u.addScaledVector(L,-Math.max(0,Math.min(1,u.dot(L)/L.lengthSq()))).length()}
+   for(const S of ['Left','Right']){m.thigh=Math.max(m.thigh,P(S+'Leg').sub(P(S+'UpLeg')).normalize().dot(up));const e=P(S+'ForeArm'),w=P(S+'Hand');for(const k of [0,.5,1])m.arm=Math.min(m.arm,off(e.clone().lerp(w,k)))}
+   if(n++%8===0)m.torn=Math.max(m.torn,skin().torn)}
+  const run=(name,f)=>{reset();m={thigh:-1,arm:9,torn:0};f();out['whole '+name]=m},box=(x,z,a,b,high)=>{const col=ph.world.createCollider(R.ColliderDesc.cuboid(a/2,high/2,b/2).setTranslation(x,s.p.y-.028+high/2,z));return()=>ph.world.removeCollider(col,true)}
+  for(const [high,deep] of [[.6,1.4],[.9,.04],[1.19,.04],[1.7,.3],[1.4,1.4]])run('climb '+high+'x'+deep,()=>{const undo=box(-59.6+deep/2,100,deep,2,high);go(2);c.act('jump');go(300,0,0,false,0,own);undo()})
+  run('turns',()=>{for(let i=0;i<9;i++){s.yaw+=2.2;go(34,1,0,true,0,own)}})
+  run('narrow',()=>{const undo=[box(-59.58,100,.1,3,2),box(-60,100.42,3,.1,2),box(-60,99.55,3,.1,2)];go(2);for(let i=0;i<5;i++){s.yaw+=1.3;go(30,1,0,false,0,own);c.act(i%2?'kick':'punch');go(50,0,0,false,0,own)}undo.forEach(f=>f())})
+  for(const [i,[x,z]] of [[3,0],[-3,0],[0,3]].entries())run('fall '+i,()=>{s.fall=1.6;s.tumble={kind:'trip',x,z,force:3};go(560,0,0,false,0,own)})
+ },
  pinned(){
   const {s,ph,V,R,go,reset,out}=K,skin=drawnSkin();reset();const p=s.p.clone()
   const lid=ph.world.createCollider(R.ColliderDesc.cuboid(6,.1,6).setTranslation(p.x,p.y+1.25,p.z));lid.setEnabled(false);go(2)
-  s.fall=1.62;s.tumble={kind:'trip',x:0,z:3,force:3};go(60);lid.setEnabled(true);let torn=0;go(780,0,0,false,0,i=>{if(i%10===0)torn=Math.max(torn,skin().torn)})
+  s.fall=1.62;s.tumble={kind:'trip',x:0,z:3,force:3};go(60);lid.setEnabled(true);let torn=0;go(780,0,0,false,0,i=>{if(i%10===0&&s.fall)torn=Math.max(torn,skin().torn)})
   ph.world.removeCollider(lid,true);for(let i=0;i<500&&s.fall;i++)go(1);const from=s.p.clone();go(90,1);out.pinned={up:!s.fall,far:s.p.distanceTo(from),torn}
  },
  // Knocked down in small rooms, among beds, benches and shelves: he comes up whole
@@ -391,8 +404,9 @@ try{
  }
  if(r.hung)assert.ok(r.hung.mode==='ride'&&r.hung.air&&r.hung.took<500&&r.hung.state==='walk'&&r.hung.ground,'gets off a vehicle hung up on a block')
  for(const [k,v] of Object.entries(r))if(k.startsWith('upset '))assert.ok(v.lay<.6&&v.lifted>100&&v.state==='ride'&&v.up>.95&&v.torn<20&&v.hips<.06,k+' set up and ridden: '+JSON.stringify(v))
+ for(const [k,v] of Object.entries(r))if(k.startsWith('whole '))assert.ok(v.thigh<.86&&v.arm>(k.startsWith('whole fall')?.04:.09)&&v.torn<45,k+': a limb goes through his own body: '+JSON.stringify(v))
  if(r.pinned)assert.ok(r.pinned.up&&r.pinned.far>.7,'gets up after lying where there is no room: '+JSON.stringify(r.pinned))
- if(r.over)assert.ok(r.over.fell&&r.over.recovered&&r.over.upright>1.3&&r.over.state==='walk','goes over with it and gets up: '+JSON.stringify(r.over))
+ if(r.capsize)assert.ok(r.capsize.fell&&r.capsize.recovered&&r.capsize.upright>1.3&&r.capsize.state==='walk','goes over with it and gets up: '+JSON.stringify(r.capsize))
  if(r.boatIn){
   for(const k of ['boatIn','boatOut','waterIn','waterOut','inside'])steady(r[k],k)
   for(const k of ['boatIn','waterIn','inside'])assert.ok(r[k].mode==='pilot'&&Math.abs(r[k].sits[0])<.06&&Math.abs(r[k].sits[2]+1.96)<.08&&r[k].grip<.07,k+' sits on the thwart, oars in hand')

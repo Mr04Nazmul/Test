@@ -65,7 +65,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     player.fall?.pose()
     // Getting up is his own doing again, starting at the speed the body has.
     if(fall.rising){human.finish(dt,1,false,1,fall.rising);fall.settle()}
-    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.ground.update(dt,true);human.model.updateMatrixWorld(true);human.inertia.fling(dt,human.bones);human.model.updateMatrixWorld(true);human.cloth.update(dt,0,human.wind)}
+    else{human.anatomy.update(1,false);human.model.updateMatrixWorld(true);human.solid.update(dt);human.ground.update(dt,true);human.model.updateMatrixWorld(true);human.inertia.fling(dt,human.bones);human.model.updateMatrixWorld(true);human.cloth.update(dt,0,human.wind)}
     s.p.copy(human.group.position)
     s.p.y-=.85
     if(!player.fall){
@@ -144,7 +144,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     if(id&&!s.meet&&(s.strike||s.jumpStage||s.speed>(id==='phone'?2.2:.55)))human.acting.stop()
     ph.meetingTick?.(dt,human,s.meddle)
     if(s.rest==='down'&&human.footing.seat===null)human.footing.sit(s.bench)
-    if(s.rest==='up')human.footing.stand()
+    if(s.rest==='up'||!s.rest&&human.footing.seat)human.footing.stand()
     human.vault=s.vault
     human.fixedUpdate(dt)
     if(id&&id!==human.acting.id&&!human.acting.leaving)s.used=id

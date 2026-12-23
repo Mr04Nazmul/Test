@@ -79,6 +79,8 @@ export function createInertia(names){
     get busy(){return count},
     forget(){all.forEach(c=>c.forget());feet.forEach(f=>f.bent=null)},
     carry(by,from,to){for(const c of [hips,tip,...feet.flatMap(f=>[f.at,f.turn])])c.carry(by,from,to)},
+    // The arms were elsewhere than these joints were told, for want of room.
+    arms(bones){for(const [n,c] of turning)if(/Arm$|Hand$/.test(n))c.hold(bones[n].quaternion)},
     // The pose came from elsewhere, such as a body lying on the ground.
     hold(bones){
       remember(bones)

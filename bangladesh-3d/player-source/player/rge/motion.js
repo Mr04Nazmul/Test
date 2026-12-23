@@ -13,6 +13,7 @@ import {createAnatomy} from '../body/anatomy.js'
 import {createInertia} from '../body/inertia.js'
 import {createRoom} from '../body/room.js'
 import {createGround} from '../body/ground.js'
+import {createSolid} from '../body/solid.js'
 import {pos as joint,rot as turned,setRot as turn,reach as bend,folded} from '../body/reach.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
@@ -324,7 +325,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
   let slack=null
-  const anatomy=rig&&createAnatomy(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({rig,bones,model,group,actor,world:physics.world}),
+  const anatomy=rig&&createAnatomy(rig),solid=rig&&createSolid(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({rig,bones,model,group,actor,world:physics.world}),
     ground=rig&&createGround({rig,bones,model,actor,world:physics.world,soles:i=>legs[i].markers.map(m=>solePoint(legs[i],m,vec()))}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
@@ -377,7 +378,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
     support:carries,
-    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,room,ground,
+    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,room,ground,solid,
     // Last of all, once every movement has had its say: joints fold the right
     // way, the mass of the limbs is felt, and flesh and shirt follow.
     finish(dt,quick=1,planted=true,nimble=1,rising=0){
@@ -396,13 +397,15 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
           turn(foot,held);foot.updateMatrixWorld(true)
         }
       }
-      if(this.vault)room.forget()
+      // Going over something he starts with his arms as they were seen, folded or not.
+      if(this.vault){if(room.arms.some(f=>f>0))inertia.arms(bones);room.forget()}
       else room.update(dt,{legs:!footing.seat,rising})
       anatomy.update()
       inertia.update(dt,bones,model,by=>model.position.add(by),quick,planted,nimble)
       model.updateMatrixWorld(true)
       room.fold(dt,!footing.lap&&!this.vault,!footing.seat&&!this.vault&&!rising)
       ground.update(dt,!!footing.seat||rising>0)
+      solid.update(dt,room.arms)
       model.updateMatrixWorld(true)
       cloth.update(dt,this.vault?1:footing.seat?0:speed,this.wind)
     },
@@ -437,7 +440,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
       group.position.y+=actor.raise||0
       // Set down somewhere else: nothing swings after him from the old place.
       if(rig&&before.distanceTo(group.position)>.5){
-        rag.skip();sprung?.reset();inertia.forget();room.forget()
+        rag.skip();sprung?.reset();inertia.forget();room.forget();solid.forget()
         for(const leg of legs)leg.pin=leg.held=null
       }
       before.copy(group.position)
