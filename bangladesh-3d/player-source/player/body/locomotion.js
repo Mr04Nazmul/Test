@@ -74,7 +74,7 @@ function index(pack){
 }
 // Whole stretches at one pace. Straight ahead he uses these and nothing else:
 // a walk patched from bits of turns and stops has no rhythm.
-const STEADY={Walk:1,'1/C03_Run':2,Run:2}
+const STEADY={Walk:1,Dash:2}
 // A mirrored moment: left and right change places.
 const swap=[3,4,5,0,1,2,9,10,11,6,7,8,12,13,14,15,16,17,18,19,20,21,22,23,24,25]
 const sign=[-1,1,1,-1,1,1,-1,1,1,-1,1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1]
@@ -145,8 +145,8 @@ export function createLocomotion(rig,pack,legs,floor){
       const leg=rig.leg,c=Math.cos(yaw),s=Math.sin(yaw),local=(x,z)=>[(x*c-z*s)/leg,(x*s+z*c)/leg]
       const v=local(velocity.x,velocity.z),g=local(wish.x,wish.z)
       clock-=dt;time+=dt
-      // Going straight on at one pace for a moment: his ordinary step.
-      const going=velocity.length(),want=wish.length(),off=going>.3&&want>.3?velocity.angleTo(wish)+Math.abs(want-going)/Math.max(1,going)*.6:9
+      // Going straight on for a moment, at one pace or gaining: his ordinary step.
+      const going=velocity.length(),want=wish.length(),off=going>.3&&want>.3?velocity.angleTo(wish)+(want>going&&going>.55?0:Math.abs(want-going)/Math.max(1,going)*.6):9
       straight=off<(even?.42:.22)?straight+dt:0
       const kind=straight>.12&&want>.55?(going>(even===2?1.9:2.3)?2:1):0,changed=kind!==even;even=kind
       const ended=last!=null&&!frames[Math.min(frames.length-1,Math.floor(now)+2)].free
@@ -183,7 +183,7 @@ export function createLocomotion(rig,pack,legs,floor){
       // Half of it in how often he steps, half in how far, as people do.
       const ratio=own>.35?pace/own:1
       rate=damp(rate,clamp(Math.sqrt(ratio),.76,1.2),10,dt)
-      step=damp(step,on&&own>.35?clamp(ratio/rate,.62,1.2):1,10,dt)
+      step=damp(step,on&&own>.35?clamp(ratio/rate,.62,1.32):1,10,dt)
       const t=takes[frames[Math.floor(now)].take]
       now=Math.min(t.first+t.n-1.001,now+dt*fps*rate)
       seen[Math.floor(now)]=time
@@ -197,7 +197,7 @@ export function createLocomotion(rig,pack,legs,floor){
       joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w))
       hips.position.lerp(shiftTo(place),w)
       hips.updateWorldMatrix(true,true)
-      carriage.update(dt,w,pace,[this.support(0),this.support(1)],yaw,step,takes[frames[Math.floor(now)].take].take==='Walk')
+      carriage.update(dt,w,pace,[this.support(0),this.support(1)],yaw,step,takes[frames[Math.floor(now)].take].take in STEADY)
       legs.forEach((l,i)=>{const on=this.support(i);bent[i]=damp(bent[i],on,on>bent[i]?40:13,dt);flattenToes(l,bent[i]*w)})
       // Between two recordings the legs are a mixture of both. Keep the weight
       // on the ground: the hips settle until the carrying foot stands.

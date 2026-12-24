@@ -80,8 +80,8 @@ export function createCarriage(rig,legs){
         const fingers=f.clone().addScaledVector(u.set(S,0,C),.10),inward=new V(-s*C,0,s*S).addScaledVector(u.set(S,0,C),-lerp(.45,.05,run))
         want.copy(palm.turn({fingers:fingers.normalize(),palm:inward.normalize()}))
         const d=want.clone().multiply(rot(hand).invert()),twist=2*Math.atan2(d.x*f.x+d.y*f.y+d.z*f.z,d.w),tw=Math.atan2(Math.sin(twist),Math.cos(twist))
-        turn(fore,f.x,f.y,f.z,tw*.55*go)
-        hand.quaternion.slerp(rot(hand.parent).invert().multiply(want),go);palm.close(lerp(.34,.62,run),go0*.8)
+        turn(fore,f.x,f.y,f.z,tw*.55*go0)
+        hand.quaternion.slerp(rot(hand.parent).invert().multiply(want),go0*.92);palm.close(lerp(.36,.8,run),go0*.9)
       })
     }
   }

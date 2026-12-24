@@ -124,7 +124,7 @@ The villagers and `rge-blue.glb` (`?hd`) keep the earlier skinning.
   (`bake-captures.mjs` lists each take). Free to use, also in commercial products; the data itself may not be resold.
   The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
   BVH conversion by Bruce Hahne, from github.com/una-dinosauria/cmu-mocap.
-- **CMU, subject 07, take 07_01**: the plain walk in `locomotion.bin` (`Walk`), joined into a loop and with a quieter trunk by `bake-walk.mjs`, run after `bake-locomotion.mjs`. Same terms and credit as above.
+- **CMU, subject 07, take 07_01, and subject 09, take 09_06**: the plain walk and run in `locomotion.bin` (`Walk`, `Dash`), joined into loops and with a quieter trunk by `bake-walk.mjs`, run after `bake-locomotion.mjs`. Same terms and credit as above.
 - **ACCAD Open Motion Project, The Ohio State University** (Male 2 walks, Male 1 runs): walking and running in `locomotion.bin`, converted by
   `bake-locomotion.mjs` (new skeleton, gaze lifted, bearing changed, strides joined and lengthened for the sprint). Creative Commons Attribution 3.0 Unported,
   https://creativecommons.org/licenses/by/3.0/, from https://accad.osu.edu/research/motion-lab/system-data. The credit must stay.
