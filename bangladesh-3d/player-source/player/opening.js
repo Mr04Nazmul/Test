@@ -22,7 +22,7 @@ export function opening({cam,game,dawn,stream}){
  const [text]=screen.children
  screen.classList.add('covered')
  document.body.classList.add('opening');document.body.append(screen)
- const voice=new Audio();voice.preload='auto'
+ const voice=window.introVoice||new Audio();voice.preload='auto'
  // Held in memory, so it can start at any word whatever the server allows.
  fetch(soundURL).then(r=>r.ok?r.blob():Promise.reject(r.status)).then(b=>{voice.src=URL.createObjectURL(b);speak()})
   .catch(()=>{voice.src=soundURL;speak()})
@@ -101,9 +101,11 @@ export function opening({cam,game,dawn,stream}){
    others()
    if(!running){
     // Behind the cover every place is drawn once, so nothing loads mid-flight.
-    if(warm<flight.length*2){const i=warm>>1;frame(i,warm%2);warm++;return}
+    if(warm<flight.length){frame(warm++,0);return}
     frame(0,0)
-    if(warm++<flight.length*2+2)return
+    if(warm++<flight.length+1)return
+    // Sound and picture begin together: see the loading page.
+    if(window.introWait?.())return
     running=true;screen.classList.remove('covered');text.remove();speak()
    }else{
     t+=dt
