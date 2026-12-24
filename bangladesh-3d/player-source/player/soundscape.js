@@ -5,7 +5,7 @@ import trees from '../grove'
 import {places} from './places'
 // What the village sounds like where he stands: birds wherever he goes by day,
 // crickets and frogs at night, and each place and thing its own.
-const {hypot,min,max,abs,random,sin,cos,PI}=Math
+const {hypot,min,max,abs,random,sin,cos,floor,PI}=Math
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const near=(d,full,none)=>1-M.smoothstep(d,full,none)
 const any=a=>a[Math.floor(random()*a.length)]
@@ -92,7 +92,9 @@ export function soundscape(s,c,ph,cam){
   }
   for(const name of heard)if(!kinds.has(name)){w.bed(name,0);heard.delete(name)}
   for(const [name,{q,d}] of kinds){
-   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)
+   // The school bell rings when the lesson changes, not by itself.
+   if(name==='schoolbell'){if(s.school?.bell){s.school.bell='';w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain*1.5,near:q.full})}continue}
+   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)*(name==='secondary'?s.school?.ready?s.school.hum:1:1)
    if(q.every){
     if(!next.has(name))next.set(name,t+1.5)
     if(on>.02&&t>=next.get(name)){const ok=w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain,rate:vary(.03),near:q.full});next.set(name,t+(ok?q.every*vary(.4):.4))}
@@ -102,6 +104,7 @@ export function soundscape(s,c,ph,cam){
    }
   }
 
+  if(s.school?.kick){const at=s.school.ball.position;if(far(at,p)<40)w.once('soil'+(1+floor(random()*5)),{at,gain:s.school.kick==='shot'?1:.6,rate:.75,near:8});s.school.kick=''}
   // Animals near enough to be seen.
   if(t>=beast){
    const a=c.life.herd.animals.filter(a=>a.body?.o.visible&&far(a,p)<(a.fly?90:36))

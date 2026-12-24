@@ -1,3 +1,4 @@
+import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
 import layout from "./layout.json";
 import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
@@ -235,9 +236,14 @@ export let weather = new URLSearchParams(location.search).has("play") && !locati
 const stops=[[0,'Daylight'],[.24,'Daylight'],[.36,'Sunset'],[.48,'Night'],[.69,'Night'],[.8,'Sunrise'],[1,'Daylight']]
 const nextTint=new T.Color()
 // The hour of the village day: 0 noon, .5 to .7 night. It can be set by hand.
-let shift=0
-export const hour=()=>((time.value+shift)/1200%1+1)%1
-export function setHour(t){shift=t*1200-time.value;dawn.from=-1e9;if(weather!=='Cycle')climate('Cycle')}
+// It runs with the clock of the school (player/school/plan.js): a long day, so
+// that there is time to walk there, to learn, to play and to get home again,
+// and a short night. The game begins at first light.
+let shift=new URLSearchParams(location.search).has('play')?FIRST:0
+export const hour=()=>hourOf(time.value+shift)
+export const second=()=>((time.value+shift)%DAY+DAY)%DAY
+export const setSecond=d=>{shift=d-time.value}
+export function setHour(t){shift=secondOf(t)-time.value;dawn.from=-1e9;if(weather!=='Cycle')climate('Cycle')}
 export const isNight=()=>weather==='Night'||weather==='Cycle'&&climates.Cycle[6]<.18
 // The opening flies through a sunrise. Released, it turns into the hour of the
 // cycle over a minute and a half, slowly enough for the shadows.

@@ -9,6 +9,10 @@ import {physics} from './physics'
 import {state,controller,cartMode,vehicle} from './controller'
 import {hud} from './hud'
 import {soundscape} from './soundscape'
+import {schoolLife} from './school/index.js'
+import {second,setSecond} from '../sky.js'
+import {height} from '../world.js'
+import {roadLevel} from './school/road.js'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.66})
@@ -77,6 +81,10 @@ export async function start({scene,cam,canvas,bank}){
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
+ // The school: its students, their homes and the way between them.
+ const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,tier:window.terrainQuality?.current??1})
+ school.set=setSecond
+ school.load().catch(e=>console.warn('No school today',e))
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
@@ -85,7 +93,7 @@ export async function start({scene,cam,canvas,bank}){
  const seen={how:'',at:new V(),off:new V()}
  let d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
  function update(dt,manual=false){
-  if(orbit(dt))return
+  if(orbit(dt)){school.update(dt);return}
   if(!manual)ui.read(dt)
   c.update(dt)
   people.update(dt)
@@ -203,11 +211,12 @@ export async function start({scene,cam,canvas,bank}){
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
   cam.near=near;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
+  school.update(dt)
   ui.paint()
  }
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
  man.syncAppearance?.(s,1/60)
- return {update,s,man,c,ph,ui,people}
+ return {update,s,man,c,ph,ui,people,school}
 }

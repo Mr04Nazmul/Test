@@ -152,6 +152,46 @@ export function civic(
     }
     box(moss, 0xe4e0cc, 0, 0.5, -d, 2 * w, 1.14, 0.25);
   }
+  // A blackboard, the teacher's desk and six benches for twelve.
+  function lessons(x) {
+    box(plank, 0x503b29, x, 1.88, -2.82, 3.9, 1.64, 0.14);
+    box(plain, 0x173b31, x, 1.88, -2.737, 3.71, 1.48, 0.032);
+    board(x, 1.09, -2.66, 3.86, 0.052, 0.19);
+    table(x - 0.92, -1.99, 1.55, 0.65);
+    for (let j = 0; j < 3; j++)
+      for (let s of [-1, 1]) {
+        const X = x + s * 1.51,
+          Z = -0.93 + 1.12 * j;
+        table(X, Z, 1.78, 0.43, 0.75);
+        table(X, Z + 0.46, 1.78, 0.31, 0.44);
+        box(plain, j % 2 ? 0x326d7d : 0xb0462c, X + 0.33, 0.823, Z, 0.26, 0.042, 0.19, 0, 0.14);
+        box(plain, 0xeee6d7, X - 0.39, 0.81, Z, 0.21, 0.018, 0.28);
+      }
+  }
+  // The new building: two more classrooms, so that all 150 students have a seat
+  // (the old one has room for 132). player/school/plan.js knows it as WING.
+  function wing(b, d, paint) {
+    const W = -27;
+    start(b, W, d);
+    box(brick, 0xb39472, 0, 0.09, 1, 12.7, 0.46, 8.7);
+    for (let j = 0; j < 3; j++) box(moss, 0xdecbae, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
+    start(b, W, d, 0.32);
+    box(lime, 0xddd4ba, 0, 3.61, 1, 12.84, 0.23, 8.82);
+    box(lime, paint, 0, 3.47, 5.22, 12.68, 0.51, 0.23);
+    for (let k = 0; k <= 2; k++) {
+      const x = k * 6 - 6;
+      box(lime, paint, x, 1.8, 0, 0.2, 3.6, 6.23);
+      box(lime, 0xfce9cf, x, 1.8, 5.08, 0.32, 3.6, 0.34);
+      if (k < 2) box(lime, 0xfce9cf, x + 3, 1.8, 5.08, 0.22, 3.6, 0.26);
+    }
+    for (const x of [-3, 3]) {
+      facade(x, 3, true, paint);
+      box(lime, paint, x, 1.8, -3, 6, 3.6, 0.23);
+      fan(x, 0, 3.47);
+      lessons(x);
+    }
+    for (const [x, z, w, q] of [[0, 5.28, 12.9, 0.2], [0, -3.28, 12.9, 0.2], [-6.35, 1, 0.2, 8.7], [6.35, 1, 0.2, 8.7]]) box(lime, 0xfce9cf, x, 3.92, z, w, 0.42, q);
+  }
   function school(b, idx) {
     let high = idx === 18,
       education = idx <= 19,
@@ -199,31 +239,8 @@ export function civic(
         box(lime, paint, x, 1.8, -3, 6, 3.6, 0.23);
         fan(x, 0, 3.47);
         if (education && (floor || k > 0)) {
-          box(plank, 0x503b29, x, 1.88, -2.82, 3.9, 1.64, 0.14);
-          box(plain, 0x173b31, x, 1.88, -2.737, 3.71, 1.48, 0.032);
-          board(x, 1.09, -2.66, 3.86, 0.052, 0.19);
+          lessons(x);
           box(plain, 0xffffff, x + 0.16, 1.126, -2.64, 0.11, 0.02, 0.016);
-          table(x - 0.92, -1.99, 1.55, 0.65);
-          for (let j = 0; j < 3; j++)
-            for (let s of [-1, 1]) {
-              const X = x + s * 1.51,
-                Z = -0.93 + 1.12 * j;
-              table(X, Z, 1.78, 0.43, 0.75);
-              table(X, Z + 0.46, 1.78, 0.31, 0.44);
-              box(
-                plain,
-                j % 2 ? 0x326d7d : 0xb0462c,
-                X + 0.33,
-                0.823,
-                Z,
-                0.26,
-                0.042,
-                0.19,
-                0,
-                0.14,
-              );
-              box(plain, 0xeee6d7, X - 0.39, 0.81, Z, 0.21, 0.018, 0.28);
-            }
         } else {
           table(x - 1.25, 0.55, 2.21, 0.86);
           prop("stool", x - 1.26, 0.04, -0.44, 0.51);
@@ -298,6 +315,12 @@ export function civic(
           0x999688,
           iron,
         );
+    }
+    if (high) {
+      // The stairs began half a metre above the ground.
+      box(moss, 0xc2b394, w / 2 + 1.3, 0.16, -3.2, 1.88, 0.32, 0.66);
+      wing(b, d, paint);
+      start(b, 0, d);
     }
     if (education) {
       column(-8, 0, 11, 7.5, 0.073, 0xb2b3a8, iron);

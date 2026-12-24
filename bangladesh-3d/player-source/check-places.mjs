@@ -30,6 +30,8 @@ await Promise.all([0,1,2].map(async()=>{
   const [name,at,to]=jobs.shift()
   const r=await page.evaluate(async([name,at,to,pics])=>{
    const {game:g,cam}=window.test,{s,ph,c}=g,w=c.a.world,wait=ms=>new Promise(r=>setTimeout(r,ms));let said=0,level=0
+   // The high school is only loud while the students are there.
+   if(name==='secondary'){for(let i=0;i<300&&!g.school.ready;i++)await wait(200);g.school.set(600)}
    s.p.set(at[0],2.6,at[1]);s.fall=0;s.tumble=null;ph.place();s.yaw=Math.atan2(to[0]-at[0],-(to[1]-at[1]));s.pitch=.1
    if(pics){for(let k=0;k<4;k++){for(let i=0;i<6;i++)g.update(1/60,true);window.test.draw(performance.now());await wait(150)}return {}}
    const {once,bed}=w;w.once=(n,o)=>{const ok=once(n,o);if(ok&&n===name){said++;level=Math.max(level,o.gain)}return ok};w.bed=(n,v,...a)=>{if(n===name)level=Math.max(level,v);return bed(n,v,...a)}

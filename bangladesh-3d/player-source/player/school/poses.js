@@ -1,0 +1,108 @@
+// Every pose and movement of the students, teachers and pullers, once for each
+// kind of body: captured walking, and running, the rest set by hand.
+// Kept twice: as joint rotations for those standing near, and as a picture of
+// bone matrices, from which the graphics card poses whole crowds by itself.
+import * as T from 'three'
+import {createRig} from '../body/captures.js'
+const V=T.Vector3,Q=T.Quaternion,{sin,cos,PI,max,min,hypot,sqrt}=Math
+const SIDES=[['Left',1],['Right',-1]],X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,1)
+const turn=(axis,a)=>new Q().setFromAxisAngle(axis,a),v=(x,y,z)=>new V(x,y,z)
+const tdir={Arm:[.99,-.14,0],ForeArm:[.99,-.14,0],UpLeg:[-.02,-1,0],Leg:[-.02,-1,0]}
+const FLOW=['Hips','Spine','Spine1','Spine2','Neck','Head'],ABOVE={Spine:'Hips',Spine1:'Spine',Spine2:'Spine1',Neck:'Spine2',Head:'Neck',Shoulder:'Spine2',Arm:'Shoulder',ForeArm:'Arm',Hand:'ForeArm',UpLeg:'Hips',Leg:'UpLeg',Foot:'Leg',ToeBase:'Foot'}
+export function library(source,pack,{adult=false,girl=false,cycle}){
+ const model=new T.Group();model.add(source);let mesh;source.traverse(o=>{if(o.isSkinnedMesh)mesh??=o})
+ const skeleton=mesh.skeleton,rig=createRig(model,pack),at={},{names,joints,bones}=rig
+ for(const n of names)at[n]=bones[n].getWorldPosition(new V())
+ const u=adult?1.9/1.5:girl?1.46/1.5:1,ankle=at.LeftFoot.y,seat=.45*u,parent=bones.Hips.parent,inverse=parent.matrixWorld.clone().invert()
+ const up=n=>{const m=n.match(/^(Left|Right)(.*)$/);return m?(['Shoulder','UpLeg'].includes(m[2])?ABOVE[m[2]]:m[1]+ABOVE[m[2]]):ABOVE[n]}
+ const len=(a,b)=>at[a].distanceTo(at[b])
+ // Fingers a little bent, never stretched out like a doll's.
+ const fingers=[]
+ skeleton.bones.forEach((b,i)=>{const m=b.name.match(/(Left|Right)Hand(Index|Middle|Ring|Pinky)([123])$/);if(!m)return
+  const spin=new Q().setFromRotationMatrix(new T.Matrix4().extractRotation(skeleton.boneInverses[i].clone().invert())),axis=v(0,0,1).applyQuaternion(spin.invert()).normalize()
+  b.quaternion.multiply(turn(axis,(m[1]==='Left'?-1:1)*[.22,.34,.26][m[3]-1]));fingers.push([b.name,b.quaternion.clone()])})
+ // The wide kameez keeps hanging arms a little further out.
+ const wide=girl?SIDES.map(([n,s])=>[names.indexOf(n+'Arm'),turn(v(0,0,1).transformDirection(skeleton.boneInverses[skeleton.bones.indexOf(bones[n+'Shoulder'])]),s*.21)]):[]
+ // A pose by hand, in directions seen from the figure: x to its left, y up, z ahead.
+ function pose(fill){
+  const G={Hips:new Q()},hips=at.Hips.clone(),done={}
+  const get=n=>{if(G[n])return G[n];const p=up(n);return G[n]=/Foot$/.test(n)?new Q():get(p).clone()}
+  const place=n=>{if(n==='Hips')return hips.clone();const p=up(n);return place(p).add(at[n].clone().sub(at[p]).applyQuaternion(get(p)))}
+  const point=(n,part,s,d)=>{const t=v(...tdir[part]);t.x*=s;G[n]=new Q().setFromUnitVectors(t.normalize(),d.clone().normalize())}
+  const reach=(root,goal,a,b,pole)=>{const d=goal.clone().sub(root),l=max(Math.abs(a-b)+.001,min(d.length(),(a+b)*.9985)),n=d.clone().normalize(),w=(a*a-b*b+l*l)/2/l,h=sqrt(max(0,a*a-w*w)),p=pole.clone().addScaledVector(n,-pole.dot(n)).normalize(),k=n.clone().multiplyScalar(w).addScaledVector(p,h);return [k.clone(),n.clone().multiplyScalar(l).sub(k)]}
+  const h={u,seat,hips:(x,y,z)=>hips.set(x,y,z),lift:y=>{hips.y+=y},
+   body(bend=0,twist=0,lean=0){const q=k=>turn(Y,twist*k).multiply(turn(X,bend*k)).multiply(turn(Z,lean*k));G.Spine=q(.4);G.Spine1=q(.7);G.Spine2=q(1)},
+   pelvis(bend=0,twist=0,roll=0){G.Hips=turn(Y,twist).multiply(turn(X,bend)).multiply(turn(Z,roll))},
+   head(nod=0,twist=0,tilt=0){const q=k=>turn(Y,twist*k).multiply(turn(X,nod*k)).multiply(turn(Z,tilt*k));G.Neck=q(.5);G.Head=q(1)},
+   arm(s,a,b,hand){const n=SIDES[s];point(n[0]+'Arm','Arm',n[1],v(a[0]*n[1],a[1],a[2]));point(n[0]+'ForeArm','ForeArm',n[1],v(b[0]*n[1],b[1],b[2]));if(hand)G[n[0]+'Hand']=turn(X,hand[0]).multiply(turn(Y,(hand[1]||0)*n[1])).multiply(turn(Z,(hand[2]||0)*n[1])).multiply(G[n[0]+'ForeArm'])},
+   hold(s,p,pole=[.6,-1,-.5]){const [n,k]=SIDES[s],r=place(n+'Arm'),[a,b]=reach(r,v(...p),len(n+'Arm',n+'ForeArm'),len(n+'ForeArm',n+'Hand'),v(pole[0]*k,pole[1],pole[2]));point(n+'Arm','Arm',k,a);point(n+'ForeArm','ForeArm',k,b)},
+   leg(s,a,b,foot=0){const [n,k]=SIDES[s];point(n+'UpLeg','UpLeg',k,v(a[0]*k,a[1],a[2]));point(n+'Leg','Leg',k,v(b[0]*k,b[1],b[2]));G[n+'Foot']=turn(X,foot)},
+   step(s,p,pole=[.1,.2,1],foot=0,out=0){const [n,k]=SIDES[s],[a,b]=reach(place(n+'UpLeg'),v(...p),len(n+'UpLeg',n+'Leg'),len(n+'Leg',n+'Foot'),v(pole[0]*k,pole[1],pole[2]));point(n+'UpLeg','UpLeg',k,a);point(n+'Leg','Leg',k,b);G[n+'Foot']=turn(Y,out*k).multiply(turn(X,foot))},
+   place}
+  fill(h);const out=[];rig.arrange((j,q)=>q.copy(get(names[j])),out);return [out,hips]
+ }
+ const stand=h=>{for(const s of [0,1]){const a=at[SIDES[s][0]+'Foot'];h.step(s,[(.085*u)*SIDES[s][1],a.y,a.z],[.12,.1,1],0,.16)}}
+ const hang=(h,s,sway=0)=>h.arm(s,[.13+(girl?.12:0),-1,-.06+sway],[.03+(girl?.1:0),-1,.2+sway])
+ const hipY=at.Hips.y*.985,wave=(f,k=1,p=0)=>sin((f*k+p)*2*PI)
+ const seated=h=>{h.hips(0,seat+.085*u,0);for(const s of [0,1])h.leg(s,[.13,-.16,1],[.02,-1,-.06])}
+ const made={}
+ const hand={
+  idle:[12,4.6,(h,f)=>{h.hips(.012*wave(f),hipY,0);h.pelvis(0,0,.02*wave(f));h.body(.02+.012*wave(f,1,.2));h.head(.03,.12*wave(f,1,.4));stand(h);hang(h,0);hang(h,1)}],
+  chat:[14,4.2,(h,f)=>{h.hips(.02*wave(f),hipY,0);h.pelvis(0,0,.03*wave(f));h.body(.03,.05*wave(f));h.head(.05+.07*max(0,wave(f,3)),.22*wave(f,1,.3),.05*wave(f,1,.1));stand(h);hang(h,0);h.arm(1,[.2,-1,.02],[-.7,-.3,.75])}],
+  talk:[18,3.4,(h,f)=>{const a=.5+.5*wave(f,2),b=.5+.5*wave(f,3,.3);h.hips(.016*wave(f),hipY,0);h.body(.05,.09*wave(f));h.head(-.02+.05*wave(f,3),.16*wave(f,1,.2));stand(h);h.arm(0,[.25,-1,.18+.15*a],[-.15+.3*b,.15+.55*a,1]);h.arm(1,[.22,-1,.1+.12*b],[-.35+.35*a,-.1+.5*b,.9])}],
+  watch:[10,4,(h,f)=>{h.hips(.02*wave(f),hipY,0);h.pelvis(0,0,.03*wave(f));h.body(.03);h.head(.05,.3*wave(f));stand(h);h.arm(0,[.18,-1,.22],[-.95,.1,.42]);h.arm(1,[.18,-1,.2],[-.95,.2,.5])}],
+  cheer:[12,.95,(h,f)=>{const j=max(0,wave(f));h.hips(0,hipY+.1*j,0);h.body(-.06);h.head(-.12);if(j>.05)for(const s of [0,1])h.leg(s,[.06,-1,.12*j],[.02,-1,-.3*j],.5*j);else stand(h);for(const s of [0,1])h.arm(s,[.5,1,.1],[.15+.2*wave(f,1,s*.2),1,.1])}],
+  kick:[12,.55,(h,f)=>{const k=f<.35?-.62*sin(f/.35*PI/2):-.62+1.45*sin(min(1,(f-.35)/.4)*PI/2);h.hips(0,hipY-.02*u,0);h.pelvis(-.05-.1*k);h.body(.12-.12*k,-.3*k);h.head(.25);h.step(0,[.06*u,at.LeftFoot.y,0],[.1,.1,1],0,.2);h.leg(1,[.05,-1,k],[0,-1,k-max(0,-k*1.6)-.05],k>0?-.2:.5);h.arm(0,[.75,-.75,.5*k],[.6,-.5,.6]);h.arm(1,[.6,-.8,-.5*k],[.3,-.8,.4])}],
+  bow:[10,3.2,(h,f)=>{h.hips(0,hipY,0);h.body(.14+.01*wave(f));h.head(.52+.02*wave(f),.05*wave(f));stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.035*u,.62*u,.17*u],[1,-.4,-.4])}],
+  lean:[8,5,(h,f)=>{h.hips(.02*wave(f),hipY-.02*u,-.05*u);h.body(.3+.01*wave(f));h.head(.05,.3*wave(f));stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.1*u,1.02*u,.36*u],[1,-.7,-.2])}],
+  sit:[10,5,(h,f)=>{seated(h);h.body(.06+.01*wave(f));h.head(-.04,.14*wave(f));for(const s of [0,1])h.hold(s,[(s?-1:1)*(.07+.05*s)*u,.80*u,.36*u],[1,-.9,-.1])}],
+  write:[14,2.2,(h,f)=>{seated(h);h.body(.3+.01*wave(f));h.head(.5,.04*wave(f));h.hold(0,[.15*u,.80*u,.34*u],[1,-.9,-.1]);h.hold(1,[-.05*u+.045*u*(2*f-1),.815*u,.38*u+.008*u*wave(f,5)],[1,-.9,-.1])}],
+  'chat-sit':[14,3.4,(h,f)=>{const a=.5+.5*wave(f,2);seated(h);h.body(.03,.35);h.head(.02+.05*wave(f,3),.75);h.hold(0,[.12*u,.80*u,.34*u],[1,-.9,-.1]);h.arm(1,[.25,-1,.25],[-.3,.1+.5*a,.9])}],
+  seat:[8,5,(h,f)=>{h.hips(0,seat+.085*u,0);for(const s of [0,1])h.leg(s,[.1,-.22,1],[.02,-1,.12],-.05);h.body(-.06);h.head(.02,.4*wave(f));for(const s of [0,1])h.hold(s,[(s?-1:1)*.13*u,(seat/u+.17)*u,.24*u],[1,-.5,-.4])}],
+  ground:[12,4.4,(h,f)=>{const a=max(0,wave(f,2));h.hips(0,.11*u,0);h.body(.16,.06*wave(f));h.head(-.02+.06*wave(f,3),.25*wave(f,1,.2));for(const s of [0,1])h.step(s,[(s?.1:-.1)*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);h.hold(0,[.17*u,.27*u,.2*u],[1,-.4,-.3]);h.hold(1,[-.17*u,(.27+.22*a)*u,(.2+.1*a)*u],[1,-.5,-.3])}],
+  lie:[2,6,h=>{for(const s of [0,1]){h.leg(s,[.04,-1,0],[0,-1,0],.25);h.arm(s,[.3,-1,0],[.05,-1,.12])}}],
+ }
+ if(adult)Object.assign(hand,{
+  teach:[20,4.4,(h,f)=>{const a=.5+.5*wave(f),b=.5+.5*wave(f,3);h.hips(.02*wave(f),hipY,0);h.body(.03,-.25*a);h.head(.04,.3*wave(f,1,.3));stand(h);h.arm(1,[.45+.4*a,-1+.85*a,.25-.35*a],[.25+.4*a,.2+.35*a,.7-.6*a]);h.arm(0,[.2,-1,.12],[-.3+.2*b,.05+.25*b,1])}],
+  scold:[14,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY,0);h.body(.1);h.head(.16,.05*wave(f));stand(h);h.arm(1,[.22,-.75,.6],[-.05,.75+.35*a,1-.4*a]);h.arm(0,[.75,-1,-.2],[-1,-.35,.35])}],
+ })
+ // Astride: `cycle` is the size of the machine in this figure's own measure.
+ const c=cycle;hand.ride=[16,1,(h,f)=>{const a=f*2*PI,bob=.008*wave(f,2);h.hips(.01*wave(f),.915*c+.075*u+bob,-.19*c);h.pelvis(.14);h.body(adult?.2:.26);h.head(-.02)
+  for(const s of [0,1]){const w=a+(s?PI:0),y=.313*c+.164*c*cos(w),z=-.045*c+.164*c*sin(w);h.step(s,[(s?-1:1)*.125*c,y+.085*u,z-.085*u],[.12,.35,1],.16+.14*sin(w))
+   h.hold(s,[(s?-1:1)*.245*c,1.135*c+.02*u,.29*c-.045*u],[.8,-1,-.3])}}]
+ const data=[],place=[],frames=[],list=[]
+ function keep(q,hip){q.forEach((r,j)=>{joints[j].quaternion.copy(r)});bones.Hips.position.copy(hip).applyMatrix4(inverse);for(const [j,o] of keep.wide?wide:[])joints[j].quaternion.premultiply(o)
+  model.updateMatrixWorld(true);data.push(...joints.flatMap(b=>b.quaternion.toArray()));place.push(...bones.Hips.position.toArray())
+  const m=new T.Matrix4(),base=mesh.bindMatrix;const row=[];skeleton.bones.forEach((b,i)=>{const e=m.multiplyMatrices(b.matrixWorld,skeleton.boneInverses[i]).multiply(base).elements;row.push(e[0],e[4],e[8],e[12],e[1],e[5],e[9],e[13],e[2],e[6],e[10],e[14])});frames.push(row)}
+ const clip=(name,n,dur,loop,more)=>{made[name]={at:frames.length,n,dur,loop,...more}}
+ // Captured ones. The hips ride as high as this figure's own legs hold them.
+ for(const [name,take,n,loop] of [['walk','Stride',24,true],['run','Run',18,true]]){
+  const q=pack.clips[take],s=[],low={y:0};for(let i=0;i<q.n;i++)low.y+=rig.sample(take,i/q.fps,[]).hips.y/q.n
+  const rest=loop?rig.stand(take,ankle):at.Hips.y*.985
+  clip(name,n,q.duration,loop,loop?{stride:q.stride*rig.leg}:{});keep.wide=true
+  for(let i=0;i<n;i++){const f=loop?i/n:.12+.7*i/(n-1);const o=rig.sample(take,f*q.duration,s,!loop&&adult);keep(o,v(loop?o.hips.x:0,rest+(loop?o.hips.y-low.y:min(0,o.hips.y-low.y)),0))}
+ }
+ keep.wide=false
+ for(const [name,[n,dur,fill]] of Object.entries(hand)){clip(name,n,dur,name!=='kick');for(let i=0;i<n;i++)keep(...pose(h=>fill(h,i/n)))}
+ made.wait=made.seat
+ const width=skeleton.bones.length*3,pixels=new Float32Array(width*frames.length*4);frames.forEach((r,i)=>pixels.set(r,i*width*4))
+ const map=new T.DataTexture(pixels,width,frames.length,T.RGBAFormat,T.FloatType);map.needsUpdate=true
+ const index={};skeleton.bones.forEach((b,i)=>{index[b.name.replace(/^mixamorig[:_]?/,'')]=i})
+ return {clips:made,map,pixels,width,data:new Float32Array(data),place:new Float32Array(place),joints:names,index,fingers,seat,u,frames:frames.length}
+}
+// Which two frames, and how far between them. `phase` counts whole rounds.
+export function frame(clip,phase,out){
+ const x=clip.loop?((phase%1)+1)%1*clip.n:min(.999,max(0,phase))*(clip.n-1),i=Math.floor(x)
+ out.a=clip.at+i%clip.n;out.b=clip.at+(clip.loop?(i+1)%clip.n:min(clip.n-1,i+1));out.w=x-i;return out
+}
+// Writes a pose into the joints of a figure standing near.
+const p=new Q(),q=new Q()
+export function strike(lib,joints,hips,f,old,k){
+ const n=joints.length,d=lib.data,W=n*4
+ for(let j=0;j<n;j++){
+  p.fromArray(d,f.a*W+j*4).slerp(q.fromArray(d,f.b*W+j*4),f.w)
+  if(old&&k<1)joints[j].quaternion.fromArray(d,old.a*W+j*4).slerp(q.fromArray(d,old.b*W+j*4),old.w).slerp(p,k);else joints[j].quaternion.copy(p)
+ }
+ const at=(g,i)=>lib.place[g.a*3+i]*(1-g.w)+lib.place[g.b*3+i]*g.w
+ hips.position.set(at(f,0),at(f,1),at(f,2));if(old&&k<1){hips.position.x+=(at(old,0)-hips.position.x)*(1-k);hips.position.y+=(at(old,1)-hips.position.y)*(1-k);hips.position.z+=(at(old,2)-hips.position.z)*(1-k)}
+}

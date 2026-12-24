@@ -109,7 +109,8 @@ export async function physics(scene,p){
  let mounted=null,riderHull=null
  // Neither the upper-body springs nor a falling body block the camera.
  // Nor the shape of someone who has fallen, left where they last stood.
- const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0}
+ // Nor the students of the school, who come and go in dozens (group 16).
+ const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0&&g!==16}
  function footing(pos,vehicle){
   const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
   const hit=world.castRayAndGetNormal(ray,.75,true,undefined,undefined,capsule,vehicle,excludePuppet)
