@@ -35,6 +35,16 @@ const driveResidents = {
   '06-Kabir': [6,'কবির','স্কুলশিক্ষক']
 }
 
+// Everybody has their own way of speaking to him, and remembers a blow.
+const manners={
+  '01-Rahim':['কী ভাই, ভালো? চা খাইবেন?','আসেন ভাই, বসেন একটু'],
+  '02-Karim':['কেমন আছো বাবা?','সাবধানে যাইও বাবা'],
+  '03-Babul':['কী মিয়া, কাম-কাইজ নাই?','রাস্তায় ঘুরঘুর করেন ক্যান?'],
+  '04-Harun':['ভালো আছো? বাসার সবাই ভালো?','রোদে ঘুইরো না বাবা'],
+  '05-Nahid':['কী দেখেন? চিনেন আমারে?','আরে ভাই! মজা করলাম, কেমন আছেন?'],
+  '06-Kabir':['পড়াশোনা চলছে তো?','সময়ের মূল্য দিও']}
+const greeting=a=>{const l=manners[a.id]||['কেমন আছেন?'];return a.beaten?'আমার কাছে আইবেন না!':l[a.met=((a.met??-1)+1)%l.length]}
+
 function release(model) {
   const resources = new Set()
   model.traverse(o=>{
@@ -228,7 +238,7 @@ export function villagers(scene,ph,s,tell,sound){
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          tell(a.name+' · '+a.role)
+          tell(a.name+' · '+a.role+(a.police||s.fight>0?'':' — '+greeting(a)))
         }
       }
       const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=brawl.tick(a,p,range,dt)

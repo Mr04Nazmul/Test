@@ -12,7 +12,8 @@ const V = T.Vector3,
   up = new V(0, 1, 0);
 let clipPack;
 // m/s, and m/s lost within one physics step.
-const THROW = { speed: 2.4, jolt: 1.5 };
+// Another vehicle gives way, so it takes more to throw him off there.
+const THROW = { speed: 2.4, jolt: 1.5, give: 4.2 };
 export async function riding(s, ph, man, cart, model, id, local, near, panel, sides) {
   clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
   const clip = (await clipPack).animations[1];
@@ -204,7 +205,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     // Brakes take off about .15 m/s in a tick. Losing far more than that is a
     // collision, and at speed the rider keeps going.
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0);
-    if ((pilot || state === "braking") && before.length() > THROW.speed && jolt.length() > THROW.jolt) {
+    if ((pilot || state === "braking") && before.length() > THROW.speed && jolt.length() > (ph.yields?.(cart.body.translation()) ? THROW.give : THROW.jolt)) {
       thrown(before);
       return true;
     }

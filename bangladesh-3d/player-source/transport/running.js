@@ -13,6 +13,8 @@ const surfaces = {
   concrete: [0.81, 0.017],
   brick: [0.66, 0.023],
   grass: [0.49, 0.054],
+  // The village roads: earth trodden and driven hard.
+  road: [0.68, 0.021],
   soil: [0.47, 0.049],
   mud: [0.34, 0.083],
   sand: [0.36, 0.12],

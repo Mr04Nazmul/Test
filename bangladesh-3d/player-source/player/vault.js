@@ -33,6 +33,8 @@ export function inspectRail(ph, s, near = false) {
   const open = (x, y, height) => !ph.cast(at(x, y + 0.08), up, height);
   const through = (y, to) => !ph.cast(at(0, y), dir, to);
   if (!open(0, 0.1, Math.max(1.7, h + 0.75)) || !through(h + 0.3, d + Math.min(w, 0.3))) return;
+  // Nobody jumps onto somebody.
+  if (ph.taken?.(at(d + Math.min(w, 0.4), h).x, s.p.y + h, at(d + Math.min(w, 0.4), h).z)) return;
   const base = { dir, start: s.p.clone(), angle: s.angle, d, w, h, time: 0, fast, speed: s.speed };
   // Over: narrow, with somewhere to put the feet beyond it.
   if (w < 0.66) {

@@ -111,7 +111,19 @@ export function streamParking(all, list, s, ph) {
     u.model.visible = false;
     u.panel.hidden = true;
   }
-  return function stream(current, locked) {
+  // Takes `u` from wherever it stands and puts it into `slot`.
+  stream.put = (u, slot) => {
+    if (u.slot) {
+      u.slot.p.copy(u.cart.body.translation());
+      u.slot.q.copy(u.cart.body.rotation());
+      u.slot.live = null;
+    }
+    list.push(slot);
+    activate(slot, u);
+    prior = null;
+  };
+  return stream;
+  function stream(current, locked) {
     if (prior && prior.distanceToSquared(s.p) < 1) return;
     prior = s.p.clone();
     for (const u of all) {

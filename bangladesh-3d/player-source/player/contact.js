@@ -79,7 +79,7 @@ export function contacts(s,ph,residents,sound=()=>{}){
   }
   ph.contactAvailable=()=>!!target(1.15)
   // The buttons show while someone is near enough to go up to, or in a fight.
-  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!lying(1.8)
+  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!lying(1.8)||ready()&&!!s.school?.mind?.ahead(2.2,.1)
   let last='',ago=9
   function begin(kind){
     let move=kind
@@ -90,6 +90,8 @@ export function contacts(s,ph,residents,sound=()=>{}){
     let found=target(2.6,-.2),low=false
     if(!found&&kind!=='shove'&&(found=lying(2))){low=true;move=kind==='kick'?'stomp':'pound'}
     s.strike={kind,move,low,time:0,hit:false,a:found?.a||null,go:null,wait:0,face:found?Math.atan2(found.d.x,found.d.z):s.angle}
+    // Those of the school keep their own distance: he only turns to them.
+    const other=!found&&s.school?.mind?.ahead(2.2,-.2);if(other)s.strike.face=Math.atan2(other.x,other.z)
     // Too far for the blow: take the steps first.
     if(low||found&&found.distance>moves[move].range+.10)s.strike.go=found.d
     s.fight=3.2
@@ -140,6 +142,7 @@ export function contacts(s,ph,residents,sound=()=>{}){
       if(down){sound(strike.move);strike.landed=true;jolt(a,strike.move);s.fight=2}
       const contact=!strike.low&&target(move.range+.34,.45)
       if(contact){sound(strike.move);strike.landed=true;wound(contact.a,ph.world,contact.d,strike.move);s.fight=3.2}
+      else if(!strike.low&&s.school?.mind?.blow(strike.move)){sound(strike.move);strike.landed=true;s.fight=3.2}
     }
     if(strike.next&&strike.hit&&strike.time>move.at+(strike.move==='kick'||strike.move==='stomp'?.55:.17)||strike.time>=length(move)){
       const next=strike.next

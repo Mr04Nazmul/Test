@@ -1,0 +1,262 @@
+// What kind of person each of them is, and what they do about him: one says
+// salaam, one wants to show his marks, one is afraid, one plays a trick, a
+// teacher tells him off, and three of the big boys look for a quarrel. Whoever
+// is busy with him leaves the day's plan for that long and goes back to it by
+// the way he came.
+import * as T from 'three'
+const {sin,cos,min,max,abs,hypot,atan2,PI,floor}=Math
+const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),pick=a=>a[floor(Math.random()*a.length)]
+export const LINES={
+ respect:['আসসালামু আলাইকুম ভাইয়া','স্লামালিকুম ভাইয়া, ভালো আছেন?','আদাব ভাইয়া','ভাইয়া, আগে আপনি যান'],
+ kind:['ভাইয়া, কেমন আছেন?','ভাইয়া, পানি খাবেন? আমার বোতলে আছে','কিছু লাগলে বইলেন ভাইয়া','ভাইয়া, আমাদের স্কুলটা সুন্দর না?'],
+ curious:['ভাইয়া দেখেন, অঙ্কে ৮৭ পাইছি!','ভাইয়া, আপনার বাসা কই?','এই দেখেন, আমার আঁকা ছবি!','ভাইয়া, একটু কথা বলি?','ভাইয়া, আমাদের খেলা দেখতে আসবেন?','দেখেন ভাইয়া, নতুন কলম কিনছি!'],
+ shy:['জি… জি ভাইয়া','না… কিছু না','আমি যাই ভাইয়া'],
+ prank:['ভাইয়া, আপনার পিছে কুকুর!','ভাইয়া, টাকা পড়ছে আপনার!','ভাইয়া, আপনারে পুলিশ খুঁজতেছে!','ভাইয়া, মাথায় কাক বসছে!'],
+ joke:['হা হা হা, বোকা বানাইছি!','হি হি, মিছা কথা!','ধরতে পারবেন না!'],
+ fighter:['এই, কী দেখেন? এইটা আমাগো এলাকা!','কে রে তুই? এইখানে কী?','সর সামনে থেইকা!'],
+ fight:['আয় দেখি!','আজকে তোর খবর আছে!','বেশি বাড়ছস!'],
+ lost:['থাক ভাই, মাফ করেন!','আর করুম না ভাই!','চল চল, পালা!'],
+ won:['হইছে, এইবার যা!','আর আসবি না এইদিকে!'],
+ afraid:['ও মাগো!','ভাইয়া, মাইরেন না!','পালা! পালা!','আমি কিছু করি নাই!','স্যার! স্যার!'],
+ way:['ভাইয়া, একটু যাইতে দেন না','ভাইয়া, দেরি হইয়া যাইতেছে','পথ ছাড়েন ভাইয়া, প্লিজ'],
+ wayTeacher:['পথ ছাড়ুন, ক্লাসে যেতে হবে','এভাবে দাঁড়িয়ে আছেন কেন?'],
+ wayPuller:['ও ভাই, সাইড দেন!','সামনে থেইকা সরেন ভাই!','ভাই, খ্যাপ আছে, যাইতে দেন'],
+ dodge:['আরে আরে! দেইখা চালান!','ও মা! একটুর জন্য!','আস্তে চালান ভাই!'],
+ teacher:['কিছু লাগবে আপনার?','অভিভাবক? অফিস ঘরে আসুন','আসসালামু আলাইকুম, বলুন'],
+ strict:['এটা স্কুল, শব্দ করবেন না','ক্লাসের সময় এখানে কী চান?','বাচ্চাদের বিরক্ত করবেন না'],
+ scold:['লজ্জা করে না বাচ্চাদের গায়ে হাত তুলতে!','এক্ষুনি বের হন স্কুল থেকে!','আমি এখনই পুলিশ ডাকছি!','ভদ্রতা শেখেন নাই?'],
+ scolds:['চোখে দেখেন না মিয়া?','বেয়াদব কোথাকার!','এইটা কোন ধরনের ব্যবহার?','মাথা খারাপ নাকি আপনার?'],
+ seller:['কী করেন ভাই, দোকান ভাঙবেন নাকি!','ঝগড়া অন্য জায়গায় করেন ভাই'],
+ stop:['কই যাইবেন ভাই?','কন ভাই, কই যাইবেন?','জি ভাই, থামছি'],
+ full:['ভাই, প্যাসেঞ্জার আছে তো','অন্য রিকশা দেখেন ভাই, সিট খালি নাই'],
+ bump:['ওই মিয়া! রিকশাডা ভাঙলেন তো!','চোখ কই রাখেন ভাই!','আমার রিকশার দাম দিব কেডা?','আস্তে ভাই! মানুষ আছে তো!'],
+ robAfraid:['নেন ভাই, নিয়া যান, মাইরেন না!','আমারে ছাইড়া দেন ভাই!'],
+ robChase:['চোর! চোর! আমার রিকশা নিয়া গেল!','ওই খাড়া! আমার রিকশা দে!','ধর ধর! রিকশা চোর!'],
+ robFight:['রিকশায় হাত দিলি ক্যান!','আইজ তোরে ছাড়ুম না!'],
+ robKind:['আস্তে চালাইয়েন ভাই, পরে ফেরত দিয়েন','ভাই, এইডাই আমার রুজি, ফেরত দিয়েন কিন্তু'],
+ rider:['আমার রিকশা! এখন হাঁইটা যাইতে হবে','ও মা, রিকশা নিয়া গেল!'],
+ halt:['জি ভাইয়া, বলেন?','জি, দাঁড়াইছি ভাইয়া','কী হইছে ভাইয়া?'],
+ bye:['আচ্ছা ভাইয়া, আসি','যাই ভাইয়া, ক্লাস আছে'],
+}
+// Seeded, so everybody stays who he is.
+const share=(i,k)=>{const x=sin(i*127.1+k*311.7)*43758.5453;return x-floor(x)}
+export function temper(people,ricks,sellers){
+ const kids=people.filter(p=>!p.a.teacher)
+ for(const p of kids){const r=share(p.a.i,1);p.nature=r<.36?'respect':r<.52?'kind':r<.68?'curious':r<.9?'shy':'prank'}
+ // Exactly three, of the tallest boys of the top classes.
+ kids.filter(p=>p.kind==='boy'&&p.a.room.grade>=9).sort((a,b)=>b.a.height-a.a.height).slice(0,9).filter((p,i)=>i%3===0).forEach(p=>p.nature='fighter')
+ people.filter(p=>p.a.teacher).forEach((p,i)=>p.nature=i%2?'strict':'teacher')
+ ricks.forEach((p,i)=>p.nature=['grumpy','afraid','tough','kindly'][i%4])
+ sellers.forEach(p=>p.nature='seller')
+}
+export function nature({out,me,s,ph,cam,level,now,sound}){
+ const {world,R}=ph,WALL=0x00100008
+ // ---- words over their heads ------------------------------------------------
+ const boxes=Array.from({length:4},()=>{const el=document.createElement('div');el.className='said';el.style.cssText='position:fixed;left:0;top:0;z-index:20;max-width:200px;padding:4px 10px;border-radius:13px;background:#fffdf4ee;color:#1d2a22;font:600 13px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 1px 5px #0006;will-change:transform;display:none';document.body.append(el);return {el,p:null,until:0}})
+ const at=new T.Vector3()
+ out.words=[]
+ function say(p,line,time=2.7){
+  if(!line||p.dist>16)return false
+  let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
+  b.p=p;b.until=now()+time;b.el.textContent=line;b.w=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
+ }
+ function words(){
+  const taken=[]
+  for(const b of boxes)if(b.p){
+   const p=b.p;if(now()>b.until||p.dist>18){b.p=null;b.el.style.display='none';continue}
+   at.set(p.px,p.py+1.86*p.k*(p.a.teacher||p.stray||p.a.seller||p.rider?1.09:1)-.35*(p.sat||0),p.pz).project(cam)
+   const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue
+   // Two who speak at once: one above the other.
+   const w=b.w||=b.el.offsetWidth,x=(at.x+1)/2*innerWidth;let y=max(34,(1-at.y)/2*innerHeight)
+   for(let i=0;i<4;i++){const q=taken.find(q=>abs(q[0]-x)<(q[2]+w)/2+4&&abs(q[1]-y)<30);if(!q)break;y=q[1]-31}
+   taken.push([x,y,w]);b.el.style.transform='translate(-50%,-100%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
+  }
+ }
+ // ---- on his own feet, away from the plan -----------------------------------
+ const ray=new R.Ray({x:0,y:0,z:0},{x:0,y:0,z:0})
+ const adult=p=>!!(p.a.teacher||p.a.seller||p.stray||p.rider),same=p=>me.on&&abs(me.y-(p.ground??p.py??me.y))<1.1
+ const gap=p=>hypot(p.px-me.x,p.pz-me.z),toHim=(x,z)=>atan2(me.x-x,me.z-z)
+ function open(p,a,ux,uz,l=.55){
+  ray.origin.x=a.x;ray.origin.y=p.py+.55;ray.origin.z=a.z;ray.dir.x=ux;ray.dir.z=uz
+  if(world.castRay(ray,l,true,undefined,WALL))return false
+  return abs(level(a.x+ux*l,a.z+uz*l)-level(a.x,a.z))<.3
+ }
+ // Free to leave what he is doing: on his feet, not on wheels, not in a game.
+ const free=p=>p.stray||p.leg&&(p.leg.k==='stay'||p.leg.k==='move')&&!p.leg.seat&&!p.leg.bed&&p.leg.clip!=='ride'&&!p.leg.cycle&&!p.actor&&p.sat<.05&&!p.rider&&!p.a.seller&&p.px===p.px
+ function begin(p,k,more){
+  if(!free(p))return null
+  const old=p.act;return p.act={k,t:0,x:p.px,z:p.pz,yaw:p.yaw??0,v:0,clip:'idle',still:p.o.y===p.o.y&&!p.stray,trail:old?.trail||[],...more}
+ }
+ function walk(p,a,x,z,v,dt,near=0){
+  const dx=x-a.x,dz=z-a.z,l=hypot(dx,dz);if(l<=near+.03||a.still){a.v=0;a.clip='idle';return true}
+  let ux=dx/l,uz=dz/l,ok=open(p,a,ux,uz)
+  if(!ok)for(const turn of [.6,-.6,1.2,-1.2]){const c=cos(turn),n=sin(turn),q=ux*c+uz*n,w=uz*c-ux*n;if(open(p,a,q,w)){ux=q;uz=w;ok=true;break}}
+  if(!ok){a.v=0;a.clip='idle';a.stuck=(a.stuck||0)+dt;return false}
+  const step=min(l-near,v*dt);a.x+=ux*step;a.z+=uz*step;a.v=v;a.clip=v>1.9?'run':'walk';a.yaw+=diff(atan2(ux,uz),a.yaw)*min(1,9*dt)
+  const e=a.trail.at(-1);if(!e||hypot(e[0]-a.x,e[1]-a.z)>.7)a.trail.push([a.x,a.z]);return false
+ }
+ const face=(a,dt,yaw=toHim(a.x,a.z))=>{a.yaw+=diff(yaw,a.yaw)*min(1,7*dt)}
+ const stand=(a,clip,dt)=>{a.v=0;a.clip=clip;face(a,dt)}
+ const home=a=>{a.k='back';a.t=0;a.stuck=0}
+ const flee=(p,line)=>{const a=begin(p,'flee',{far:5+share(p.a.i,4)*4,sx:p.px,sz:p.pz});if(a&&line)say(p,line);return a}
+ const acts={
+  // Stops, right hand to the forehead, a few words, and on.
+  greet(p,a,dt){stand(a,a.t<.35?'idle':a.t<1.7?'salam':'talk',dt);if(a.t>(a.long||3.4)||gap(p)>5)home(a)},
+  halt(p,a,dt){stand(a,a.t>1&&a.t<3?'talk':'idle',dt);if(a.t>12||gap(p)>4.5){say(p,pick(LINES.bye));home(a)}},
+  // Comes up to him to show or tell something.
+  come(p,a,dt){
+   const d=hypot(me.x-a.x,me.z-a.z)
+   if(!a.told&&d>1.25&&a.t<7&&me.speed<3){walk(p,a,me.x,me.z,d>3?2.4:1.35,dt,1.1);if(a.stuck>.6)home(a);return}
+   if(!a.told){a.told=a.t;if(d<2.6)say(p,a.line)}
+   stand(a,a.shows?'show':'talk',dt)
+   if(a.t-a.told>(a.trick?1.3:4.2)){if(a.trick){a.k='laugh';a.t=0;say(p,pick(LINES.joke))}else home(a)}
+  },
+  laugh(p,a,dt){stand(a,'laugh',dt);if(a.t>2){a.k='flee';a.t=0;a.far=4;a.sx=a.x;a.sz=a.z}},
+  flee(p,a,dt){
+   const d=hypot(a.x-me.x,a.z-me.z),gone=hypot(a.x-a.sx,a.z-a.sz)
+   if(!a.rest&&(d<a.far+1&&gone<a.far)&&a.t<5&&!a.still&&!(a.stuck>.25)){const k=1/max(.1,d);walk(p,a,a.x+(a.x-me.x)*k*4,a.z+(a.z-me.z)*k*4,3+share(p.a.i,5)*.7,dt);if(a.v)return}
+   a.rest??=a.t;stand(a,d<3.2?'cower':'idle',dt);if(a.t-a.rest>(d<3?5:2.6))home(a)
+  },
+  // Out of the way of a vehicle.
+  dodge(p,a,dt){const l=hypot(a.gx-a.x,a.gz-a.z);if(l>.08&&a.t<1.1){walk(p,a,a.gx,a.gz,3.6,dt);return}stand(a,a.t<1.6?'cower':'idle',dt);if(a.t>2.2)home(a)},
+  reel(p,a,dt){const k=max(0,1-a.t/.42);if(k&&!a.still){const l=a.push*2.4*k*dt;if(open(p,a,a.dx,a.dz,.3)){a.x+=a.dx*l;a.z+=a.dz*l}}a.v=0;a.clip='reel';if(a.t>.62){const n=a.next;p.act=null;if(n)n();else begin(p,'back')}},
+  tell(p,a,dt){
+   const d=hypot(me.x-a.x,me.z-a.z);if(d>1.7&&d<11&&a.t<6&&!a.still&&!(a.stuck>.6)&&!a.on){walk(p,a,me.x,me.z,2.1,dt,1.5);return}
+   if(!a.on){a.on=a.t;if(d<7)say(p,a.line)}
+   stand(a,adult(p)?'scold':'talk',dt);if(a.t-a.on>2.9&&!a.twice&&d<5){a.twice=true;say(p,pick(a.more||LINES.scold))}if(a.t-a.on>5.5)home(a)
+  },
+  // Pushes and swings at him until one of them has had enough.
+  fight(p,a,dt){
+   const d=hypot(me.x-a.x,me.z-a.z)
+   if(a.t>(a.long||14)||d>10||s.boating||s.riding&&me.speed>2.6&&!a.runs||s.health<12){say(p,pick(LINES.won));home(a);return}
+   if(a.blow!==undefined){
+    a.v=0;a.clip=a.shove?'push':'jab';face(a,dt);a.blow+=dt
+    if(!a.hit&&a.blow>.24){a.hit=true
+     if(d<1.2&&!s.fall&&!s.vault&&!s.riding&&!s.rest&&same(p)){
+      const dir={x:(me.x-a.x)/(d||1),z:(me.z-a.z)/(d||1)};sound?.(a.shove?'shove':'jab');s.fight=3.2
+      s.health=max(5,s.health-(a.shove?.4:1.4));s.injury=min(100,(s.injury||0)+(a.shove?.3:1.2));s.stumble={x:dir.x,z:dir.z,k:a.shove?.5:.25}}}
+    if(a.blow>.68){a.blow=undefined;a.wait=a.t+.9+Math.random()*1.1}return
+   }
+   if(d>.98){walk(p,a,me.x,me.z,d>2.2?3.3:1.5,dt,.9);if(a.stuck>1.5)home(a);return}
+   stand(a,'guard',dt)
+   if(a.t>(a.wait||.5)&&!s.fall&&!out.people.some(q=>q!==p&&q.act?.blow!==undefined)){a.shove=!a.first||Math.random()<.4;a.first=a.hit=false;a.first=true;a.blow=0;p.phase=0}
+  },
+  // Runs after his own rickshaw.
+  chase(p,a,dt){
+   const d=hypot(me.x-a.x,me.z-a.z);if(d>2&&a.t<13&&d<30){walk(p,a,me.x,me.z,3.7,dt,1.5);if(a.t>(a.cry||0)){a.cry=a.t+3.2;say(p,pick(LINES.robChase))}if(a.stuck>1)a.t=13;return}
+   stand(a,'scold',dt);if(a.t>18||d>30){a.k='idle';a.t=0}else if(!a.end){a.end=true;say(p,pick(LINES.scolds))}
+  },
+  idle(p,a,dt){a.v=0;a.clip='idle';if(gap(p)<5)face(a,dt)},
+  // By the way he came, to where the plan has him.
+  back(p,a,dt,X,Z){
+   if(p.stray){a.k='idle';return}
+   while(a.trail.length&&hypot(a.trail.at(-1)[0]-a.x,a.trail.at(-1)[1]-a.z)<.35)a.trail.pop()
+   const g=hypot(X-a.x,Z-a.z)<1?null:a.trail.at(-1),[x,z]=g||[X,Z]
+   const dx=x-a.x,dz=z-a.z,l=hypot(dx,dz);if(!g&&l<.1||a.still||a.t>14){p.act=null;p.easeX=a.x-X;p.easeZ=a.z-Z;if(hypot(p.easeX,p.easeZ)>9)p.easeX=p.easeZ=0;return}
+   const v=1.45,k=min(1,v*dt/l);a.x+=dx*k;a.z+=dz*k;a.v=v;a.clip='walk';a.yaw+=diff(atan2(dx,dz),a.yaw)*min(1,8*dt)
+  },
+ }
+ function drive(p,dt,X,Z){const a=p.act;a.t+=dt;acts[a.k](p,a,dt,X,Z);return p.act||a}
+ // ---- what they make of him --------------------------------------------------
+ let next=0,last=0,struck=null,scare=0
+ const busy=()=>out.people.reduce((n,p)=>n+(p.act&&p.act.k!=='back'&&p.act.k!=='flee'?1:0),0)
+ const crowdNear=r=>[...out.people,...out.sellers,...out.strays].filter(p=>p.px===p.px&&(!p.a.seller||p.here)&&p.dist<40&&gap(p)<r&&same(p)&&p.leg?.k!=='aboard')
+ function meet(p){
+  const n=p.nature,d=gap(p),calm=busy()<3&&me.speed<2.2&&!s.riding&&!s.strike
+  p.seen=now()+50+share(p.a.i,floor(now()))*60
+  if(p.a.seller)return false
+  if(n==='teacher'||n==='strict'){if(d<3.4&&!p.leg.seat)return say(p,pick(LINES[n]));p.seen=now()+4;return false}
+  if(!free(p)||!calm){const w=n==='fighter'?null:n==='shy'?null:n==='prank'?LINES.joke:n==='curious'?LINES.kind:LINES.respect;return d<4&&w&&!p.a.teacher?say(p,pick(w)):false}
+  if(n==='respect'){if(d<3.6&&begin(p,'greet'))return say(p,pick(LINES.respect));p.seen=now()+3;return false}
+  if(n==='kind'){if(d<3.6&&begin(p,'greet',{long:4.6}))return say(p,pick(LINES.kind));p.seen=now()+3;return false}
+  if(n==='curious'){const i=floor(Math.random()*LINES.curious.length);return !!begin(p,p.o.y===p.o.y?'greet':'come',{line:LINES.curious[i],shows:i%3===0||i===2})}
+  if(n==='prank')return !!begin(p,p.o.y===p.o.y?'greet':'come',{line:pick(LINES.prank),trick:true})
+  if(n==='shy'){if(d<2.4)return !!(begin(p,'greet',{long:2.2})&&say(p,pick(LINES.shy)));p.seen=now()+3;return false}
+  if(n==='fighter'){if(p.o.y===p.o.y||!same(p)||s.health<25){p.seen=now()+6;return false}p.seen=now()+150;const a=begin(p,'fight',{long:10});if(a)a.wait=2.6;return a&&say(p,pick(LINES.fighter),3.2)}
+ }
+ // Something bad happened there: a blow, a theft, somebody nearly run over.
+ function alarm(r=7,victim=null){
+  let loud=0,told=0;scare=now()
+  for(const p of crowdNear(r).sort((a,b)=>gap(a)-gap(b))){
+   if(p===victim||p.act&&['fight','reel','chase','flee'].includes(p.act.k))continue
+   const n=p.nature,d=gap(p)
+   if(n==='teacher'||n==='strict'){if(told++<2)begin(p,'tell',{line:pick(LINES.scold)})||say(p,pick(LINES.scold));continue}
+   if(p.a.seller){if(loud++<2)say(p,pick(LINES.seller));continue}
+   if(p.stray)continue
+   if(n==='fighter'&&p.o.y!==p.o.y){if(begin(p,'fight',{long:14}))say(p,pick(LINES.fight));continue}
+   if(n==='prank'&&d>3.5){if(begin(p,'laugh'))say(p,'হা হা হা!');continue}
+   if(d<5.5||share(p.a.i,7)<.5)flee(p,loud++<2?pick(LINES.afraid):null);else begin(p,'greet',{long:2.5})
+  }
+ }
+ function rob(k,left){ // the puller after his rickshaw has been taken
+  const n=k.nature;if(n==='afraid'){say(left,pick(LINES.robAfraid));left.act={...blank(left),k:'flee',far:9,sx:left.px,sz:left.pz}}
+  else if(n==='tough'){say(left,pick(LINES.robFight));left.act={...blank(left),k:'fight',long:16,runs:true,wait:.4}}
+  else if(n==='kindly'){say(left,pick(LINES.robKind),4);left.act={...blank(left),k:'idle'}}
+  else{left.act={...blank(left),k:'chase'}}
+  for(const a of ph.residents||[])if(a.police&&a.model&&!a.fall){const q=a.body.translation();if(hypot(q.x-me.x,q.z-me.z)<16){a.angry=12;out.wanted=now()}}
+  alarm(8,left)
+ }
+ const blank=p=>({t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',trail:[],still:false})
+ // The nearest one in front of him.
+ function ahead(reach,cone=.45,which=()=>true){
+  let best=null;for(const p of [...out.people,...out.sellers,...out.strays]){if(p.a.seller&&!p.here||p.px!==p.px||p.dist>12||!which(p)||!same(p)||p.leg?.k==='aboard')continue
+   const dx=p.px-s.p.x,dz=p.pz-s.p.z,d=hypot(dx,dz);if(d<reach&&(dx*sin(s.angle)+dz*cos(s.angle))/(d||1)>cone){best={p,d,x:dx/(d||1),z:dz/(d||1)};reach=d}}
+  return best
+ }
+ // His blow. Grown men and the three who asked for it take it; a pupil is out
+ // of reach before it lands, and runs for a teacher.
+ function blow(name){
+  const hit=ahead(1.35);if(!hit)return false
+  const {p,x,z}=hit,line=pick(LINES.afraid),back={dx:x,dz:z}
+  p.hurt=(p.hurt||0)+1
+  if(p.a.seller){say(p,pick(LINES.scolds));alarm(6,p);return true}
+  if(p.nature==='fighter'){
+   if(p.o.y===p.o.y){say(p,pick(LINES.lost));return true}
+   const out_=p.hurt>=3;if(out_)p.hurt=0
+   begin(p,'reel',{...back,push:name==='shove'||name==='kick'?1.1:.7,next:()=>{if(out_){flee(p,pick(LINES.lost));p.seen=now()+240}else{const a=begin(p,'fight',{long:12});if(a){a.wait=.7;a.first=true}say(p,pick(LINES.fight))}}});alarm(6,p);return true
+  }
+  if(adult(p)){
+   const teacher=p.a.teacher,tough=p.nature==='tough'&&p.hurt<5
+   begin(p,'reel',{...back,push:name==='shove'?1:.6,next:()=>{if(tough){const a=begin(p,'fight',{long:14});if(a)a.first=true;say(p,pick(LINES.robFight))}else if(teacher&&p.hurt<2)begin(p,'tell',{line:pick(LINES.scolds)});else flee(p,'বাঁচান! বাঁচান!')}})
+   alarm(8,p);return true
+  }
+  // Someone smaller: a push only makes him step back; a blow goes past him.
+  if(name==='shove')begin(p,'reel',{...back,push:.8,next:()=>flee(p,line)});else flee(p,line)
+  alarm(9,p);return name==='shove'
+ }
+ // He stands in somebody's way.
+ function blocked(p){
+  if(now()-(p.asked||-9)<5)return;p.asked=now()
+  if(p.rider){if(now()-last>1.2){last=now();s.bell=true}say(p,pick(LINES.wayPuller));return}
+  if(p.a.teacher){say(p,pick(LINES.wayTeacher));return}
+  if(p.nature==='fighter'&&free(p)&&p.o.y!==p.o.y){if(p.irked){const a=begin(p,'fight',{long:10});if(a)a.wait=.3;say(p,pick(LINES.fight))}else{p.irked=true;say(p,pick(LINES.fighter))}return}
+  say(p,pick(p.nature==='prank'?['ভাইয়া, আপনি কি ট্রাফিক পুলিশ?',...LINES.way]:LINES.way))
+ }
+ // "Stop": who is in front of him stands still and listens.
+ const hail=()=>ahead(3.2,.35,p=>free(p)&&!p.act&&!p.a.seller&&p.leg?.k!=='game')?.p||null
+ function halt(p){const a=begin(p,'halt');if(!a)return false;p.seen=now()+60
+  if(p.nature==='fighter'&&!a.still){a.k='fight';a.wait=2;a.long=9;say(p,pick(LINES.fighter))}else if(p.a.teacher)say(p,pick(LINES.teacher));else say(p,pick(LINES.halt),3);return true}
+ let wasStrike=null
+ function tick(dt){
+  words()
+  const strike=s.strike||null;if(strike&&strike!==wasStrike&&strike.a===null&&now()-scare>6&&crowdNear(5).length)alarm(5);wasStrike=strike
+  // On wheels: whoever is in front jumps aside.
+  if((s.riding||ph.police?.driving)&&me.speed>1.5){
+   const ux=me.vx/me.speed,uz=me.vz/me.speed
+   for(const p of out.people){if(!(p.dist<30)||!free(p)||p.act?.k==='dodge'||!same(p))continue
+    const dx=p.px-me.x,dz=p.pz-me.z,f=dx*ux+dz*uz,lat=dx*uz-dz*ux
+    if(f>-.3&&f<1.2+me.speed*1.05&&abs(lat)<.95){const g=(lat<0?-1:1)*(1.5-abs(lat));if(begin(p,'dodge',{gx:p.px+uz*g,gz:p.pz-ux*g})&&now()-last>1.6){last=now();say(p,pick(LINES.dodge),1.8)}}
+   }
+  }
+  if(now()<next)return;next=now()+.3
+  if(!me.on||now()-scare<5||s.fall||ph.police?.driving)return
+  let best=null,d=5.2
+  for(const p of out.people){
+   if(!(p.dist<14)||p.act||now()<(p.seen||0)||p.leg.k==='aboard'||!same(p))continue
+   const l=gap(p),looks=(sin(p.yaw)*(me.x-p.px)+cos(p.yaw)*(me.z-p.pz))/(l||1);const w=l-(p.nature==='fighter'?2.5:0);if(l<5.2&&w<d&&(looks>.1||l<1.7)){d=w;best=p}
+  }
+  if(best&&now()-last>(best.a.teacher?4:1.7)&&meet(best))last=now()
+ }
+ const clear=()=>{for(const p of out.people)p.act=null;for(const b of boxes){b.p=null;b.el.style.display='none'}}
+ return {say,drive,tick,blocked,alarm,blow,rob,ahead,hail,halt,free,begin,flee,clear,adult,LINES,pick}
+}

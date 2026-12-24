@@ -62,6 +62,18 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
   ground:[12,4.4,(h,f)=>{const a=max(0,wave(f,2));h.hips(0,.11*u,0);h.body(.16,.06*wave(f));h.head(-.02+.06*wave(f,3),.25*wave(f,1,.2));for(const s of [0,1])h.step(s,[(s?.1:-.1)*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);h.hold(0,[.17*u,.27*u,.2*u],[1,-.4,-.3]);h.hold(1,[-.17*u,(.27+.22*a)*u,(.2+.1*a)*u],[1,-.5,-.3])}],
   lie:[2,6,h=>{for(const s of [0,1]){h.leg(s,[.04,-1,0],[0,-1,0],.25);h.arm(s,[.3,-1,0],[.05,-1,.12])}}],
  }
+ // Towards somebody: a salaam, showing something, laughing at him, being afraid
+ // of him, pushing him away, and what two who quarrel do.
+ Object.assign(hand,{
+  salam:[10,1.8,(h,f)=>{h.hips(0,hipY,0);h.body(.10);h.head(.16+.03*wave(f));stand(h);hang(h,0);h.hold(1,[-.10*u,1.40*u,.13*u],[1,-.5,-.1])}],
+  show:[12,2.6,(h,f)=>{h.hips(.012*wave(f),hipY,0);h.body(.05);h.head(.08+.05*wave(f,2),.06*wave(f));stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.09*u,(1.08+.025*wave(f,2))*u,.36*u],[1,-.8,-.3])}],
+  laugh:[14,.9,(h,f)=>{const j=.5+.5*wave(f);h.hips(0,hipY-.02*u*j,-.02*u);h.body(.20+.10*j);h.head(-.12+.10*j,.06*wave(f));stand(h);h.hold(0,[.03*u,.92*u,.16*u],[1,-.5,-.2]);h.arm(1,[.28,-.55,.8],[.02,.12+.10*j,1])}],
+  cower:[10,.9,(h,f)=>{const j=.008*wave(f,2);h.hips(j*u,hipY-.07*u,-.05*u);h.body(.22,.10);h.head(.30,.12);stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*(.10+j)*u,(1.27+(s?.05:0))*u,.24*u],[1,-.9,.1])}],
+  reel:[8,.8,(h,f)=>{h.hips(0,hipY-.05*u,-.08*u);h.body(-.16+.03*wave(f),.12);h.head(-.10);stand(h);h.arm(0,[.62,-.75,.35],[.35,-.2,.9]);h.arm(1,[.72,-.7,.2],[.3,-.1,.9])}],
+  guard:[10,1.1,(h,f)=>{h.hips(.02*wave(f)*u,hipY-.045*u,0);h.pelvis(0,-.25);h.body(.12,.1);h.head(.08,.15);stand(h);h.hold(0,[.10*u,(1.22+.01*wave(f))*u,.33*u],[1,-1,-.1]);h.hold(1,[-.09*u,(1.18+.01*wave(f,1,.3))*u,.22*u],[1,-1,-.2])}],
+  jab:[14,.7,(h,f)=>{const k=max(0,sin(min(1,max(0,(f-.14)/.5))*PI));h.hips(0,hipY-.045*u,.05*u*k);h.pelvis(0,-.25+.45*k);h.body(.12+.06*k,.1+.35*k);h.head(.06,-.1*k);stand(h);h.hold(0,[.11*u,1.2*u,(.30-.08*k)*u],[1,-1,-.1]);h.hold(1,[(-.09+.07*k)*u,(1.18+.13*k)*u,(.22+.36*k)*u],[1,-.7,-.2])}],
+  push:[14,.7,(h,f)=>{const k=max(0,sin(min(1,max(0,(f-.12)/.55))*PI));h.hips(0,hipY-.05*u,.07*u*k);h.body(.08+.16*k);h.head(.02);stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.12*u,(1.14+.05*k)*u,(.20+.38*k)*u],[1,-.9,-.3])}],
+ })
  // Something to eat in the left hand, and the right one goes to the mouth.
  hand.eat=[16,3.6,(h,f)=>{const a=max(0,wave(f,1,.1))**.7;h.hips(.015*wave(f),hipY,0);h.pelvis(0,0,.02*wave(f));h.body(.06);h.head(.10+.06*a,.14*wave(f,1,.4));stand(h);h.hold(0,[.10*u,1.0*u,.27*u],[1,-.8,-.4]);h.hold(1,[(-.10+.07*a)*u,(1.03+.30*a)*u,(.25-.07*a)*u],[1,-.7,-.3])}]
  if(adult)Object.assign(hand,{

@@ -118,7 +118,7 @@ export async function physics(scene,p){
   const y=pos.y+.42-hit.timeOfImpact+.028
   const dest=new V(pos.x,y+cfg.height/2,pos.z)
   const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
-  return block?null:new V(pos.x,y,pos.z)
+  return block||simulation.taken?.(pos.x,y,pos.z,vehicle)?null:new V(pos.x,y,pos.z)
  }
  // The way on foot over a few metres, round furniture: corners to walk to, the
  // last of them `to`. Null if there is none.

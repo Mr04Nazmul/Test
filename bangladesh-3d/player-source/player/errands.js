@@ -118,6 +118,13 @@ export function errands(scene,s,c,ph,man,stalls,near){
     if(out.length<4)add('shop','দোকান: জিনিস কিনুন',()=>{c.openShop('list');return true})
    }
   }
+  // The rickshaws on the road, and whoever comes along it.
+  const L=!s.rest&&!s.using&&!s.strike&&s.school?.ready&&s.school.lanes
+  if(L){
+   const k=L.takeable();if(k)add('take','রিকশা কেড়ে নিন',()=>L.take(k))
+   const w=!k&&L.stoppable();if(w)add('stop','রিকশা থামান',()=>L.stop(w))
+   const q=!k&&!w&&s.school.mind.hail();if(q)add('hail','এই, দাঁড়াও!',()=>s.school.mind.halt(q))
+  }
   // Something to eat from the sellers at the school gate.
   const v=!b&&!s.rest&&!s.using&&s.school?.vendor?.()
   if(v)for(const [i,[name,price,use]] of v.goods.entries())add('gate'+i,bn(name+' ৳'+price),()=>{if(shut()||s.jumpStage||!s.ground)return false;const no=pay(price);if(no){c.tell(bn(no));return false}s.use=use;c.a.play('pickup');c.save();return true})

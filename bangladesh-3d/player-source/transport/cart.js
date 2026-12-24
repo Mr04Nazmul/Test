@@ -329,6 +329,17 @@ export async function manual(scene, s, ph, man, id) {
     !s.pushing &&
     !s.boating &&
     !s.riding;
+  // A vehicle put down here for him, whose it was before: he gets on it.
+  function deliver(id, at, yaw) {
+    const u = all.filter((u) => u.id === id && (u !== current || !(s.riding || s.pushing)))
+      .sort((a, b) => !!a.slot - !!b.slot || distance(b) - distance(a))[0];
+    if (!u) return false;
+    stream.put(u, { id, place: "taken", p: new V(at.x, at.y, at.z), q: new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), yaw), used: true });
+    current = u;
+    path = route(u);
+    approach = 9;
+    return true;
+  }
   function select() {
     if (approach || !available()) return;
     current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
@@ -418,6 +429,7 @@ export async function manual(scene, s, ph, man, id) {
   return {
     all,
     list,
+    deliver,
     park(dt, input) {
       stream(current, false);
       for (const u of all) if (u.slot) u.tick(dt, input, true);

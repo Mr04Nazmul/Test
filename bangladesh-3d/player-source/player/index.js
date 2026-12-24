@@ -75,14 +75,14 @@ export async function start({scene,cam,canvas,bank}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id))
- ph.beforeStep=people.tick
+ ph.beforeStep=people.tick;ph.residents=people.residents
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
  // The school: its students, their homes and the way between them.
- const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,tier:window.terrainQuality?.current??1})
+ const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
  school.load().catch(e=>console.warn('No school today',e))
  const air=soundscape(s,c,ph,cam)
