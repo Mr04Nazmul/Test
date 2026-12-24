@@ -34,7 +34,7 @@ function map(canvas,s,large,patch){
 export function hud(s,c,canvas){
  document.body.classList.add('playing')
  const root=document.createElement('div');root.id='game';document.body.append(root)
- root.innerHTML=`<div class="status glass"><div class="avatar"></div><b>AMAR GRAM</b><small>আমার গ্রাম</small><strong>Lv. ${s.level}</strong><div>${icon(Heart,19)}<span><i></i><em></em></span></div><div>${icon(Zap,19)}<span><i></i><em></em></span></div></div>
+ root.innerHTML=`<div class="status glass"><div class="avatar"></div><b>RUPNAGAR</b><small>Legends of Bengal</small><strong>Lv. ${s.level}</strong><div>${icon(Heart,19)}<span><i></i><em></em></span></div><div>${icon(Zap,19)}<span><i></i><em></em></span></div></div>
  <div class="heading glass"><div></div></div>
  <div class="coins">${btn('balance',Coins,'<b></b>')}${btn('resources',Sprout,'<b></b>')}${btn('settings',Settings)}</div>
  <div class="mini"><canvas width="300" height="300"></canvas>${btn('in',Plus)}${btn('out',Minus)}</div>
@@ -187,7 +187,7 @@ export function hud(s,c,canvas){
    case 'sit':show('বিশ্রাম',list(s.sleep?['wake']:s.seat?['stand',...(['bed','ground'].includes(s.seat)?['lie']:[])]:['ground',...near.filter(t=>['chair','bed','bench'].includes(t.id)).map(t=>t.id)]));break
    case 'talk':show('কথা ও অভিব্যক্তি',list(['wave','nod','shake','laugh','happy','sad','cry','fear','angry','surprise','tired','pain','yawn'])+'<p>Audio test · synthetic tones or select your own recording</p><input aria-label="Audio" type="file" accept="audio/*">'+list(['talk']));$('input').onchange=e=>{if(e.target.files[0])c.a.input(e.target.files[0])};break
    case 'tasks':$('.tasks div').hidden=!$('.tasks div').hidden;break
-   case 'map':show('আমার গ্রাম','<canvas width="600" height="600"></canvas><p>'+[...layout.zones,['Test plot']].map(([n],i)=>(i+1)+' '+n).join(' · ')+'</p>');map($('.panel canvas'),s,true,c.patch);break
+   case 'map':show('রূপনগর','<canvas width="600" height="600"></canvas><p>'+[...layout.zones,['Test plot']].map(([n],i)=>(i+1)+' '+n).join(' · ')+'</p>');map($('.panel canvas'),s,true,c.patch);break
    case 'character':show('চরিত্র · একজন',Object.keys({health:1,energy:1,stamina:1,hunger:1,thirst:1,hygiene:1,fatigue:1,mood:1,injury:1}).map(n=>'<label>'+n+' <meter max="100" value="'+s[n]+'"></meter> '+Math.round(s[n])+'</label>').join(''));break
    case 'resources':case 'bag':show('ব্যাগ · Slot '+(s.slot+1),items.map(n=>btn('equip-'+n,icons[n],label[n]+' × '+s.bag[n],18)).join('')+'<p>Select an item to equip it. Tap the highlighted slot to use.</p>');break
    case 'quest':show('কাজ · Preview','<p>বাজারের পাশে 🌱 চিহ্নিত জমিতে যান। হাত বোতামে মাটি খুঁড়ুন, বীজ বুনুন, পানি দিন ও ফসল তুলুন।</p><p>Next · '+tasks[s.plot]+'<br>Work steps · '+s.done+'</p><p>Story quests unavailable</p>');break
