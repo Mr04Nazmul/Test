@@ -255,7 +255,8 @@ export function createFootwork({rig,model,group,legs,actor,world,origin}){
           rig.sample('Halt',halt.t,pose,halt.mirror)
           halt.contact=pose.contact
           const w=halt.w*halt.deep
-          joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w))
+          // He threw his arms out for balance on a slippery floor. Not needed here.
+          joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w*(/Arm|Hand|Shoulder/.test(rig.names[i])?.22:/Spine|Neck|Head/.test(rig.names[i])?.6:1)))
           // Brake with the legs; keep the chest up and the eyes ahead.
           const up=halt.w*T.MathUtils.smoothstep(momentum.speed,.6,3.2);bones.Spine1.rotateX(-.10*up);bones.Spine2.rotateX(-.08*up);bones.Head.rotateX(-.08*up)
           model.updateMatrixWorld(true)

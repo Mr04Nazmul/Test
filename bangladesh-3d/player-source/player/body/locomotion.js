@@ -5,6 +5,7 @@
 // and carries on from there.
 import * as T from 'three'
 import {solePoint,flattenToes} from './sole.js'
+import {createCarriage} from './carriage.js'
 import url from './locomotion.bin?url'
 const V=T.Vector3,Q=T.Quaternion,{clamp,damp}=T.MathUtils
 let pack
@@ -56,7 +57,7 @@ function index(pack){
         const r=root(i+n);features.set(local(r[0]-x,r[1]-z),f+14+2*k)
         features.set([Math.sin(r[2]-a),Math.cos(r[2]-a)],f+20+2*k)
       })
-      frames.push({take:k,i,speed:Math.hypot(...vel),free:i<take.n-9})
+      frames.push({take:k,i,speed:Math.hypot(...vel),free:i<take.n-9,steady:Math.hypot(...vel)>1.2?STEADY[take.take]||0:0})
     }
   })
   const mean=pack.mean=new Float32Array(SIZE),scale=pack.scale=new Float32Array(SIZE)
@@ -71,6 +72,9 @@ function index(pack){
   for(let i=0;i<total;i++)for(let d=0;d<SIZE;d++)features[i*SIZE+d]=(features[i*SIZE+d]-mean[d])*scale[d]
   return pack
 }
+// Whole stretches at one pace. Straight ahead he uses these and nothing else:
+// a walk patched from bits of turns and stops has no rhythm.
+const STEADY={B3_Walk:1,'1/C03_Run':2,Run:2}
 // A mirrored moment: left and right change places.
 const swap=[3,4,5,0,1,2,9,10,11,6,7,8,12,13,14,15,16,17,18,19,20,21,22,23,24,25]
 const sign=[-1,1,1,-1,1,1,-1,1,1,-1,1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1]
@@ -81,8 +85,8 @@ export function createLocomotion(rig,pack,legs,floor){
   const raw=joints.map(()=>new Q()),pose=joints.map(()=>new Q()),offset=joints.map(()=>new Q())
   const a=new Q(),b=new Q(),place=new V(),shift=new V(),spot=new V(),one=new Q(),spare=new V()
   const seen=new Float32Array(frames.length).fill(-99)
-  const toes=[0,0],bent=[0,0]
-  let time=0,sunk=0,sink=0,now=0,mirror=false,clock=0,fade=1,weight=0,rate=1,last=null,jumps=0
+  const toes=[0,0],bent=[0,0],carriage=createCarriage(rig,legs)
+  let time=0,sunk=0,sink=0,now=0,mirror=false,clock=0,fade=1,weight=0,rate=1,last=null,jumps=0,straight=0,even=0,step=1
   const query=new Float32Array(SIZE),flipped=new Float32Array(SIZE),plain=new Float32Array(SIZE)
   // Hip height over the floor that puts this figure's own soles on it.
   const unit=hips.parent.getWorldScale(new V()).y,ground=hips.parent.worldToLocal(new V(0,floor,0)).y
@@ -106,18 +110,19 @@ export function createLocomotion(rig,pack,legs,floor){
     spot.set(mix(0)*(mirrored?-1:1),mix(1,lift?.[f.take]),mix(2))
     return out
   }
-  function search(bias){
+  const usual=[0,1,2].map(k=>{const l=frames.filter(f=>f.steady===k&&k);return l.reduce((n,f)=>n+f.speed,0)/(l.length||1)})
+  function search(bias,only=0){
     for(let d=0;d<SIZE;d++)plain[d]=(query[d]-mean[d])*scale[d]
     for(let d=0;d<SIZE;d++)flipped[d]=(query[swap[d]]*sign[d]-mean[d])*scale[d]
     let best=Infinity,at=-1,turned=false
     const cost=(i,q,top)=>{let c=0;const f=i*SIZE;for(let d=0;d<SIZE&&c<top;d++){const e=features[f+d]-q[d];c+=e*e}return c}
     // Staying in the same take is worth something: people do not flicker.
     const here=Math.round(now)
-    if(last!=null&&frames[here]?.free){best=cost(here,mirror?flipped:plain,Infinity)*bias;at=here;turned=mirror}
+    if(last!=null&&frames[here]?.free&&(!only||frames[here].steady===only)){best=cost(here,mirror?flipped:plain,Infinity)*bias;at=here;turned=mirror}
     for(let i=0;i<frames.length;i++){
-      if(!frames[i].free)continue
+      if(!frames[i].free||only&&frames[i].steady!==only)continue
       // Nobody takes the same step twice: a step just used costs more.
-      const k=1+1.6*Math.exp(-(time-seen[i])/2.5)
+      const k=only?1:1+1.6*Math.exp(-(time-seen[i])/2.5)
       let c=k*cost(i,plain,best/k);if(c<best){best=c;at=i;turned=false}
       c=k*cost(i,flipped,best/k);if(c<best){best=c;at=i;turned=true}
     }
@@ -133,21 +138,26 @@ export function createLocomotion(rig,pack,legs,floor){
       for(let k=-1;k<3;k++){const j=clamp(f-t.first+k,0,t.n-1);sum+=(data[t.at+j*width+3]>>bit&1)*(k<0?1-(now-f):k>1?now-f:1)}
       return T.MathUtils.smoothstep(sum/3,.34,.99)
     },
-    stop(){weight=0;last=null},
+    stop(){weight=0;last=null;carriage.forget()},
     // velocity and wish are world vectors in m/s, yaw the way the body faces.
     update(dt,on,velocity,wish,yaw){
-      if(!on&&weight<=0){last=null;sunk=sink=0;return 0}
+      if(!on&&weight<=0){last=null;sunk=sink=0;carriage.forget();return 0}
       const leg=rig.leg,c=Math.cos(yaw),s=Math.sin(yaw),local=(x,z)=>[(x*c-z*s)/leg,(x*s+z*c)/leg]
       const v=local(velocity.x,velocity.z),g=local(wish.x,wish.z)
       clock-=dt;time+=dt
+      // Going straight on at one pace for a moment: his ordinary step.
+      const going=velocity.length(),want=wish.length(),off=going>.3&&want>.3?velocity.angleTo(wish)+Math.abs(want-going)/Math.max(1,going)*.6:9
+      straight=off<(even?.42:.22)?straight+dt:0
+      const kind=straight>.12&&want>.55?(going>(even===2?1.9:2.3)?2:1):0,changed=kind!==even;even=kind
       const ended=last!=null&&!frames[Math.min(frames.length-1,Math.floor(now)+2)].free
       const turn=last&&wish.lengthSq()>.04&&last.lengthSq()>.04?last.angleTo(wish):last&&Math.abs(last.length()-wish.length())>.6?1:0
-      if(last==null||clock<=0||ended||turn>.5){
+      if(last==null||clock<=0&&!(even&&frames[Math.round(now)]?.steady===even)||changed&&even||ended||turn>.5){
         // What the feet do now, and where they should be going.
         const f=Math.round(now)*SIZE
         if(last!=null)for(let d=0;d<12;d++){const k=mirror?swap[d]:d;query[d]=(features[f+k]/scale[k]+mean[k])*(mirror?sign[d]:1)}
         else query.set([.1,.05,0,-.1,.05,0,0,0,0,0,0,0]) // standing
         query[12]=v[0];query[13]=v[1]
+        if(even){const k=usual[even]/Math.max(.2,Math.hypot(...v)),m=usual[even]/Math.max(.2,Math.hypot(...g));v[0]*=k;v[1]*=k;g[0]*=m;g[1]*=m}
         const slow=.22+.05*Math.hypot(...v)
         AHEAD.forEach((k,i)=>{
           const t=k/fps,e=Math.exp(-t/slow)
@@ -155,7 +165,7 @@ export function createLocomotion(rig,pack,legs,floor){
           const x=g[0]+(v[0]-g[0])*e,z=g[1]+(v[1]-g[1])*e,m=Math.hypot(x,z),far=Math.min(1,m/.5)
           query[20+2*i]=m>.01?x/m*far:0;query[21+2*i]=m>.01?1+(z/m-1)*far:1
         })
-        const {at,turned}=search(ended?2:turn>.5?.95:.5)
+        const {at,turned}=search(ended?2:turn>.5?.95:.5,even)
         if(at>=0&&(turned!==mirror||Math.abs(at-now)>3||last==null)){
           now=at;mirror=turned;jumps++
           if(last!=null){
@@ -170,7 +180,10 @@ export function createLocomotion(rig,pack,legs,floor){
       last=(last||new V()).copy(wish)
       // The recorded pace gives way a little to the pace of the player.
       const own=frames[Math.floor(now)].speed*leg,pace=velocity.length()
-      rate=damp(rate,own>.35?clamp(pace/own,.82,1.27):1,10,dt)
+      // Half of it in how often he steps, half in how far, as people do.
+      const ratio=own>.35?pace/own:1
+      rate=damp(rate,clamp(Math.sqrt(ratio),.76,1.2),10,dt)
+      step=damp(step,on&&own>.35?clamp(ratio/rate,.62,1.2):1,10,dt)
       const t=takes[frames[Math.floor(now)].take]
       now=Math.min(t.first+t.n-1.001,now+dt*fps*rate)
       seen[Math.floor(now)]=time
@@ -184,6 +197,7 @@ export function createLocomotion(rig,pack,legs,floor){
       joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w))
       hips.position.lerp(shiftTo(place),w)
       hips.updateWorldMatrix(true,true)
+      carriage.update(dt,w,pace,[this.support(0),this.support(1)],yaw,step)
       legs.forEach((l,i)=>{const on=this.support(i);bent[i]=damp(bent[i],on,on>bent[i]?40:13,dt);flattenToes(l,bent[i]*w)})
       // Between two recordings the legs are a mixture of both. Keep the weight
       // on the ground: the hips settle until the carrying foot stands.
