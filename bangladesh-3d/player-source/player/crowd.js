@@ -2,7 +2,7 @@ import profiles from './motionProfiles.json'
 
 // Profile indices match the Drive source order documented in POLICE.md.
 export function prepare(a){
-  a.cfg=profiles[a.police?9:[3,0,4,8,5,5,6,1,2,7,6][a.i]]
+  a.cfg=profiles[a.police?9:[3,0,4,8,5,5,6,1,2,7,6][a.i%11]]
   a.vx=a.vz=a.vy=a.fear=a.coolImpact=0
 }
 

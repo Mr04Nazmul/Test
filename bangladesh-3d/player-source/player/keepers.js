@@ -11,7 +11,7 @@ import {standingArms} from './arms.js'
 import {product} from './goods'
 import {stores} from '../structures.js'
 const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
-const DOWN=new V(0,-1,0),figures=['03','05','06'],TALL=1.67,MOST=2,HOME=[-.6,-1.05],post=b=>b.type===9?[1.15,-1.15]:HOME
+const DOWN=new V(0,-1,0),figures=['shop1','shop2','shop3','shop4','shop5','shop6'],TALL=1.67,MOST=2,HOME=[-.6,-1.05],post=b=>b.type===9?[1.15,-1.15]:HOME
 // In front of the counter there is a way between the two benches.
 const GATE=[1.2,-1],DOOR=[1.2,.36],GAP=[.05,.42],YARD=[.05,1.8]
 export const calls=['আসেন ভাই, কী লাগবে?','বসেন ভাই, চা দেই?','তাজা সবজি আছে ভাই','নদীর তাজা মাছ, দেখেন','মিষ্টি আম আছে ভাই','কোন চাল নিবেন ভাই?','আসেন, কাপড় দেখেন','মাপ দিবেন ভাই?','কী ওষুধ লাগবে?','বসেন ভাই, চুল কাটবেন?','বসেন ভাই, গরম ভাত আছে','টাটকা মিষ্টি আছে ভাই','চাকায় হাওয়া লাগবে?','রিচার্জ লাগবে ভাই?','কী জিনিস লাগবে?','খাতা কলম লাগবে?','ভালো বীজ আছে ভাই','বসেন, ফুচকা দেই?']
@@ -24,7 +24,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
   try{
    captures??=await loadCaptures()
    const id=figures[b.serial%figures.length]
-   if(!files.has(id))files.set(id,(await loader.loadAsync('./characters/village-'+id+'.glb')).scene)
+   if(!files.has(id))files.set(id,(await loader.loadAsync('./characters/gram/'+id+'.glb')).scene)
    const body=clone(files.get(id)),box=new T.Box3().setFromObject(files.get(id),true),k=TALL/(box.max.y-box.min.y),model=new T.Group()
    body.scale.multiplyScalar(k);body.position.y=-box.min.y*k;model.add(body);model.name='keeper '+b.id
    model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true}})
@@ -33,9 +33,13 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    const stride=rig.clip('Stride',level,.16,{as:'Walk'}),pace=captures.clips.Stride.stride*rig.leg/stride.duration,mixer=new T.AnimationMixer(model)
    const idle=mixer.clipAction(standingArms(model,b.serial)).play(),walk=mixer.clipAction(stride);walk.play().setEffectiveWeight(0);idle.time=b.serial*.7
    const hull=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());world.createCollider(R.ColliderDesc.capsule(.55,.24),hull)
-   const a={b,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
+   const a={b,figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
    staff.set(b.id,a);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
   }catch(e){retry=clock+15;console.warn('No shopkeeper',b.id,e)}
+  // A figure nobody wears any more leaves the phone's memory.
+  for(const [id,scene] of files)if(files.size>3&&![...staff.values()].some(a=>a.figure===id)){
+   scene.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();o.skeleton?.dispose();for(const t of Object.values(o.material))if(t?.isTexture)t.dispose();o.material.dispose()});files.delete(id)
+  }
   loading=false
  }
  function dismiss(a){

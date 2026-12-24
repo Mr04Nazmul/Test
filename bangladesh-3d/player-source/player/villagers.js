@@ -16,24 +16,30 @@ import R from '@dimforge/rapier3d-compat'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 
-// Filename, display name, occupation, rest height, footpath endpoints (metres).
+// Id, figure, display name, occupation, rest height, footpath endpoints (metres).
 export const routes = [
-  ['01-Rahim','রহিম','চাষি',1.722, 98,392,105,392],
-  ['02-Karim','করিম','গ্রামবাসী',1.687, -24,94.6,-21.3,94.6],
-  ['03-Babul','বাবুল','রিকশাচালক',1.655, 5,105,10,105],
-  ['04-Harun','হারুন','দিনমজুর',1.625, 193,95,201,95],
-  ['05-Nahid','নাহিদ','ছাত্র',1.704, 367,83,368,88],
-  ['06-Kabir','কবির','স্কুলশিক্ষক',1.705, 105,-218,105,-212]
+  ['01-Rahim','rahim','রহিম','চাষি',1.722, 98,392,105,392],
+  ['02-Moriom','moriom','মরিয়ম','গৃহিণী',1.60, -24,94.6,-21.3,94.6],
+  ['03-Kader','kader','আবদুল কাদের','গ্রামের মুরুব্বি',1.655, 5,105,10,105],
+  ['04-Amina','amina','আমিনা','গৃহিণী',1.57, 193,95,201,95],
+  ['05-Nahid','nahid','নাহিদ','দিনমজুর',1.704, 367,83,368,88],
+  ['06-Kabir','kabir','কবির','স্কুলশিক্ষক',1.705, 105,-218,105,-212],
+  ['07-Hujur','hujur','মাওলানা ইদ্রিস','মাদ্রাসার হুজুর',1.70, -156,97.5,-164,97.5],
+  ['08-Babul','babul','বাবুল','রিকশাচালক',1.67, -78,103,-85,103],
+  ['09-Selim','selim','সেলিম','জেলে',1.69, 226,89,230,94],
+  ['10-Rubel','rubel','রুবেল','বাসের যাত্রী',1.735, 50,175.5,56,175.5],
+  ['11-Rokeya','rokeya','রোকেয়া','দাদি',1.52, 135.5,151.5,132,156],
+  ['12-Shefali','shefali','শেফালী','গৃহিণী',1.58, -8,181,-13,182],
+  ['13-Jobbar','jobbar','জব্বার','ইউনিয়ন সদস্য',1.66, -52.6,-316,-46,-316],
+  ['14-Harun','harun','হারুন','মসজিদের মুয়াজ্জিন',1.68, -297,235,-302,236],
+  ['15-Liton','liton','লিটন','খামারি',1.68, -23.6,-210,-17,-210],
+  ['16-Moyna','moyna','ময়না','সেলাই শিক্ষিকা',1.60, -176.6,169.5,-171,169],
+  ['17-Nasima','nasima','নাসিমা','স্বাস্থ্যকর্মী',1.59, -352,-45,-346,-45],
+  ['18-Jamal','jamal','জামাল','ভ্যানচালক',1.72, -39.5,66,-39.5,72]
 ]
-
-const driveResidents = {
-  '01-Rahim': [1,'রহিম','চাষি'],
-  '02-Karim': [2,'মরিয়ম','গ্রামবাসী'],
-  '03-Babul': [3,'আবদুল কাদের','গ্রামবাসী'],
-  '04-Harun': [4,'আমিনা','গ্রামবাসী'],
-  '05-Nahid': [5,'নাহিদ','দিনমজুর'],
-  '06-Kabir': [6,'কবির','স্কুলশিক্ষক']
-}
+const women=new Set(['moriom','amina','rokeya','shefali','moyna','nasima'])
+// The young men stand up for themselves; the old, and the women, get away.
+const brave=new Set(['rahim','nahid','babul','selim','rubel','liton','jamal'])
 
 function release(model) {
   const resources = new Set()
@@ -53,10 +59,8 @@ function release(model) {
 export function villagers(scene,ph,s,tell,sound){
   const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
   const world=ph.world
-  const residents=routes.map(([id,name,role,h,x,z,bx,bz],i)=>{
-    const [appearance,displayName,occupation]=driveResidents[id]||[null,name,role]
-    return {id,name:displayName,role:occupation,h,x,z,bx,bz,i,appearance,retry:0,progress:0}
-  })
+  const residents=routes.map(([id,appearance,name,role,h,x,z,bx,bz],i)=>
+    ({id,name,role,h,x,z,bx,bz,i,appearance,woman:women.has(appearance),brave:brave.has(appearance),retry:0,progress:0}))
   function officer(id,x,z,bx,bz,face){
     const a={id,name:'পুলিশ',role:id==='station'?'বাজার ফাঁড়ি':'টহল',h:1.674,x,z,bx,bz,
       i:11+face,retry:0,police:true,face}
@@ -102,7 +106,7 @@ export function villagers(scene,ph,s,tell,sound){
     let model
     try{
       const url=a.appearance
-        ? './characters/village-'+String(a.appearance).padStart(2,'0')+'.glb'
+        ? './characters/gram/'+a.appearance+'.glb'
         : './villagers/'+(a.police?'police.glb':a.id+'-NPC.glb')
       const [file,captures]=await Promise.all([loader.loadAsync(url),loadCaptures()])
       model=file.scene
@@ -133,9 +137,8 @@ export function villagers(scene,ph,s,tell,sound){
       if(rig){
         model.updateMatrixWorld(true)
         const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y
-        const woman=/^0[24]-/.test(a.id)
         for(const key of ['Walk','Run','Back']){
-          const take=key==='Walk'&&!woman?'Stride':key
+          const take=key==='Walk'&&!a.woman?'Stride':key
           const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(take,ankle),0)).y
           gait[key]=rig.clip(take,level,key==='Walk'?.12+.08*(a.i%4):0,{as:key})
           gait[key].pace=captures.clips[take].stride*rig.leg/gait[key].duration

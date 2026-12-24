@@ -4,7 +4,7 @@ import {Vector3 as V,MathUtils as M} from 'three'
 import {moves,mark} from './body/fight.js'
 export function createBrawl(s,ph,residents,sound=()=>{}){
   // The young men and the police hit back; the old, and the women, get away.
-  const brave=a=>!!a.police||a.id==='05-Nahid'||a.id==='01-Rahim'
+  const brave=a=>!!(a.police||a.brave)
   const away=(a,p,seconds)=>{const x=p.x-s.p.x,z=p.z-s.p.z,l=Math.hypot(x,z)||1;a.fear=seconds;a.escapeX=x/l;a.escapeZ=z/l;a.angry=0;a.guard=0}
   // Only one of them strikes at a time.
   const turnOf=a=>!residents.some(b=>b!==a&&b.strike)
