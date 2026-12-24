@@ -88,9 +88,10 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
   const p=Object.assign(person({i:k.a.i+500,build:1},'05'),{lib:k.lib,k:k.k,half:.27,cloth:k.cloth,px:x,pz:z,py:level(x,z),ground:level(x,z),yaw:atan2(me.x-x,me.z-z),leg:{k:'stay',clip:'idle'},stray:k,nature:k.nature,dist:3,born:now()})
   p.act={k:'idle',t:0,x,z,yaw:p.yaw,v:0,clip:'idle',trail:[],still:false};out.strays.push(p);k.stray=p;return p
  }
- // How far its passenger is off the seat, and where they stand meanwhile.
+ // How far its passenger is off the seat, and where they stand meanwhile:
+ // behind, on the side it does not fall to.
  const ease=T.MathUtils.smoothstep,off=p=>{const v=p.rick?.over;return v&&p.leg?.k==='aboard'&&!p.onfoot?ease(v.t,0,.4)*(1-ease(v.t,7.7,8.3)):0}
- const beside=k=>{const e=-k.over.side*1.75;return [k.px+e*cos(k.yaw)-.9*sin(k.yaw),k.pz-e*sin(k.yaw)-.9*cos(k.yaw)]}
+ const beside=k=>{const e=k.over.side*1.05;return [k.px+e*cos(k.yaw)-1.9*sin(k.yaw),k.pz-e*sin(k.yaw)-1.9*cos(k.yaw)]}
  function tip(k,side){if(k.over||k.taken)return;k.over={side,t:0};if(k.rider?.leg?.k==='aboard')mind.say(k.rider,'ও মা! লাফ দিয়া নামছি!',3);const p=down(k,-side);mind.begin(p,'reel',{dx:-side*cos(k.yaw),dz:side*sin(k.yaw),push:.8,next:()=>{mind.begin(p,'tell',{line:mind.pick(mind.LINES.scolds),more:mind.LINES.bump})}})}
  // ---- what he does with one --------------------------------------------------
  const able=()=>!s.riding&&!s.boating&&!s.pushing&&!s.swim&&!s.fall&&!s.carry&&s.ground&&!s.rest&&!s.using&&!s.vault&&!ph.police?.driving

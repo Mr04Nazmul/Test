@@ -113,6 +113,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    const wide=wheels?2:1;for(let i=-wide;i<=wide;i++)for(let j=-wide;j<=wide;j++)for(const q of grid.get((cx+i)*8192+cz+j)||[]){
     if(q===p||q===p.rick||q.rider===p||abs((q.ground??0)-(p.ground??0))>1||q.o.yaw===undefined)continue
     const along=fx*sin(q.o.yaw)+fz*cos(q.o.yaw)
+    // One lies on the road and its people stand by it: wait until it is up.
+    if(wheels&&q.over&&along>.5){const dx=q.px-X,dz=q.pz-Z,f=dx*fx+dz*fz;if(abs(dx*fz-dz*fx)<2.2&&f>.9&&f<5){stop=true;continue}}
     // On wheels one behind the other, never two in one place.
     if(wheels&&q.leg.clip==='ride'&&along>.5&&q.leg.k==='move'){const big=p.rider||q.rider, dx=q.px-X,dz=q.pz-Z,f=dx*fx+dz*fz;if(abs(dx*fz-dz*fx)<(big?1:.42)&&f<(big?3.2:1.9)&&(f>.4||f>-.4&&q.a.i<p.a.i)){stop=true;continue}}
     see(q.px,q.pz,q.half*(wheels&&q.stop?1.25:.8),wheels&&along>.5&&(q.stop||q.halt>clockTime||q.over)&&(q.leg.clip==='ride')?'queue':along>.3&&q.leg.k==='move'&&q.o.v>.05&&(q.o.v<=o.v+.01||q.a.i<p.a.i)&&!wheels?true:false,false)
@@ -314,7 +316,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(was.x===was.x&&dt>0){me.vx=T.MathUtils.clamp((s.p.x-was.x)/dt,-9,9);me.vz=T.MathUtils.clamp((s.p.z-was.z)/dt,-9,9)}was.copy(s.p);me.x=s.p.x;me.z=s.p.z;me.y=s.p.y;me.on=!s.boating&&!s.swim;me.wheels=!!(s.riding||ph.police?.driving);me.wide=me.wheels?.8:.3;me.speed=hypot(me.vx,me.vz)
   const eye=cam.position
   games(dt)
-  mind.tick(dt);lanes.tick(dt);grid.clear();for(const p of out.people)if(p.near&&p.leg&&p.leg.k!=='aboard'&&!p.leg.bed){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
+  mind.tick(dt);lanes.tick(dt);grid.clear();for(const p of out.people)if(p.near&&p.leg&&(p.leg.k!=='aboard'||lanes.off(p)>.3)&&!p.leg.bed){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.ricks)if(p.near&&!p.taken){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   // The rickshaws first: their passengers sit where they are.
   for(const p of [...out.ricks,...out.people]){
