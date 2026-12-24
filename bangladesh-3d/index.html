@@ -74,7 +74,52 @@
           if(done)return
           done=true;watch.disconnect();root.classList.remove('booting');to(100,.25)
           if(now){boot.remove();return}
+          setTimeout(keep,15000)
           setTimeout(()=>{boot.style.opacity=0;setTimeout(()=>boot.remove(),500)},80)
+        }
+        // The voice of the opening. Phones allow sound only after a touch, so any touch
+        // while loading opens the way. The flight never waits for one: without it the
+        // voice joins at the first touch.
+        performance.setResourceTimingBufferSize?.(2000)
+        const voice=window.introVoice=new Audio();let go=false,trying=false,since=0
+        voice.preload='auto'
+        const quiet='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
+        const start=()=>{go=true;for(const n of touches)removeEventListener(n,touch,true)}
+        const touches=['pointerup','touchend','click','keydown']
+        function touch(){
+          if(go)return
+          if(!voice.paused)return
+          if(!voice.src)voice.src=quiet
+          voice.muted=true;voice.play()?.then(()=>{if(!go&&!trying)voice.pause();voice.muted=false}).catch(()=>{voice.muted=false})
+        }
+        for(const n of touches)addEventListener(n,touch,true)
+        window.introWait=()=>{
+          if(go)return false
+          since||=performance.now()
+          if((!voice.src||voice.src===quiet)&&performance.now()-since<1500)return true
+          if(!trying){
+            trying=true;voice.muted=false;try{voice.currentTime=0}catch{}
+            Promise.resolve(voice.play()).then(start,start)
+          }
+          return !go
+        }
+        // Fetch the second half of the game while the first is still being built.
+        const names=t=>[...new Set(t.match(/[\w-]+-[\w-]{8}\.(?:js|css|bin|glb|mp3)\b/g))]
+        async function ahead(){
+          const entry=document.querySelector('script[type=module][src*="/assets/"]');if(!entry)return
+          const seen=new Set([entry.src]),get=u=>{u=new URL(u,entry.src).href;if(seen.has(u))return;seen.add(u);return fetch(u,{priority:'low'})}
+          if(matchMedia('(pointer:coarse)').matches)for(const f of ['../characters/rge-mobile.glb','../Amar-lite.glb'])get(f)?.catch(()=>{})
+          for(const n of names((await (await fetch(entry.src)).text()).slice(0,600))){
+            const r=await get(n);if(r?.ok&&/^index.*js$/.test(n))for(const m of names(await r.text()))get(m)?.catch(()=>{})
+          }
+        }
+        document.addEventListener('DOMContentLoaded',()=>ahead().catch(()=>{}))
+        function keep(){
+          if(!('serviceWorker' in navigator))return
+          navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{
+            const base=new URL('./',location.href).href
+            r.active.postMessage({page:base+'index.html',files:[...new Set(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(base)&&!u.endsWith('sw.js')))]})
+          }).catch(()=>{})
         }
         window.endBoot=end
         function look(){
@@ -96,7 +141,7 @@
       })()
     </script>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-D6A5zB7J.js"></script>
+    <script type="module" crossorigin src="./assets/index-CrTLQEeQ.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BR37x908.css">
   </head>
   <body>
