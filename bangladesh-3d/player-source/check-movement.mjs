@@ -12,7 +12,7 @@ const groups={
   const feet=()=>{h.model.updateMatrixWorld(true);return h.legs.map(l=>l.foot.getWorldPosition(new V()))}
   for(const [name,mag,run,analog,limp,gear] of [['walk',1,false],['stroll',.3,false,1],['stick',1,false,1],['run',1,true,1,0,.25],['sprint',1,true],['limp',1,false,0,1]]){
    reset();s.limp=limp||0
-   go(170,0,mag,run,analog,()=>{if(limp)s.limp=1;if(gear)s.gear=gear})
+   go(170,0,mag,run,analog,()=>{if(limp)s.limp=1,s.injury=100,s.health=5;if(gear)s.gear=gear})
    const slide=[];let prev
    go(80,0,mag,run,analog,()=>{if(limp)s.limp=1;if(gear)s.gear=gear
     const f=feet(),on=h.legs.map((l,i)=>h.support(i)>.98)
@@ -368,9 +368,10 @@ try{
  const r=Object.assign({},...await Promise.all(names.map(measure)))
  for(const [k,v] of Object.entries(r))console.log(k.padEnd(9),JSON.stringify(v,(q,n)=>typeof n==='number'?+n.toFixed(3):n))
  if(r.walk){
-  const speeds=['limp','stroll','walk','run','sprint'].map(k=>r[k].speed)
+  const speeds=['stroll','walk','run','sprint'].map(k=>r[k].speed)
   speeds.reduce((a,b)=>{assert.ok(b>a,'gaits in order');return b})
   assert.ok(Math.abs(r.stick.speed-r.walk.speed)<.05,'the stick alone never runs')
+  assert.ok(Math.abs(r.limp.speed-r.walk.speed)<.02&&Math.abs(r.limp.stopDistance-r.walk.stopDistance)<.02,'hurt, he walks as always')
   for(const k of ['walk','stroll','stick','run','sprint','limp'])assert.ok(r[k].slide95<.25,k+' foot slide')
   assert.ok(Math.abs(r.walk.trunk)<6&&r.run.trunk<13&&r.sprint.trunk<18,'upright trunk')
   assert.ok(r.crouch.head>.2&&r.crouch.head<.6&&r.crouch.soles<.16&&r.crouch.speed<.9&&r.crouch.stands,'crouch')

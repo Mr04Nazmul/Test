@@ -126,7 +126,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     }
     if(!enabled)return
     const c=human.condition
-    c.limp=Math.max(s.limp||0,MathUtils.smoothstep(s.injury||0,38,80))
+    // Hurt or not, he always walks the same.
+    c.limp=0
     // Tiredness shows in the breath and at rest. It does not change his walk:
     // a saved game with no energy left would otherwise limp along for ever.
     c.weary=0

@@ -266,7 +266,7 @@ export function controller(s,ph,bank){
   }
   s.reel=max(0,(s.reel||0)-dt*12)
   if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
-  if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.06:.022))
+  if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.12:.06))
   s.wetGround=weather==='Rain'
   s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
@@ -274,6 +274,10 @@ export function controller(s,ph,bank){
   s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='lie'?-2.4:s.seated==='sit'?-.6:.009),0,100)
   s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='lie'?1.4:s.seated==='sit'?.47:(review&&s.speed<2?.05:-.004)),0,100)
   if(!review&&(s.hunger>96||s.thirst>96))s.energy=max(0,s.energy-dt*.12)
+  // He gets over a blow by himself: some seconds of peace, then he mends.
+  if(s.health<(s.well??s.health)-.01)s.peace=9
+  if((s.peace=max(0,(s.peace||0)-dt))<=0&&!s.fall){s.injury=max(0,s.injury-1.3*dt);s.health=min(100,s.health+1.1*dt)}
+  s.well=s.health
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
   s.walkTo=null
@@ -339,7 +343,7 @@ export function controller(s,ph,bank){
   const strafing=review&&(s.strafe||s.first)&&!push&&!s.walkTo&&!s.swim&&!s.carry&&!locked
   const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
-  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
+  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)
   s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(3,5,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
