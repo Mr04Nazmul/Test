@@ -13,7 +13,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
  for(const f of floors)if(f.id in s.lights)f.lamp.on=s.lights[f.id]
  const dim=document.createElement('div');dim.id='sleep';document.body.append(dim)
  let clock=0,list=[],next=0,asleep=null
- const shut=()=>s.fall>0||s.swim||s.riding||s.boating||s.pushing||s.carry||s.strike||s.vault||s.meet||ph.police?.driving
+ const shut=()=>s.custody||s.fall>0||s.swim||s.riding||s.boating||s.pushing||s.carry||s.strike||s.vault||s.meet||ph.police?.driving
  // He pays when he orders. A little credit is given; it is settled after a night's sleep.
  function pay(price){
   if(!price)return null
@@ -23,7 +23,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
  }
  function ask(b,kind,args,price,done){
   if(shut())return 'আগে হাত খালি করুন।'
-  const a=shop.at(b.store);if(!a)return 'দোকানদার আসছেন, একটু দাঁড়ান।'
+  const a=shop.at(b.store);if(b.store.out)return 'দোকানে কেউ নেই।';if(!a)return 'দোকানদার আসছেন, একটু দাঁড়ান।'
   if(a.order)return 'আগের কাজটা শেষ হোক ভাই।'
   const cash=s.money>=price,no=pay(price);if(no)return no
   shop.order(b.store,kind,args,done,()=>{if(cash)s.money+=price;else s.due-=price;c.save()})
@@ -74,11 +74,14 @@ export function errands(scene,s,c,ph,man,stalls,near){
   if(shut()||s.rest||s.jumpStage||!s.ground)return false
   const out=new V(Math.sin(q.a),0,Math.cos(q.a)),along=new V(Math.cos(q.a),0,-Math.sin(q.a)),rel=s.p.clone().sub(q),half=q.chair?0:.55,k=T.MathUtils.clamp(rel.dot(along),-half,half)
   const mid=q.clone().addScaledVector(along,k),ways=[]
-  for(const f of q.chair?[1]:[1,-1]){
-   const face=out.clone().multiplyScalar(f),table=!q.chair&&ph.cast(mid.clone().setY(q.y+.18),face,.62),angle=Math.atan2(face.x,face.z)
-   const from=mid.clone().addScaledVector(face,table?-.48:q.chair?.60:.46),floor=ph.footing(from.clone().setY(s.p.y))
+  for(const f of q.chair||q.wall?[1]:[1,-1]){
+   const face=out.clone().multiplyScalar(f)
+   // A wall or a window there is no table: nobody sits with his knees in it.
+   if(!q.chair&&[.55,.95].some(h=>ph.cast(mid.clone().setY(q.y+h),face,.80)))continue
+   const table=!q.chair&&ph.cast(mid.clone().setY(q.y+.18),face,.62),angle=Math.atan2(face.x,face.z)
+   const from=mid.clone().addScaledVector(face,table?-.48:q.chair?.60:q.wall?.53:.46),floor=ph.footing(from.clone().setY(s.p.y))
    if(!floor||Math.abs(floor.y-s.p.y)>.35)continue
-   ways.push({p:floor,angle,back:table?-.50:q.chair?.68:.51,upright:!!q.chair,top:q.y-floor.y,over:table?.90:0,cost:from.distanceTo(s.p)-(table?1.5:0)})
+   ways.push({p:floor,angle,back:table?-.50:q.chair?.68:q.wall?.58:.51,upright:!!q.chair,top:q.y-floor.y,over:table?.90:0,cost:from.distanceTo(s.p)-(table?1.5:0)})
   }
   const best=ways.sort((a,b)=>a.cost-b.cost)[0];if(!best){c.tell('এখানে বসার জায়গা নেই');return false}
   return head(best)
@@ -112,10 +115,11 @@ export function errands(scene,s,c,ph,man,stalls,near){
   const b=near()
   if(b){
    const a=shop.at(b.store),busy=a?.order
-   if(!busy&&!s.using){
+   if(!busy&&!s.using&&!b.store?.out){
     const all=services(b)
     for(const [i,v] of all.entries())if(out.length<2&&(b.i!==0||i===0)&&!v[5]?.(b))add('do'+i,bn(v[0]),()=>{const no=serve(b,i);if(no)c.tell(no);return !no})
-    if(out.length<4)add('shop','দোকান: জিনিস কিনুন',()=>{c.openShop('list');return true})
+    if(a&&!s.rest&&out.length<3)add('evict','দোকানদারকে বের করে দিন',()=>shop.evict(b.store))
+    if(out.length<4&&!b.store.out)add('shop','দোকান: জিনিস কিনুন',()=>{c.openShop('list');return true})
    }
   }
   // The rickshaws on the road, and whoever comes along it.

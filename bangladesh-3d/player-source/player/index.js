@@ -1,4 +1,5 @@
 import {press,tread,springBack,wader} from '../real.js'
+import {brush} from '../rural.js'
 import {life} from './life'
 import {villagers} from './villagers'
 import {overview} from "./overview"
@@ -74,8 +75,8 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
- const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id))
- ph.beforeStep=people.tick;ph.residents=people.residents
+ const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam)
+ ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
@@ -85,6 +86,7 @@ export async function start({scene,cam,canvas,bank}){
  const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
  school.load().catch(e=>console.warn('No school today',e))
+ ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
@@ -103,6 +105,7 @@ export async function start({scene,cam,canvas,bank}){
   // Grass gives way to him and to wheels, and the water shows his legs.
   springBack(dt)
   if(s.boating||ph.police.driving)press.value[0].w=0;else tread('player',s.p.x,s.p.z,.46,dt)
+  brush(s.p.x,s.p.y,s.p.z,s.motionX||0,s.motionZ||0)
   const deep=!s.boating&&!s.riding&&(s.swim||s.p.y<-.03)
   wader.value.set(s.p.x,s.p.z,s.p.y,deep?Math.min(1,wader.value.w+dt*4):Math.max(0,wader.value.w-dt*4))
   const wheels=s.riding||s.pushing?ph.transport?.cart?.body:ph.police.driving?ph.police.seat.car?.car.body:null
@@ -146,7 +149,7 @@ export async function start({scene,cam,canvas,bank}){
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):back
+  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:s.custody==='ride'?5.8:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):back
   stand=T.MathUtils.damp(stand??away,away,drives?12:3.2,dt)
   const range=s.first?.005:stand
   // Looking up, the camera stops above the ground and only its head tilts back.

@@ -48,7 +48,7 @@ function jolt(a,name){
 // Locomotion alone never starts a fight. Recheck the target when the blow
 // arrives so a missed strike cannot affect someone who moved away.
 export function contacts(s,ph,residents,sound=()=>{}){
-  const ready=()=>s.ground&&!s.action&&!s.short&&!s.carry&&!s.swim&&!s.riding&&
+  const ready=()=>!s.custody&&s.ground&&!s.action&&!s.short&&!s.carry&&!s.swim&&!s.riding&&
     !s.boating&&!s.pushing&&!s.fall&&!s.seat&&!s.jumpStage&&!s.vault&&!s.rest&&!s.meet
   function target(reach,cone=.55,only=null){
     if(!ready())return
@@ -79,10 +79,11 @@ export function contacts(s,ph,residents,sound=()=>{}){
   }
   ph.contactAvailable=()=>!!target(1.15)
   // The buttons show while someone is near enough to go up to, or in a fight.
-  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!lying(1.8)||ready()&&!!s.school?.mind?.ahead(2.2,.1)
+  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!lying(1.8)||ready()&&(!!s.school?.mind?.ahead(2.2,.1)||!!ph.rouse?.(true))
   let last='',ago=9
   function begin(kind){
     let move=kind
+    ph.rouse?.() // A shopkeeper near him comes out of his part.
     if(kind==='punch'){
       const i=chain.indexOf(last)
       move=ago<.75&&i>=0?chain[(i+1)%chain.length]:chain[0]
@@ -139,9 +140,9 @@ export function contacts(s,ph,residents,sound=()=>{}){
     if(!strike.hit&&strike.time>=move.at){
       strike.hit=true
       const down=strike.low&&there&&flat(there,s.p).length()<move.range+.4
-      if(down){sound(strike.move);strike.landed=true;jolt(a,strike.move);s.fight=2}
+      if(down){sound(strike.move);strike.landed=true;ph.struck?.(a,strike.move);jolt(a,strike.move);s.fight=2}
       const contact=!strike.low&&target(move.range+.34,.45)
-      if(contact){sound(strike.move);strike.landed=true;wound(contact.a,ph.world,contact.d,strike.move);s.fight=3.2}
+      if(contact){sound(strike.move);strike.landed=true;ph.struck?.(contact.a,strike.move);wound(contact.a,ph.world,contact.d,strike.move);s.fight=3.2}
       else if(!strike.low&&s.school?.mind?.blow(strike.move)){sound(strike.move);strike.landed=true;s.fight=3.2}
     }
     if(strike.next&&strike.hit&&strike.time>move.at+(strike.move==='kick'||strike.move==='stomp'?.55:.17)||strike.time>=length(move)){

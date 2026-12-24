@@ -62,10 +62,12 @@ export function controller(s,ph,bank){
  const cratePos=()=>new V().copy(body.translation())
  function tell(msg){s.message=msg;notice=s.t+2.1}
  function save(){
+  if(s.custody==='ride'||s.custody&&s.jail?.from==='caught'&&s.jail.saved)return
+  if(s.custody&&s.jail)s.jail.saved=true
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   // A fall, a bed or a wall being climbed is no place to begin from next time.
   const out={pos:(s.fall||s.rest||s.vault||s.jumpStage||!s.ground||ph.sunk(p)?stood[1]:p).toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }
@@ -82,6 +84,7 @@ export function controller(s,ph,bank){
  const deny=msg=>{tell(msg);return false}
  function act(id){
   if(s.boating||s.pushing||s.riding)return false
+  if(s.custody&&(s.custody!=='cell'||s.meet)&&id!=='drop')return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
   if(id==='punch'||id==='shove'||id==='kick')return s.rest?false:ph.strike?.(id)??false
   if(review&&id==='ground')return rest()
@@ -141,6 +144,7 @@ export function controller(s,ph,bank){
  function door(d){d.open=!d.open;d.goal=d.open?SWING:0;s.doors[d.id]=d.open;a.play('door')}
  // What stands in the way of it, in his own words.
  function why(id){
+  if(s.custody&&s.custody!=='cell')return 'হাতে হাতকড়া!'
   if(s.boating||s.riding||s.pushing)return 'আগে নামুন'
   if(s.fall>0)return 'আগে উঠতে দিন'
   if(s.swim)return 'পানিতে হবে না'
@@ -261,7 +265,7 @@ export function controller(s,ph,bank){
    if(u>=1)complete(task)
   }
   if(s.rest){
-   if(s.rest==='down'&&['sit','lie'].includes(s.seated)&&Math.hypot(input.x,input.y)>.3||jump)s.rest='up'
+   if(s.rest==='down'&&['sit','lie'].includes(s.seated)&&Math.hypot(input.x,input.y)>.3&&(!s.custody||s.custody==='cell')||jump)s.rest='up'
    jump=false
   }
   s.reel=max(0,(s.reel||0)-dt*12)
@@ -281,6 +285,7 @@ export function controller(s,ph,bank){
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
   s.walkTo=null
+  if(ph.law?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.police?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.boats?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.transport?.ride?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
@@ -333,7 +338,7 @@ export function controller(s,ph,bank){
   if(s.stamina<3&&!s.winded){s.winded=true;if(review&&input.run)tell('একটু হাঁপিয়ে গেছি')}else if(s.stamina>(review?20:24))s.winded=false
   // Running, jumping or losing the ground ends a crouch.
   if(review&&crouched&&(input.run&&n>.15||jump||s.fall||s.swim||s.rest||s.verticalSpeed<-1.5))crouched=false
-  if(ph.actor)ph.actor.low=review&&(crouched||s.short&&!s.jumpStage)?1:0
+  if(ph.actor)ph.actor.low=review&&(crouched||s.stoop||s.short&&!s.jumpStage)?1:0
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
   // Only Shift or the shoe button makes him run; the stick alone always walks.
   // It builds from a run into a sprint.
@@ -421,7 +426,7 @@ export function controller(s,ph,bank){
     ph.actor.momentum.state.mu=friction(type,s.damp)
    }
   }
-  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>PACE.jog,intent)
+  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.stoop||s.swim,s.speed>PACE.jog,intent)
   if(intent){vy=result.vertical;footingCheck(dt,result,before,sprint)}
   peak=max(peak,p.y)
   s.verticalSpeed=vy

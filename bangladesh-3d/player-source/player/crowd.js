@@ -39,7 +39,7 @@ export function steer(a,actors,p,s,dt,dx,dz,approach){
 
 export function velocity(a,dt,dx,dz,move,fast){
   const c=a.cfg
-  const speed=fast?c.runSpeed*(a.chasing?1.55:1):c.walkSpeed
+  const speed=a.pace??(fast?c.runSpeed*(a.chasing?1.55:1):c.walkSpeed)
   const k=move?speed/Math.max(.1,Math.hypot(dx,dz)):0
   const x=dx*k-a.vx,z=dz*k-a.vz
   const f=Math.min(1,(move?c.acceleration:c.deceleration)*dt/Math.max(.001,Math.hypot(x,z)))

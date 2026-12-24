@@ -9,7 +9,7 @@ export function createMeeting(s,ph,residents,tell){
   function nearest(){
     let best=null,reach=2.7
     for(const a of residents){
-      if(!a.model||a.fall||!a.acting||a.coolImpact>1)continue
+      if(!a.model||a.fall||!a.acting||a.coolImpact>1||a.duty||a.aboard||a.away||a.quarrel)continue
       const p=place(a),d=Math.hypot(p.x-s.p.x,p.z-s.p.z)
       if(d<reach&&Math.abs(p.y-a.h/2-s.p.y)<.4){best=a;reach=d}
     }
@@ -56,7 +56,7 @@ export function createMeeting(s,ph,residents,tell){
       }else if(now.time>5)end()
     }else{
       now.go.set(0,0,0)
-      if(!human.acting.id&&!a.acting.id)end()
+      if(!human.acting.id&&!a.acting.id){ph.temper?.please(a);end()}
     }
   }
 }

@@ -175,6 +175,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     // What the hands have hold of outside himself: the rod, another hand.
     keepHold(human.bones,human.acting.hands,bearing.rod>.97?bearing.grips:human.acting.grips,steady,dt)
     human.acting.seat();bearing.seat(dt)
+    ph.custodyPose?.(human,dt)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle

@@ -69,6 +69,21 @@ for(const b of sites){b.node=node(...b.road);b.far=far[b.node]+hypot(b.gate[0]-b
 // From a home's stretch of road to the school: [x, z, road width] corners.
 function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
 
+// The way by road from one place to another, for the police: road corners from
+// the point of the road nearest to `from` to the one nearest to `to`.
+export function byRoad(from,to){
+ const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
+ const a=near(from),b=near(to);if(!a||!b)return null
+ if(a.i===b.i&&a.j===b.j)return [[...a.p,a.w],[...b.p,b.w]]
+ const cost=nodes.map(()=>Infinity),prev=[],open=new Set()
+ for(const [k,d] of [[a.i,a.t*a.len],[a.j,(1-a.t)*a.len]]){cost[k]=d;open.add(k)}
+ while(open.size){let i=-1;for(const j of open)if(i<0||cost[j]<cost[i])i=j;open.delete(i);for(const [j,l,w] of links[i]){const c=cost[i]+l*(w<2.6?1.6:1);if(c<cost[j]-1e-9){cost[j]=c;prev[j]=[i,w];open.add(j)}}}
+ const di=cost[b.i]+b.t*b.len,dj=cost[b.j]+(1-b.t)*b.len;let k=di<dj?b.i:b.j;if(!isFinite(cost[k]))return null
+ const out=[[...b.p,b.w]];for(;;){out.unshift([...nodes[k],prev[k]?.[1]||a.w]);if(!prev[k])break;k=prev[k][0]}
+ out.unshift([...a.p,a.w]);return tidy(out)
+}
+export const smooth=points=>soften(curve(points,3.4))
+
 // ---- paths -----------------------------------------------------------------
 // A path is points along the ground with the distance walked up to each. `y` is
 // NaN on open ground, whose height the game knows, and given inside buildings.
@@ -167,8 +182,9 @@ export function enrol(students,marks,seed=1971){
  const close=near.filter(b=>b.far>180&&b.far<330),spare=rooms.map((_,i)=>close[floor((i+.5)*close.length/rooms.length)]),own=shuffle(near.filter(b=>!spare.includes(b)).slice(0,n),r)
  const people=students.map((a,i)=>{
   const home=own[i],d=home.far,luck=r()
-  // Near ones walk. Further off some have a cycle, the others take a rickshaw.
-  const mode=d<(roll.get(a.id).room>=7?205:245)?'walk':d<(roll.get(a.id).room>=7?250:320)?(luck<(a.kind==='boy'?.3:.12)?'cycle':'walk'):luck<(a.kind==='boy'?.76:.5)?'cycle':'rickshaw'
+  // Near ones walk. Further off most have a cycle and some take a rickshaw: more
+  // of those than about twenty stood in one long queue along the road.
+  const mode=d<(roll.get(a.id).room>=7?205:245)?'walk':d<(roll.get(a.id).room>=7?250:320)?(luck<(a.kind==='boy'?.3:.12)?'cycle':'walk'):luck<(a.kind==='boy'?.9:.74)?'cycle':'rickshaw'
   return {...a,i,home,mode,seat:roll.get(a.id),room:rooms[roll.get(a.id).room],early:r(),scale:a.height/(a.kind==='boy'?1.5:1.46),pace:d>690?1.06:.94+r()*.14}
  })
  const staff=rooms.map((room,i)=>({id:'teacher-'+(i+1),teacher:true,i:n+i,room,home:spare[i],look:['03','02','06','04'][i%4],pace:1,shade:r(),scale:1}))
@@ -190,7 +206,7 @@ export function enrol(students,marks,seed=1971){
 // The chair and the bed of a home, and the way to its door.
 function indoors(b,marks){
  const kind='Room'+((b.n+(b.n>>3))%2?'B':'A'),m=marks?.[kind]?.marks||{},f=(x,z)=>spot(b,x,b.front+z)
- const chair=m.chair?.[0]||[.9,.75,-1.6,0],bed=m.bed?.at(-1)||[-1.4,.75,-2.2]
+ const chair=m.chair?.[0]||[1.88,.76,-1.05,PI/2],bed=m.bed?.at(-1)||[-1.4,.75,-2.2]
  return {chair:[...f(chair[0],chair[2]),2+chair[1]],face:b.a+(chair[3]||0),bed:[...f(bed[0],bed[2]),2+bed[1]],a:b.a,way:[[...f(chair[0]*.6,-1.4),LOW],[...f(0,-.9),LOW],[...f(0,.4),LOW],[...f(0,1.75),LOW],[...f(0,2.6)]]}
 }
 

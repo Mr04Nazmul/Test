@@ -101,7 +101,7 @@ export function settle(scene) {
     put(kind, kind + "Far", m, 1, tint); solids(kind, m, out);
     const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
     const glow = put(null, "Glow", m, 1); glow.window = true;
-    const home = { id: b.id, benches: mark(kind, "bench").map((q) => seat(q, m, b.a)), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
+    const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
     for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {
       const fm = m.clone().setPosition(m.elements[12], 2 + f * LIFT, m.elements[14]), room = (b.n + (b.n >> 3) + f) % 2 ? "RoomB" : "RoomA", id = b.id + (f ? ".2" : "");
       put(room, null, fm, 0.42); solids(room, fm, out);
@@ -109,8 +109,8 @@ export function settle(scene) {
       if (!f) glow.lamp = light;
       const leaves = [["LeafL", -0.5, 1], ["LeafR", 0.5, -1]].map(([unit, x, s]) => { const p = put(unit, null, new T.Matrix4(), 1, tint); p.side = s; p.hinge = [x, 0.32, -0.05]; return p; });
       const floor = { id, home, matrix: fm, lamp: light, room, leaves, angle: 0, goal: 0, open: false, y: 2 + f * LIFT + 0.32,
-        door: new V(0, 0.32, 0).applyMatrix4(fm), beds: mark(room, "bed").map(([x, y, z], i) => { const out = x < 0 ? (i || room === "RoomA" ? 1.07 : 1.02) : -0.845; // The head lies at the back wall; he gets in near the foot.
-          return { p: new V(x + (x < 0 ? (room === "RoomA" ? 0.345 : 0.32) : 0), y, z).applyMatrix4(fm), side: new V(x + out, 0.32, z + 0.93).applyMatrix4(fm), a: b.a, face: b.a + (Math.sign(out) * Math.PI) / 2 }; }),
+        door: new V(0, 0.32, 0).applyMatrix4(fm), beds: mark(room, "bed").map(([x, y, z], i) => { const out = x < 0 ? (i || room === "RoomA" ? 1.07 : 1.02) : -0.845; // The head lies at the back wall; he sits down beside the middle, clear of the bedposts.
+          return { p: new V(x + (x < 0 ? (room === "RoomA" ? 0.345 : 0.32) : 0), y, z).applyMatrix4(fm), side: new V(x + out, 0.32, z + 0.42).applyMatrix4(fm), a: b.a, face: b.a + (Math.sign(out) * Math.PI) / 2 }; }),
         chairs: mark(room, "chair").map((q) => seat(q, fm, b.a, true)), inverse: fm.clone().invert() };
       swing(floor, 0); home.floors.push(floor);
     }

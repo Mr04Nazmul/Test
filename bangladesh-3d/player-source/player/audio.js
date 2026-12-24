@@ -55,6 +55,18 @@ export function sound(s){
    }
   }
  }
+ // The police car: a wail that goes up and down, as loud as it is near.
+ let wail
+ function siren(k){
+  if(!ctx)return
+  if(!wail){
+   if(!k)return
+   const o=ctx.createOscillator(),lfo=ctx.createOscillator(),depth=ctx.createGain(),g=ctx.createGain(),lp=ctx.createBiquadFilter()
+   o.type='sawtooth';o.frequency.value=860;lfo.type='triangle';lfo.frequency.value=.42;depth.gain.value=330;lp.type='lowpass';lp.frequency.value=2100;g.gain.value=0
+   lfo.connect(depth).connect(o.frequency);o.connect(lp).connect(g).connect(ctx.destination);o.start();lfo.start();wail={g,lp}
+  }
+  wail.g.gain.setTargetAtTime(k*.085*s.volume*2,ctx.currentTime,.12);wail.lp.frequency.setTargetAtTime(700+1900*k,ctx.currentTime,.12)
+ }
  const a=new Float32Array(512)
- return {world,resume,play,talk,input,get duration(){return Number.isFinite(audio.duration)?audio.duration:3},stop(){audio.pause();if(out)out.gain.value=0},level(){if(!analyser)return 0;analyser.getFloatTimeDomainData(a);let x=0;for(let n of a)x+=n*n;return Math.min(1,Math.sqrt(x/512)*11)}}
+ return {world,siren,resume,play,talk,input,get duration(){return Number.isFinite(audio.duration)?audio.duration:3},stop(){audio.pause();if(out)out.gain.value=0},level(){if(!analyser)return 0;analyser.getFloatTimeDomainData(a);let x=0;for(let n of a)x+=n*n;return Math.min(1,Math.sqrt(x/512)*11)}}
 }

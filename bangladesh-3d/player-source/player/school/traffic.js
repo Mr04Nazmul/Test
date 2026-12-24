@@ -86,7 +86,7 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
  function down(k,side){
   const x=k.px+side*1.15*cos(k.yaw),z=k.pz-side*1.15*sin(k.yaw)
   const p=Object.assign(person({i:k.a.i+500,build:1},'05'),{lib:k.lib,k:k.k,half:.27,cloth:k.cloth,px:x,pz:z,py:level(x,z),ground:level(x,z),yaw:atan2(me.x-x,me.z-z),leg:{k:'stay',clip:'idle'},stray:k,nature:k.nature,dist:3,born:now()})
-  p.act={k:'idle',t:0,x,z,yaw:p.yaw,v:0,clip:'idle',trail:[],still:false};out.strays.push(p);k.stray=p;return p
+  p.act={k:'idle',t:0,x,z,yaw:p.yaw,v:0,clip:'idle',still:false};out.strays.push(p);k.stray=p;return p
  }
  // How far its passenger is off the seat, and where they stand meanwhile:
  // behind, on the side it does not fall to.
