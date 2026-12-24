@@ -18,11 +18,16 @@ const DOWN=9.23,LANDED=12.58,END=12.9
 export function opening({cam,game,dawn,stream}){
  const {s,ph,people}=game,V=T.Vector3
  const screen=document.createElement('div');screen.id='opening'
- screen.innerHTML='<p>গ্রাম জাগছে…</p><small hidden>🔊 শব্দের জন্য একবার ছুঁয়ে দিন</small><button type="button">বাদ দিন ›</button>'
- const [text,hint,skip]=screen.children
+ screen.innerHTML='<p>গ্রাম জাগছে…</p><small hidden>🔊 শব্দের জন্য একবার ছুঁয়ে দিন</small><button type="button">বাদ দিন ›</button><button type="button" class="sound"></button>'
+ const [text,hint,skip,sound]=screen.children
  screen.classList.add('covered')
  document.body.classList.add('opening');document.body.append(screen)
  const voice=new Audio();voice.preload='auto'
+ // Sound on or off, kept for the next time. Off, the voice runs on silently.
+ const KEY='rupnagar-intro-sound';let quiet=false
+ try{quiet=localStorage.getItem(KEY)==='off'}catch{}
+ function mark(){voice.muted=quiet;s.hush=quiet?0:.12;if(quiet)hint.hidden=true;sound.textContent=quiet?'🔇 শব্দ বন্ধ':'🔊 শব্দ চালু';sound.setAttribute('aria-pressed',String(!quiet))}
+ sound.onclick=e=>{e.stopPropagation();if(over)return;quiet=!quiet;try{localStorage.setItem(KEY,quiet?'off':'on')}catch{}mark();speak()}
  // Held in memory, so it can start at any word whatever the server allows.
  fetch(soundURL).then(r=>r.ok?r.blob():Promise.reject(r.status)).then(b=>{voice.src=URL.createObjectURL(b);speak()})
   .catch(()=>{voice.src=soundURL;speak()})
@@ -33,7 +38,7 @@ export function opening({cam,game,dawn,stream}){
  function speak(){
   if(over||!running||!voice.src||!voice.paused)return
   try{voice.currentTime=Math.min(t,END)}catch{}
-  voice.play()?.then(()=>{hint.hidden=true;if(over)voice.pause()}).catch(()=>{if(!over)hint.hidden=false})
+  voice.play()?.then(()=>{hint.hidden=true;if(over)voice.pause()}).catch(()=>{if(!over&&!quiet)hint.hidden=false})
  }
  function key(e){
   if(over)return
@@ -84,7 +89,7 @@ export function opening({cam,game,dawn,stream}){
  }
  dawn.hold=true
  // The village itself stays low under the voice.
- s.hush=.12
+ mark()
  return {
   get active(){return !over||hidden.size>0||after<1.5},
   get holding(){return !over},
@@ -92,7 +97,7 @@ export function opening({cam,game,dawn,stream}){
   finish,
   update(dt){
    if(over){
-    after+=dt;s.hush=Math.min(1,.12+after*.6);cam.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+    after+=dt;s.hush=Math.min(1,(quiet?0:.12)+after*.6);cam.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     others();return
    }
    others()

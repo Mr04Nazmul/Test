@@ -214,6 +214,8 @@ export function hud(s,c,canvas){
  window.addEventListener('keydown',c.a.resume)
  function read(dt=1/60){
   input.x=jx+(+!!keys.KeyD)-(+!!keys.KeyA);input.y=jy+(+!!keys.KeyW)-(+!!keys.KeyS)
+  // The shoe button alone is enough: without the stick he runs where one looks.
+  if(run!==null&&jid===null&&!input.x&&!input.y)input.y=1
   input.analog=jid!==null;input.run=run!==null||keys.ShiftLeft||keys.ShiftRight;input.slow=keys.ControlLeft
   s.look=look!==null
   const near=1-Math.exp(-dt*32),x=aim.x*near,y=aim.y*near;aim.x-=x;aim.y-=y

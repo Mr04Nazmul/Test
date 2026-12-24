@@ -5,6 +5,7 @@
 // and carries on from there.
 import * as T from 'three'
 import {solePoint,flattenToes} from './sole.js'
+import {createShoulders} from './shoulders.js'
 import url from './locomotion.bin?url'
 const V=T.Vector3,Q=T.Quaternion,{clamp,damp}=T.MathUtils
 let pack
@@ -81,7 +82,7 @@ export function createLocomotion(rig,pack,legs,floor){
   const raw=joints.map(()=>new Q()),pose=joints.map(()=>new Q()),offset=joints.map(()=>new Q())
   const a=new Q(),b=new Q(),place=new V(),shift=new V(),spot=new V(),one=new Q(),spare=new V()
   const seen=new Float32Array(frames.length).fill(-99)
-  const toes=[0,0],bent=[0,0]
+  const toes=[0,0],bent=[0,0],shoulders=createShoulders(rig.bones)
   let time=0,sunk=0,sink=0,now=0,mirror=false,clock=0,fade=1,weight=0,rate=1,last=null,jumps=0
   const query=new Float32Array(SIZE),flipped=new Float32Array(SIZE),plain=new Float32Array(SIZE)
   // Hip height over the floor that puts this figure's own soles on it.
@@ -184,6 +185,7 @@ export function createLocomotion(rig,pack,legs,floor){
       joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w))
       hips.position.lerp(shiftTo(place),w)
       hips.updateWorldMatrix(true,true)
+      shoulders.update(dt,w,yaw)
       legs.forEach((l,i)=>{const on=this.support(i);bent[i]=damp(bent[i],on,on>bent[i]?40:13,dt);flattenToes(l,bent[i]*w)})
       // Between two recordings the legs are a mixture of both. Keep the weight
       // on the ground: the hips settle until the carrying foot stands.

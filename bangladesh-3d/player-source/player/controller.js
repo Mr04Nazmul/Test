@@ -316,7 +316,7 @@ export function controller(s,ph,bank){
   }
   if(s.seek&&(Math.hypot(input.x,input.y)>.4||s.fall||jump||(s.seek.time+=dt)>5+(s.seek.long||0)))s.seek=null
   const x=locked||s.meet||s.seek||s.approach?0:input.x,y=locked||s.meet||s.seek||s.approach?0:input.y,n=min(1,Math.hypot(x,y))
-  if(s.stamina<3)s.winded=true;else if(s.stamina>(review?46:24))s.winded=false
+  if(s.stamina<3&&!s.winded){s.winded=true;if(review&&input.run)tell('একটু হাঁপিয়ে গেছি')}else if(s.stamina>(review?20:24))s.winded=false
   // Running, jumping or losing the ground ends a crouch.
   if(review&&crouched&&(input.run&&n>.15||jump||s.fall||s.swim||s.rest||s.verticalSpeed<-1.5))crouched=false
   if(ph.actor)ph.actor.low=review&&(crouched||s.short&&!s.jumpStage)?1:0
@@ -330,7 +330,7 @@ export function controller(s,ph,bank){
   const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
   const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
-  s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(4,10,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
+  s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(3,5,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
