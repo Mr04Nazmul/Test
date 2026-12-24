@@ -1,4 +1,5 @@
 import {airUniforms,airCode,airTree} from './wind.js'
+import {crown,leafage,leafShadow,HEIGHT} from './foliage.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -102,65 +103,10 @@ export function canopyModels(scene, time, stock, groups) {
   // Bark and shadows go with the crown.
   const swayed=(m,leaves)=>{m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n"+airTree(leaves))};m.customProgramCacheKey=()=>"sway"+leaves;return m}
   swayed(wood,0);wood.userData.wind=true
-  const foliage = ["delta-leaves.png", "delta-spray.png"].map((name) => {
-    const mat = new T.MeshLambertMaterial({
-      map: texture(name),
-      vertexColors: true,
-      alphaTest: 0.36,
-      side: T.DoubleSide,
-    });
-    mat.onBeforeCompile = (s) => {
-      airUniforms(s);
-      // The blue channel carries coverage. Restore the original tint before shading.
-      s.vertexShader="varying float coverage;\n"+s.vertexShader.replace("#include <color_vertex>",`#include <color_vertex>
-        coverage=instanceColor.b;
-        vColor.b=color.b*.76;`)
-      s.fragmentShader="varying float coverage;\n"+s.fragmentShader.replace("#include <alphatest_fragment>",`#include <alphatest_fragment>
-        if(coverage<1. && coverage<fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;`)
-      s.vertexShader =
-        airCode +
-        s.vertexShader.replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-       `+airTree(.07),
-        );
-      s.fragmentShader = s.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        `
-       #if NUM_DIR_LIGHTS > 0
-       outgoingLight+=.19*diffuseColor.rgb*directionalLights[0].color*max(0.,-dot(normal,directionalLights[0].direction));
-       #endif
-       #include <opaque_fragment>`,
-      );
-    };
-    return mat;
-  });
-  // Carry a persistent broadleaf layer at every distance. Reuse the actual
-  // leaf cutouts from the near trees, including their colour and transparency.
-  const crown=foliage[0].clone()
-  crown.onBeforeCompile=foliage[0].onBeforeCompile
-  crown.alphaTest=.25
-  const atlas=document.createElement("canvas")
-  atlas.width=atlas.height=512
-  const ctx=atlas.getContext('2d')
-  crown.map=new T.CanvasTexture(atlas)
-  crown.map.colorSpace=T.SRGBColorSpace
-  crown.map.anisotropy=2
-  new T.ImageLoader().load("./delta-leaves.png",image=>{
-    for(let i=0;i<66;i++){
-      const a=i*2.39996,r=173*Math.sqrt(i/66)
-      const h=102+35*Math.sin(i*43)
-      ctx.save()
-      ctx.translate(256+r*Math.cos(a),256+r*Math.sin(a))
-      ctx.rotate(a+Math.PI/2+.48*Math.sin(i*3))
-      ctx.drawImage(image,(i%5)*image.width/5,0,image.width/5,image.height*.49,-h*.23,-h*.64,h*.46,h)
-      ctx.restore()
-    }
-    crown.map.needsUpdate=true
-  })
-  const heights=new Map()
-  for(const [url,levels] of [["grove2.glb",[0]],["crowns.glb",[1,2]]])
-  loader.load("./"+url, ({ scene: root }) => {
+  const painted=texture("leaves.webp"),foliage=leafage(painted,.05),veil=leafShadow(painted)
+  const sources=loader.loadAsync("./crowns.glb"),woods=[["grove2.glb",[0]],["crowns.glb",[1,2]]]
+  for(const [url,levels] of woods)
+  Promise.all([sources,url==="crowns.glb"?sources:loader.loadAsync("./"+url)]).then(([{scene:crowns},{scene:root}]) => {
     const selected = new Map();
     stock.forEach((t, i) => {
       const species =
@@ -181,10 +127,9 @@ export function canopyModels(scene, time, stock, groups) {
       const prefix=level?'L'+level:'';
       const parts = [];
       for (const kind of ["Wood", "Leaf"]) {
-        const geom = root.getObjectByName(prefix+id + kind).geometry;
-        const m = kind === "Wood" ? wood : level===2&&!id.startsWith("Neem") ? crown : foliage[+(level>0 || id.startsWith("Neem"))];
+        const geom = kind === "Wood" ? root.getObjectByName(prefix+id + kind).geometry : crown(id,crowns.getObjectByName("L1"+id+"Leaf").geometry,level);
+        const m = kind === "Wood" ? wood : foliage;
         const batch = new T.InstancedMesh(geom, m, trees.length);
-        if(level===2&&kind==="Leaf")geom.scale(1.055,1,1.055)
         batch.name = "stand/Delta " + id + kind;
         batch.count = 0;
         batch.frustumCulled = false;
@@ -192,29 +137,25 @@ export function canopyModels(scene, time, stock, groups) {
         batch.castShadow = kind==="Wood" || level===2
         batch.receiveShadow=true
         if(kind==="Leaf" && level===2){
-          batch.customDepthMaterial=swayed(new T.MeshDepthMaterial({
-            depthPacking:T.RGBADepthPacking,map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide
-          }),0)
+          batch.customDepthMaterial=veil
         }
         batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
         scene.add(batch);
         parts.push({ batch, source: new T.Matrix4() });
       }
-      const bounds = parts[1].batch.geometry.boundingBox;
-      if(!heights.has(id))heights.set(id,{height:bounds.max.y,min:[0,0,0]})
-      if(!level)heights.get(id).height=bounds.max.y
+      const metrics={height:HEIGHT[id],min:[0,0,0]}
       if(level===2){
-        groups.push({trees,parts:[parts.pop()],level:-1,metrics:heights.get(id)})
+        groups.push({trees,parts:[parts.pop()],level:-1,metrics:metrics})
       }
       if(level<2){
         const detail=parts.pop()
-        groups.push({trees,parts:[detail],level,detail:true,metrics:heights.get(id)})
+        groups.push({trees,parts:[detail],level,detail:true,metrics:metrics})
       }
       groups.push({
         trees,
         parts,
         level,
-        metrics: heights.get(id),
+        metrics: metrics,
         native: true,
       });
     }

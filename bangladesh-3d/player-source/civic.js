@@ -175,7 +175,7 @@ export function civic(
     const W = -27;
     start(b, W, d);
     box(brick, 0xb39472, 0, 0.09, 1, 12.7, 0.46, 8.7);
-    for (let j = 0; j < 3; j++) box(moss, 0xdecbae, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
+    for (let j = 0; j < 3; j++) box(lime, 0xb9ad97, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
     start(b, W, d, 0.32);
     box(lime, 0xddd4ba, 0, 3.61, 1, 12.84, 0.23, 8.82);
     box(lime, paint, 0, 3.47, 5.22, 12.68, 0.51, 0.23);
@@ -193,6 +193,56 @@ export function civic(
     }
     for (const [x, z, w, q] of [[0, 5.28, 12.9, 0.2], [0, -3.28, 12.9, 0.2], [-6.35, 1, 0.2, 8.7], [6.35, 1, 0.2, 8.7]]) box(lime, 0xfce9cf, x, 3.92, z, w, 0.42, q);
   }
+  // The stairs are inside: a bay of their own at the end of the building,
+  // between the verandas below and above. In from the veranda, up eleven steps,
+  // round on the landing and up eleven more. player/school/plan.js walks them.
+  function stairwell(X, paint) {
+    const W = 4, mid = X + W / 2, low = 0.32, top = 4.045, n = 11, rise = (top - low) / (2 * n), run = 0.34, Z = 2.85, back = Z - (n - 1) * run, half = low + n * rise;
+    const wall = (x, y, z, w, h, d) => box(lime, paint, x, y, z, w, h, d), pale = 0xd8d2c2, x1 = X + 0.98, x2 = X + W - 0.98, wide = 1.76;
+    box(brick, 0xb39472, mid + 0.17, 0.09, 1, W, 0.46, 8.7);
+    for (let j = 0; j < 3; j++) box(lime, 0xb9ad97, mid, 0.23 - j * 0.12, 5.55 + j * 0.36, 3.5, 0.2, 0.38);
+    for (const y of [low, low + 3.6]) {
+      wall(X + W, y + 1.8, 0, 0.2, 3.6, 6.23);
+      wall(mid, y + 3.47, 5.22, W + 0.34, 0.51, 0.23);
+      box(lime, 0xfce9cf, X + W, y + 1.8, 5.08, 0.32, 3.6, 0.34);
+    }
+    // The back wall has a barred window over the landing.
+    wall(mid, 1.62, -3, W, 2.6, 0.23);
+    wall(mid, 5.92, -3, W, 3.2, 0.23);
+    for (const q of [-1, 1]) wall(mid + q * 1.45, 3.62, -3, 1.1, 1.4, 0.23);
+    for (let k = -3; k <= 3; k++) rail([mid + k * 0.24, 2.9, -3], [mid + k * 0.24, 4.34, -3], 0.028, 0x5a5650, iron);
+    // The upper veranda goes on in front of the stairs; the roof covers it all.
+    box(lime, 0xddd4ba, mid + 0.21, low + 3.61, 4.13, W, 0.23, 2.56);
+    box(lime, 0xddd4ba, mid + 0.21, low + 7.21, 1, W, 0.23, 8.82);
+    box(lime, 0xc06a50, mid, low + 4.16, 5.16, W, 0.97, 0.16);
+    box(lime, 0xffdfb4, mid, low + 4.69, 5.16, W, 0.11, 0.26);
+    box(lime, 0xc06a50, X + W, low + 4.16, 4.1, 0.16, 0.97, 2.0);
+    box(lime, 0xffdfb4, X + W, low + 4.69, 4.1, 0.26, 0.11, 2.0);
+    // Up on the left, round, and up on the right.
+    for (let j = 1; j < n; j++) {
+      const z = Z - (j - 0.5) * run, a = j * rise, c = half + j * rise, y = back + (j - 0.5) * run;
+      box(lime, pale, x1, low + a / 2, z, wide, a, run);
+      box(lime, pale, x2, c - 0.24, y, wide, 0.48, run);
+      box(lime, 0xa85f4c, x1, low + a - 0.012, z + run / 2 - 0.02, wide, 0.03, 0.045);
+      box(lime, 0xa85f4c, x2, c - 0.012, y - run / 2 + 0.02, wide, 0.03, 0.045);
+    }
+    box(lime, pale, mid, half - 0.12, (back - 2.9) / 2, W - 0.2, 0.24, back + 2.9);
+    // Under the second flight it is walled up.
+    wall(x2 - wide / 2 + 0.05, 1.15, 1.15, 0.1, 1.66, 3.4);
+    wall(x2, 1.95, Z - 0.05, wide, 3.3, 0.1);
+    // Handrails between the flights and round the opening upstairs.
+    const iro = 0x7b3b2c, post = (x, y, z) => rail([x, y, z], [x, y + 0.92, z], 0.034, iro, iron), h = 0.92;
+    rail([mid - 0.06, low + h + rise, Z], [mid - 0.06, half + h, back], 0.06, iro, iron);
+    rail([mid + 0.06, half + h, back], [mid + 0.06, top + h, Z + 0.1], 0.06, iro, iron);
+    for (let j = 1; j < n; j += 2) {
+      post(mid - 0.06, low + j * rise, Z - (j - 0.5) * run);
+      post(mid + 0.06, half + j * rise, back + (j - 0.5) * run);
+    }
+    for (let k = 0; k <= 6; k++) post(X + 0.16 + k * 0.29, top, Z + 0.06);
+    rail([X + 0.1, top + h, Z + 0.06], [mid, top + h, Z + 0.06], 0.06, iro, iron);
+    rail([X + 0.1, top + 0.45, Z + 0.06], [mid, top + 0.45, Z + 0.06], 0.035, iro, iron);
+    box(shade, 0xffffff, mid, low + 7.05, -0.4, 1.24, 0.064, 0.13);
+  }
   function school(b, idx) {
     let high = idx === 18,
       education = idx <= 19,
@@ -200,7 +250,7 @@ export function civic(
       w = count * 6,
       d = education ? (high ? -26 : -16) : -3;
     let paint = high
-      ? 0xf2b0a1
+      ? 0xffe7b4
       : education
         ? 0xf3cd84
         : idx === 20
@@ -210,7 +260,7 @@ export function civic(
     start(b, 0, d);
     box(brick, 0xb39472, 0, 0.09, 1, w + 0.7, 0.46, 8.7);
     for (let j = 0; j < 3; j++)
-      box(moss, 0xdecbae, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
+      box(lime, 0xb9ad97, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
     for (let floor = 0; floor < (high ? 2 : 1); floor++) {
       start(b, 0, d, 0.32 + 3.6 * floor);
       box(lime, 0xddd4ba, 0, 3.61, 1, w + 0.84, 0.23, 8.82);
@@ -231,7 +281,7 @@ export function civic(
         );
       }
       if (floor) {
-        box(lime, 0xdb7d62, 0, 0.56, 5.16, w, 0.97, 0.16);
+        box(lime, 0xc06a50, 0, 0.56, 5.16, w, 0.97, 0.16);
         box(lime, 0xffdfb4, 0, 1.09, 5.16, w, 0.11, 0.26);
       }
       for (let k = 0; k < count; k++) {
@@ -284,42 +334,7 @@ export function civic(
       0.13,
     );
     if (high) {
-      // Outside stair along the east end, continuous rise to gallery.
-      for (let j = 0; j < 22; j++) {
-        let h = ((j + 1) * 3.6) / 22;
-        box(
-          moss,
-          0xc2b394,
-          w / 2 + 1.3,
-          0.32 + h / 2,
-          -2.9 + j * 0.29,
-          1.88,
-          h,
-          0.3,
-        );
-      }
-      box(moss, 0xc2b394, w / 2 + 1.09, 3.81, 4.35, 2.5, 0.22, 2.11);
-      rail(
-        [w / 2 + 2.16, 1.43, -3],
-        [w / 2 + 2.16, 4.99, 3.38],
-        0.073,
-        0x999688,
-        iron,
-      );
-      for (let j = 0; j < 22; j += 3)
-        column(
-          w / 2 + 2.16,
-          0.32 + ((j + 1) * 3.6) / 22,
-          -2.9 + j * 0.29,
-          1,
-          0.058,
-          0x999688,
-          iron,
-        );
-    }
-    if (high) {
-      // The stairs began half a metre above the ground.
-      box(moss, 0xc2b394, w / 2 + 1.3, 0.16, -3.2, 1.88, 0.32, 0.66);
+      stairwell(w / 2, paint);
       wing(b, d, paint);
       start(b, 0, d);
     }

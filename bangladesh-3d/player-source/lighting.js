@@ -17,6 +17,7 @@ export function indirect(scene, start) {
     const src = obj.material;
     if (!materials.has(src)) {
       const m = src.clone();
+      m.defines = { ...src.defines };
       m.onBeforeCompile = (shader) => {
         shader.uniforms.probes = atlas;
         shader.vertexShader =

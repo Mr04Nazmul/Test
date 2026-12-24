@@ -5,6 +5,7 @@ let cloth,packed
 const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7,true)
 import * as T from "three";
 import plan from "./parcels.json";
+import { measured } from "./film.js";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
 const { sin, cos, PI } = Math,
   V = T.Vector3;
@@ -25,7 +26,7 @@ const civic = {
   stand: "রিকশা স্ট্যান্ড",
   masjid: "পাড়া জামে মসজিদ",
 };
-const cube = new T.BoxGeometry(),
+const cube = measured(new T.BoxGeometry()),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 10),
   ball = new T.SphereGeometry(0.5, 10, 7),
   dome = new T.SphereGeometry(0.5, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2),

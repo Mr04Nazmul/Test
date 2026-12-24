@@ -62,7 +62,14 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
   ground:[12,4.4,(h,f)=>{const a=max(0,wave(f,2));h.hips(0,.11*u,0);h.body(.16,.06*wave(f));h.head(-.02+.06*wave(f,3),.25*wave(f,1,.2));for(const s of [0,1])h.step(s,[(s?.1:-.1)*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);h.hold(0,[.17*u,.27*u,.2*u],[1,-.4,-.3]);h.hold(1,[-.17*u,(.27+.22*a)*u,(.2+.1*a)*u],[1,-.5,-.3])}],
   lie:[2,6,h=>{for(const s of [0,1]){h.leg(s,[.04,-1,0],[0,-1,0],.25);h.arm(s,[.3,-1,0],[.05,-1,.12])}}],
  }
+ // Something to eat in the left hand, and the right one goes to the mouth.
+ hand.eat=[16,3.6,(h,f)=>{const a=max(0,wave(f,1,.1))**.7;h.hips(.015*wave(f),hipY,0);h.pelvis(0,0,.02*wave(f));h.body(.06);h.head(.10+.06*a,.14*wave(f,1,.4));stand(h);h.hold(0,[.10*u,1.0*u,.27*u],[1,-.8,-.4]);h.hold(1,[(-.10+.07*a)*u,(1.03+.30*a)*u,(.25-.07*a)*u],[1,-.7,-.3])}]
  if(adult)Object.assign(hand,{
+  // The sellers at the gate: shaking the tin, dishing up, turning the press, holding the pole.
+  mix:[12,.7,(h,f)=>{h.hips(.01*wave(f),hipY,0);h.body(.12+.02*wave(f,2));h.head(.24,.1*wave(f));stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.075*u+.05*u*wave(f),(1.0+(s?.07:-.02)+.03*wave(f,2))*u,.30*u],[1,-.7,-.3])}],
+  serve:[18,4.2,(h,f)=>{const a=.5+.5*wave(f,2);h.hips(.015*wave(f),hipY,0);h.body(.2+.03*wave(f,2));h.head(.24-.2*max(0,wave(f,1,.6)),.2*wave(f));stand(h);h.hold(0,[.12*u,.97*u,.33*u],[1,-.7,-.3]);h.hold(1,[(-.20+.24*a)*u,(.93+.07*sin(a*PI))*u,(.40-.06*a)*u],[1,-.7,-.3])}],
+  crank:[16,1.9,(h,f)=>{const c=.17*u;h.hips(.03*wave(f),hipY-.02*u,0);h.body(.14+.07*wave(f),.12*wave(f,1,.25));h.head(.12);stand(h);h.hold(1,[-.24*u,1.0*u+c*sin(2*PI*f),.34*u+c*.6*Math.cos(2*PI*f)],[1,-.6,-.4]);h.hold(0,[.2*u,.95*u,.34*u],[1,-.7,-.3])}],
+  pole:[12,5,(h,f)=>{h.hips(.015*wave(f),hipY,0);h.pelvis(0,0,.03*wave(f));h.body(.02);h.head(0,.35*wave(f,1,.2));stand(h);hang(h,0);h.hold(1,[-.26*u,1.12*u,.22*u],[1,-.8,-.4])}],
   teach:[20,4.4,(h,f)=>{const a=.5+.5*wave(f),b=.5+.5*wave(f,3);h.hips(.02*wave(f),hipY,0);h.body(.03,-.25*a);h.head(.04,.3*wave(f,1,.3));stand(h);h.arm(1,[.45+.4*a,-1+.85*a,.25-.35*a],[.25+.4*a,.2+.35*a,.7-.6*a]);h.arm(0,[.2,-1,.12],[-.3+.2*b,.05+.25*b,1])}],
   scold:[14,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY,0);h.body(.1);h.head(.16,.05*wave(f));stand(h);h.arm(1,[.22,-.75,.6],[-.05,.75+.35*a,1-.4*a]);h.arm(0,[.75,-1,-.2],[-1,-.35,.35])}],
  })

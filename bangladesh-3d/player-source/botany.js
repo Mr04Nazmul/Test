@@ -21,7 +21,7 @@ export function plants(clock){
    g.translate(-c.x,-b.min.y,-c.z).scale(s,s,s)
    const m=part.material.clone()
    Object.assign(m,{transparent:false,depthWrite:true,alphaMap:mask,alphaTest:.33,side:T.DoubleSide,metalness:0,roughness:.76})
-   m.color.setRGB(1.62,1.66,1.12)
+   m.color.setRGB(1.3,1.22,.92)
    m.onBeforeCompile=shader=>{
     airUniforms(shader);shader.uniforms.pressed=press;shader.uniforms.wader=wader
     shader.vertexShader=presses+airCode+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

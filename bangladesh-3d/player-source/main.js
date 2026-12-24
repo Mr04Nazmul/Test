@@ -1,4 +1,5 @@
 import {second,asset} from './cast.js'
+import './film.js'
 import {economy} from './efficiency.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
@@ -66,7 +67,7 @@ canvas.addEventListener('webglcontextlost',e=>{
  if(!$('#loading')){const node=document.createElement('div');node.id='loading';document.body.append(node)}
  window.startupError()
 })
-renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMapping = T.CustomToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 let cam = new T.PerspectiveCamera(53, innerWidth / innerHeight, 0.08, 14000);

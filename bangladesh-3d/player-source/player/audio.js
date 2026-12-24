@@ -1,6 +1,6 @@
 import {samples} from './samples'
 // What the ground gives back under a foot.
-const ground={grass:'grass',soil:'soil',earth:'soil',mud:'soil',sand:'soil',concrete:'hard',asphalt:'hard',brick:'hard',wood:'wood',tin:'wood'}
+const ground={road:'soil',grass:'grass',soil:'soil',earth:'soil',mud:'soil',sand:'soil',concrete:'hard',asphalt:'hard',brick:'hard',wood:'wood',tin:'wood'}
 export function sound(s){
  const world=samples(s)
  let ctx,analyser,source,buf

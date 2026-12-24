@@ -4,7 +4,7 @@ import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
 import {rise,meadow} from './nature.js'
 import {districts,streamDistricts} from './districts.js'
-import {civic} from "./civic.js";import {manageMarket} from "./market.js";
+import {measured} from "./film.js";import {mireCode} from './mire.js';import {grain as cloudy} from './real.js';import {civic} from "./civic.js";import {vendors} from "./vendors.js";import {manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
 import {addNetwork} from './network.js'
@@ -91,7 +91,7 @@ const plain = new T.MeshStandardMaterial({ side: T.DoubleSide }),
   dark = new T.MeshBasicMaterial({ color: 0x1d1511 }),
   glow = new T.MeshBasicMaterial({ color: 0xffb456 });
 const blade=null,palm=null,crown=null;
-const boxG = new T.BoxGeometry(),
+const boxG = measured(new T.BoxGeometry()),
   plane = new T.PlaneGeometry(),
   rodG = new T.CylinderGeometry(0.42, 0.5, 1, 8),
   bucket = new Map(),
@@ -193,20 +193,28 @@ grass.onBeforeCompile = (s) => {
   s.uniforms.canopyAO={value:shadeField}
   s.uniforms.dirtN={value:soil.normalMap};s.uniforms.mudN={value:mud.normalMap}
   s.uniforms.dirtR={value:soil.roughnessMap};s.uniforms.mudR={value:mud.roughnessMap}
+  s.uniforms.grainMap={value:cloudy.value}
   s.uniforms.bed = { value: mud.map };
   s.uniforms.dirt = { value: soil.map };
   s.fragmentShader =
-    "varying vec3 land;uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,dirtR,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
+    "varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,dirtR,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
     s.fragmentShader
-      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv),vColor.r),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))'))
-      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),texture2D(dirtR,vMapUv),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))'))
+      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv),vColor.r),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))')+'\nnormal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));')
+      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),texture2D(dirtR,vMapUv),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.5,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
       .replace(
         "#include <map_fragment>",
         "diffuseColor *= mix(mix(texture2D(map,vMapUv),texture2D(dirt,vMapUv),vColor.r),texture2D(bed,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b));",
       )
       .replace(
         "#include <color_fragment>",
-        "diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*.001+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.8,.78,.51),.32*soilPatch);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));",
+        "diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*.001+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.8,.78,.51),.32*soilPatch);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));"+`
+  vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
+  // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
+  float bare=smoothstep(.47,.63,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.38+.35*ao+.22*vColor.r+.30*gateGround(land.xz))*dryLand;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.235,.155)*(.45+1.*lie.x)*(1.-.45*ao),bare*.74*low);
+  float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
       );
 };
 function terrain(x, z, size, n, depth = size) {
@@ -283,7 +291,7 @@ export function build(){
 export function expand(){
  kit=makeKit({scene,put,rod,box,parent,grid,plain,flush,time,straw,bamboo:weave,clay})
  layout.buildings.filter(b=>b.type==='home').forEach(b=>kit.path(b))
- flush();const ctx={scene,plant,time,put,rod,box,parent,flush,grid,wood,soil,dark,plain,poles,straw,bank,height};civic(ctx,kit)
+ flush();const ctx={scene,plant,time,put,rod,box,parent,flush,grid,wood,soil,dark,plain,poles,straw,bank,height};civic(ctx,kit);vendors(ctx,kit)
  for(let o of scene.children){
   if(o.name==="surface"||o.name==="atmosphere"||o.name.startsWith("stand/")||o.isGroup)continue
   if(!o.isMesh)continue

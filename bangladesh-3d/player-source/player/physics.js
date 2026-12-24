@@ -36,7 +36,7 @@ export async function physics(scene,p){
   }
   if(o.name==='ground' ||o.name==='road'){
    const g=o.geometry;g.computeBoundingBox()
-   tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':o.userData.siteID==='trunk'?'concrete':'soil'})
+   tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':'road'})
   }
   if(o.isInstancedMesh&&['BoxGeometry','CylinderGeometry'].includes(o.geometry.type)){
    for(let i=0;i<o.count;i++){
@@ -51,7 +51,7 @@ export async function physics(scene,p){
  for(const h of homes)moving.push(...h.floors)
  for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
  const roadType=new Map()
- const roadMaterials=new Map(layout.roads.map(r=>[r.id,r.material]))
+ const roadMaterials=new Map(layout.roads.map(r=>[r.id,'road']))
  const material=new Map()
  const solid=(d,type)=>{let c=world.createCollider(d.setCollisionGroups(0x0008ffff));material.set(c.handle,type);return c}
  const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}

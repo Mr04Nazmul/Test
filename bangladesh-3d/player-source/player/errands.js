@@ -118,6 +118,9 @@ export function errands(scene,s,c,ph,man,stalls,near){
     if(out.length<4)add('shop','দোকান: জিনিস কিনুন',()=>{c.openShop('list');return true})
    }
   }
+  // Something to eat from the sellers at the school gate.
+  const v=!b&&!s.rest&&!s.using&&s.school?.vendor?.()
+  if(v)for(const [i,[name,price,use]] of v.goods.entries())add('gate'+i,bn(name+' ৳'+price),()=>{if(shut()||s.jumpStage||!s.ground)return false;const no=pay(price);if(no){c.tell(bn(no));return false}s.use=use;c.a.play('pickup');c.save();return true})
   if(!s.rest&&!s.using){
    for(const f of floors){
     if(!at(f.door,8,2))continue

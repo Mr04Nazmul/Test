@@ -1,4 +1,5 @@
 import {airUniforms,airCode,airStalk} from './wind.js'
+import {mire} from './mire.js'
 import alignments from "./alignments.json" with {type:"json"}
 import {grasses} from "./delta.js"
 import {press,presses,trodden,aside,wader} from './real.js'
@@ -103,6 +104,8 @@ export function meadow(scene,cam,q,time,height,bank){
    if(layout.fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d))continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
+   if(u>83&&u<134&&v>-223&&v<-213.4&&rand()<.93)continue
+   if(mire(u,v)>.12+.8*rand())continue
    let kind=d<3.65?1:rand()<.011?2:0
    if(q>0&&d>2){
     const pick=rand()

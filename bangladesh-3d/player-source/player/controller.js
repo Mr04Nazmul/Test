@@ -1,3 +1,4 @@
+import {mire} from '../mire.js'
 import {second} from '../cast.js'
 import {inspectRail,crossRail,inspectSeat,inspectFloor} from './vault'
 import {driveClips,stride} from './gait'
@@ -410,7 +411,8 @@ export function controller(s,ph,bank){
     const under=ph.cast(p.clone().addScaledVector(Y,.36),new V(0,-1,0),.9)
     let type=under&&ph.surface(under.collider)||'grass'
     // The river bank below the grass line stays muddy.
-    if(['soil','grass','earth'].includes(type)&&margin<2.2&&p.y<1.6)type='mud'
+    if(['soil','road','grass','earth'].includes(type)&&margin<2.2&&p.y<1.6)type='mud'
+    if(['soil','road','grass','earth'].includes(type)&&mire(p.x,p.z)>.45)type='mud'
     s.ground&&(s.terrain=type)
     ph.actor.momentum.state.mu=friction(type,s.damp)
    }

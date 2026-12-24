@@ -29,6 +29,7 @@ export function economy(scene) {
         opacity: m.opacity,
         emissive: m.emissive,
       });
+      if (m.defines?.METRES) lite.defines = { METRES: m.defines.METRES };
       if (m.userData.wind) {
         lite.onBeforeCompile = m.onBeforeCompile;
         lite.customProgramCacheKey = m.customProgramCacheKey;

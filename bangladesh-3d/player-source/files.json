@@ -1088,5 +1088,10 @@
     "id": "worn_mossy_plasterwall_rough.jpg",
     "size": 41197,
     "sha256": "ce10a4ac73bfa3311f9db416d2307fb32a126c9f9d393d1b4a4eeb01a580f759"
+  },
+  {
+    "id": "market/shops.jpg",
+    "size": 372842,
+    "sha256": "077bee63190d1cb495e10cbf54c0ec99bb0a1bd1dd8d90a3466bf080d3ab627b"
   }
 ]

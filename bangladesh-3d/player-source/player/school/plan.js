@@ -1,6 +1,7 @@
 // Who goes where, when and how, for the 150 students and their teachers.
 // Nothing here draws anything: every position follows from the day and the
 // second of the day, so it can be checked without the game (check-school.mjs).
+import {PLACES} from './sellers.js'
 import layout from '../../layout.json' with {type:'json'}
 import parcels from '../../parcels.json' with {type:'json'}
 import alignments from '../../alignments.json' with {type:'json'}
@@ -130,7 +131,11 @@ const inside=(...list)=>list.map(([x,z,y])=>[...at(x,z),y])
 // Between the main path and a room's door. `out` keeps to the other side.
 function hall(r,out){
  const k=out?1:-1,z=out?3.75:4.45,door=[r.x+k*.22,3.3,r.y]
- if(r.up)return inside([k*.8,9],[k*.8+1,8.2],[20.6,8.2-k*.4],[21.4,7],[21.4,-3.7],[out?18.95:19.7,-4.05,NaN],[out?18.95:19.7,-3.55,2.3],[out?18.95:19.7,-2.95,2.5],[out?18.95:19.7,3.3,5.92],[out?18.95:19.6,z+(out?0:.1),5.92],[18.2,z,HIGH],[r.x+k*.3,z,HIGH],door)
+ // The stairs, in their bay at the end of the building: civic.js, stairwell().
+ if(r.up){
+  const X=out?20.75:19.3,a=out?19.4:18.6,b=out?20.65:21.4,turn=out?-1.05:-1.8,mid=4.18
+  return inside([k*.8,9],[k*.8+1,8.2],[X-.8,8.2-k*.4],[X,7.2],[X,6.45],[X,5.35,LOW],[a,out?4.2:3.7,LOW],[a,2.95,LOW],[a,-.5,mid],[a,turn,mid],[b,turn,mid],[b,-.6,mid],[b,2.8,HIGH],[b,z-.35,HIGH],[b-.5,z,HIGH],[r.x+k*.3,z,HIGH],door)
+ }
  const x=r.wing?WING:0
  return inside([k*.8,r.wing?10:9],...(r.wing?[[-20,out?10.2:8.9]]:[]),[x+k*1.1,6.9],[x+k*1.1,6.45],[x+k*1.1,5.35,LOW],[x+k*1.1,z+.1,LOW],[r.x+k*.3,z,LOW],door)
 }
@@ -243,6 +248,11 @@ export function school(roll,day){
    else{const w=turn+i/g.length*2*PI,p=at(c[0]+R*sin(w),c[1]+R*cos(w));circle.set(a,{p:[...p,NaN,w+PI],clip:sit?'ground':i===day%g.length?'talk':'chat'})}
   })
  }
+ // At tiffin some circles go out to the sellers at the gate; after school others stop there.
+ const stands=()=>shuffle(PLACES.map(q=>({...q,p:[...at(q.x,q.z),NaN,q.face]})),r),noon=new Map(),dusk=stands()
+ {const free=stands();for(const g of shuffle(groups,r)){if(g.some(a=>a.room.up||circle.get(a)?.p[2]===HIGH)||g.length>4||noon.size>13)continue
+  const v=[...new Set(free.map(q=>q.v))].find(v=>free.filter(q=>q.v===v).length>=min(g.length,v.at.length))||free[0].v
+  for(const a of g){const i=max(0,free.findIndex(q=>q.v===v));noon.set(a,free.splice(i,1)[0])}}}
  // ---- the students
  for(const a of people){
   const legs=[],B=a.home,I=a.inside,s=a.seat,room=a.room,seat=[...at(s.x,s.z),s.y,PI],stand=[...at(s.x,s.z+.31),room.y,PI]
@@ -315,13 +325,15 @@ export function school(roll,day){
   if(role?.game==='ball'){goal=kickoff(role.n);clip='idle';extra={game:'ball',n:role.n}}
   else if(role?.game==='chase'){goal=[...at(24+2.6*sin(role.n*.63),29+2.6*cos(role.n*.63)),NaN,role.n*.63+PI];clip='idle';extra={game:'chase',n:role.n}}
   else if(role){const k=role.watch,up=k%2;goal=[...at(-11+3.4*(k>>1)+r()*.8,up?54.9+r()*.5:32.9-r()*.5),NaN,up?PI:0];clip='watch'}
+  else if(noon.has(a)){goal=noon.get(a).p;clip='eat';extra={shop:noon.get(a).v.id}}
   else{const c=circle.get(a);goal=c.p;clip=c.clip}
-  const high=goal[2]===HIGH,fast=role?.game||r()<.3?'run':'walk'
+  const high=goal[2]===HIGH,fast=role?.game||extra.shop||r()<.3?'run':'walk'
   const out=high?curve([...back(bench(room,s)),...inside([room.x+.22,3.3,room.y],[room.x+.4,4.0,HIGH]),[goal[0],goal[1],HIGH]],.25)
+   :extra.shop?[...leave(lead(12,72,1,sway*.5)),...past(goal,1,sway)]
    :[...leave([]),...around([goal[0],goal[1]],1)]
   move(out,fast,park)
-  const ret=high?curve([[goal[0],goal[1],HIGH],...inside([room.x-.4,4.0,HIGH],[room.x-.22,3.3,room.y]),...bench(room,s)],.25):[...back(around([goal[0],goal[1]],-1)),...curve([...hall(room,false),...bench(room,s)],.3)]
-  const homeward=role?.game||room.up&&!high?'run':'walk',rp=polyline(ret),rv=PACE[homeward]*a.pace,need=lasts(rp,rv,RAMP[homeward])
+  const ret=high?curve([[goal[0],goal[1],HIGH],...inside([room.x-.4,4.0,HIGH],[room.x-.22,3.3,room.y]),...bench(room,s)],.25):extra.shop?[...past(goal,-1,sway),...curve([...lead(72,12,-1,sway*.5),...hall(room,false),...bench(room,s)],.3)]:[...back(around([goal[0],goal[1]],-1)),...curve([...hall(room,false),...bench(room,s)],.3)]
+  const homeward=role?.game||extra.shop||room.up&&!high?'run':'walk',rp=polyline(ret),rv=PACE[homeward]*a.pace,need=lasts(rp,rv,RAMP[homeward])
   let from=legs.at(-1).t1,leaveAt=T.back-need-2-r()*9-(5-turn)
   if(leaveAt<from+3)leaveAt=from+3
   legs.push(leg(extra.game?'game':'stay',from,leaveAt,clip,{p:goal,...extra,...park}))
@@ -332,7 +344,8 @@ export function school(roll,day){
   push('shift',.8,'walk',{p:seat,q:stand,up:1,...park})
   const first=legs.length,linger=!scolded&&r()<.25?6+r()*22:0
   if(a.mode==='walk'){
-   if(linger){const side=r()<.5?-1:1,p=[...at(side*(5+r()*12),62+r()*3),NaN,r()*6.28];move([...leave(lead(12,56,1,sway)),...curve([lead(12,57,1,sway).at(-1),[p[0],p[1]]],.5)],'walk');push('stay',linger,'talk',{p});move(curve([[p[0],p[1]],...lead(66,78,1,sway),...lane(back(road).map((p,i,l)=>[p[0],p[1],(l[i-1]||p)[2]]),walkside,2),[...B.gate],...back(I.way),indoor],.4),'walk')}
+   const stop=linger&&dusk.pop()
+   if(stop){const p=stop.p;move([...leave(lead(12,72,1,sway*.5)),...past(p,1,sway)],'walk');push('stay',linger+8,a.carry==='books'?'chat':'eat',{p,shop:stop.v.id});move([...past(p,0,sway),...lane(turned(road),walkside,2).filter(q=>hypot(q[0]-p[0],q[1]-p[1])>6),...curve([[...B.gate],...back(I.way),indoor],.4)],'walk')}
    else move([...leave(lead(12,78,1,sway)),...lane(turned(road),walkside,2),...curve([[...B.gate],...back(I.way),indoor],.4)],'walk')
   }else if(a.mode==='cycle'){
    const y0=beside(rack,-.33)
@@ -401,6 +414,11 @@ export function school(roll,day){
 }
 const turned=road=>[...road].reverse().map((p,i,l)=>[p[0],p[1],(l[i-1]||p)[2]])
 function spotOf(b,x,z){const g=b.gate,d=[b.door[0]-g[0],b.door[1]-g[1]],l=hypot(...d)||1,k=min(z+.6,l*.4);return [g[0]+d[0]/l*k+d[1]/l*x,g[1]+d[1]/l*k-d[0]/l*x]}
+// From the gate to a place before a stall, along the front of the others: out (1),
+// back in (-1), or from there up to the road (0).
+function past(p,k,w){const x=p[0]-SCHOOL.x,z=p[1]-SCHOOL.z,q=(x<0?77.3:77)+w*.2
+ // To the west two trees stand in the strip: inside the first, outside the second.
+ const mid=x>0?[[1.7,q-.6]]:x>-6?[[-1.4,74.6],[-3.4,75.6]]:[[-1.4,74.6],[-3.4,75.5],[-6.4,76.7],...(x<-11?[[-10.4,q+.1],[-13.2,q+.1]]:[])],way=curve(inside([.8*(x<0?-1:1)+w*.3,72.5],...mid,[x,x<0&&x>-6?76.4:q],[x,z]),.5);return k===1?way:k===-1?back(way):[[p[0],p[1]],...inside([x,q],[x,80.4])]}
 // Over the yard between the steps and a spot, round the flagpole.
 function around(p,k){
  const from=at(k*1.1,7.2),pole=at(-8,11),out=[from],dx=p[0]-from[0],dz=p[1]-from[1],l=dx*dx+dz*dz,t=((pole[0]-from[0])*dx+(pole[1]-from[1])*dz)/l

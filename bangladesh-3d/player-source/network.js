@@ -2,21 +2,15 @@ import {roadSections} from "./delta.js"
 import * as T from 'three'
 import layout from './layout.json'
 import {rain,grain} from './real.js'
-const load=(file,color=false)=>{
- let t=new T.TextureLoader().load('./market/'+file+'.jpg')
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
- if(color)t.colorSpace=T.SRGBColorSpace
- return t
-}
-const asphalt=new T.MeshStandardMaterial({color:0xb9b5ab,map:load('asphaltdiff',true),normalMap:load('asphaltnor_gl'),roughnessMap:load('asphaltrough'),side:T.DoubleSide})
-const brick=new T.MeshStandardMaterial({map:load('brickc',true),normalMap:load('brickn'),side:T.DoubleSide})
+import {mireCode} from './mire.js'
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
  const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xd4bd95)
  gravel.userData.preserve=true
  gravel.onBeforeCompile=s=>{
   s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
   s.uniforms.wetness=rain
-  s.fragmentShader='uniform float wetness;varying float lateral;varying vec2 pathXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.uniforms.grainMap={value:grain.value}
+  s.fragmentShader='uniform float wetness;uniform sampler2D grainMap;varying float lateral;varying vec2 pathXZ;\n'+mireCode+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 stone=texture2D(map,pathXZ*.84).rgb;
   float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
   float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
@@ -33,38 +27,26 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   pool*=.25+.75*wetness;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.065,.038),pool*.54);
   diffuseColor.rgb*=1.-.3*wetness;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=mix(roughnessFactor,.34,pool);`)
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));
+  // Kada: whole stretches of the lane are churned to mud, water stands in the ruts.
+  vec2 lie=mudLie(pathXZ,grainMap);float rut=1.-smoothstep(.03,.17,tread);
+  float mud=clamp(mireAt(pathXZ)*1.3+.35*wetness*lie.y,0.,1.)*(1.-smoothstep(.78,1.,edge+.4*(lie.x-.5)));
+  float water=smoothstep(.35,.8,mud)*max(lie.y,rut*(1.-smoothstep(.36,.47,lie.x)));
+  // The dry parts are pale and dusty.
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.315,.250,.150)*(.55+.9*lie.x),.5*(1.-mud)*(1.-smoothstep(.7,1.,edge)));
+  // Two ruts, pressed dark and smooth by rickshaws and carts; grass holds on between them and creeps in from the sides.
+  float worn=texture2D(grainMap,pathXZ*.052+.4).g;
+  diffuseColor.rgb*=1.-.36*rut*(.45+.8*worn);
+  float tuft=smoothstep(.50,.62,.55*lie.x+.45*worn+.10*(1.-smoothstep(.0,.2,abs(lateral)))-.55*smoothstep(.12,.3,abs(lateral))*(1.-smoothstep(.62,.86,edge)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.120,.150,.048)*(.4+1.3*lie.x),tuft*.72*(1.-mud));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.077,.043)*(.22+1.5*lie.x),mud*.93);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.074,.043),water*.85);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  normal=normalize(mix(mix(normal,mudTilt(pathXZ,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(mix(mix(roughnessFactor,.34,pool),.5,mud),.08,water);`).replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
  }
  
- for(const surface of [asphalt,brick]){
-  surface.onBeforeCompile=s=>{
-   s.vertexShader='attribute float verge; varying float edgePos; varying vec2 meters;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nedgePos=verge; meters=position.xz;')
-   s.uniforms.wetness=rain;s.uniforms.grainMap=grain
-   s.fragmentShader='uniform float wetness;uniform sampler2D grainMap; varying float edgePos; varying vec2 meters;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-    vec3 fleck=texture2D(grainMap,meters*.61).rgb;float grit=fleck.r;
-    // Large irregular patches, middle ones and specks.
-    float broad=texture2D(grainMap,meters*.017+.37).g,mid=texture2D(grainMap,meters.yx*.083).g;
-    float wear=clamp((mid-.3)*1.2+(broad-.35)*1.2,0.,1.);
-    float rough=.10*sin(meters.x*1.9+2.*sin(meters.y*.8))+.07*sin(meters.y*3.3-meters.x*2.1)+.34*(mid-.45)+.13*(grit-.5);
-    float lip=abs(edgePos)+rough;
-    // The edge has crumbled into the verge; what is left of the lip is soil.
-    if(lip>1.02)discard;
-    float shade=dot(diffuseColor.rgb,vec3(.299,.587,.114));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(shade)*vec3(1.03,1.,.94),.8);
-    diffuseColor.rgb*=mix(.80,1.22,wear);
-    // Dust and earth carried in by wheels: thick at the sides, thin between the tracks.
-    float track=1.-smoothstep(.06,.2,abs(abs(edgePos)-.42));
-    float dust=smoothstep(.45,1.,abs(edgePos)+.5*(broad-.4)+.18*(grit-.4))*.85+.2*(1.-track)*wear;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.235,.155)*(.72+.6*grit),clamp(dust,0.,.9));
-    float hollow=smoothstep(.56,.72,.5*broad+.5*mid+.10*sin(meters.x*.7+meters.y*.37));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.135,.095)*(.6+.8*grit),hollow*.6);
-    float damp=wetness*smoothstep(.35,.62,.6*broad+.4*mid+.2*hollow);
-    diffuseColor.rgb*=1.-.3*wetness-.25*damp;`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-    roughnessFactor=mix(max(roughnessFactor,.82),.13,damp);`)
-  }
- }
- const mats={earth:gravel,asphalt,brick}
+ // Every road here is an earthen village road, the wide ones too.
+ const mats={earth:gravel,asphalt:gravel,brick:gravel}
  const kerb=new T.CylinderGeometry(1,1,.12,24)
  const path=(pts,width,material,id,height)=>{
   let v=0
@@ -75,7 +57,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
     let d=width*(u-.5)
     return [x+dx*t+d*dz/len,height-.021*Math.abs(2*u-1),z+dz*t-d*dx/len,u*width/3,(v+t*len)/3,1]
    })
-   if(material==='earth')g.setAttribute('verge',new T.Float32BufferAttribute(Array.from({length:g.attributes.position.count},(_,k)=>(k%5)/2-1),1))
+   g.setAttribute('verge',new T.Float32BufferAttribute(Array.from({length:g.attributes.position.count},(_,k)=>(k%5)/2-1),1))
    v+=len
    let mesh=new T.Mesh(g,mats[material]);mesh.name='road';mesh.userData.siteID=id;mesh.receiveShadow=true;scene.add(mesh)
    if(i>1)put(kerb,mats[material],0xffffff,x,height-.076,z,width/2,1,width/2)
