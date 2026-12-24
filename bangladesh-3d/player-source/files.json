@@ -491,8 +491,13 @@
   },
   {
     "id": "market/board18.jpg",
-    "size": 66181,
-    "sha256": "c8bdd31219d4c158af1503d21f2f431a2c3d2410fb208bd528a22525be9ce3fa"
+    "size": 52012,
+    "sha256": "6704c8e014fbd5feb3dea989f89340d91d4ab31a842fbbe81a0ef6d4054aad09"
+  },
+  {
+    "id": "market/rickshaw-art.jpg",
+    "size": 1001697,
+    "sha256": "4d4b7198395ba8769caa865dc2b7368603e07590ec6dbf0c9faf12751cda11b5"
   },
   {
     "id": "market/board19.jpg",

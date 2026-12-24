@@ -29,6 +29,10 @@ export function economy(scene) {
         opacity: m.opacity,
         emissive: m.emissive,
       });
+      if (m.userData.wind) {
+        lite.onBeforeCompile = m.onBeforeCompile;
+        lite.customProgramCacheKey = m.customProgramCacheKey;
+      }
       materials.set(m, lite);
     }
     o.material = materials.get(m);

@@ -1,3 +1,4 @@
+import { hoist } from './flag.js';
 import * as T from "three";
 import layout from "./layout.json";
 import { plant } from "./nursery.js";
@@ -324,8 +325,7 @@ export function civic(
     }
     if (education) {
       column(-8, 0, 11, 7.5, 0.073, 0xb2b3a8, iron);
-      put(flat, plain, 0x006a4e, -6.85, 6.71, 11, 2.3, 1.38, 1);
-      put(disk, plain, 0xf42a41, -6.97, 6.71, 11.012, 0.46, 0.46, 1);
+      hoist(scene, new T.Vector3(-8, 7.4, 11).applyMatrix4(parent));
       let Z = high ? 44 : 29;
       for (let s of [-1, 1]) {
         let X = s * (w / 2 - 3);

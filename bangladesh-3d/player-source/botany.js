@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airStalk} from './wind.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import grove from './grove.js'
@@ -22,10 +23,9 @@ export function plants(clock){
    Object.assign(m,{transparent:false,depthWrite:true,alphaMap:mask,alphaTest:.33,side:T.DoubleSide,metalness:0,roughness:.76})
    m.color.setRGB(1.62,1.66,1.12)
    m.onBeforeCompile=shader=>{
-    shader.uniforms.tBreeze=clock;shader.uniforms.pressed=press;shader.uniforms.wader=wader
-    shader.vertexShader=presses+'uniform float tBreeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-     float wind=sin(tBreeze*1.7+dot(instanceMatrix[3].xz,vec2(.63,.37)));
-     transformed.x+=wind*position.y*position.y*.48;`+trodden+aside)
+    airUniforms(shader);shader.uniforms.pressed=press;shader.uniforms.wader=wader
+    shader.vertexShader=presses+airCode+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     `+airStalk(.7,2.4)+trodden+aside)
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      #if NUM_DIR_LIGHTS > 0
      outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.055+.13*max(0.,-dot(normal,directionalLights[0].direction)));

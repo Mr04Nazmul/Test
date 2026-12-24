@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airFrond} from './wind.js'
 import { press, presses, aside, wader } from "./real.js";
 import {grasses} from "./delta.js"
 import {pasture} from './player/habitat.js'
@@ -32,14 +33,14 @@ export function gardens(ctx, kit) {
   const { rail, prop, board } = kit;
   const mat = plants;
   mat.onBeforeCompile = (s) => {
-    s.uniforms.windTime = time;
+    airUniforms(s);
     s.uniforms.pressed = press;
     s.uniforms.wader = wader;
     s.vertexShader =
-      presses + "uniform float windTime;\n" +
+      presses + airCode +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n transformed.x+=.036*uv.y*(sin(windTime*1.6+dot(instanceMatrix[3].xz,vec2(.31,.59))+position.y*1.3)+.34*cos(windTime*2.2+instanceMatrix[3].x));" + aside,
+        "#include <begin_vertex>\n" + airFrond(.2,.012) + aside,
       );
   };
   const leaves = grid(4, 7, (u, v) => [

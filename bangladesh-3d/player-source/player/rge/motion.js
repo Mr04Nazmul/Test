@@ -17,6 +17,7 @@ import {createSolid} from '../body/solid.js'
 import {pos as joint,rot as turned,setRot as turn,reach as bend,folded} from '../body/reach.js'
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
+import {wind as air} from '../../wind.js'
 import {styleBlue} from './breeze.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -297,7 +298,7 @@ export function shirt(model){
   },dispose(){materials.forEach(m=>m.dispose())}}
 }
 
-export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},wind=.55,boneMap={},character=null,captures=null,walker=null}={}){
+export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},boneMap={},character=null,captures=null,walker=null}={}){
   const model=clone(template),group=new T.Group(),bones={}
   model.traverse(b=>{if(b.isBone)bones[b.name.replace(/^mixamorig[:_]?/,'')]=b})
   for(const [key,value] of Object.entries(boneMap))bones[key]=model.getObjectByName(value)
@@ -385,7 +386,9 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},w
   return {actor,model,group,bones,animation,steps,sprung,
     // How much of the weight each foot carries, whichever movement is playing.
     support:carries,
-    rag,legs,cloth,wind,rig,living,acting,condition,handover,footing,anatomy,inertia,room,ground,solid,
+    // The wind from his side, as his hair and shirt feel it.
+    get wind(){const a=this.model?.rotation.y||0;return 1.25*(air.x*Math.cos(a)-air.z*Math.sin(a))},
+    rag,legs,cloth,rig,living,acting,condition,handover,footing,anatomy,inertia,room,ground,solid,
     // Last of all, once every movement has had its say: joints fold the right
     // way, the mass of the limbs is felt, and flesh and shirt follow.
     finish(dt,quick=1,planted=true,nimble=1,rising=0){

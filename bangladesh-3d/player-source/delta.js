@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airTree} from './wind.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -98,6 +99,9 @@ export function canopyModels(scene, time, stock, groups) {
     vertexColors: true,
     side: T.DoubleSide,
   });
+  // Bark and shadows go with the crown.
+  const swayed=(m,leaves)=>{m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n"+airTree(leaves))};m.customProgramCacheKey=()=>"sway"+leaves;return m}
+  swayed(wood,0);wood.userData.wind=true
   const foliage = ["delta-leaves.png", "delta-spray.png"].map((name) => {
     const mat = new T.MeshLambertMaterial({
       map: texture(name),
@@ -106,7 +110,7 @@ export function canopyModels(scene, time, stock, groups) {
       side: T.DoubleSide,
     });
     mat.onBeforeCompile = (s) => {
-      s.uniforms.gust = time;
+      airUniforms(s);
       // The blue channel carries coverage. Restore the original tint before shading.
       s.vertexShader="varying float coverage;\n"+s.vertexShader.replace("#include <color_vertex>",`#include <color_vertex>
         coverage=instanceColor.b;
@@ -114,13 +118,11 @@ export function canopyModels(scene, time, stock, groups) {
       s.fragmentShader="varying float coverage;\n"+s.fragmentShader.replace("#include <alphatest_fragment>",`#include <alphatest_fragment>
         if(coverage<1. && coverage<fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;`)
       s.vertexShader =
-        "uniform float gust;\n" +
+        airCode +
         s.vertexShader.replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-       vec2 loc=instanceMatrix[3].xz+position.xz;
-       float air=.021*sin(dot(loc,vec2(.52,.32))+gust*1.6)+.009*sin(gust*3.15+loc.x*1.3+position.y);
-       transformed.x+=air;transformed.y+=air*.28;`,
+       `+airTree(.07),
         );
       s.fragmentShader = s.fragmentShader.replace(
         "#include <opaque_fragment>",
@@ -190,9 +192,9 @@ export function canopyModels(scene, time, stock, groups) {
         batch.castShadow = kind==="Wood" || level===2
         batch.receiveShadow=true
         if(kind==="Leaf" && level===2){
-          batch.customDepthMaterial=new T.MeshDepthMaterial({
+          batch.customDepthMaterial=swayed(new T.MeshDepthMaterial({
             depthPacking:T.RGBADepthPacking,map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide
-          })
+          }),0)
         }
         batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
         scene.add(batch);

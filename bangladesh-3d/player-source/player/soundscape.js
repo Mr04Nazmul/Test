@@ -1,5 +1,6 @@
 import {MathUtils as M} from 'three'
 import {weather,hour} from '../sky'
+import {wind} from '../wind'
 import {time,river,bank,height} from '../world'
 import trees from '../grove'
 import {places} from './places'
@@ -68,7 +69,7 @@ export function soundscape(s,c,ph,cam){
 
   // Sky.
   w.bed('rain',rain?.8:0)
-  w.bed('wind',(rain?.2:.05)+.12*near(market*50+around.length,0,14)+.1*min(1,v/6))
+  w.bed('wind',(rain?.2:.03)+wind.strength*(.3+.2*min(1,around.length/8))+.1*min(1,v/6))
   if(rain&&t>=storm)storm=t+(w.once(any(['thunder1','thunder2']),{gain:.75*vary(.3),rate:vary(.08)})?26*vary(.5):.5)
 
   // Water: the river is heard, a pond hardly.

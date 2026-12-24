@@ -49,6 +49,8 @@ import {
   RotateCcw,
 } from "lucide";
 import { animate } from "./motion.js";
+import { blow, wind, hold } from "./wind.js";
+import { fly } from "./flag.js";
 const $ = (s) => document.querySelector(s),
   survey = location.search.includes("survey"),
   capture = survey || location.search.includes("capture");
@@ -558,6 +560,8 @@ function draw(ms) {
   let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
   last = ms;
   time.value += dt;
+  blow(dt, weather === 'Rain');
+  fly(dt, cam);
   if(game){game.update(dt,!!opening?.holding);if(opening){opening.update(dt);if(!opening.active)opening=null}}else if (inspect.active) inspect.update(dt);
   else navigate(dt);
   if (inspect.active && inspect.inside) renderer.render(inspect.target, cam);
@@ -628,6 +632,7 @@ T.DefaultLoadingManager.onLoad = async () => {
       registry,
       homes,
       stream,
+      wind,hold,
       draw,
       cam,
       renderer,

@@ -13,6 +13,7 @@ import {roster} from './roster.js'
 import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
 import {crowd} from './crowd.js'
+import {boards,paintMany,BOARDS} from '../../transport/plates.js'
 import {football,chase,BALL} from './play.js'
 import {enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
@@ -55,7 +56,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,tier=1}){
   grown.forEach((n,i)=>{parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?52:8)})
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18}),thing=(name,n,sh)=>draw.things(mesh(cyc,name).geometry,paint,n,sh)
   parts.frame=[thing('roadster_frame0',14),thing('roadster_frame1',80,false)];parts.fork=[thing('roadster_fork0',14),thing('roadster_fork1',80,false)];parts.crank=[thing('crank0',26),thing('crank1',130,false)]
-  parts.rick=[thing('rickshaw_frame0',8),thing('rickshaw_frame1',50)];parts.rfork=[thing('rickshaw_fork0',8),thing('rickshaw_fork1',50,false)];parts.wheel=[thing('wheel_src0',44),draw.things(simpleWheel(),paint,320,false)]
+  parts.rick=[thing('rickshaw_frame0',8),thing('rickshaw_frame1',50)];parts.plate=draw.things(boards(),paintMany(),50,false);parts.rfork=[thing('rickshaw_fork0',8),thing('rickshaw_fork1',50,false)];parts.wheel=[thing('wheel_src0',44),draw.things(simpleWheel(),paint,320,false)]
   parts.book=draw.things(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.8}),90,false)
   out.ball=new T.Mesh(new T.SphereGeometry(BALL,18,12),new T.MeshStandardMaterial({map:leather(),roughness:.6}));out.ball.castShadow=true;out.ball.visible=false;out.ball.userData.preserve=true;scene.add(out.ball)
   const person=(a,kind)=>({a,kind,hint:0,lag:0,side:0,aside:0,held:0,offX:0,offZ:0,easeX:0,easeZ:0,yaw:null,clip:'idle',phase:a.phase??(a.i*.37%1),old:null,fade:1,o:{},v:0,sat:0,roll:0})
@@ -204,11 +205,11 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,tier=1}){
  const STILL=L=>{L.still??={...frame(L.clips.idle,0,{}),w:0};L.still.b=L.still.a;return L.still}
  // A machine is put together from its parts, wheels and crank turned by the way.
  const part=new M(),rot=new M(),FORK=[0,.35,.55],CRANK=[0,.313,-.045],REAR=[0,.35,-.53],SIDE=[[.62,.35,-1.28],[-.62,.35,-1.28]]
- function machine(kind,x,y,z,yaw,scale,way,l,crank){
+ function machine(kind,x,y,z,yaw,scale,way,l,crank,plate){
   if(kind==='cycle'&&l===0&&parts.frame[0].n>=parts.frame[0].limit||kind==='rick'&&l===0&&parts.rick[0].n>=parts.rick[0].limit)l=1
   m.compose(pos.set(x,y,z),q.setFromAxisAngle(Y,yaw),size.setScalar(scale));const roll=way/.35/scale
   const set=(b,o,r=0)=>b.put(part.multiplyMatrices(m,rot.makeRotationX(r).setPosition(...o)))
-  if(kind==='cycle'){parts.frame[l].put(m);set(parts.fork[l],FORK);set(parts.wheel[l],REAR,roll)}else{parts.rick[l].put(m);set(parts.rfork[l],FORK);for(const w of SIDE)set(parts.wheel[l],w,roll)}
+  if(kind==='cycle'){parts.frame[l].put(m);set(parts.fork[l],FORK);set(parts.wheel[l],REAR,roll)}else{parts.rick[l].put(m);if(plate!==undefined)parts.plate.put(m,cover.setRGB(plate/16,0,0));set(parts.rfork[l],FORK);for(const w of SIDE)set(parts.wheel[l],w,roll)}
   set(parts.wheel[l],FORK,roll);set(parts.crank[l],CRANK,crank)
  }
  function cycleOf(p){
@@ -242,7 +243,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,tier=1}){
   for(const [a,g] of figures)if(g.used!==clockTime){g.c.model.visible=false;if(figures.size>limits.near+8||clockTime-g.used>25){g.c.dispose();figures.delete(a)}}
   for(const k of out.ricks){
    if(k.dist>limits.far)continue;ball.center.set(k.px,k.py+.9,k.pz);ball.radius=2;const vis=frustum.intersectsSphere(ball);ball.radius=1.4;if(!vis)continue
-   machine('rick',k.px,k.py,k.pz,k.yaw,1,k.roll,k.dist<(tier?14:8)?0:1,k.clip==='ride'?k.phase*2*PI:.9);if(!k.gone)paint(k)
+   machine('rick',k.px,k.py,k.pz,k.yaw,1,k.roll,k.dist<(tier?14:8)?0:1,k.clip==='ride'?k.phase*2*PI:.9,k.a.i*7%BOARDS);if(!k.gone)paint(k)
   }
   draw.end();out.near=near;out.drawn=order.length
  }

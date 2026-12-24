@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airStalk} from './wind.js'
 import alignments from "./alignments.json" with {type:"json"}
 import {grasses} from "./delta.js"
 import {press,presses,trodden,aside,wader} from './real.js'
@@ -71,12 +72,9 @@ export function meadow(scene,cam,q,time,height,bank){
   ready=true
   mat.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*.37;\n#include <opaque_fragment>')
-   s.uniforms.breeze=time;s.uniforms.pressed=press;s.uniforms.wader=wader
-   s.vertexShader=presses+'uniform float breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vec2 seed=instanceMatrix[3].xz;
-   float wind=sin(dot(seed,vec2(.63,.37))+breeze*1.7)+.37*sin(breeze*3.1+seed.x*2.);
-   transformed.x+=wind*position.y*position.y*.58;
-   transformed.z+=wind*position.y*.058;`+trodden+aside)
+   airUniforms(s);s.uniforms.pressed=press;s.uniforms.wader=wader
+   s.vertexShader=presses+airCode+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   `+airStalk(.95,2.4)+trodden+aside)
   }
  }
  const {x,y,z}=cam.position,range=[12,18,24,30,36][q],wanted=new Set()

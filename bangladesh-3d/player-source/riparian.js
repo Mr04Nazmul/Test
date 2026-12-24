@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airStalk} from './wind.js'
 import * as T from 'three'
 import {clearance} from './nature.js'
 import layout from './layout.json'
@@ -25,9 +26,9 @@ export function banks(scene,height,bank,river,time){
  g.setIndex(faces);g.computeVertexNormals()
  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  m.onBeforeCompile=s=>{
-  s.uniforms.reedTime=time;s.uniforms.pressed=press;s.uniforms.wader=wader
-  s.vertexShader=presses+'uniform float reedTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  transformed.x+=.105*position.y*position.y*sin(reedTime*1.7+dot(instanceMatrix[3].xz,vec2(.63,.37)));`+trodden+aside)
+  airUniforms(s);s.uniforms.pressed=press;s.uniforms.wader=wader
+  s.vertexShader=presses+airCode+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  `+airStalk(.5,.8)+trodden+aside)
   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*.27;\n#include <opaque_fragment>')
  }
  let state=72

@@ -1,3 +1,4 @@
+import {wind} from './wind.js'
 import * as T from "three";
 import { scene, V, smoke, rand } from "./world.js";
 import { weather } from "./sky.js";
@@ -66,9 +67,9 @@ export function animate(t, cam) {
       .copy(p)
       .add(
         new V(
-          -a * a * 3 + 0.28 * Math.sin(12 * a + t),
-          6 * a,
-          0.3 * Math.cos(t + a * 8),
+          wind.x * a * (4 + 14 * a) + 0.28 * Math.sin(12 * a + t),
+          6 * a * (1 - 0.55 * wind.strength),
+          wind.z * a * (4 + 14 * a) + 0.3 * Math.cos(t + a * 8),
         ),
       );
     o.scale.setScalar(0.7 + 3 * a);

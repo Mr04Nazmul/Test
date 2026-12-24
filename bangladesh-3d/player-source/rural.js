@@ -1,3 +1,4 @@
+import {airUniforms,airCode} from './wind.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -83,20 +84,19 @@ export function gamcha(time) {
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  const m = new T.MeshStandardMaterial({
+  const m = new T.MeshLambertMaterial({
     vertexColors: true,
-    roughness: 1,
     side: T.DoubleSide,
   });
   m.onBeforeCompile = (s) => {
-    s.uniforms.gust = time;
+    airUniforms(s);
     s.vertexShader =
-      "uniform float gust;\n" +
+      airCode +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
- float phase=dot(instanceMatrix[3].xz,vec2(2.3,.67));
- transformed.z+=position.y*position.y*(.076*sin(phase+gust*1.64)+.031*sin(phase*.3+gust*3.5+position.x*7.));`,
+ // Pegged at the top; it swings out before the wind, and across the line only.
+ {vec3 w=airIn(airPush(instanceMatrix[3].xz+position.x*.5,.62,.05,3.));float h=position.y*position.y;transformed.z+=w.z*h;transformed.x+=w.x*h*.18;transformed.y+=min(.45,.8*abs(w.z)*abs(w.z)+.12*abs(w.z))*h;}`,
       );
   };
   return { g, m };

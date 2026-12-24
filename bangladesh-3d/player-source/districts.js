@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
 import {kit,worn,gamcha,yard} from './rural.js'
 let cloth,packed
@@ -948,12 +949,12 @@ export function districts(scene, materials) {
   packed=yard(soil);cloth=gamcha(materials.time);
   solid = scene.userData.extensionSolids ??= [];
   foliage.onBeforeCompile = (shader) => {
-    shader.uniforms.breeze = materials.time;
+    airUniforms(shader);
     shader.vertexShader =
-      "uniform float breeze;\n" +
+      airCode +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\ntransformed.y+=.043*uv.y*sin(breeze*1.72+instanceMatrix[3].x+2.1*uv.y);",
+        "#include <begin_vertex>\n" + airFrond(.6,.05),
       );
   };
   range = 0;
