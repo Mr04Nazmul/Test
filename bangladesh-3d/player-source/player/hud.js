@@ -45,7 +45,7 @@ export function hud(s,c,canvas){
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="offers"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
- if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
+ if(second)root.querySelector('.avatar').style.background="url('./henley-face.jpg') 50% 40% / 182% auto"
  if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let offered='',jid=null,jx=0,jy=0,run=null,runAt=0,keep=false,steered=false,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  function config(){
