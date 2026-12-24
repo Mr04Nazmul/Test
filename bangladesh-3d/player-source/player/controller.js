@@ -202,7 +202,7 @@ export function controller(s,ph,bank){
    }
    if(chest&&fast>3.2){
     s.unsteady=1.2
-    if(fast>4.6)falls('crash',fast,-before.x*.52,-before.z*.52)
+    if(fast>4)falls('crash',fast,-before.x*.52,-before.z*.52)
     else s.stumble={x:-dir.x,z:-dir.z,k:.8}
     a.play('land');return
    }
@@ -418,7 +418,7 @@ export function controller(s,ph,bank){
   if(!s.swim&&result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
    const hardFall=review
-    ? vy < -7.2||vy < -5.6&&s.speed>4.2
+    ? vy < -7.2||vy < -5.6&&s.speed>3.7
     : vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight
    if(hardFall){s.fall=1.62;knock('drop',abs(vy));s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
   }
