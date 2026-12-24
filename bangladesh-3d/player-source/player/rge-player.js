@@ -170,6 +170,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       down[i]=on
     }
     bearing.update(dt,{thing:s.using||s.meet?null:human.goods||null,cast:s.cast||null,busy:!free,quick:ph.actor.speed})
+    human.busy=!!(s.strike||s.meet||s.fight>0||s.jumpStage)
     human.finish(dt,s.strike?2.2:1,true,s.vault?3:1)
     // What the hands have hold of outside himself: the rod, another hand.
     keepHold(human.bones,human.acting.hands,bearing.rod>.97?bearing.grips:human.acting.grips,steady,dt)

@@ -13,6 +13,7 @@ import {createAnatomy} from '../body/anatomy.js'
 import {createInertia} from '../body/inertia.js'
 import {createRoom} from '../body/room.js'
 import {createGround} from '../body/ground.js'
+import {createFirm} from './firm.js'
 import {createSolid} from '../body/solid.js'
 import {pos as joint,rot as turned,setRot as turn,reach as bend,folded} from '../body/reach.js'
 import {gestures} from './gestures.js'
@@ -266,10 +267,12 @@ export function shirt(model){
     const volume=bodyVolume(mesh),fine=!!mesh.material.userData.fine
     // A loose shirt keeps the round of its shoulders.
     const muscle=flesh.shader(mesh,!fine)
+    // Nothing on him swells or flutters.
+    if(fine){const f=mesh.geometry.attributes.flesh;for(let i=0;i<f.count;i++)f.setY(i,0)}
     const preserve=shader=>{muscle(shader);volume(shader);if(fine)fineMap(shader)}
     mesh.material.customProgramCacheKey=()=>JSON.stringify(['flesh',blue,navy,fine,ids,!!mesh.geometry.attributes.centre])
     mesh.material.onBeforeCompile=shader=>{
-      shader.uniforms.ripples={value:x}
+      shader.uniforms.ripples={value:fine?new Float32Array(n):x}
       if(blue){
         shader.vertexShader='uniform float ripples[16];\n'+shader.vertexShader
         styleBlue(shader,gust)
@@ -331,6 +334,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
   const rest=modified.map(b=>b.quaternion.clone()),shown=rest.map(q=>q.clone())
   const still=quietIdle(),gesture=rig?null:gestures(bones,model)
   const living=rig&&createLiving(rig,model),footing=rig&&createFootwork({rig,model,group,legs,actor,world:physics.world,origin})
+  const firm=rig&&slim&&createFirm({model,bones,legs})
   let slack=null
   const anatomy=rig&&createAnatomy(rig),solid=rig&&createSolid(rig),inertia=rig&&createInertia(rig.names),room=rig&&createRoom({rig,bones,model,group,actor,world:physics.world}),
     ground=rig&&createGround({rig,bones,model,actor,world:physics.world,soles:i=>legs[i].markers.map(m=>solePoint(legs[i],m,vec()))}),stood=bones.Hips?.position.clone(),before=vec().copy(group.position)
@@ -412,6 +416,11 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
           bend(thigh,knee,foot,f.clone().sub(a).multiplyScalar(most/far).add(a),k.clone().sub(a).addScaledVector(rig.live(s+'UpLeg',new T.Vector3(0,0,1)),.2))
           turn(foot,held);foot.updateMatrixWorld(true)
         }
+      }
+      if(firm){
+        const fast=T.MathUtils.smoothstep(actor.speed,1.9,3.4),hands=Object.keys(acting.grips||{}).length||Object.keys(this.bearing?.grips||{}).length
+        firm.update(dt,{on:planted&&!rising&&!this.vault&&actor.grounded&&footing.seat!=='lie'&&!footing.lap,
+          free:!acting.id&&!footing.seat&&!this.busy&&!hands,low:actor.low&&!footing.seat?.1:0,lean:footing.seat?.14:actor.low?.16:this.busy?.2:.05+.09*fast})
       }
       // Beginning to get up beside a wall his arms leave it little by little, from
       // just where he had them.
