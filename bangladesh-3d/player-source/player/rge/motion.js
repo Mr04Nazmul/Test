@@ -420,7 +420,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
       if(firm){
         const fast=T.MathUtils.smoothstep(actor.speed,1.9,3.4),hands=Object.keys(acting.grips||{}).length||Object.keys(this.bearing?.grips||{}).length
         firm.update(dt,{on:planted&&!rising&&!this.vault&&actor.grounded&&footing.seat!=='lie'&&!footing.lap,
-          free:!acting.id&&!footing.seat&&!this.busy&&!hands,low:actor.low&&!footing.seat?.1:0,lean:footing.seat?.14:actor.low?.16:this.busy?.2:.05+.09*fast})
+          free:!acting.id&&!footing.seat&&!this.busy&&!hands,low:actor.low&&!footing.seat?.1:0,lean:footing.seat?footing.seat==='sit'?.14:.5:actor.low?.16:this.busy?.2:.05+.09*fast})
       }
       // Beginning to get up beside a wall his arms leave it little by little, from
       // just where he had them.
