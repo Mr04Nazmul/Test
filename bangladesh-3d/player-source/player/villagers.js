@@ -4,6 +4,7 @@ import {createLiving} from './body/living.js'
 import {createActivities} from './body/activities.js'
 import {createMeeting} from './body/meeting.js'
 import {residentMotion} from './resident-motion.js'
+import {createManner,manners} from './body/manner.js'
 import {softBody} from './body/flesh.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
@@ -82,7 +83,7 @@ export function villagers(scene,ph,s,tell,sound){
     a.mixer.uncacheRoot(a.model)
     release(a.model)
     a.meet=false
-    a.fighter=a.flinch=a.strike=a.knock=null;a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
+    a.manner=a.fighter=a.flinch=a.strike=a.knock=null;a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
   }
   function spot(a){
     // Terrain and road trimeshes are streamed by the same player physics world.
@@ -133,15 +134,15 @@ export function villagers(scene,ph,s,tell,sound){
       try{rig=createRig(model,captures)}catch(e){console.info('Basic movement for',a.id)}
       const acting=rig&&createActivities(rig,model,model)
       // Their gait is the recorded one too, at each villager's own leg length.
-      const gait={}
+      const gait={},own=a.appearance?manners(a.appearance,a.i):null,manner=rig&&own&&createManner(rig,model,own)
       if(rig){
         model.updateMatrixWorld(true)
         const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y
         for(const key of ['Walk','Run','Back']){
-          const take=key==='Walk'&&!a.woman?'Stride':key
+          const take=key==='Walk'&&!a.woman&&!own?'Stride':key
           const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(take,ankle),0)).y
-          gait[key]=rig.clip(take,level,key==='Walk'?.12+.08*(a.i%4):0,{as:key})
-          gait[key].pace=captures.clips[take].stride*rig.leg/gait[key].duration
+          gait[key]=rig.clip(take,level,key==='Walk'?own?own.swing:.12+.08*(a.i%4):0,{as:key})
+          gait[key].pace=captures.clips[take].stride*rig.leg/gait[key].duration*(key==='Walk'&&own?own.step:1)
         }
       }
       const mixer=new T.AnimationMixer(model)
@@ -156,7 +157,7 @@ export function villagers(scene,ph,s,tell,sound){
       actions.Idle.play().time=a.i*.31
       mixer.update(0)
       if(rig){
-        a.living=createLiving(rig,model);a.blend=poseBlend(rig.joints)
+        a.living=createLiving(rig,model,Math.random,!!own);a.blend=poseBlend(rig.joints)
         a.fighter=createFighter(rig,model,acting?.hands);a.flinch=createFlinch(rig,model);a.strike=a.knock=null;a.stun=a.guard=0
         a.setYaw=y=>{model.rotation.y=y};a.stand=0
         a.vigor=[1.18,1.4,1.28,1.32,1.55,1.24][a.i%6]
@@ -164,7 +165,9 @@ export function villagers(scene,ph,s,tell,sound){
       }
       a.rig=rig;a.acting=acting;a.meet=false
       if(rig)a.flesh=softBody(model)
-      a.pose=residentMotion(model,world)
+      if(manner)a.cfg={...a.cfg,walkSpeed:a.cfg.walkSpeed*own.pace,calm:true}
+      a.manner=manner
+      a.pose=residentMotion(model,world,()=>manner?.reset())
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
       const control=world.createCharacterController(a.cfg.skinWidth)
@@ -240,7 +243,9 @@ export function villagers(scene,ph,s,tell,sound){
       const greet=mood?mood.face:a.meet||!free&&((near&&!a.patrol)||a.wave>0)
       const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
-      m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)
+      // At ease one turns by stepping round, not like a top.
+      const spin=a.cfg.calm&&!mood&&!free?Math.min(2.6,.5+3*Math.abs(turn)):a.cfg.turnSpeed
+      m.rotation.y+=T.MathUtils.clamp(turn,-spin*dt,spin*dt)
       const move=mood?mood.go&&(mood.face||Math.abs(turn)<.6):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
@@ -252,8 +257,10 @@ export function villagers(scene,ph,s,tell,sound){
       a.body.setNextKinematicTranslation({x:p.x+d.x,y:p.y+d.y,z:p.z+d.z})
       const action=a.wave>0?'Wave':mood?.push&&a.actions.Back?speed>.25?'Back':'Idle':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
-        a.actions[a.action].fadeOut(.21)
-        a.actions[action].reset().fadeIn(.21).play()
+        // Setting off again before he has quite stopped: ease out of the pose on screen.
+        if(a.manner&&action==='Walk'||a.manner&&a.actions[action].getEffectiveWeight()>.01&&a.actions[action].isRunning())a.blend.start(.35)
+        a.actions[a.action].fadeOut(a.cfg.calm&&!mood?.32:.21)
+        a.actions[action].reset().fadeIn(a.cfg.calm&&!mood?.32:.21).play()
         a.action=action
       }
       if(action==='Run')a.actions.Run.timeScale=speed/(a.actions.Run.getClip().pace||a.cfg.runSpeed)

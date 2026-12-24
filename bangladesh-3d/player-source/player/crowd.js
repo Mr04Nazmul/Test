@@ -42,7 +42,7 @@ export function velocity(a,dt,dx,dz,move,fast){
   const speed=fast?c.runSpeed*(a.chasing?1.55:1):c.walkSpeed
   const k=move?speed/Math.max(.1,Math.hypot(dx,dz)):0
   const x=dx*k-a.vx,z=dz*k-a.vz
-  const f=Math.min(1,(move?c.acceleration:c.deceleration)*dt/Math.max(.001,Math.hypot(x,z)))
+  const f=Math.min(1,(move?fast||!c.calm?c.acceleration:2.6:fast||!c.calm?c.deceleration:3.4)*dt/Math.max(.001,Math.hypot(x,z)))
   a.vx+=x*f;a.vz+=z*f
   a.vy=Math.max(-c.maxFallSpeed,a.vy-9.81*dt)
   return {x:a.vx*dt,y:a.vy*dt,z:a.vz*dt}

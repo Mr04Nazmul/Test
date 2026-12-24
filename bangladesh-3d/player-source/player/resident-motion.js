@@ -1,8 +1,9 @@
 import {Vector3,MathUtils} from 'three'
 import {createHand} from './body/grip.js'
+import {solePoint} from './body/sole.js'
 import {plant,soleMarkers} from './rge/motion.js'
 
-export function residentMotion(model,world){
+export function residentMotion(model,world,onsettle){
   const bones={}
   model.traverse(b=>{if(b.isBone)bones[b.name.replace(/^mixamorig[:_]?/,'')]=b})
   const legs=['Left','Right'].map(side=>({
@@ -16,7 +17,8 @@ export function residentMotion(model,world){
   // cannot be relied on to bring the arms down from the bind pose again.
   const standing=new Map(Object.values(bones).map(b=>[b,b.quaternion.clone()]))
   const state={limp:0,tired:0,sleepy:.1,winded:false,still:true,speed:0}
-  let quiet=0
+  const spot=new Vector3()
+  let quiet=0,ease=1,free=1
   let lean=0,rate=0,look=0,speed=0
   const clean=[]
   const move=(a,s,elapsed)=>{
@@ -24,6 +26,7 @@ export function residentMotion(model,world){
     links.forEach((b,i)=>b.quaternion.copy(base[i]))
     // Joints without a track in the current clip return to standing.
     if(a.rig)a.rig.joints.forEach((b,i)=>{if(!links.includes(b))b.quaternion.copy(clean[i]??=standing.get(b).clone())})
+    a.manner?.before()
     a.mixer.update(elapsed)
     if(a.rig)a.rig.joints.forEach((b,i)=>(clean[i]??=b.quaternion.clone()).copy(b.quaternion))
     links.forEach((b,i)=>base[i].copy(b.quaternion))
@@ -33,7 +36,16 @@ export function residentMotion(model,world){
     speed=next
     rate+=(100*(target-lean)-16*rate)*dt
     lean+=rate*dt
-    bones.Spine.rotateX(lean)
+    if(a.manner){
+      // How far each sole reaches below its ankle in the recorded pose.
+      model.updateMatrixWorld(true)
+      const soles=legs.map(l=>{const y=l.foot.getWorldPosition(spot).y;return Math.min(...l.markers.map(m=>solePoint(l,m,spot).y))-y})
+      const calm=a.strike||a.guard>.05||a.stun>30||a.vx*forward.x+a.vz*forward.z<-.1?0:1
+      ease=MathUtils.damp(ease,calm,8,dt)
+      free=MathUtils.damp(free,calm&&!a.meet&&!a.acting?.id&&!a.living.active&&next<1.9?1:0,6,dt)
+      a.manner.update(dt,{still:a.action==='Idle'||a.action==='Wave',speed:next,free,calm:ease,soles})
+    }
+    bones.Spine.rotateX(lean*(a.manner?.5:1))
     const toPlayer=s.p.clone().sub(model.position)
     const angle=Math.atan2(toPlayer.x,toPlayer.z)-model.rotation.y
     const yaw=toPlayer.lengthSq()<16?Math.atan2(Math.sin(angle),Math.cos(angle)):0
@@ -46,9 +58,10 @@ export function residentMotion(model,world){
     }
     for(const leg of legs)plant(world,leg,forward,dt,a.control.computedGrounded(),Math.min(1,speed))
     if(a.living){
-      quiet=MathUtils.damp(quiet,state.still?1:0,9,dt)
+      quiet=MathUtils.damp(quiet,state.still?1:0,a.manner&&!state.still?5:9,dt)
       // Nobody walks about with outstretched fingers.
       for(const h of hands)h.close(.24)
+      a.manner?.fingers()
       if(a.acting?.id)a.living.stop()
       else a.living.after(dt,state,quiet)
       a.acting?.update(dt,quiet)
@@ -63,7 +76,7 @@ export function residentMotion(model,world){
   }
   move.settle=()=>{
     links.forEach((b,i)=>base[i].copy(bind[i]));clean.length=0
-    lean=rate=0
+    lean=rate=0;onsettle?.()
   }
   return move
 }

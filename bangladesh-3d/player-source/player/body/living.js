@@ -10,9 +10,9 @@ const bell=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d))
 const placed={
   // Back of the right wrist across the brow, then a flick.
   wipe:{length:2.7,pose(k,t){
-    const w=bell(t,0,.75,1.75,2.6),x=M.lerp(-.115,.075,ease(t,.75,1.55))
+    const w=bell(t,0,.75,1.75,2.6)*k.weight,x=M.lerp(-.115,.075,ease(t,.75,1.55))
     k.bones.Head.rotateX(.10*w)
-    k.hand('Right',k.head(x,.135,.125),[-1,-.55,.25],w)
+    k.hand('Right',k.head(x,.135,.125),[-1,-.55,.25],bell(t,0,.75,1.75,2.6))
   }},
   hips:{length:7.5,pose(k,t){
     const w=bell(t,0,1,6.4,7.4)
@@ -36,11 +36,11 @@ const placed={
     k.face('Right',[-1.05*a-.08,1,.02],[.12,.04,1],w,.10)
   }},
   look:{length:4.6,pose(k,t){
-    const y=.62*(bell(t,0,.7,1.5,2.2)-bell(t,2.1,2.9,3.7,4.5))*k.flip
+    const y=.62*(bell(t,0,.7,1.5,2.2)-bell(t,2.1,2.9,3.7,4.5))*k.flip*k.weight
     k.bones.Spine2.rotateY(.22*y);k.bones.Neck.rotateY(.3*y);k.bones.Head.rotateY(.62*y)
   }}
 }
-export function createLiving(rig,model,random=Math.random){
+export function createLiving(rig,model,random=Math.random,calm=false){
   const {bones}=rig,sides=[['Left',1],['Right',-1]]
   const near=gesturePose(bones,model)
   let level=0,effort=0,cycle=0,bent=0,clock=0,next=3+random()*2,active=null,last='',time=0,out=[]
@@ -63,6 +63,8 @@ export function createLiving(rig,model,random=Math.random){
   function choose(c){
     const options={hair:1,shirt:1,look:1.5,hips:.7,
       Yawn:.15+2.2*c.sleepy,Stretch:.35+1.1*c.sleepy,wipe:.25+3.2*effort}
+    // Villagers at ease seldom stretch with both arms in the air.
+    if(calm)Object.assign(options,{Stretch:.05,Yawn:.12,look:2.6,hips:.35,wipe:.35+3.2*effort})
     delete options[last]
     let r=random()*Object.values(options).reduce((a,b)=>a+b,0)
     for(const [name,w] of Object.entries(options))if((r-=w)<=0)return name

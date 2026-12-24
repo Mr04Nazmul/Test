@@ -8,6 +8,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {loadCaptures,createRig} from './body/captures.js'
 import {createActivities} from './body/activities.js'
 import {standingArms} from './arms.js'
+import {createManner,manners} from './body/manner.js'
 import {product} from './goods'
 import {stores} from '../structures.js'
 const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
@@ -29,11 +30,11 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    body.scale.multiplyScalar(k);body.position.y=-box.min.y*k;model.add(body);model.name='keeper '+b.id
    model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true}})
    const rig=createRig(model,captures);model.updateMatrixWorld(true)
-   const ankle=rig.bones.LeftFoot.getWorldPosition(new V()).y,level=rig.bones.Hips.parent.worldToLocal(new V(0,rig.stand('Stride',ankle),0)).y
-   const stride=rig.clip('Stride',level,.16,{as:'Walk'}),pace=captures.clips.Stride.stride*rig.leg/stride.duration,mixer=new T.AnimationMixer(model)
+   const ankle=rig.bones.LeftFoot.getWorldPosition(new V()).y,level=rig.bones.Hips.parent.worldToLocal(new V(0,rig.stand('Walk',ankle),0)).y
+   const own=manners(id,b.serial),stride=rig.clip('Walk',level,own.swing,{as:'Walk'}),pace=captures.clips.Walk.stride*rig.leg/stride.duration*own.step,mixer=new T.AnimationMixer(model)
    const idle=mixer.clipAction(standingArms(model,b.serial)).play(),walk=mixer.clipAction(stride);walk.play().setEffectiveWeight(0);idle.time=b.serial*.7
    const hull=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());world.createCollider(R.ColliderDesc.capsule(.55,.24),hull)
-   const a={b,figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
+   const a={b,figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),manner:createManner(rig,model,own),free:1,x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
    staff.set(b.id,a);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
   }catch(e){retry=clock+15;console.warn('No shopkeeper',b.id,e)}
   // A figure nobody wears any more leaves the phone's memory.
@@ -173,8 +174,8 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    place(a)
    // The mixer leaves alone what the clip holds still: undo what the hands and head did.
    if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
-   a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
-   a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
+   a.manner.before();a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
+   a.model.updateMatrixWorld(true);a.free=T.MathUtils.damp(a.free,a.acting.id?0:1,7,dt);a.manner.update(dt,{still:a.want<.05&&a.speed<.12,speed:a.speed,free:a.free});a.manner.fingers();a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
  return {update,order,staff,at:b=>staff.get(b.id),jobs}
