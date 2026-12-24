@@ -47,7 +47,7 @@ export function hud(s,c,canvas){
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
  if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
- let offered='',jid=null,jx=0,jy=0,run=null,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
+ let offered='',jid=null,jx=0,jy=0,run=null,runAt=0,keep=false,steered=false,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  function config(){
   const portrait=innerWidth<innerHeight
   scale=min(innerWidth/(portrait?610:1280),innerHeight/(portrait?1000:720))
@@ -62,7 +62,7 @@ export function hud(s,c,canvas){
  config();addEventListener('resize',config)
  const knob=joy.lastElementChild
  function rest(){jid=null;jx=jy=0;knob.style.transform=joy.style.translate='';joy.classList.remove('held')}
- function reset(){rest();run=look=null;pointers.clear();aim.x=aim.y=aim.vx=aim.vy=0;want=null;for(let k in keys)delete keys[k]}
+ function reset(){rest();run=look=null;keep=false;pointers.clear();aim.x=aim.y=aim.vx=aim.vy=0;want=null;for(let k in keys)delete keys[k]}
  // The stick. Its centre goes where the thumb comes down, and follows a thumb
  // that slides off the edge, so turning back answers at once.
  const base={x:0,y:0,r:1,home:null}
@@ -107,8 +107,8 @@ export function hud(s,c,canvas){
  }
  for(let id of ['run','look']){
   const b=$('[data-k='+id+']');b.dataset.hold=''
-  b.addEventListener('pointerdown',e=>{if(e.button)return;b.setPointerCapture(e.pointerId);if(id==='run')run=e.pointerId;else look=e.pointerId})
-  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id==='run'){if(run===e.pointerId)run=null}else if(look===e.pointerId)look=null})
+  b.addEventListener('pointerdown',e=>{if(e.button)return;b.setPointerCapture(e.pointerId);if(id==='run'){run=e.pointerId;runAt=e.timeStamp}else look=e.pointerId})
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id==='run'){if(run===e.pointerId){run=null;keep=!keep&&n==='pointerup'&&e.timeStamp-runAt<350;steered=false}}else if(look===e.pointerId)look=null})
  }
  for(const k of ['run','jump','crouch','punch','kick','shove'])drag($('[data-k='+k+']'))
  canvas.onpointerdown=e=>{
@@ -215,8 +215,12 @@ export function hud(s,c,canvas){
  function read(dt=1/60){
   input.x=jx+(+!!keys.KeyD)-(+!!keys.KeyA);input.y=jy+(+!!keys.KeyW)-(+!!keys.KeyS)
   // The shoe button alone is enough: without the stick he runs where one looks.
-  if(run!==null&&jid===null&&!input.x&&!input.y)input.y=1
-  input.analog=jid!==null;input.run=run!==null||keys.ShiftLeft||keys.ShiftRight;input.slow=keys.ControlLeft
+  // Held, he runs until it is let go. Tapped, he runs on until the next tap, or
+  // until the stick that steered him is let go.
+  if(keep){if(jid!==null&&(jx||jy))steered=true;else if(steered&&jid===null)keep=false}
+  const shoe=run!==null||keep
+  if(shoe&&!input.x&&!input.y)input.y=1
+  input.analog=jid!==null;input.run=shoe||keys.ShiftLeft||keys.ShiftRight;input.slow=keys.ControlLeft
   s.look=look!==null
   const near=1-Math.exp(-dt*32),x=aim.x*near,y=aim.y*near;aim.x-=x;aim.y-=y
   s.yaw+=x;if(y)s.pitch=Tclamp(s.pitch+y,-.54,1.11)
@@ -264,7 +268,7 @@ export function hud(s,c,canvas){
   if(change===summary)return;summary=change
   $('.coins b').textContent='৳ '+s.money;$('[data-k=resources] b').textContent=s.bag.crop
   root.querySelectorAll('.status i').forEach((e,i)=>{let n=Math.round(i?s.energy:s.health);e.style.width=n+'%';e.nextElementSibling.textContent=n+'/100'})
-  $('[data-k=run]').style.setProperty('--st',s.stamina*3.6+'deg')
+  $('[data-k=run]').style.setProperty('--st',s.stamina*3.6+'deg');$('[data-k=run]').classList.toggle('lit',keep)
   $('.tasks span').textContent='('+(s.plot+1)+'/4)'
   s.slots.forEach((n,i)=>{const b=$('[data-k=slot'+i+']');b.classList.toggle('selected',s.slot===i);b.innerHTML='<small>'+(i+1)+'</small>'+icon(icons[n],36)+'<em>'+s.bag[n]+'</em>'})
  }

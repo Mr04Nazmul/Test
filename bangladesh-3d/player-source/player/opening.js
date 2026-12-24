@@ -18,8 +18,8 @@ const DOWN=9.23,LANDED=12.58,END=12.9
 export function opening({cam,game,dawn,stream}){
  const {s,ph,people}=game,V=T.Vector3
  const screen=document.createElement('div');screen.id='opening'
- screen.innerHTML='<p>গ্রাম জাগছে…</p><small hidden>🔊 শব্দের জন্য একবার ছুঁয়ে দিন</small><button type="button">বাদ দিন ›</button>'
- const [text,hint,skip]=screen.children
+ screen.innerHTML='<p>গ্রাম জাগছে…</p>'
+ const [text]=screen.children
  screen.classList.add('covered')
  document.body.classList.add('opening');document.body.append(screen)
  const voice=new Audio();voice.preload='auto'
@@ -28,21 +28,24 @@ export function opening({cam,game,dawn,stream}){
   .catch(()=>{voice.src=soundURL;speak()})
  let t=0,warm=0,running=false,over=false,shot=-1,after=0
  const hidden=new Set(),frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Sphere(new V(),1.4)
- // Sound needs a touch in most browsers. Without one the flight goes on, and
- // the first touch or key brings the voice in at the right word.
- function speak(){
-  if(over||!running||!voice.src||!voice.paused)return
+ // There is nothing to press: no switch for the sound and no way past it. Most
+ // browsers hold sound back until the first touch or key, wherever it lands;
+ // that brings the voice in at the right word. One that comes while the
+ // village is still loading counts too: it starts silent and waits.
+ function speak(touch){
+  if(over||!voice.src||!voice.paused)return
+  if(!running){if(!touch)return;voice.muted=true;voice.play()?.then(()=>{if(!running)voice.pause();voice.muted=false}).catch(()=>{voice.muted=false});return}
+  voice.muted=false
   try{voice.currentTime=Math.min(t,END)}catch{}
-  voice.play()?.then(()=>{hint.hidden=true;if(over)voice.pause()}).catch(()=>{if(!over)hint.hidden=false})
+  voice.play()?.then(()=>{if(over)voice.pause()}).catch(()=>{})
  }
  function key(e){
   if(over)return
   e.stopImmediatePropagation()
-  if(e.code==='Escape')finish();else speak()
+  speak(e)
  }
  window.addEventListener('keydown',key,true)
  for(const n of ['pointerup','touchend'])screen.addEventListener(n,speak)
- skip.onclick=e=>{e.stopPropagation();finish()}
  function finish(){
   if(over)return
   over=true;running=false
