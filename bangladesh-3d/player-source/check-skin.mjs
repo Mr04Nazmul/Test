@@ -10,8 +10,49 @@ export function drawnSkin(){
   const E=[...edges.values()],P=a.position.array
   return {mesh,n,a,E,L:E.map(([p,q])=>Math.hypot(P[3*p]-P[3*q],P[3*p+1]-P[3*q+1],P[3*p+2]-P[3*q+2])),X:new Float64Array(3*n),above:mesh.skeleton.bones.map(b=>mesh.skeleton.bones.indexOf(b.parent))}
  }
+ // How far neighbours are pulled apart, and what lies deepest.
+ const result=({skeleton,E,L,X,size,deep,low,part})=>{
+  let stretch=0,torn=0
+  E.forEach(([p,q],e)=>{const d=Math.hypot(X[3*p]-X[3*q],X[3*p+1]-X[3*q+1],X[3*p+2]-X[3*q+2])-L[e]*size;if(d>stretch)stretch=d;if(d>.012&&d>L[e]*size)torn++})
+  return {stretch,torn,deep,low,part:part<0?'':skeleton.bones[part].name.replace(/^mixamorig[:_]?/,'')}
+ }
+ // A body without prepared centres: ordinary skinning, mixed with rigid motions
+ // where `flesh.z` says so (volume.js).
+ const plain=wall=>{
+  let mesh;(man.rge.group.visible?man.rge.model:man.root).traverse(o=>{if(!mesh&&o.isSkinnedMesh&&o.geometry.attributes.flesh&&!o.geometry.attributes._hair)mesh=o})
+  if(kit?.mesh!==mesh){kit=prepare(mesh);const p=new V();kit.at=new Float64Array(3*kit.n);for(let v=0;v<kit.n;v++)p.fromBufferAttribute(kit.a.position,v).applyMatrix4(mesh.bindMatrix).toArray(kit.at,3*v)}
+  const {n,a,E,L,X,at}=kit,{skeleton}=mesh;mesh.updateWorldMatrix(true,true);skeleton.update()
+  const B=skeleton.boneMatrices,size=Math.hypot(B[0],B[1],B[2]),N=skeleton.bones.length,Q=new Float64Array(8*N),m=mesh.matrixWorld.clone(),r=m.clone(),q=man.root.quaternion.clone()
+  // Turn and move of each bone as a dual quaternion (the move counted twice).
+  for(let b=0;b<N;b++){r.extractRotation(m.fromArray(B,16*b));q.setFromRotationMatrix(r).normalize();const {x,y,z,w}=q,[t,u,v]=[B[16*b+12],B[16*b+13],B[16*b+14]]
+   Q.set([x,y,z,w,t*w+u*z-v*y,u*w+v*x-t*z,v*w+t*y-u*x,-t*x-u*y-v*z],8*b)}
+  let deep=0,part=-1,low=1e9;const S=new Float64Array(8)
+  for(let v=0;v<n;v++){
+   const px=at[3*v],py=at[3*v+1],pz=at[3*v+2];let x=0,y=0,z=0,most=0,own=0;S.fill(0);const first=8*a.skinIndex.getX(v)
+   for(let l=0;l<4;l++){
+    const g=a.skinWeight.getComponent(v,l);if(!g)continue
+    const b=a.skinIndex.getComponent(v,l),o=16*b,k=8*b,t=Q[k]*Q[first]+Q[k+1]*Q[first+1]+Q[k+2]*Q[first+2]+Q[k+3]*Q[first+3]<0?-g:g
+    x+=g*(B[o]*px+B[o+4]*py+B[o+8]*pz+B[o+12]);y+=g*(B[o+1]*px+B[o+5]*py+B[o+9]*pz+B[o+13]);z+=g*(B[o+2]*px+B[o+6]*py+B[o+10]*pz+B[o+14])
+    for(let c=0;c<8;c++)S[c]+=t*Q[k+c];if(g>most){most=g;own=b}
+   }
+   const f=a.flesh.getZ(v)
+   if(f){
+    const u=Math.hypot(S[0],S[1],S[2],S[3]),[i,j,k,w,I,J,K,W]=S.map(c=>c/u),ax=size*px,ay=size*py,az=size*pz
+    const tx=2*(j*az-k*ay),ty=2*(k*ax-i*az),tz=2*(i*ay-j*ax)
+    // The dual part times the turn undone.
+    const mx=-W*i+I*w-J*k+K*j,my=-W*j+J*w-K*i+I*k,mz=-W*k+K*w-I*j+J*i
+    x+=f*(ax+w*tx+j*tz-k*ty+mx-x);y+=f*(ay+w*ty+k*tx-i*tz+my-y);z+=f*(az+w*tz+i*ty-j*tx+mz-z)
+   }
+   X[3*v]=x;X[3*v+1]=y;X[3*v+2]=z
+   if(y<low)low=y
+   if(wall){const d=wall.n.x*(x-wall.p.x)+wall.n.z*(z-wall.p.z);if(-d>deep&&-d<.5){deep=-d;part=own}}
+  }
+  return result({skeleton,E,L,X,size,deep,low,part})
+ }
  return function(wall){
-  const mesh=find();if(kit?.mesh!==mesh)kit=prepare(mesh)
+  const mesh=find()
+  if(!mesh)return plain(wall)
+  if(kit?.mesh!==mesh)kit=prepare(mesh)
   const {n,a,E,L,X,above}=kit,{skeleton,userData}=mesh;mesh.updateWorldMatrix(true,true);skeleton.update();userData.creases.measure()
   const B=skeleton.boneMatrices,D=userData.creases.data,size=Math.hypot(B[0],B[1],B[2]),Q=new Float64Array(4*above.length),m=mesh.matrixWorld.clone(),r=m.clone(),q=man.root.quaternion.clone()
   above.forEach((u,b)=>{r.extractRotation(m.fromArray(B,16*b));q.setFromRotationMatrix(r).normalize();const s=u>=0&&q.x*Q[4*u]+q.y*Q[4*u+1]+q.z*Q[4*u+2]+q.w*Q[4*u+3]<0?-1:1;Q.set([s*q.x,s*q.y,s*q.z,s*q.w],4*b)})
@@ -32,8 +73,6 @@ export function drawnSkin(){
    if(X[3*v+1]<low)low=X[3*v+1]
    if(wall){const d=wall.n.x*(X[3*v]-wall.p.x)+wall.n.z*(X[3*v+2]-wall.p.z);if(-d>deep&&-d<.5){deep=-d;part=own}}
   }
-  let stretch=0,torn=0
-  E.forEach(([p,q],e)=>{const d=Math.hypot(X[3*p]-X[3*q],X[3*p+1]-X[3*q+1],X[3*p+2]-X[3*q+2])-L[e]*size;if(d>stretch)stretch=d;if(d>.012&&d>L[e]*size)torn++})
-  return {stretch,torn,deep,low,part:part<0?'':skeleton.bones[part].name.replace(/^mixamorig[:_]?/,'')}
+  return result({skeleton,E,L,X,size,deep,low,part})
  }
 }

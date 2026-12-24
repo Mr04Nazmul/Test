@@ -56,7 +56,7 @@ const groups={
  // thing, in millimetres (negative: inside it), and whether the hand is on it.
  grip(){
   const {s,c,ph,go,reset,out,V}=K,{man}=test.game,rge=man.rge,digits=['Index','Middle','Ring','Pinky','Thumb'],lists=new Map()
-  const skinned=b=>{let m=null,r=b;while(r.parent&&r!==man.root)r=r.parent;r.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton.bones.includes(b)&&(!m||o.geometry.attributes.position.count>m.geometry.attributes.position.count))m=o});return m}
+  const skinned=b=>{let m=null,r=b;while(r.parent&&r!==man.root)r=r.parent;r.traverse(o=>{if(o.isSkinnedMesh&&!o.geometry.attributes._hair&&o.skeleton.bones.includes(b)&&(!m||o.geometry.attributes.position.count>m.geometry.attributes.position.count))m=o});return m}
   const fingers=(mesh,side)=>{const key=mesh.uuid+side;if(lists.has(key))return lists.get(key);const {skinIndex:I,skinWeight:W}=mesh.geometry.attributes,l=[]
    for(let i=0;i<I.count;i++){let k=0;for(let c=1;c<4;c++)if(W.getComponent(i,c)>W.getComponent(i,k))k=c;const m=mesh.skeleton.bones[I.getComponent(i,k)].name.match(new RegExp(side+'Hand(Index|Middle|Ring|Pinky|Thumb)([123])$'));if(m)l.push([i,m[1],+m[2],W.getComponent(i,k)])}
    lists.set(key,l);return l}

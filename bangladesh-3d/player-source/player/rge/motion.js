@@ -18,7 +18,7 @@ import {pos as joint,rot as turned,setRot as turn,reach as bend,folded} from '..
 import {gestures} from './gestures.js'
 import {quietIdle} from './quiet.js'
 import {wind as air} from '../../wind.js'
-import {styleBlue} from './breeze.js'
+import {styleBlue,styleHair,fineMap} from './breeze.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {R} from './physics.js'
@@ -144,7 +144,7 @@ function solveLeg({thigh,knee,foot},end,forward,ahead=0){
 }
 
 // Slow changes of support with brief glances separated by quiet intervals.
-function idlePose(model,bones,legs,forward,t,w,pose){
+function idlePose(model,bones,legs,forward,t,w,pose,slim){
   const shift=w*pose.shift,look=w*pose.look
   const breath=w*Math.sin(1.56*t+.24*Math.sin(.73*t))
   bones.Spine.rotateZ(-.025*shift)
@@ -159,19 +159,20 @@ function idlePose(model,bones,legs,forward,t,w,pose){
     bones[side+'Arm'].rotateX(.010*shift*sign)
     bones[side+'ForeArm'].rotateX(.009*breath)
   }
-  // He stands broad: feet apart, arms hanging clear of the body.
+  // He stands broad: feet apart, arms hanging clear of the body. In a loose shirt
+  // that looks stuffed, so there the arms hang down and the feet stay closer.
   const right=vec().set(forward.z,0,-forward.x)
   model.updateMatrixWorld(true)
   for(const [side,sign] of [['Left',1],['Right',-1]]){
-    const arm=bones[side+'Arm'];setWorld(arm,quat().setFromAxisAngle(forward,sign*.13*w).multiply(rot(arm)))
+    const arm=bones[side+'Arm'];setWorld(arm,quat().setFromAxisAngle(forward,sign*(slim?-.02:.13)*w).multiply(rot(arm)))
     const low=bones[side+'ForeArm'];setWorld(low,quat().setFromAxisAngle(vec().copy(right),-.10*w).multiply(rot(low)))
   }
   // Preserve the terrain-corrected ankle transforms while moving the pelvis.
   const pins=legs.map(({foot})=>[pos(foot),rot(foot)])
   const side0=pins.map(([p])=>Math.sign(p.clone().sub(model.position).dot(right)))
   model.position.addScaledVector(vec().set(forward.z,0,-forward.x),.024*shift)
-  model.position.y-=.005*shift*shift+.004*w
-  pins.forEach(([p],i)=>p.addScaledVector(right,side0[i]*.04*w))
+  model.position.y-=.005*shift*shift+(slim?-.0045:.004)*w
+  pins.forEach(([p],i)=>p.addScaledVector(right,side0[i]*(slim?.005:.04)*w))
   legs.forEach((leg,i)=>{
     solveLeg(leg,pins[i][0],forward)
     setWorld(leg.foot,pins[i][1])
@@ -261,9 +262,12 @@ export function shirt(model){
     const ids=mesh.skeleton.bones.map((b,i)=>/Spine/.test(b.name)?i:-1).filter(i=>i>=0)
     if(!ids.length)return
     const blue=[33490,148092].includes(mesh.geometry.attributes.position.count)
-    const volume=bodyVolume(mesh),muscle=flesh.shader(mesh)
-    const preserve=shader=>{muscle(shader);volume(shader)}
-    mesh.material.customProgramCacheKey=()=>JSON.stringify(['flesh',blue,ids,!!mesh.geometry.attributes.centre])
+    const navy=!!mesh.geometry.attributes._hair
+    const volume=bodyVolume(mesh),fine=!!mesh.material.userData.fine
+    // A loose shirt keeps the round of its shoulders.
+    const muscle=flesh.shader(mesh,!fine)
+    const preserve=shader=>{muscle(shader);volume(shader);if(fine)fineMap(shader)}
+    mesh.material.customProgramCacheKey=()=>JSON.stringify(['flesh',blue,navy,fine,ids,!!mesh.geometry.attributes.centre])
     mesh.material.onBeforeCompile=shader=>{
       shader.uniforms.ripples={value:x}
       if(blue){
@@ -280,6 +284,7 @@ export function shirt(model){
         int j=int(floor(u))%16;
         transformed+=normal*weight*mix(ripples[j],ripples[(j+1)%16],fract(u));
       `)
+      if(navy)styleHair(shader,gust)
     }
   })
   let t=0
@@ -316,6 +321,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
   soleMarkers(model,legs)
   const stairs=physics.stairs
   const flats=legs.map(l=>({q:rot(l.foot),height:-Math.min(...l.markers.map(m=>m.clone().applyQuaternion(rot(l.foot)).y))}))
+  let slim=false;model.traverse(m=>{if(m.geometry?.attributes._hair)slim=true})
   const neutral=sides.map(side=>bones[side+"Arm"].quaternion.clone())
   const steps=rig&&walker?createLocomotion(rig,walker,legs,group.position.y-.85):null
   const sprung=steps?createBones(model,bones):null
@@ -595,7 +601,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
       }
       const idle=animation.weights[0]*(1-rag.shock)*(1-(living?.bent||0))
       const pose=still(dt,actor.grounded&&animation.state==="Idle"&&rag.shock<.1,idle)
-      if(actor.grounded&&idle>.001&&climb<.01)idlePose(model,bones,legs,forward,t+Math.abs(feet.x*2+feet.z),idle,pose)
+      if(actor.grounded&&idle>.001&&climb<.01)idlePose(model,bones,legs,forward,t+Math.abs(feet.x*2+feet.z),idle,pose,slim)
       rag.update(dt,own)
       sprung?.update(dt,own*(1-rag.shock))
       if(living){

@@ -15,10 +15,10 @@ import {loadJoints,fitJoints} from './body/joints.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
-  const mobile='./characters/rge-mobile.glb'
+  const navy='./characters/rge-navy.glb'
   const [{scene:skin,animations},captures,walker,joints]=await Promise.all([hd
-    ? loader.loadAsync('./characters/rge-blue.glb').catch(()=>loader.loadAsync(mobile))
-    : loader.loadAsync(mobile),loadCaptures(),loadLocomotion(),loadJoints()])
+    ? loader.loadAsync('./characters/rge-blue.glb').catch(()=>loader.loadAsync(navy))
+    : loader.loadAsync(navy).catch(()=>loader.loadAsync('./characters/rge-mobile.glb')),loadCaptures(),loadLocomotion(),loadJoints()])
   fitJoints(skin,joints)
   skin.name='RGE Blue'
   const template=clone(skin)

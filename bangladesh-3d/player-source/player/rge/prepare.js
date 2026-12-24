@@ -10,8 +10,9 @@ export function prepareHumanoid(model,animations,captures){
       hips.values[i]=0; hips.values[i+2]=0
     }
   }
+  // Both figures stand on the same bones in the same T-pose.
   let blue=false
-  model.traverse(m=>{if(m.isSkinnedMesh&&[33490,148092].includes(m.geometry.attributes.position.count))blue=true})
+  model.traverse(m=>{if(m.isSkinnedMesh&&([33490,148092].includes(m.geometry.attributes.position.count)||m.geometry.attributes._hair))blue=true})
   const stance=blue?standingPose(model):()=>undefined
   for(const clip of animations){
     for(const track of clip.tracks){

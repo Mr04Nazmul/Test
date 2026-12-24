@@ -28,7 +28,8 @@ export const solids={
 const cache=new WeakMap()
 function skinOf(bones,side){
   let mesh=null,root=bones[side+'Hand'];while(root.parent)root=root.parent
-  root.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton.bones.includes(bones[side+'Hand'])&&(!mesh||o.geometry.attributes.position.count>mesh.geometry.attributes.position.count))mesh=o})
+  // A head that is a mesh of its own has no hands.
+  root.traverse(o=>{if(o.isSkinnedMesh&&!o.geometry.attributes._hair&&o.skeleton.bones.includes(bones[side+'Hand'])&&(!mesh||o.geometry.attributes.position.count>mesh.geometry.attributes.position.count))mesh=o})
   if(!mesh)return null
   let kept=cache.get(mesh.geometry);if(!kept)cache.set(mesh.geometry,kept={})
   if(kept[side])return kept[side]
