@@ -74,7 +74,7 @@ function index(pack){
 }
 // Whole stretches at one pace. Straight ahead he uses these and nothing else:
 // a walk patched from bits of turns and stops has no rhythm.
-const STEADY={B3_Walk:1,'1/C03_Run':2,Run:2}
+const STEADY={Walk:1,'1/C03_Run':2,Run:2}
 // A mirrored moment: left and right change places.
 const swap=[3,4,5,0,1,2,9,10,11,6,7,8,12,13,14,15,16,17,18,19,20,21,22,23,24,25]
 const sign=[-1,1,1,-1,1,1,-1,1,1,-1,1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1]
@@ -197,7 +197,7 @@ export function createLocomotion(rig,pack,legs,floor){
       joints.forEach((b,i)=>b.quaternion.slerp(pose[i],w))
       hips.position.lerp(shiftTo(place),w)
       hips.updateWorldMatrix(true,true)
-      carriage.update(dt,w,pace,[this.support(0),this.support(1)],yaw,step)
+      carriage.update(dt,w,pace,[this.support(0),this.support(1)],yaw,step,takes[frames[Math.floor(now)].take].take==='Walk')
       legs.forEach((l,i)=>{const on=this.support(i);bent[i]=damp(bent[i],on,on>bent[i]?40:13,dt);flattenToes(l,bent[i]*w)})
       // Between two recordings the legs are a mixture of both. Keep the weight
       // on the ground: the hips settle until the carrying foot stands.
