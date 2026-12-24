@@ -141,6 +141,26 @@ export async function physics(scene,p){
   const out=[];let here=from;for(let i=0;i<path.length;){let k=path.length-1;while(k>i&&!clear(here,path[k]))k--;out.push(here=path[k]);i=k+1}
   return out
  }
+ // Height of the bare ground here, whatever stands on it.
+ function terrain(x,z,from){
+  const h=world.castRay(new R.Ray(new V(x,from+25,z),down),40,true,undefined,undefined,undefined,undefined,c=>material.get(c.handle)==='grass')
+  return h?from+25-h.timeOfImpact:-Infinity
+ }
+ // Feet in the ground or in a floor: something lies across the middle of the
+ // body, where on foot nothing ever can.
+ const fixed=c=>excludePuppet(c)&&!c.parent()
+ function sunk(at){
+  if(world.castRay(new R.Ray(new V(at.x,at.y+.95,at.z),down),.8,true,undefined,undefined,capsule,body,fixed))return true
+  return terrain(at.x,at.z,at.y)>at.y+.2
+ }
+ // The nearest place to stand, looking a little up and down and round about.
+ function safe(at){
+  for(let r=0;r<=8;r+=.4)for(let i=0,n=r?Math.ceil(r*7):1;i<n;i++){
+   const x=at.x+Math.cos(i/n*6.2832)*r,z=at.z+Math.sin(i/n*6.2832)*r,ground=terrain(x,z,at.y),low=Math.max(at.y,ground)
+   for(let k=0;k<1.6;k+=.35){const q=footing(new V(x,low+k,z));if(q&&q.y>ground-.05&&q.y>-.4&&!sunk(q))return q}
+  }
+  return null
+ }
  // Room for a standing person at pos, on much the same level.
  function standing(pos){
   const y=pos.y+cfg.height/2+.12
@@ -215,7 +235,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,runtime,footing,route,standing,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ const simulation={R,actor,runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b

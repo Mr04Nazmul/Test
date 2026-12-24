@@ -38,7 +38,7 @@ export function state(){
 }
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
- let grace=0,peak=p.y,stood=[p.clone(),p.clone()],stoodT=0
+ let grace=0,peak=p.y,stood=[p.clone(),p.clone()],stoodT=0,deepT=1,deep=0
  let surfaceT=0,vy=0,crouched=false,jump=false,notice=0,saveT=0,step=0,breath=0,turn=0
  const clock=new Engine({hz:1/cfg.dt,maxSteps:12})
  const body=ph.crate(s.crate)
@@ -62,7 +62,8 @@ export function controller(s,ph,bank){
  function tell(msg){s.message=msg;notice=s.t+2.1}
  function save(){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
-  const out={pos:p.toArray(),crate:cratePos().toArray()}
+  // A fall, a bed or a wall being climbed is no place to begin from next time.
+  const out={pos:(s.fall||s.rest||s.vault||s.jumpStage||!s.ground||ph.sunk(p)?stood[1]:p).toArray(),crate:cratePos().toArray()}
   for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
@@ -297,9 +298,17 @@ export function controller(s,ph,bank){
   }
   if(s.vault){crossRail(ph,s,dt);peak=p.y;return}
   // Nobody falls out of the world: back to where he stood a moment ago.
+  // Nor stands in the ground or a floor, as in games saved during a fall.
+  if(!s.swim&&!s.fall&&!s.rest&&!s.vault&&!s.jumpStage&&!s.pushing&&!s.carry&&(deepT+=dt)>.5){
+   deepT=0;if(!ph.sunk(p))deep=0
+   else if(++deep>1||s.t<1){
+    const q=ph.safe(p)||ph.safe(stood[0])||new V(...spawn)
+    deep=0;p.copy(q);ph.place();v.setScalar(0);vy=0;peak=p.y;stood=[p.clone(),p.clone()];stoodT=0
+   }
+  }
   if(p.y<-12){
-   p.copy(stood[0]);ph.place();v.setScalar(0);vy=0;peak=p.y;s.fall=0;s.jumpStage=null;s.ground=true
-  }else if(s.ground&&!s.fall&&(stoodT+=dt)>1.5){stoodT=0;stood=[stood[1],p.clone()]}
+   p.copy(ph.safe(stood[0])||new V(...spawn));ph.place();v.setScalar(0);vy=0;peak=p.y;s.fall=0;s.jumpStage=null;s.ground=true
+  }else if(s.ground&&!s.fall&&!s.rest&&!s.vault&&!deep&&(stoodT+=dt)>1.5){stoodT=0;stood=[stood[1],p.clone()]}
   const margin=bank(p.x,p.z)
   if(margin<0&&p.y<-.48&&!s.pushing){
     const bottom=ph.floor(new V(p.x,0,p.z),.12,6)
