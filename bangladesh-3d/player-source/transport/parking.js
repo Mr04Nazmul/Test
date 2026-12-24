@@ -2,6 +2,7 @@ import * as T from "three";
 import layout from "../layout.json";
 import parcels from "../parcels.json";
 import { lying } from "./lift.js";
+import { isMotor, make } from "./motor/drive.js";
 const V = T.Vector3,
   up = new V(0, 1, 0);
 const roads = new Map(layout.roads.map((r) => [r.id, r.width]));
@@ -19,10 +20,14 @@ export function parking(primary) {
     });
   }
   const types = ["roadster", "rickshaw", "van"];
-  [primary, ...types.filter((k) => k !== primary), "roadster"].forEach(
+  [primary, ...types.filter((k) => k !== primary), "roadster"].slice(0, 4).forEach(
     (id, i) =>
       add(id, "bazaar", -32.01 + [0, -5, 10, 16][i], 96.48, Math.PI / 2, true),
   );
+  // Motorcycles and autos wait at the bazaar too, clear of the way out for the cycles.
+  const engines = ["cng", "sport", "naked", "commuter", "cng"];
+  if (isMotor(primary)) engines.splice(engines.indexOf(primary), 1);
+  for (const [i, id] of engines.entries()) add(id, "bazaar", -41.8 + [0, -4.6, 30.6, 35.2, -9.2][i], 96.48, Math.PI / 2, true);
   // Face along the road with the mounting side away from the building.
   let home = 0,
     shop = 0;
@@ -31,7 +36,10 @@ export function parking(primary) {
     if (kind === "graves" || !b.access) continue;
     let id = "roadster";
     if (kind === "home") {
-      if (home++ % 2) continue;
+      if (home++ % 2) {
+        if (home % 3) continue;
+        id = ["commuter", "naked", "commuter", "sport"][(home / 6) % 4 | 0];
+      } else
       if (home % 7 === 0) id = "van";
     } else if (
       kind === "farm" ||
@@ -54,8 +62,7 @@ export function parking(primary) {
     )
       id = "rickshaw";
     else {
-      if (shop++ % 2) continue;
-      id = types[shop % 3];
+      id = shop++ % 2 ? ["commuter", "cng", "naked", "cng", "sport"][(shop / 2) % 5 | 0] : types[(shop - 1) % 3];
     }
     const [[gx, gz], [rx, rz]] = b.access;
     const angle = Math.atan2(rx - gx, rz - gz);
@@ -69,7 +76,7 @@ export function parking(primary) {
       const pos = new V(rx, 0, rz)
         .addScaledVector(inward, -verge)
         .addScaledVector(side, shift);
-      add(id, b.id, pos.x, pos.z, angle + Math.PI / 2);
+      add(kind === "stand" && shift === 1 ? "cng" : id, b.id, pos.x, pos.z, angle + Math.PI / 2);
     }
   }
   return list;
@@ -88,7 +95,10 @@ export function streamParking(all, list, s, ph) {
         [-0.63, 0],
         [0, 0],
       ];
-      if (slot.id !== "roadster") probes.push([-0.62, -1.1], [0.62, -1.1]);
+      if (isMotor(slot.id)) {
+        const m = make(slot.id), w = m.track || 0.4;
+        probes.splice(0, probes.length, [0, m.front], [0, m.rear], [-w - 0.42, 0], [0, 0], [w + 0.1, m.rear], [-w - 0.1, m.rear]);
+      } else if (slot.id !== "roadster") probes.push([-0.62, -1.1], [0.62, -1.1]);
       const ground = probes.map(([x, z]) =>
         ph.footing(new V(x, 0, z).applyQuaternion(q).add(p), u.cart.body),
       );
@@ -105,6 +115,7 @@ export function streamParking(all, list, s, ph) {
     slot.live = u;
     slot.used = true;
     u.model.visible = true;
+    u.dress?.(slot);
   }
   for (const u of all) {
     u.cart.body.setEnabled(false);

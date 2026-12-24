@@ -503,8 +503,8 @@ export function cabin(s, ph, man) {
         a.car.body,
         s.p,
         at(STAND.u, 0, STAND.z),
-        [[-0.93, 0.93, -2.42, 2.48], ...doors],
-        [1, -1].flatMap((n) => [[n * 1.42, -0.5], [n * 1.42, 2.95], [n * 1.42, -2.9], [n * 2.32, 1.3], [n * 2.32, -0.1]]),
+        [[-0.96, 0.96, -3.08, 2.6], ...doors],
+        [1, -1].flatMap((n) => [[n * 1.42, -0.5], [n * 1.42, 3.05], [n * 1.42, -3.5], [n * 2.32, 1.3], [n * 2.32, -0.1]]),
       );
       return true;
     },
@@ -613,7 +613,7 @@ export function cabin(s, ph, man) {
         L = moving ? clip.look(t) : [0, 0, 0];
       const H = moving ? clip.hips(t) : SEAT;
       const gas = input.y > 0.05 ? input.y : 0,
-        brake = !gas && Math.abs(car.car.speed) > 0.2 ? 1 : 0;
+        brake = car.car.braking ?? (!gas && Math.abs(car.car.speed) > 0.2 ? 1 : 0);
       this.gas = damp(this.gas || 0, gas, 9, dt);
       this.brake = damp(this.brake || 0, brake, 10, dt);
       const pedal = (which) => {

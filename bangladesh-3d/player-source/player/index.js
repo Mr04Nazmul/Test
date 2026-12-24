@@ -107,7 +107,7 @@ export async function start({scene,cam,canvas,bank}){
   wader.value.set(s.p.x,s.p.z,s.p.y,deep?Math.min(1,wader.value.w+dt*4):Math.max(0,wader.value.w-dt*4))
   const wheels=s.riding||s.pushing?ph.transport?.cart?.body:ph.police.driving?ph.police.seat.car?.car.body:null
   if(wheels){
-   const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:ph.transport.id==='roadster'?.42:.85
+   const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:['roadster','commuter','naked','sport'].includes(ph.transport.id)?.42:.85
    for(const [i,k] of [wide>1?1.5:.6,wide>1?-1.5:-.75].entries())tread('wheel'+i,o.x+f.x*k,o.z+f.z*k,wide,dt)
   }
   const yaw=s.yaw+(s.look?Math.PI:0)
@@ -116,6 +116,8 @@ export async function start({scene,cam,canvas,bank}){
   tall=s.first||!(dt>0)?height:T.MathUtils.damp(tall,height,7,dt)
   const focus=s.p.clone().add(new V(0,tall,0))
   if(s.first&&drives)focus.copy(ph.police.seat.eyes)
+  const engine=!drives&&ph.transport?.ride?.motor
+  if(s.first&&engine&&engine.ride.eyes.lengthSq())focus.copy(engine.ride.eyes)
   // Through his eyes there is no jump either when he changes from walking to
   // riding, rowing or driving: what is left over fades out.
   const how=s.first?drives?'car':s.boating?'boat':s.riding?'ride':s.swim?'swim':'foot':''
@@ -144,7 +146,7 @@ export async function start({scene,cam,canvas,bank}){
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):back
+  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):back
   stand=T.MathUtils.damp(stand??away,away,drives?12:3.2,dt)
   const range=s.first?.005:stand
   // Looking up, the camera stops above the ground and only its head tilts back.

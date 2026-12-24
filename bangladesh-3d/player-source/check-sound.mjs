@@ -10,7 +10,8 @@ const scenes={
  road:{at:[-60,95.5],birds:1},field:{at:[104,372],birds:1},homes:{at:[-310,250],birds:1},river:{at:[236,92],birds:1,beds:['river']},
  bazaar:{at:[-13.9,96.5],birds:1,beds:['bazaar','tea']},walk:{at:[-60,95.5],go:1,birds:1,steps:1},night:{at:[-60,95.5],sky:'Night',beds:['night']},rain:{at:[-60,95.5],sky:'Rain',beds:['rain']},
  ride:{at:[-60,95.5],use:'ride',go:1,birds:1,beds:['chain'],said:['bell']},
- boat:{at:[236,92],use:'boat',go:1,beds:['river'],said:['paddle']},swim:{at:[243,60],use:'swim',go:1,said:['swim']},police:{at:[102,99],use:'police',go:1,beds:['engine','siren']},
+ bike:{at:[-60,95.5],use:'commuter',go:1,beds:['bike'],said:[]},cng:{at:[-60,95.5],use:'cng',go:1,beds:['cng'],said:[]},
+ boat:{at:[236,92],use:'boat',go:1,beds:['river'],said:['paddle']},swim:{at:[243,60],use:'swim',go:1,said:['swim']},police:{at:[102,99],use:'police',go:1,beds:['diesel','siren']},
 }
 async function hear(name,q){
  const page=await browser.newPage({viewport:{width:640,height:320},hasTouch:true}),errors=[]
@@ -34,6 +35,7 @@ async function hear(name,q){
    if(q.use==='boat'){const b=ph.boats.fleet[0];for(const n of [3,40]){s.p.copy(b.point(-2,0,-.5));s.p.y=1;ph.place();go(n)}ph.boats.toggle();till(()=>ph.boats.mode==='pilot')}
    if(q.use==='swim'){s.p.set(q.at[0],-.9,q.at[1]);ph.place();go(30)}
    if(q.use==='police'){const a=ph.police.cars[0],seat=ph.police.seat;s.p.copy(a.car.body.translation()).add(new V(-1.6,0,-.7));ph.place();go(40);[...document.querySelectorAll('.station-actions button')].find(b=>b.textContent==='চালান').click();till(()=>seat.state==='in');a.siren=true}
+   if(q.use==='commuter'||q.use==='cng'){s.p.set(-61,2.3,100.5);ph.place();go(30);ph.transport.deliver(q.use,{x:-60,y:2.1,z:98.9},-Math.PI/2);till(()=>ph.transport.ride.metrics?.state==='ride')}
    on=true;last=performance.now();loop=run();await wait(1500)
    if(q.use==='ride')s.bell=true
   }
@@ -53,7 +55,7 @@ async function hear(name,q){
   assert.deepEqual(errors,[],name);assert.equal(r.state,'running',name)
   assert.ok(r.level>-46&&r.level<-14&&r.peak<1.3,name+' level '+r.level+' peak '+r.peak)
   if(q.birds){assert.ok(r.beds.includes('birds'),name);assert.ok(['koel','doel','dove','bulbul','sparrow','crow'].some(k=>r.said[k]),name+': no bird sings')}
-  for(const b of q.beds||[])assert.ok(r.beds.includes(b),name+' without '+b)
+  for(const b of q.beds||[])assert.ok(r.beds.some(k=>k.replace(/\d$/,'')===b),name+' without '+b)
   for(const b of q.said||[])assert.ok(r.said[b],name+' without '+b)
   if(q.steps)assert.ok(Object.keys(r.said).some(k=>/^(grass|soil|hard|wood)\d/.test(k)),'no steps')
  }

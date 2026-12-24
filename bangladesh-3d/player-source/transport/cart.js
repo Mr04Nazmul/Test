@@ -7,6 +7,9 @@ import { lying } from "./lift.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { running } from "./running.js";
+import { driving, isMotor, make, motors } from "./motor/drive.js";
+import { motoring } from "./motor/rider.js";
+import { dress } from "./motor/paint.js";
 import { loadModel } from "./models.js";
 import pushURL from "./push.glb?url";
 import { solve } from "../player/pose.js";
@@ -14,19 +17,23 @@ const V = T.Vector3,
   Y = new V(0, 1, 0);
 let pushPack;
 async function unit(scene, s, ph, man, id, offset) {
-  const pushing = id === "handcart";
+  const pushing = id === "handcart", motor = isMotor(id), auto = id === "cng";
   const label = {
     roadster: "সাইকেল",
     rickshaw: "রিকশা",
     van: "ভ্যান",
     handcart: "ঠেলাগাড়ি",
+    cng: "সিএনজি",
+    commuter: "মোটরসাইকেল",
+    naked: "মোটরসাইকেল",
+    sport: "মোটরসাইকেল",
   }[id];
   const [model, pack] = await Promise.all([
     loadModel(id),
     (pushPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(pushURL)),
   ]);
   scene.add(model);
-  const cart = running(
+  const cart = (motor ? driving : running)(
     ph.world,
     id,
     pushing ? [-30.16, 2.195, 100] : [-32.01 + offset, -100, 99.37],
@@ -73,7 +80,7 @@ async function unit(scene, s, ph, man, id, offset) {
   // Only where there is no room to stand does he go to the other one.
   const sides = {
     k: -1,
-    stand: (k) => local(k * 0.63, 0.01, 0.01),
+    stand: (k) => (auto ? local(k * 0.98, 0.01, 0.36) : motor ? local(k * 0.6, 0.01, -0.12) : local(k * 0.63, 0.01, 0.01)),
     choose() {
       if (pushing || s.riding || s.pushing) return;
       const x = s.p.clone().sub(cart.body.translation()).applyQuaternion(new T.Quaternion().copy(cart.body.rotation()).invert()).x;
@@ -108,9 +115,12 @@ async function unit(scene, s, ph, man, id, offset) {
   }
   const ride = pushing
     ? null
-    : await riding(s, ph, man, cart, model, id, local, near, panel, sides);
+    : motor
+      ? await motoring(s, ph, man, cart, model, id, local, near, panel, sides, scene)
+      : await riding(s, ph, man, cart, model, id, local, near, panel, sides);
+  const paintwork = motor ? dress(model, id) : null;
   function toggle() {
-    if (s.riding || s.boating) return;
+    if (s.riding || s.boating || auto) return;
     if (s.pushing) {
       stopping = true;
       return;
@@ -161,6 +171,7 @@ async function unit(scene, s, ph, man, id, offset) {
     }
     const active = grip === 1 && !stopping && delta.length() < 0.24;
     const power = active ? T.MathUtils.clamp(input.y, 0, 1) : 0;
+    if (motor) cart.stand = 1 - grip;
     cart.step(dt, {
       walking: !pushing,
       held: grip > 0.32,
@@ -235,6 +246,8 @@ async function unit(scene, s, ph, man, id, offset) {
         h = b["Hand" + k];
       const point = pushing
         ? model.localToWorld(new V(0.32 * a, 0.72, -1.44))
+        : motor
+        ? model.getObjectByName(sides.k > 0 ? "GripL" : "GripR").getWorldPosition(new V())
         : model
             .getObjectByName("Fork")
             .localToWorld(new V(0.27 * sides.k, 0.769, -0.274));
@@ -275,6 +288,7 @@ async function unit(scene, s, ph, man, id, offset) {
   return {
     id,
     label,
+    dress: paintwork,
     sides,
     target,
     panel,
@@ -307,8 +321,8 @@ export async function manual(scene, s, ph, man, id) {
   }
   const list = parking(id);
   const all = await Promise.all(
-    ["roadster", "rickshaw", "van"].flatMap((k) =>
-      Array.from({ length: 5 }, () => unit(scene, s, ph, man, k, 0)),
+    ["roadster", "rickshaw", "van", ...motors.filter((k) => k !== "pickup")].flatMap((k) =>
+      Array.from({ length: k === "cng" ? 3 : isMotor(k) ? 2 : 5 }, () => unit(scene, s, ph, man, k, 0)),
     ),
   );
   const stream = streamParking(all, list, s, ph);
@@ -344,6 +358,7 @@ export async function manual(scene, s, ph, man, id) {
     if (approach || !available()) return;
     current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
+  const reach = (u) => (u.id === "cng" ? 2.6 : 2.15);
   function mount() {
     if (s.riding) return current.ride.toggle();
     if (approach) {
@@ -351,7 +366,7 @@ export async function manual(scene, s, ph, man, id) {
       return;
     }
     select();
-    if (!available() || distance(current) > 2.15) return;
+    if (!available() || distance(current) > reach(current)) return;
     if (current.ride.toggle() || (lying(current.cart.body) && current.ride.setUp(again))) return true;
     path = route(current);
     approach = 9;
@@ -367,6 +382,11 @@ export async function manual(scene, s, ph, man, id) {
     if (lying(u.cart.body)) {
       const { p, model, solid, round } = u.ride.lift.spot();
       return wayRound(ph, model, u.cart.body, s.p, p, solid, round);
+    }
+    if (isMotor(u.id)) {
+      const [w, front, back, m] = u.id === "cng" ? [0.72, 1.4, -1.42, 0.36] : [0.42, 1.05, -1.08, 0.34];
+      return wayRound(ph, u.model, u.cart.body, s.p, u.target(), [[-w, w, back, front]],
+        [1, -1].flatMap((k) => [[k * (w + m), front + 0.4], [k * (w + m), 0], [k * (w + m), back - 0.4]]));
     }
     const w = u.id === "roadster" ? 0.2 : 0.66,
       back = u.id === "roadster" ? -1 : -1.75;
@@ -402,6 +422,11 @@ export async function manual(scene, s, ph, man, id) {
       approach <= 0 ||
       Math.hypot(input.x, input.y) > 0.2
     ) {
+      approach = 0;
+      return speed;
+    }
+    // An auto on its side is not walked round: they heave it up from where they stand.
+    if (current.id === "cng" && lying(current.cart.body) && distance(current) < 3 && current.ride.setUp(again)) {
       approach = 0;
       return speed;
     }
@@ -456,6 +481,9 @@ export async function manual(scene, s, ph, man, id) {
       get metrics() {
         return current.ride.metrics;
       },
+      get motor() {
+        return s.riding && current.ride.motor ? current : null;
+      },
       tick(dt, input) {
         stream(current, s.pushing || s.riding || approach);
         if (!current.slot) select();
@@ -483,12 +511,12 @@ export async function manual(scene, s, ph, man, id) {
       previous = current;
       if (!s.riding && !s.pushing) {
         current.panel.hidden =
-          !available() || (!approach && distance(current) > 2.15);
+          !available() || (!approach && distance(current) > reach(current));
         say(
           current.panel.querySelector(".mount"),
           approach ? "বাতিল" : current.label + " চালান" + key("R"),
         );
-        current.button.hidden = !!approach || !current.near();
+        current.button.hidden = !!approach || !current.near() || current.id === "cng";
       }
     },
   };
