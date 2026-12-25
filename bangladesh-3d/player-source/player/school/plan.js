@@ -100,9 +100,12 @@ export function byRoad(from,to){
  const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
  const a=near(from),b=near(to);if(!a||!b)return null
  if(a.i===b.i&&a.j===b.j)return [[...a.p,a.w],[...b.p,b.w]]
- const cost=nodes.map(()=>Infinity),prev=[],open=new Set()
- for(const [k,d] of [[a.i,a.t*a.len],[a.j,(1-a.t)*a.len]]){cost[k]=d;open.add(k)}
- while(open.size){let i=-1;for(const j of open)if(i<0||cost[j]<cost[i])i=j;open.delete(i);for(const [j,l,w] of links[i]){const c=cost[i]+l*(w<2.6?1.6:1);if(c<cost[j]-1e-9){cost[j]=c;prev[j]=[i,w];open.add(j)}}}
+ // Nearest first, from a heap: every step of the search costs next to nothing.
+ const cost=new Float64Array(nodes.length).fill(Infinity),prev=[],K=[],F=[]
+ const put=(k,f)=>{let i=K.length;while(i){const p=i-1>>1;if(F[p]<=f)break;K[i]=K[p];F[i]=F[p];i=p}K[i]=k;F[i]=f}
+ const take=()=>{const k=K[0],l=K.pop(),f=F.pop(),n=K.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&F[c+1]<F[c])c++;if(F[c]>=f)break;K[i]=K[c];F[i]=F[c];i=c}K[i]=l;F[i]=f}return k}
+ for(const [k,d] of [[a.i,a.t*a.len],[a.j,(1-a.t)*a.len]]){cost[k]=d;put(k,d)}
+ const done=new Uint8Array(nodes.length);while(K.length&&!(done[b.i]&&done[b.j])){const i=take();if(done[i])continue;done[i]=1;for(const [j,l,w] of links[i]){const c=cost[i]+l*(w<2.6?1.6:1);if(c<cost[j]-1e-9){cost[j]=c;prev[j]=[i,w];put(j,c)}}}
  const di=cost[b.i]+b.t*b.len,dj=cost[b.j]+(1-b.t)*b.len;let k=di<dj?b.i:b.j;if(!isFinite(cost[k]))return null
  const out=[[...b.p,b.w]];for(;;){out.unshift([...nodes[k],prev[k]?.[1]||a.w]);if(!prev[k])break;k=prev[k][0]}
  out.unshift([...a.p,a.w]);return tidy(out)

@@ -17,7 +17,7 @@ export function places(stalls){
  for(const b of layout.buildings){
   const a=b.rotation*PI/180
   if(b.type==='home'){homes.push(b);add('pump',...out(b,a,5.63,4.58),3,15,.52,{open:true})}
-  if(b.type==='mosque')add('mosque',b.x,b.z,22,46,.65,{steady:true})
+  if(b.type==='mosque')add('mosque',b.x,b.z,22,46,.65,{steady:true,night:true})
   if(b.type==='secondary'){add('secondary',b.x,b.z,34,72,.55,{steady:true});add('schoolbell',b.x,b.z,34,90,.45,{every:75})}
   if(b.type==='primary'){add('primary',b.x,b.z,28,64,.55,{steady:true,open:true})}
   if(b.type==='clinic')add('clinic',b.x,b.z,11,24,.6,{steady:true})
@@ -29,7 +29,7 @@ export function places(stalls){
    add('pump',...out(b,b.a,-5.67,4.3),3,15,.52,{open:true});add('kitchen',...out(b,b.a,0,-4.93),3.5,14,.7)
   }
   if(b.kind==='farm')add('pump',...out(b,b.a,5,15.6),3,15,.52,{open:true})
-  if(b.kind==='masjid')add('mosque',b.x,b.z,11,28,.6,{steady:true})
+  if(b.kind==='masjid')add('mosque',b.x,b.z,11,28,.6,{steady:true,night:true})
   if(b.kind==='madrasa')add('madrasa',b.x,b.z,12,34,.55,{steady:true})
   if(b.kind==='hall')add('office',b.x,b.z,11,24,.5)
   if(b.kind==='stand'||b.kind==='bus')add('stand',b.x,b.z,7,26,.45,{open:true})

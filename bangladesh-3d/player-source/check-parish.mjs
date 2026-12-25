@@ -1,0 +1,17 @@
+// The day of the people round the mosques: node check-parish.mjs
+import {MOSQUES,PRAYERS,SERMON,START,BREAK,now,parish,village,whereIs,friday,weekday} from './player/village/plan.js'
+const {hypot}=Math;let bad=0;const ok=(c,m,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',m,x)}
+const near=([X,Z])=>({id:'p',x:X,z:Z,stands:[0,1,2,3,4].map(i=>({p:[X+i*2,Z,NaN,0],out:[[X,Z+15]],water:[X,Z-4]})),casts:[{p:[X-10,Z,NaN,0],out:[[X,Z+15]],water:[X,Z-4]}],waters:[0,1,2,3,4].map(i=>({p:[X-20+i*2,Z-5,NaN,0],out:[[X,Z+15]]}))})
+for(const m of MOSQUES.slice(0,4)){
+ const par=now(parish(m)),women=par.people.filter(a=>a.role==='woman'),pl={ponds:[near(par.homes[1].gate)],baths:new Map(par.homes.map(h=>[h.id,{at:{p:[...h.gate,NaN,0],out:[]}}])),talks:[{p:[...par.homes[0].gate,NaN,0]}],stoops:new Map()}
+ for(const day of [0,1,4]){
+  const v=now(village(par,pl,day));let gap=0,jump=0,fast=0,clash=0
+  for(const [a,l] of v.plan){let t=START;for(const g of l){if(Math.abs(g.t0-t)>.02||g.t1<g.t0)gap++;t=g.t1}if(t<BREAK-.02||t>BREAK+1)gap++;let w=whereIs(l,START+.1);for(let u=START+1;u<BREAK;u++){const q=whereIs(l,u);const d=hypot(q.x-w.x,q.z-w.z);if(d>2.6)jump++;w=q}}
+  ok(!gap,m.id+' '+weekday(day)+': every moment of the day is planned',gap);ok(!jump,'nobody jumps',jump)
+  const n=v.calls.map(c=>{const at=[...v.plan].filter(([a,l])=>whereIs(l,c.jamaat+15).g.pray===c.id),spots=at.map(([a,l])=>whereIs(l,c.jamaat+15));for(let i=0;i<spots.length;i++)for(let j=0;j<i;j++)if(hypot(spots[i].x-spots[j].x,spots[i].z-spots[j].z)<.7)clash++;ok(!at.some(([a])=>a.role==='woman'),c.id+': no women in the rows');ok(at.every(([a,l])=>whereIs(l,c.jamaat+15).g.dress==='white'),c.id+': all in white');ok(at.some(([a])=>a.role==='imam')&&at.some(([a])=>a.role==='muezzin'),c.id+': imam and muezzin are there');return at.length})
+  ok(!clash,'nobody in another\'s place',clash);console.log('   praying',n.join(' '),'friday',v.friday,'anglers',v.anglers)
+  const fish=[...v.plan].filter(([,l])=>l.some(g=>g.tool&&g.k==='stay')).length;ok(fish<=v.anglers&&fish>=v.anglers-2&&fish<=5,'never more than five fish',fish);ok([...v.plan].every(([a,l])=>!l.some(g=>g.bathing&&!g.hid)&&(a.role!=='woman'||!l.some(g=>g.wet))),'women bathe out of sight')
+  if(v.friday)ok(n[0]>n[1],'more on Friday')
+ }
+}
+process.exit(bad?1:0)

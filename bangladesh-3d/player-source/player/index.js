@@ -98,9 +98,11 @@ export async function start({scene,cam,canvas,bank}){
  // The map for all who have to find their way. What the station and other places
  // put up by themselves is on it too, but for doors and gates, which move.
  {const land=(x,z)=>Math.max(height(x,z),roadLevel(x,z)),more=[]
-  ph.world.forEachCollider(c=>{const p=c.translation(),h=c.halfExtents?.();if(h&&!c.parent()&&!ph.surface(c)&&!(Math.abs(p.z-96)<1.6&&Math.abs(p.x-102)<2.7&&h.y>.5)&&!(Math.abs(p.z-83.6)<.3&&Math.abs(p.x-105.9)<.6))more.push({pos:p,size:{x:h.x*2,y:h.y*2,z:h.z*2},q:c.rotation()})})
+  ph.world.forEachCollider(c=>{const p=c.translation(),h=c.halfExtents?.();if(h&&(!c.parent()||c.parent().userData?.fixture)&&!ph.surface(c)&&!(Math.abs(p.z-96)<1.6&&Math.abs(p.x-102)<2.7&&h.y>.5)&&!(Math.abs(p.z-83.6)<.3&&Math.abs(p.x-105.9)<.6))more.push({pos:p,size:{x:h.x*2,y:h.y*2,z:h.z*2},q:c.rotation()})})
   ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0)}
  ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
+ // Those who live round the mosques, and their day.
+ const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
@@ -116,7 +118,7 @@ export async function start({scene,cam,canvas,bank}){
  }
  s.veils=veils
  function update(dt,manual=false){
-  if(orbit(dt)){school.update(dt);return}
+  if(orbit(dt)){school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
   ph.danger.tick(dt)
   c.update(dt)
@@ -242,7 +244,7 @@ export async function start({scene,cam,canvas,bank}){
   // a back that fills the picture is no use to anybody.
   veiling=!s.first&&!manual&&d>1.2
   for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
-  school.update(dt)
+  school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
  }
@@ -250,5 +252,5 @@ export async function start({scene,cam,canvas,bank}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
  man.syncAppearance?.(s,1/60)
- return {update,s,man,c,ph,ui,people,school}
+ return {update,s,man,c,ph,ui,people,school,village}
 }

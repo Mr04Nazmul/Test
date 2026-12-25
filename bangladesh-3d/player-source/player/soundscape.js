@@ -113,7 +113,7 @@ export function soundscape(s,c,ph,cam){
   for(const [name,{q,d}] of kinds){
    // The school bell rings when the lesson changes, not by itself.
    if(name==='schoolbell'){if(s.school?.bell){s.school.bell='';w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain*1.5,near:q.full})}continue}
-   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)*(name==='secondary'?s.school?.ready?s.school.hum:1:1)
+   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)*(name==='secondary'?s.school?.ready?s.school.hum:1:name==='mosque'?ph.village?.hum(q.x,q.z)??0:1)
    if(q.every){
     if(!next.has(name))next.set(name,t+1.5)
     if(on>.02&&t>=next.get(name)){const ok=w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain,rate:vary(.03),near:q.full});next.set(name,t+(ok?q.every*vary(.4):.4))}

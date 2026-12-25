@@ -64,7 +64,23 @@ export async function police(scene,s,c,ph,man){
   const a=closest()
   if(!a||!idle()||Math.abs(a.car.speed)>.35)return
   if(!seat.enter(a))return c.tell('দরজা খোলার জায়গা নেই')
+  ph.law?.touched(a)
  })
+ // Parked with the brake on, two tons do not move for a man who leans on them.
+ // Only another vehicle shoves it along.
+ const upright=new V()
+ function anchor(a,active,dt){
+  const b=a.car.body,p=b.translation(),v=b.linvel()
+  const rammed=[...cars.filter(o=>o!==a&&(o.ai?.speed>.5||o===driven())).map(o=>o.g.position),...(s.riding&&!seat.driving?[s.p]:[])].some(q=>Math.hypot(q.x-p.x,q.z-p.z)<5.6)
+  upright.set(0,1,0).applyQuaternion(b.rotation())
+  a.quiet=!active&&!rammed&&!a.ai&&upright.y>.93&&(a.held||Math.hypot(v.x,v.y,v.z)<.12)?(a.quiet||0)+dt:0
+  const hold=a.quiet>.7;if(hold!==!!a.held){a.held=hold;b.lockTranslations(hold,true);b.lockRotations(hold,true);if(hold){b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true)}}
+ }
+ // Back to its place in the yard, when it was left somewhere.
+ function garage(a){
+  const i=cars.indexOf(a),b=a.car.body;if(a.held){a.held=false;b.lockTranslations(false,true);b.lockRotations(false,true)}a.quiet=0
+  b.setTranslation({x:i?107:102,y:2.17,z:i?92:91},true);b.setRotation({x:0,y:0,z:0,w:1},true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true);a.siren=a.door=a.head=false;a.taken=false
+ }
  // On its side or its roof, those about heave it back on its wheels.
  const top=new V()
  function right(a,dt){
@@ -103,7 +119,7 @@ export async function police(scene,s,c,ph,man){
    car.step(dt,{power:against||idle?0:throttle,turn:active&&seat.ready?-input.x:0,
     brake:!active||!seat.ready||a.opening>.1?1:against?Math.min(1,Math.abs(throttle)+.1):idle&&Math.abs(car.speed)<1.2?.5:0,
     hand:active&&hand?1:0,wet:!!s.wetGround})
-   right(a,dt)
+   right(a,dt);anchor(a,active,dt)
   }
  }
  let bumped=0
@@ -113,7 +129,7 @@ export async function police(scene,s,c,ph,man){
   if(drive&&dazed(s))input={x:0,y:0}
   const had=drive&&new T.Vector3().copy(drive.car.body.linvel())
   around(dt,drive,input)
-  if(!drive){seat.walk(dt,input);if(!seat.driving)return false}
+  if(!drive){seat.walk(dt,input);if(seat.driving)ph.law?.theft(seat.car);if(!seat.driving)return false}
   ph.advanceRide()
   // The belt and the wheel hold him, but he feels it.
   bumped=Math.max(0,bumped-dt)
@@ -161,5 +177,5 @@ export async function police(scene,s,c,ph,man){
   say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h · '+(drive.car.gear<0?'R':Math.abs(drive.car.speed)<.3&&drive.car.gas<.05?'N':drive.car.gear):'')
   status.hidden=!status.textContent||!seat.ready
  }
- return {tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return angle>1.2},get driving(){return seat.driving}}
+ return {garage,tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return angle>1.2},get driving(){return seat.driving}}
 }

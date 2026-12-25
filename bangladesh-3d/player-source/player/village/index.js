@@ -1,0 +1,206 @@
+// The life of the village beside the school: five prayers a day at every mosque,
+// the sermon on Friday, men who fish and bathe in the ponds, women who wash
+// behind a curtain, neighbours who meet. plan.js says who is where; this draws
+// those near enough and gives the nearest a body.
+import * as T from 'three'
+import {locate,find,DAY,clock} from '../school/plan.js'
+import {frame} from '../school/poses.js'
+import {crowd} from '../school/crowd.js'
+import {colours} from '../school/students.js'
+import {bank,river} from '../../world.js'
+import {homes} from '../../structures.js'
+import {wardrobe} from './dress.js'
+import {props} from './props.js'
+import {survey} from './places.js'
+import {azan} from './azan.js'
+import {trample} from '../../riparian.js'
+import {wear} from '../../nature.js'
+import {now as finish,MOSQUES,PRAYERS,START,turn,dayOf,parish,village,weekday,friday} from './plan.js'
+const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
+const ADULT=1.67/1.9,diff=(a,b)=>atan2(sin(a-b),cos(a-b)),any=a=>a[floor(Math.random()*a.length)]
+const LINES={
+ salam:['আসসালামু আলাইকুম','আসসালামু আলাইকুম, কেমন আছেন?','কী খবর ভাই?'],
+ going:['নামাজের সময় হইছে, চলেন','আযান দিছে, মসজিদে যাই','জামাত ধরতে হইব'],
+ friday:['আজকে জুমা, তাড়াতাড়ি চলেন','জুমার নামাজে যাইতেছি'],
+ fish:['চুপ, মাছ আইতেছে!','আজকে রুই মাছ উঠছে একটা','এই পুকুরে মাছ ভালোই আছে','টোপ খাইতেছে মনে হয়'],
+ net:['জালে আজকে ভালো মাছ উঠতেছে','সরেন, জাল ফেলমু','পুঁটি আর তেলাপিয়া উঠছে'],
+ bath:['পানি একদম ঠান্ডা!','গোসল কইরা নামাজে যামু'],
+ curtain:['এইদিকে আইসেন না! গোসল করতেছি','কে ওইখানে? দূরে যান!'],
+ chat:['ধানের দাম এইবার ভালো না','কালকে হাটে যাইবেন নাকি?','ছেলেটার পরীক্ষা সামনে','বৃষ্টি হইলে ফসলটা বাঁচে'],
+ sermon:['সত্য কথা বলবেন, কারও হক নষ্ট করবেন না','প্রতিবেশীর খোঁজ রাখবেন, সে যেন না খেয়ে না থাকে','মা-বাবার খেদমত করবেন','গরিবের পাশে দাঁড়াবেন, এটাই আমাদের শিক্ষা'],
+}
+export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1}){
+ const {world,R}=ph,out={ready:false,live:[],people:[],cost:{},errors:[]},draw=crowd(scene,tier>0);draw.group.name='Village people'
+ const far=[70,95,135,170,200][tier];let coats,women,shirts,tools,call,clockTime=0,t=0,last=null,looked=-9,working=null
+ const seen=new Map(),level=(x,z,near)=>{if(near!==undefined){const h=ph.floor({x,y:near+.3,z,clone(){return new V(x,near+.3,z)}},.7,1.7);if(h&&abs(h.y-near)<.8)return h.y}const k=floor(x*4)*8192+floor(z*4);let y=seen.get(k);if(y===undefined){if(seen.size>20000)seen.clear();y=max(height(x,z),road(x,z));seen.set(k,y)}return y}
+ // ---- what they are made of: the school has it already --------------------------
+ function make(){
+  const {lib,adult,kids,tones}=school.kit;let boy;kids.boy.scene.traverse(o=>{if(o.isMesh&&o.name==='boy2')boy=o})
+  const heads=Object.fromEntries(['03','05','06'].map(n=>[n,{scene:adult[n],mesh:'a',limit:44}]));for(const n of ['b1','b2','b3','b4'])heads[n]={scene:kids[n].scene,mesh:n,skin:boy,kid:true,scale:1.2,limit:10}
+  coats=wardrobe(draw,adult['03'],lib['03'],heads,64)
+  const mesh=(g,n)=>{let m;g.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m},pair=(n,l)=>['a2','a3'].map((k,i)=>{const m=mesh(adult[n],k);return draw.batch(m.geometry,m.material.map,lib[n],l,'cloth',{shadow:!i})})
+  women={'02':pair('02',8),'04':pair('04',8)};shirts={'05':pair('05',16),'06':pair('06',16),'03':null}
+  tools=props(draw);out.lib=lib;out.tones=tones
+ }
+ const TONE={b1:.55,b2:.35,b3:.5,b4:.7}
+ function person(a,par){
+  const kid=a.student,woman=a.role==='woman',day=woman?a.look:kid||a.lungi||a.look==='03'?null:a.look,p={a:{...a,build:1,teacher:woman},src:a,par,hint:0,lag:0,side:0,aside:0,held:0,phase:a.phase,fade:1,old:null,clip:'idle',o:{},k:ADULT*(kid?.88:woman?.95:.97+.06*a.shade),half:.27,yaw:null,dist:999,day}
+  p.white=new T.Color(a.coat||'#fff').multiplyScalar(1.12);p.shirt=new T.Color(a.shirt||'#fff');p.dye=new T.Color().setHSL(a.shade,.22,.78+.16*(a.shade*7%1))
+  if(kid){const c=colours({head:a.look,kind:'boy',tone:TONE[a.look]||.5,warm:a.shade,hair:.6},out.tones);p.face=c.face;p.hair=c.hair;p.hand=c.face.clone().multiplyScalar(2.2)}else p.hand=new T.Color(1.6,1.45,1.3).lerp(new T.Color(1,1,1),a.shade*.6)
+  return p
+ }
+ // ---- the neighbourhoods near him ---------------------------------------------------
+ // One is made at a time and a little in each frame; those far off are let go.
+ const kept=new Map()
+ function*build(m){
+  const par=yield*parish(m);par.places=yield*survey(par,{ways:ph.ways,bank,river,level});{const open=par.places.ponds.flatMap(d=>[...d.stands,...d.casts,...d.waters].flatMap(q=>[...[0,.33,.66,1].map(k=>[q.p[0]+(q.water[0]-q.p[0])*k,q.p[1]+(q.water[1]-q.p[1])*k,2.4]),...q.out.slice(0,12).map(o=>[o[0],o[1],1.4])]));trample(open);wear(open)};par.group=par.people.map(a=>person(a,par));par.of=new Map(par.group.map(p=>[p.src,p]));par.days=new Map();return par
+ }
+ function*plans(par,day){const v=yield*village(par,par.places,day);par.days.set(day,v);for(const k of par.days.keys())if(k<day-1)par.days.delete(k);return v}
+ function neighbours(){
+  const me=s.p,near=MOSQUES.map(m=>({m,d:hypot(m.x-me.x,m.z-me.z)})).filter(e=>e.d<(kept.has(e.m.id)?330:285)).sort((a,b)=>a.d-b.d).slice(0,2)
+  out.live=out.live.filter(l=>{const on=near.some(e=>e.m===l.m);if(!on)for(const b of l.walls||[])world.removeRigidBody(b);if(!on)l.walls=null;return on})
+  if(working)return
+  const day=dayOf(school.day,t)
+  for(const {m} of near){
+   let par=kept.get(m.id)
+   if(!par){working={run:build(m),done(v){kept.set(m.id,v);if(kept.size>5)for(const k of kept.keys())if(!out.live.some(l=>l.m.id===k)&&k!==m.id){kept.delete(k);break}}};return}
+   const need=[day,...(turn(t)>START+DAY-90?[day+1]:[])].find(d=>!par.days.has(d));if(need!==undefined){working={run:plans(par,need),done(){}};return}
+   if(!out.live.includes(par)){out.live.push(par);par.walls=par.places.booths.map(curtain);for(const p of par.group)p.px=undefined}
+  }
+ }
+ // Nobody walks into the curtain, he neither.
+ function curtain(b){const body=world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(b.x,level(b.x,b.z)+1.1,b.z).setRotation(turnQ.setFromAxisAngle(Y,b.a)));body.userData={fixture:true};world.createCollider(R.ColliderDesc.cuboid(.89,1.1,.89),body);return body}
+ function work(){const from=performance.now();while(working&&performance.now()-from<2.5){let n;try{n=working.run.next()}catch(e){console.warn('No village today',e);out.errors.push(String(e));working={run:{next:()=>({value:'wait'})},done(){}};return}if(n.done){const w=working;working=null;w.done(n.value);return}if(n.value==='wait')return}}
+ // ---- every one of them, every frame ---------------------------------------------------
+ const me={x:0,y:0,z:0,speed:0,on:true,wide:.3},was=new V(NaN),turnQ=new Q(),f1={},order=[],grid=new Map()
+ const tune=(p,want,dt)=>{p.aside=T.MathUtils.damp(p.aside,want,want?6:2.2,dt);p.side=T.MathUtils.damp(p.side,p.aside,9,dt)}
+ function move(p,dt,jump,u,v){
+  const legs=v.plan.get(p.src);if(p.legs!==legs){p.legs=legs;p.hint=0;p.lag=0}
+  const T1=max(START,u-p.lag),i=p.hint=find(legs,T1,p.hint),g=legs[i],o=p.o;p.leg=g;locate(g,T1,o,null)
+  if(jump){p.yaw=null;p.lag=p.side=p.aside=0;p.fade=1;p.old=null}
+  p.hid=!!g.hid;p.near=hypot(o.x-me.x,o.z-me.z)<18
+  // On his way he goes round whoever stands there, or waits a moment.
+  let stop=false,want=0;const fx=sin(o.yaw),fz=cos(o.yaw)
+  if(g.k==='move'&&p.near&&!jump){
+   const X=o.x+fz*p.side,Z=o.z-fx*p.side,see=(x,z,r,him)=>{const dx=x-X,dz=z-Z,f=dx*fx+dz*fz,l=dx*fz-dz*fx,room=r+.3;if(f<-.1||f>1.9||abs(l)>room+.1)return;const go=l>0?l-room-.1:l+room+.1;if(abs(p.side+go)<1.1&&o.y!==o.y)want=go;else if(f<r+.75&&(him||p.held<2.5))stop=true}
+   if(me.on&&abs(me.y-(p.ground??me.y))<1.2)see(me.x,me.z,me.wide,true)
+   if(!want&&!stop)for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const q of grid.get((floor(o.x/2)+a)*8192+floor(o.z/2)+b)||[])if(q!==p&&q.px!==undefined&&(q.leg?.k!=='move'||q.stop||fx*sin(q.yaw)+fz*cos(q.yaw)<-.2||q.a.i<p.a.i&&hypot(q.px-X,q.pz-Z)<.8)&&!g.pray)see(q.px,q.pz,.22,false)
+  }
+  p.held=stop?p.held+dt:max(0,p.held-dt);p.stop=stop
+  if(stop)p.lag+=dt;else if(p.lag>0)p.lag=p.dist>80?0:max(0,p.lag-dt*.35)
+  tune(p,stop?p.side:want?p.side+want:0,dt)
+  let x=o.x+fz*p.side,z=o.z-fx*p.side,yaw=o.yaw
+  if(me.on&&p.near&&!p.hid&&abs(me.y-(p.ground??me.y))<.9){const R0=me.wide>.5?.95:.52,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0){const n=d>.02?[dx/d,dz/d]:[1,0];x=me.x+n[0]*R0;z=me.z+n[1]*R0}}
+  if(p.near&&!p.hid&&!g.pray){const w=ph.danger.inside(x+(p.evX||0),p.ground??me.y,z+(p.evZ||0),.3);if(w){p.evX=(p.evX||0)+w.x*.2;p.evZ=(p.evZ||0)+w.z*.2}else if(p.evX||p.evZ){p.evX*=.97;p.evZ*=.97;if(hypot(p.evX,p.evZ)<.02)p.evX=p.evZ=0}x+=p.evX||0;z+=p.evZ||0}
+  const e=cam.position,d0=hypot(x-me.x,z-me.z)
+  if(g.k==='stay'&&['talk','chat','idle'].includes(g.clip)&&d0<2.6&&!g.pray&&me.on)yaw+=T.MathUtils.clamp(diff(atan2(me.x-x,me.z-z),yaw),-1.1,1.1)*.8
+  p.px=x;p.pz=z;p.yaw=p.yaw===null||p.yaw!==p.yaw?yaw:p.yaw+diff(yaw,p.yaw)*(1-Math.exp(-dt*8))
+  const y=o.y===o.y?o.y:level(x,z,d0<12?p.ground??me.y:undefined);p.ground=y;p.py=p.py===undefined||jump||p.dist>40?y:T.MathUtils.damp(p.py,y,14,dt)
+  p.dist=hypot(x-e.x,z-e.z,y+1-e.y)
+  // His own door opens before him.
+  if(g.k==='move'&&p.dist<40&&p.src.home){const h=p.src.home,f=(p.house??=homes.find(o=>o.id===h.id)||{}).floors?.[0];if(f?.door&&hypot(x-f.door.x,z-f.door.z)<1.7)school.opening(f)}
+  // Poses: a new one is taken up in a third of a second, sitting down in longer.
+  let c=g.clip,sp=o.v;if(g.k==='move'&&(stop||sp<.12))c='idle'
+  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(talk&&c==='idle')c='talk'
+  const L=(p.lib=lib(p,g)).clips;if(!L[c])c='idle'
+  if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
+  if(c!==p.clip||g.cut&&p.cut!==g){const low=/sujud|jalsa|mat|ground|dua|wudu|angle/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:.4}p.clip=c;p.phase=g.cut?0:p.a.phase;p.cut=g}
+  p.fade=min(1,p.fade+dt/(p.pace||.4))
+  if(c==='walk')p.phase+=sp*(p.lag>0&&!stop?1.35:1)*dt/(L.walk.stride*p.k);else if(g.cut&&g.pray)p.phase=(T1-g.t0)/L[c].dur*(c==='tasleem'?1:1);else p.phase+=dt/L[c].dur
+ }
+ const lib=(p,g)=>g.dress==='white'||!p.day?out.lib['03']:out.lib[p.day]
+ // ---- drawing ------------------------------------------------------------------------
+ const frustum=new T.Frustum(),view=new M(),ball=new T.Sphere(new V(),1.5),m=new M(),n=new M(),q=new Q(),q2=new Q(),pos=new V(),size=new V(),HAND=new M(),h1=new V(),h2=new V(),dir=new V(),one=new T.Color(1,1,1),tone=new T.Color()
+ const inview=(x,y,z,r=1.5)=>{ball.center.set(x,y,z);ball.radius=r;return frustum.intersectsSphere(ball)}
+ function hand(p,f,side,to){const L=p.lib,e=L.pixels,r=(f.w>.5?f.b:f.a)*L.width*4+L.index[side+'Hand']*12;HAND.set(e[r],e[r+1],e[r+2],e[r+3],e[r+4],e[r+5],e[r+6],e[r+7],e[r+8],e[r+9],e[r+10],e[r+11],0,0,0,1);return to.copy(GRIP[side]).applyMatrix4(HAND).applyMatrix4(m)}
+ const GRIP={Left:new V(.80,1.42,.03),Right:new V(-.80,1.42,.03)}
+ const bar=(b,from,to,len)=>{dir.subVectors(to,from);const l=dir.length();q2.setFromUnitVectors(Y,dir.divideScalar(l||1));b.put(n.compose(from,q2,size.set(1,len||l,1)))}
+ function paint(p){
+  const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
+  if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
+  f.lip=p.lip||0;pos.set(p.px,p.py,p.pz);m.compose(pos,q.setFromAxisAngle(Y,p.yaw),size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
+  const white=g.dress==='white'
+  if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?one:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y})
+  else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)
+  if(p.dist>75)return
+  // What he has in his hands.
+  if(g.tool==='rod'){
+   hand(p,f,'Right',h1);const fx=sin(p.yaw),fz=cos(p.yaw)
+   if(g.k==='stay'){q2.setFromUnitVectors(Y,dir.set(fx*.80,.60,fz*.80).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)));h2.copy(h1).addScaledVector(dir,2.68);const w=g.water,b=.012*sin(clockTime*2.1+p.a.i),pull=max(0,sin(clockTime*.37+p.a.i*2))**24;pos.set(h2.x+(w[0]-h2.x)*.55,b-.08*pull,h2.z+(w[1]-h2.z)*.55);bar(tools.line,h2,pos);tools.float.put(n.makeTranslation(pos.x,pos.y,pos.z))}
+   else{q2.setFromUnitVectors(Y,dir.set(fx*-.5,.86,fz*-.5).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)))}
+  }else if(g.tool==='net'){
+   hand(p,f,'Right',h1);hand(p,f,'Left',h2);const u=g.k==='stay'?p.phase:0,w=g.water
+   const fly=g.clip==='net-throw'?T.MathUtils.clamp((u*1.7-.85)/.85,0,1):0
+   if(g.clip==='net-throw'&&fly>0){const y0=1.15,y=(p.py+y0)*(1-fly)+.13*fly+1.1*fly*(1-fly)*2;pos.set(p.px+(w[0]-p.px)*fly,y,p.pz+(w[1]-p.pz)*fly);const r=.35+1.55*fly;tools.disc.put(n.compose(pos,q2.identity(),size.set(r,1,r)));bar(tools.line,h2,pos);p.wetAt=0}
+   else if(g.clip==='net-pull'){const k=min(1,(clockTime-(p.pull??=clockTime))/6.4);if(!p.wetAt){p.wetAt=1;p.pull=clockTime;if(p.dist<45)s.volume&&out.splash?.(w[0],w[1],.8)}
+    const r=1.9*(1-.8*k),x=w[0]+(p.px-w[0])*k*.72,z=w[1]+(p.pz-w[1])*k*.72;tools.disc.put(n.compose(pos.set(x,.13,z),q2.identity(),size.set(r,.36,r)));bar(tools.line,h2,pos)}
+   else{p.pull=undefined;tools.bunch.put(n.compose(pos.copy(h1).setY(h1.y-.38),q2.identity(),size.set(1,1,1)))}
+  }else if(g.clip==='pour'){hand(p,f,'Right',h1);const over=h1.y>p.py+1.45;tools.mug.put(n.compose(h1,q2.setFromAxisAngle(dir.set(cos(p.yaw),0,-sin(p.yaw)),over?2.1:.2),size.set(1,1,1)))}
+  else if(g.clip==='wudu')tools.pot.put(n.compose(pos.set(p.px+sin(p.yaw)*.62+cos(p.yaw)*.28,p.py,p.pz+cos(p.yaw)*.62-sin(p.yaw)*.28),q,size.set(1,1,1)))
+  else if(g.clip==='khutba'){hand(p,f,'Right',h1);pos.set(h1.x,p.py,h1.z);tools.staff.put(n.compose(pos,q,size.set(1,max(.5,(h1.y-p.py+.12)/1.15),1)))}
+ }
+ const CLOTH=['#3f7d8c','#a5483f','#5d7d3a','#b98a2f','#6b4f8f'].map(c=>new T.Color(c))
+ function show(){
+  cam.updateMatrixWorld();frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));draw.begin();order.length=0
+  for(const p of out.people)if(!p.hid&&p.dist<far&&inview(p.px,p.py+.8,p.pz)&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz)))order.push(p)
+  order.sort((a,b)=>a.dist-b.dist);for(const p of order)paint(p);out.drawn=order.length
+  const c=cam.position
+  for(const l of out.live){
+   for(const b of l.places.booths){if(hypot(b.x-c.x,b.z-c.z)>far*1.1)continue;b.y??=level(b.x,b.z);if(!inview(b.x,b.y+1,b.z,1.8))continue;m.compose(pos.set(b.x,b.y,b.z),q.setFromAxisAngle(Y,b.a),size.set(1,1,1));tools.frame.put(m);tools.cloth.put(m,CLOTH[b.tone])}
+  }
+  // Their sandals stand in rows before the steps.
+  for(const p of out.people)if(p.leg&&!p.hid&&p.leg.dress==='white'&&p.o.y===p.o.y&&p.dist<60){const o=p.par.m,i=p.a.i,k=i%2?1:-1,j=i>>1,X=k*((o.big?4.2:1.5)+(j%9)*.36),Z=(o.big?10.35:4.75)+floor(j/9)*.42,x=o.x+X*cos(o.a)+Z*sin(o.a),z=o.z-X*sin(o.a)+Z*cos(o.a);tools.sandals.put(m.compose(pos.set(x,level(x,z),z),q.setFromAxisAngle(Y,o.a+PI+.3*sin(i*7)),size.set(1,1,1)))}
+  for(const o of MOSQUES){const d=hypot(o.x-c.x,o.z-c.z);if(d>260)continue
+   for(const [x,z,y] of o.horns)for(let k=0;k<4;k++){const a=o.a+k*PI/2+PI/4,r=o.big?.98:.78;tools.horn.put(m.compose(pos.set(x+r*sin(a),y,z+r*cos(a)),q.setFromAxisAngle(Y,a),size.setScalar(1.35)))}
+   if(d<60){const [x,z,y,w]=o.mic;tools.mic.put(m.compose(pos.set(x+.42*sin(w),y,z+.42*cos(w)),q.setFromAxisAngle(Y,w+PI),size.set(1,1,1)))}}
+  draw.end()
+ }
+ // ---- bodies: solid, but put where they are and not pushed there ---------------------------
+ const hulls=[],solid=d=>d.setCollisionGroups(0x0010ffff).setSolverGroups(0x00100000),taken=ph.taken
+ ph.taken=(x,y,z,v)=>!!taken?.(x,y,z,v)||!v&&hulls.some(h=>h.of&&abs(h.of.ground-y)<.9&&hypot(h.of.px-x,h.of.pz-z)<.42)
+ function bodies(){
+  const list=[];for(const p of out.people)if(!p.hid&&p.dist<16&&abs(me.y-p.ground)<1.2){const d=hypot(p.px-me.x,p.pz-me.z);if(d<6&&!(p.thin>clockTime))list.push([d,p])}
+  list.sort((a,b)=>a[0]-b[0]);const k=min(16,list.length)
+  for(let i=0;i<k;i++){const p=list[i][1],h=hulls[i]??=(()=>{const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-60,0));world.createCollider(solid(R.ColliderDesc.capsule(.52,.2)),body);return {body}})(),to={x:p.px,y:p.ground+.76,z:p.pz},b=h.body,w=b.translation()
+   if(!b.isEnabled())b.setEnabled(true);if(h.of!==p||hypot(w.x-to.x,w.z-to.z)>.5||abs(w.y-to.y)>.3)b.setTranslation(to,true);h.of=p;b.setNextKinematicTranslation(to)}
+  for(let i=k;i<hulls.length;i++)if(hulls[i].of){hulls[i].of=null;hulls[i].body.setTranslation({x:i*2,y:-60,z:-9},false);hulls[i].body.setEnabled(false)}
+  // One who only stands there makes room when somebody wants to get past.
+  const q=list[0]?.[1];if(q&&list[0][0]<.64&&s.meddle&&me.speed<.25){q.press=(q.press||0)+.017;if(q.press>1){q.press=0;q.thin=clockTime+1.6}}else if(q)q.press=0
+ }
+ // ---- words and sounds -------------------------------------------------------------------------
+ let spoke=0,splashed=0
+ function talk(){
+  if(clockTime-spoke<2.4||!school.mind)return
+  let best=null,line='';for(const p of out.people){if(p.dist>11||clockTime-(p.said??-99)<38)continue;const g=p.leg,d=hypot(p.px-me.x,p.pz-me.z)
+   if(g.bathing&&d<4.2&&me.on){best=p;line=any(LINES.curtain);break}
+   if(p.hid||g.pray||p.a.role==='woman'&&g.clip!=='ground'&&g.clip!=='chat')continue
+   if(g.sermon&&d<16){best=p;line=any(LINES.sermon);p.said=clockTime-31;break}
+   if(d>4.5||best)continue
+   if(g.clip==='angle'){best=p;line=any(LINES.fish)}else if(g.tool==='net'&&g.k==='stay'){best=p;line=any(LINES.net)}else if(g.wet){best=p;line=any(LINES.bath)}
+   else if(g.k==='move'&&g.dress==='white'&&!g.tool){const v=out.live[0]?.days.get(p.day0);best=p;line=v?.calls.some(c=>turn(t)>c.azan-20&&turn(t)<c.jamaat)?any(v.friday&&turn(t)<727?LINES.friday:LINES.going):LINES.salam[0]}
+   else if(g.sociable&&!p.a.student){best=p;line=any(p.a.role==='woman'?LINES.chat:Math.random()<.5?LINES.chat:LINES.salam)}}
+  if(best){const was=best.said;best.said=clockTime;spoke=clockTime;school.mind.say(best,line,3)}
+ }
+ out.splash=(x,z,gain=.5)=>call?.world.once('splash',{at:{x,y:0,z},gain,rate:.9+.2*Math.random(),near:5})
+ function water(dt){splashed-=dt;if(splashed>0)return;splashed=.9+Math.random()*1.2;const p=out.people.filter(p=>p.dist<26&&(p.leg.wet||p.leg.bathing));if(p.length){const a=any(p);out.splash(a.px,a.pz,a.leg.bathing?.35:.28)}}
+ // How many are at prayer in the mosque that stands there: its sound follows them.
+ out.hum=(x,z)=>{const l=out.live.find(l=>hypot(l.m.x-x,l.m.z-z)<8);if(!l)return 0;let k=0;for(const p of l.group)if(p.leg?.pray||p.leg?.listens||p.leg?.sermon)k++;return min(1,k/7)}
+ // ---- every frame ----------------------------------------------------------------------------------
+ function update(dt){
+  clockTime+=dt;if(!out.ready){if(!school.ready||!school.kit||!ph.ways)return;if((out.wait=(out.wait||0)+1)<30)return;try{make()}catch(e){console.warn('No village',e);out.errors.push(String(e));out.ready=null}if(out.ready===null){update.off=true;return}call=azan({s,cam,world:sound});out.ready=true}
+  const from=performance.now();t=now();const u=turn(t),day=dayOf(school.day,t),jump=last===null||abs(t-last)>5&&!(last>DAY-4&&t<4);last=t
+  if(was.x===was.x&&dt>0)me.speed=hypot(s.p.x-was.x,s.p.z-was.z)/dt;was.copy(s.p);me.x=s.p.x;me.y=s.p.y;me.z=s.p.z;me.on=!s.boating&&!s.swim;me.wide=s.riding||ph.police?.driving?.8:.3
+  if(clockTime-looked>.5||jump){looked=clockTime;neighbours()}work()
+  out.people=[];for(const l of out.live){let v=l.days.get(day);if(!v)continue;for(const p of l.group){if(p.src.role==='friday'&&!v.friday){p.hid=true;p.dist=999;continue}p.day0=day;out.people.push(p)}}
+  grid.clear();for(const p of out.people)if(p.near&&!p.hid&&p.px!==undefined){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
+  for(const p of out.people)move(p,dt,jump||p.px===undefined,u,p.par.days.get(day))
+  bodies();show();talk();water(dt)
+  const c=call.tick(dt,u,friday(day),jump)
+  if(c)tell(c.jumuah?'আজ শুক্রবার — জুমার আযান হচ্ছে':({fajr:'ফজরের',dhuhr:'যোহরের',asr:'আসরের',maghrib:'মাগরিবের',isha:'এশার'})[c.id]+' আযান হচ্ছে')
+  out.cost.ms=T.MathUtils.lerp(out.cost.ms||0,performance.now()-from,.05)
+ }
+ Object.assign(out,{update:dt=>{if(!update.off)update(dt)},MOSQUES,PRAYERS,kept,draw,me})
+ out.plan1=(l,d)=>finish(village(l,l.places,d))
+ const live={t:()=>t,today:()=>weekday(dayOf(school.day,t)),call:()=>call,busy:()=>!!working};for(const [k,get] of Object.entries(live))Object.defineProperty(out,k,{get})
+ return out
+}

@@ -9,7 +9,7 @@ const SIDES=[['Left',1],['Right',-1]],X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,
 const turn=(axis,a)=>new Q().setFromAxisAngle(axis,a),v=(x,y,z)=>new V(x,y,z)
 const tdir={Arm:[.99,-.14,0],ForeArm:[.99,-.14,0],UpLeg:[-.02,-1,0],Leg:[-.02,-1,0]}
 const FLOW=['Hips','Spine','Spine1','Spine2','Neck','Head'],ABOVE={Spine:'Hips',Spine1:'Spine',Spine2:'Spine1',Neck:'Spine2',Head:'Neck',Shoulder:'Spine2',Arm:'Shoulder',ForeArm:'Arm',Hand:'ForeArm',UpLeg:'Hips',Leg:'UpLeg',Foot:'Leg',ToeBase:'Foot'}
-export function library(source,pack,{adult=false,girl=false,cycle}){
+export function library(source,pack,{adult=false,girl=false,cycle,extra}){
  const model=new T.Group();model.add(source);let mesh;source.traverse(o=>{if(o.isSkinnedMesh)mesh??=o})
  const skeleton=mesh.skeleton,rig=createRig(model,pack),at={},{names,joints,bones}=rig
  for(const n of names)at[n]=bones[n].getWorldPosition(new V())
@@ -38,7 +38,7 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
    hold(s,p,pole=[.6,-1,-.5]){const [n,k]=SIDES[s],r=place(n+'Arm'),[a,b]=reach(r,v(...p),len(n+'Arm',n+'ForeArm'),len(n+'ForeArm',n+'Hand'),v(pole[0]*k,pole[1],pole[2]));point(n+'Arm','Arm',k,a);point(n+'ForeArm','ForeArm',k,b)},
    leg(s,a,b,foot=0){const [n,k]=SIDES[s];point(n+'UpLeg','UpLeg',k,v(a[0]*k,a[1],a[2]));point(n+'Leg','Leg',k,v(b[0]*k,b[1],b[2]));G[n+'Foot']=turn(X,foot)},
    step(s,p,pole=[.1,.2,1],foot=0,out=0){const [n,k]=SIDES[s],[a,b]=reach(place(n+'UpLeg'),v(...p),len(n+'UpLeg',n+'Leg'),len(n+'Leg',n+'Foot'),v(pole[0]*k,pole[1],pole[2]));point(n+'UpLeg','UpLeg',k,a);point(n+'Leg','Leg',k,b);G[n+'Foot']=turn(Y,out*k).multiply(turn(X,foot))},
-   place}
+   place,set:(n,q)=>{G[n]=q},bend:(...a)=>['Spine','Spine1','Spine2','Neck','Head'].forEach((n,i)=>{G[n]=turn(X,a[i])}),thigh:len('LeftUpLeg','LeftLeg'),shin:len('LeftLeg','LeftFoot'),sole:at.LeftFoot.y}
   fill(h);const out=[];rig.arrange((j,q)=>q.copy(get(names[j])),out);return [out,hips]
  }
  const stand=h=>{for(const s of [0,1]){const a=at[SIDES[s][0]+'Foot'];h.step(s,[(.085*u)*SIDES[s][1],a.y,a.z],[.12,.1,1],0,.16)}}
@@ -85,6 +85,7 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
   teach:[20,4.4,(h,f)=>{const a=.5+.5*wave(f),b=.5+.5*wave(f,3);h.hips(.02*wave(f),hipY,0);h.body(.03,-.25*a);h.head(.04,.3*wave(f,1,.3));stand(h);h.arm(1,[.45+.4*a,-1+.85*a,.25-.35*a],[.25+.4*a,.2+.35*a,.7-.6*a]);h.arm(0,[.2,-1,.12],[-.3+.2*b,.05+.25*b,1])}],
   scold:[14,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY,0);h.body(.1);h.head(.16,.05*wave(f));stand(h);h.arm(1,[.22,-.75,.6],[-.05,.75+.35*a,1-.4*a]);h.arm(0,[.75,-1,-.2],[-1,-.35,.35])}],
  })
+ if(extra)Object.assign(hand,extra({u,seat,hipY,stand,hang,seated,wave,turn,X,Y,Z}))
  // Astride: `cycle` is the size of the machine in this figure's own measure.
  const c=cycle;hand.ride=[16,1,(h,f)=>{const a=f*2*PI,bob=.008*wave(f,2);h.hips(.01*wave(f),.915*c+.075*u+bob,-.19*c);h.pelvis(.14);h.body(adult?.2:.26);h.head(-.02)
   for(const s of [0,1]){const w=a+(s?PI:0),y=.313*c+.164*c*cos(w),z=-.045*c+.164*c*sin(w);h.step(s,[(s?-1:1)*.125*c,y+.085*u,z-.085*u],[.12,.35,1],.16+.14*sin(w))
@@ -102,7 +103,7 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
   for(let i=0;i<n;i++){const f=loop?i/n:.12+.7*i/(n-1);const o=rig.sample(take,f*q.duration,s,!loop&&adult);keep(o,v(loop?o.hips.x:0,rest+(loop?o.hips.y-low.y:min(0,o.hips.y-low.y)),0))}
  }
  keep.wide=false
- for(const [name,[n,dur,fill]] of Object.entries(hand)){clip(name,n,dur,name!=='kick');for(let i=0;i<n;i++)keep(...pose(h=>fill(h,i/n)))}
+ for(const [name,[n,dur,fill]] of Object.entries(hand)){clip(name,n,dur,name!=='kick'&&name!=='net-throw');for(let i=0;i<n;i++)keep(...pose(h=>fill(h,i/n)))}
  made.wait=made.seat
  const width=skeleton.bones.length*3,pixels=new Float32Array(width*frames.length*4);frames.forEach((r,i)=>pixels.set(r,i*width*4))
  const map=new T.DataTexture(pixels,width,frames.length,T.RGBAFormat,T.FloatType);map.needsUpdate=true

@@ -41,7 +41,7 @@ export function ways(boxes,ground){
   for(const y of tops){
    if(out.length&&y-out.at(-1)[0]<.06)continue
    // Inside something that is itself stepped on, as the floor under a stair.
-   if(at.some(([d,low,high])=>d<.02&&low<y+.03&&high>y+.02&&high<y+STEP))continue
+   if(at.some(([d,low,high])=>d<.02&&low<y+.03&&high>y+.045&&high<y+STEP))continue
    let foot=true,car=y<g+.3
    for(const [d,low,high] of at){if(high<y+(d<FOOT?.30:.34)||low>y+HEAD+.45)continue
     if(d<FOOT&&low<y+HEAD&&high>y+STEP)foot=false

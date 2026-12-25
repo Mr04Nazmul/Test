@@ -62,6 +62,16 @@ export function banks(scene,height,bank,river,time){
  }
  pondLeaves(scene,bank,time)
 }
+// Where people come down to the water every day nothing tall grows: [x, z, radius].
+const flat=new T.Matrix4()
+export function trample(spots){
+ for(const [x,z,r] of spots)for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){
+  const o=cells.get((Math.floor(x/23)+i)*1000+Math.floor(z/23)+j);if(!o?.isInstancedMesh)continue
+  const a=o.instanceMatrix.array;let hit=false
+  for(let k=0;k<o.count;k++)if(a[k*16]||a[k*16+5]){const dx=a[k*16+12]-x,dz=a[k*16+14]-z;if(dx*dx+dz*dz<r*r){flat.makeScale(0,0,0).setPosition(a[k*16+12],a[k*16+13],a[k*16+14]).toArray(a,k*16);hit=true}}
+  if(hit)o.instanceMatrix.needsUpdate=true
+ }
+}
 export function showBanks(p,q){
  for(const o of cells.values())o.visible=o.boundingSphere.distanceToPoint(p)<[44,70,94,118,148][q]
 }

@@ -62,7 +62,11 @@ export function station(scene,world){
   for(let j=0;j<3;j++)box(g,cream,side*(3.4+j*1.5),.065,5,.08,.025,5)
  }
  wall(0,-9,15,.2,1.35)
- wall(0,-3.8,3.6,.72,1,0x624333)
+ // The counter is no step: a body of its own, so that nobody climbs on it, and
+ // it stands high enough that nobody jumps onto it either.
+ box(g,0x624333,0,.5,-3.8,3.6,1,.72)
+ {const b=world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(102,2,83.2));b.userData={fixture:true}
+  world.createCollider(R.ColliderDesc.cuboid(1.9,.9,.43).setTranslation(0,.9,0),b)}
  box(g,0x9d714d,0,1.04,-3.8,3.8,.11,.86,.04)
  sign(g,'অভ্যর্থনা',0,.7,-3.425,1.35,.35)
  wall(-4.7,-6,2,.85,.89,0x654a33)

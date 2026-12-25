@@ -53,6 +53,14 @@ export function clearance(x,z){
   return true
  }
 }
+// Places by the water that are used every day: nothing tall is sown there, and
+// what stands there already goes. [x, z, radius]
+const worn=new Map(),bareAt=(x,z)=>{for(const [a,b,r] of worn.get(Math.floor(x/8)*4096+Math.floor(z/8))||[])if((a-x)**2+(b-z)**2<r*r)return true;return false}
+export function wear(spots){
+ const hit=new Set();for(const t of spots){const [x,z,r]=t;for(let i=Math.floor((x-r)/8);i<=Math.floor((x+r)/8);i++)for(let j=Math.floor((z-r)/8);j<=Math.floor((z+r)/8);j++){const k=i*4096+j;(worn.get(k)||worn.set(k,[]).get(k)).push(t);hit.add(i+'/'+j+'/')}}
+ const none=new T.Matrix4()
+ for(const [key,parts] of tiles)if(hit.has(key.slice(0,key.lastIndexOf('/')+1)))for(const o of parts){const a=o.instanceMatrix.array;let n=0;for(let i=0;i<a.length;i+=16)if(bareAt(a[i+12],a[i+14])){none.makeScale(0,0,0).setPosition(a[i+12],a[i+13],a[i+14]).toArray(a,i);n++}if(n)o.instanceMatrix.needsUpdate=true}
+}
 function tuft(kind){
  const p=[],c=[],index=[]
  for(let i=0;i<(kind===0?13:kind===1?23:11);i++){
@@ -123,7 +131,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   for(let k=0;k<[310,545,870,1100,1330][grade];k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
-   if(abs(u)>LIMIT-.35||abs(v)>LIMIT-.35||h<-.055||!free(u,v))continue
+   if(abs(u)>LIMIT-.35||abs(v)>LIMIT-.35||h<-.055||!free(u,v)||bareAt(u,v))continue
    if(abs(u-102)<7.7 && v>77.8 && v<96.6)continue
    if(fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>2.6&&tea(u,v)&&!lawn(u,v)||offWalk(u,v)<.95||hypot(u-SHED[0],v-SHED[1])<2.2||hypot(u-PEAK[0],v-PEAK[1])<4.2)continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)

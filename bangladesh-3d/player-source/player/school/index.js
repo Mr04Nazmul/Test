@@ -14,6 +14,7 @@ import {roster} from './roster.js'
 import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
 import {crowd} from './crowd.js'
+import {folkPoses} from '../village/poses.js'
 import {boards,paintMany,BOARDS} from '../../transport/plates.js'
 import {football,chase,BALL} from './play.js'
 import {SELLERS,OPEN} from './sellers.js'
@@ -47,7 +48,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   plant(trees);const list=roster(150);roll=enrol(list,info);out.roll=roll
   const pause=()=>new Promise(r=>setTimeout(r,0));lib={}
   lib.boy=library(clone(base.boy.scene),pack,{cycle:.8});await pause();lib.girl=library(clone(base.girl.scene),pack,{girl:true,cycle:.8});await pause()
-  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT});await pause()}
+  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?folkPoses:null});await pause()}
   draw=crowd(scene,tier>0);parts={}
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
   const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
@@ -71,6 +72,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const by=new Map([...out.people,...out.ricks].map(p=>[p.a,p]));out.of=a=>by.get(a);for(const k of out.ricks){k.rider=by.get(k.a.rider);k.rider.rick=k}
   for(const p of out.people)p.house=homes.find(h=>h.id===p.a.home.id)
   temper(out.people,out.ricks,out.sellers)
+  // What the village's own people are made of too.
+  out.kit={lib,tones,adult:Object.fromEntries(grown.map((n,i)=>[n,old[i].scene])),kids:base}
   t=now();last=t;today=school(roll,out.day);out.today=today;roster2();out.ready=true
  }
  function roster2(){for(const p of [...out.people,...out.ricks]){p.legs=today.plan.get(p.a);p.hint=0;p.lag=0;p.side=p.aside=0;p.wait=0;p.act=null}lanes.reset();match=tag=null;out.match=out.tag=null;out.schedule=window_()}
@@ -202,7 +205,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const q=list[0]?.[1];if(q&&list[0][0]<.62&&s.meddle&&me.speed<.25&&!q.leg?.seat&&!q.act){q.shovedBy=(q.shovedBy||0)+.017;if(q.shovedBy>.9){q.shovedBy=0;q.thin=clockTime+1.6}}else if(q)q.shovedBy=0
  }
  // ---- doors open for those who live there -----------------------------------
- const opened=new Map()
+ const opened=new Map();out.opening=f=>opened.set(f,clockTime+1.4)
  function doors(){
   for(const p of out.people){
    if(p.dist>40||p.leg.k!=='move'||!p.house)continue;const f=p.house.floors[0]

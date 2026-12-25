@@ -218,7 +218,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
         pause:1+a.i*.23,wave:0,cooldown:0,blocked:0,offset:pos.z-a.z})
       model.position.set(pos.x,pos.y-a.h/2,pos.z)
       model.rotation.y=yaw??a.facing??Math.atan2(s.p.x-pos.x,s.p.z-pos.z)
-      if(a.aboard)body.setEnabled(false)
+      if(a.aboard&&!a.solid)body.setEnabled(false)
       scene.add(model)
   }
   function update(dt){
@@ -294,7 +294,13 @@ export function villagers(scene,ph,s,tell,sound,cam){
       const delta=velocity(a,dt,dx,dz,move,free)
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
       {const w=!a.police&&ph.danger.inside(p.x,p.y-a.h/2,p.z,.28);if(w){const l=Math.hypot(w.x,w.z),k=Math.min(1,5*dt/l);delta.x+=w.x*k;delta.z+=w.z*k}}
-      a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
+      // Who stands there stands there: walked into, he is not slid away like a
+      // chair. Pressed for a while, he makes room, a policeman later than others.
+      a.pressed=range<.72&&s.meddle&&!s.riding?(a.pressed||0)+dt:Math.max(0,(a.pressed||0)-dt*2)
+      if(a.pressed>(a.police?3.2:1.3)){a.pressed=0;a.yields=1.6}
+      a.yields=Math.max(0,(a.yields||0)-dt)
+      const firm=!move&&!mood?.push&&!a.yields&&!s.riding&&!ph.police?.driving&&ph.capsule?.handle
+      a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,firm===false||firm===undefined?undefined:c=>c.handle!==firm)
       const d=a.control.computedMovement()
       if(a.control.computedGrounded())a.vy=0
       const speed=Math.hypot(d.x,d.z)/dt
