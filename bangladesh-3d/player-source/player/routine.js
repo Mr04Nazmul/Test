@@ -1,16 +1,14 @@
 // The day of those who live here: at work from sunrise, home at noon to bathe,
-// pray and eat, at work again until sunset, a while with the others at the
-// shops in the evening, and home for the night. A man prays in the afternoon
-// where he works. They walk there by road and go in at their own door.
+// and eat, at work again until sunset, a while with the others at the shops in
+// the evening, and home for the night. Nobody prays out here: that is done in
+// the mosque only. They walk there by road and go in at their own door.
 import {homes,stores} from '../structures.js'
 import {outer} from '../land.js'
 import {byRoad,sites} from './school/plan.js'
 import {steer} from './crowd.js'
-import {devotion} from './devotion.js'
 const {hypot,atan2,sin,cos,abs,PI,max}=Math
 //            from  to    where
 const DAY=[[88,520,'work'],[520,805,'home'],[805,1128,'work'],[1128,1325,'home'],[1325,1505,'evening']]
-export const ASR=[1000,1062]
 export const whereabouts=(t,shift=0)=>DAY.find(([a,b])=>t>=a+shift&&t<b+shift)?.[2]||'home'
 const spot=(b,x,z)=>[b.x+x*cos(b.a)+z*sin(b.a),b.z-x*sin(b.a)+z*cos(b.a)]
 let houses=null
@@ -44,17 +42,7 @@ export function routine({residents,s,ph,cam,now,clear}){
   if(a.goal==='home'&&a.path.length===1){const f=homes.find(o=>o.id===a.day.home.id)?.floors?.[0];if(f?.door&&hypot(p.x-f.door.x,p.z-f.door.z)<1.9)ph.village?.open?.(f)}
   const o=steer(a,residents,p,s,dt,g[0]-p.x,g[1]-p.z,false);return {...o,go:true,pace:a.blocked>.3?.8:undefined}
  }
- // His prayer: he stands still, facing as the mosques do.
- function pray(a,p,range,dt,t){
-  if(!a.devout){const lib=ph.village?.lib?.['0'+a.appearance];if(!a.rig||!lib)return null;a.devout=devotion(lib,a.rig.bones);if(!a.devout)return null}
-  if(a.prayed!==true){a.prayed=true;a.devout.pray(2)}
-  return a.devout.busy?{dx:0,dz:0,go:false,yaw:a.facingQibla??=ph.village.qibla(p.x,p.z)}:null
- }
  function mood(a,p,range,dt){
-  const t=now()
-  if(a.devout?.busy)return pray(a,p,range,dt,t)||{dx:0,dz:0,go:false,yaw:a.facingQibla}
-  if([3,5,6].includes(a.appearance)&&a.day.at==='work'&&!a.goal&&t>ASR[0]+a.day.shift&&t<ASR[1]+a.day.shift+40){if(a.prayed!==true&&t<ASR[1]+a.day.shift){const m=pray(a,p,range,dt,t);if(m)return m}}
-  else a.prayed=false
   return a.goal?walk(a,p,range,dt):null
  }
  function update(dt){
@@ -64,7 +52,7 @@ export function routine({residents,s,ph,cam,now,clear}){
    a.day??=plan(a);const w=want(a,t)
    if(!a.model){if(a.loading)continue;a.goal=a.path=null;if(w!==a.day.at||!a.settled){a.settled=true;a.day.at=w;route(a,w)}a.inside=w==='home';continue}
    a.settled=true;a.plan=mood
-   if(a.goal===w||!a.goal&&a.day.at===w||a.fall||a.aboard||a.away||a.quarrel||a.devout?.busy)continue
+   if(a.goal===w||!a.goal&&a.day.at===w||a.fall||a.aboard||a.away||a.quarrel)continue
    if(w==='home'&&!a.day.home){if(!seen(a)&&a.day.at!==w){a.day.at=w;clear(a);a.inside=true}continue}
    a.goal=w;a.path=journey(a,w);a.late=0
   }

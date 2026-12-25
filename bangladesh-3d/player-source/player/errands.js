@@ -25,7 +25,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
  function ask(b,kind,args,price,done){
   if(shut())return 'আগে হাত খালি করুন।'
   const a=shop.at(b.store);if(b.store.out)return 'দোকানে কেউ নেই।';if(!a)return 'দোকানদার আসছেন, একটু দাঁড়ান।'
-  if(a.devout?.busy)return a.steps.length?'দোকানদার নামাজ পড়ছেন, একটু দাঁড়ান।':'দোকানদার উঠছেন, একটু দাঁড়ান।'
+  if(a.devout?.busy)return 'দোকানদার উঠছেন, একটু দাঁড়ান।'
   if(a.order)return 'আগের কাজটা শেষ হোক ভাই।'
   const cash=s.money>=price,no=pay(price);if(no)return no
   ph.chatter?.own('buy',.1,.7);shop.order(b.store,kind,args,done,()=>{if(cash)s.money+=price;else s.due-=price;c.save()})

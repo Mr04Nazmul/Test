@@ -12,7 +12,6 @@ import {product} from './goods'
 import {speakingFace} from './lips.js'
 import {stores} from '../structures.js'
 import {devotion} from './devotion.js'
-import {PRAYERS} from './village/plan.js'
 const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
 const DOWN=new V(0,-1,0),figures=['03','05','06'],TALL=1.67,MOST=2,HOME=[-.6,-1.05],post=b=>b.type===9?[1.15,-1.15]:HOME
 // In front of the counter there is a way between the two benches.
@@ -71,15 +70,12 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   a.b.kettle&&(a.b.kettle.hidden=false)
   a.mixer.stopAllAction();a.model.removeFromParent();world.removeRigidBody(a.hull);staff.delete(a.b.id)
  }
- // Five times a day he prays, in the narrow way behind his own counter, and at
- // night he sits down there until somebody comes.
- const lately=new Map(),due=()=>{const t=now();return PRAYERS.find(p=>{const at=p.jamaat%1740;return t>at+4&&t<at+45})}
+ // At night he sits down behind his counter until somebody comes. He does not
+ // pray there: that is done in the mosque only.
  function devout(a,d){
   const lib=ph.village?.lib?.[a.figure];if(!lib||a.b.type===9)return
   a.devout??=devotion(lib,a.rig.bones);if(!a.devout)return
-  const p=due(),t=now(),quiet=!a.order&&!a.acting.id&&!a.steps.length
-  if(p&&quiet&&lately.get(a.b.id)!==p.id){lately.set(a.b.id,p.id);a.steps=[...(a.devout.w?[a=>{a.devout.rise();return !a.devout.w}]:[]),go(.25,-1.16),face(-PI/2),run(a=>{a.devout.pray(2,true)}),a=>{a.want=0;return !a.devout.busy},...home(a.b)];return}
-  if(!p)lately.delete(a.b.id)
+  const t=now(),quiet=!a.order&&!a.acting.id&&!a.steps.length
   const night=t>1610||t<66
   if(night&&quiet&&d>4.6)a.devout.sit('mat');else if(a.devout.w&&!a.steps.length)a.devout.rise()
  }
