@@ -5,6 +5,7 @@ let cloth,packed
 const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7,true)
 import * as T from "three";
 import plan from "./parcels.json";
+import owners from "./televisions.json";
 import { sites, outer } from "./land.js";
 import { measured } from "./film.js";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
@@ -221,11 +222,13 @@ function house(s) {
         0.055,
       );
   }
-  for (let a of [2, 5.4]) post(plank, timber, a, 1, 4.44, 0.08, 2.1);
-  pole([2, 1.93, 4.44], [5.4, 1.93, 4.44], 0.022, ink);
+  // Where the neighbours come to watch television the washing hangs further off.
+  const off = owners.includes(s.id) ? 1.95 : 0;
+  for (let a of [2, 5.4]) post(plank, timber, a + off, 1, 4.44, 0.08, 2.1);
+  pole([2 + off, 1.93, 4.44], [5.4 + off, 1.93, 4.44], 0.022, ink);
   for (let j = 0; j < 3; j++)
     put(cloth.g,cloth.m,[0xb89c88,0x536b70,0xc7b99e,0x974c3e][(j+n)%4],
-        2.55+j*1.05,1.946,4.44,.83+.07*j,.73+.14*((n+j)%3),1)
+        2.55+off+j*1.05,1.946,4.44,.83+.07*j,.73+.14*((n+j)%3),1)
   // Separate wash hut, with an opening toward the yard.
   const hx = -5.94;
   for (const a of [-1, 1])

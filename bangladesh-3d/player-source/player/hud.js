@@ -179,6 +179,7 @@ export function hud(s,c,canvas){
   else if(s.t>=want.until){const why=c.why?.(want.id);if(why)c.tell(why);want=null}
  }
  function click(k){
+  if(s.visit)return
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k.startsWith('hour-')){setHour(+k.slice(5));panel.hidden=true;return}
   if(k.startsWith('offer-'))return c.life.tasks.choose(k.slice(6))

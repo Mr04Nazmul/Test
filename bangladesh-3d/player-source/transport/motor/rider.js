@@ -20,7 +20,7 @@ function astride({ start, floor, seat, peg, lean }) {
   const g = (u, z) => floor(u, z) + 0.1, { inner, outer } = start, [, sy, sz] = seat;
   const a = [0.33, g(0.33, sz + 0.02), sz + 0.02], b = [0.4, g(0.4, sz + 0.2), sz + 0.2];
   return {
-    time: 1.95,
+    time: 2.8,
     hips: track([[0, ...start.hips], [0.36, 0.45, 0.885 + floor(0.45, sz), sz + 0.12], [0.62, 0.41, 0.875 + floor(0.4, sz), sz + 0.09], [0.86, 0.32, 0.925, sz + 0.05], [1.06, 0.2, 0.985, sz + 0.02], [1.26, 0.07, 0.97, sz], [1.48, 0, sy + 0.085, sz], [1.62, 0, sy + 0.07, sz], [1.95, 0, sy + 0.085, sz]]),
     outer: track([[0, ...outer.at], [0.14, (outer.at[0] + b[0]) / 2, Math.max(outer.at[1], b[1]) + 0.08, (outer.at[2] + b[2]) / 2], [0.3, ...b], [1.95, ...b]]),
     inner: track([[0.3, ...inner.at], [0.42, (inner.at[0] + a[0]) / 2, a[1] + 0.07, (inner.at[2] + a[2]) / 2], [0.54, ...a], [0.62, ...a],
@@ -32,7 +32,10 @@ function astride({ start, floor, seat, peg, lean }) {
     outerFoot: track([[0, 0, outer.face], [0.14, 14, outer.face / 2], [0.3, 0, 6], [0.9, 12, 4], [1.2, 20, 4], [1.5, 6, 6], [1.9, 0, 6]]),
     knee: track([[0, 0.1, 0.2, 1], [0.62, 0, 0.1, 1], [0.76, 0.3, 0, 1], [0.87, 0.8, -0.28, 0.45], [0.98, 1, -0.15, 0.08], [1.1, 1, 0.15, 0.1], [1.24, 0.8, 0.4, 0.7], [1.5, 0.35, 0.2, 1]]),
     outerHand: (t) => smoothstep(t, 0.08, 0.42), innerHand: (t) => smoothstep(t, 0.3, 0.72),
-    stand: (t) => 1 - smoothstep(t, 1.42, 1.8), ride: (t) => smoothstep(t, 1.2, 1.6), foot: (t) => 0, free: 1.6,
+    // Up in the saddle the left foot swings the stand up behind it; only then
+    // does the engine start. Getting off it comes down first.
+    stand: (t) => 1 - smoothstep(t, 2.04, 2.36), ride: (t) => smoothstep(t, 1.2, 1.6), free: 2.4,
+    kick: (t) => [smoothstep(t, 1.74, 2.0) * (1 - smoothstep(t, 2.4, 2.72)), smoothstep(t, 2.04, 2.36)],
   };
 }
 function aboard({ start, floor, seat }) {
@@ -288,8 +291,10 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     const foot = (which) => {
       const near = which === "outer";
       if (going) {
-        const [pitch, face] = clip[which + "Foot"](t);
-        return { at: clip[which](t), pitch, face, knee: near ? undefined : clip.knee(t) };
+        const [pitch, face] = clip[which + "Foot"](t), at = clip[which](t), [w, back] = clip.kick && near === k > 0 ? clip.kick(t) : [0, 0];
+        if (!w) return { at, pitch, face, knee: near ? undefined : clip.knee(t) };
+        const p = [(near ? 1 : -1) * lerp(0.235, 0.205, back), lerp(0.2, 0.3, back), lerp(0.1, -0.2, back)];
+        return { at: [0, 1, 2].map((i) => lerp(at[i], p[i], w)), pitch: lerp(pitch, 8 + 26 * back, w), face: lerp(face, 12, w), knee: near ? [-0.2 * w, 0.2, 1] : [0.35, 0.2, 1] };
       }
       const p = [near ? peg[0] : -peg[0], peg[1], peg[2]];
       if (auto) return { at: p, pitch: near === (k < 0) ? -16 + 14 * cart.braking : -15, face: near ? 4 : 2, knee: [near ? -0.25 : 0.25, 0.4, 1] };

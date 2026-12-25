@@ -18,9 +18,12 @@ import {folkPoses} from '../village/poses.js'
 import {boards,paintMany,BOARDS} from '../../transport/plates.js'
 import {football,chase,BALL} from './play.js'
 import {SELLERS,OPEN} from './sellers.js'
+import {pose,round_} from './games.js'
+import {toys} from './toys.js'
+import {outfit} from './clothes.js'
 import {nature,temper} from './nature.js'
 import {traffic} from './traffic.js'
-import {enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
+import {televisions,enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),FOLDER='./characters/school/'
 const SWING=1.75,ADULT=1.67/1.9
@@ -29,14 +32,18 @@ const CALLS={
  sorry:['সরি স্যার, আর হবে না','স্যার, রিকশা পাই নাই','স্যার, ঘুম থেকে উঠতে দেরি হইছে','স্যার, সাইকেলের চেইন পড়ে গেছিল'],
  girls:['কালকে আমাদের বাসায় আসিস','অঙ্কটা বুঝছিস তুই?','চল, একসাথে বসি','তোর ওড়নাটা সুন্দর রে','আজকে কী টিফিন আনছিস?','আমরা তো এখন বান্ধবী!'],
  boys:['আজকে খেলা দেখবি না?','কালকে ব্যাট নিয়ে আসিস','হোমওয়ার্ক করছিস?','চল, নদীর পাড়ে যাই বিকালে','ধর ধর, ধরতে পারবি না!','কে গোল দিছে রে?'],
+ // While they play: once in a while one of them calls something.
+ play:{lattu:['দেখ দেখ, আমার লাট্টু ঘুরতেছে!','আমারটা এখনো পড়ে নাই!','এইবার আমার পালা'],marble:['লাগছে! মার্বেল আমার!','এক টিপেই লাগামু','দাগের বাইরে যাইস না'],iching:['ইচিং বিচিং চিচিং ছা, প্রজাপতি উড়ে যা!','আরেকটু উঁচা কর!','পার হইছি! পার হইছি!'],
+  hoop:['কার চাকা আগে যায় দেখি!','সর সর, চাকা আইতাছে!'],khol:['আরো জোরে টান!','এইবার আমি বসমু!','শক্ত কইরা ধর!'],kite:['সুতা ছাড়, সুতা ছাড়!','দেখ, ঘুড়ি কত উপরে!','ভোকাট্টা!'],swim:['আয়, একসাথে ঝাঁপ দেই!','পানি কী ঠান্ডা রে!','কে বেশিক্ষণ ডুব দিয়া থাকতে পারে?'],
+  boats:['আমার নৌকা আগে যাইব!','কাগজ আরেকটা দে','দেখ, নৌকা ভাসতেছে!'],mango:['পড়ছে! পড়ছে! আম পড়ছে!','লবণ-মরিচ আনছস?','ওই যে, ওই ডালে!'],fire:['ওই যে জোনাকি! ধর ধর!','আস্তে, উইড়া যাইব','আমার বোতলে পাঁচটা!'],tv:['গোল! গোল!','অ্যান্টেনাটা একটু ঘুরা','সর না, দেখা যায় না!']},
  goal:['গোওওওল!','গোল! গোল!'],bell:'ঢং ঢং ঢং! স্কুলের ঘণ্টা পড়ল',tiffin:'টিফিনের ঘণ্টা! সবাই মাঠে',back:'টিফিন শেষ, ক্লাসে ফেরার ঘণ্টা',close:'ছুটি! ছুটি! ছুটি!',
 }
 const any=a=>a[floor(Math.random()*a.length)]
 export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
- const {world,R}=ph,out={ready:false,people:[],ricks:[],sellers:[],strays:[],day:0,get second(){return t},bell:'',cost:{},
+ const {world,R}=ph,out={ready:false,noise:[],people:[],ricks:[],sellers:[],strays:[],day:0,get second(){return t},bell:'',cost:{},
   // How loud the voices of a full school are at this hour.
   get hum(){return t<TIME.bell-120||t>TIME.close+50?0:t>TIME.tiffin&&t<TIME.back?1:.45}}
- let t=0,last=null,today=null,tomorrow=null,roll,lib,draw,parts,tones,base,match=null,tag=null,step=0,clockTime=0,said=0,busy=false,person
+ let t=0,last=null,today=null,tomorrow=null,play,roll,lib,draw,parts,tones,base,match=null,tag=null,step=0,clockTime=0,said=0,busy=false,person
  const limits=[{near:7,close:8,far:80},{near:10,close:11,far:105},{near:22,close:16,far:150},{near:30,close:20,far:190},{near:40,close:26,far:230}][tier]
  // ---- loading, while he already walks about -------------------------------
  async function load(){
@@ -49,11 +56,11 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const pause=()=>new Promise(r=>setTimeout(r,0));lib={}
   lib.boy=library(clone(base.boy.scene),pack,{cycle:.8});await pause();lib.girl=library(clone(base.girl.scene),pack,{girl:true,cycle:.8});await pause()
   for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?folkPoses:null});await pause()}
-  draw=crowd(scene,tier>0);parts={}
+  draw=crowd(scene,tier>0);parts={};play=toys(draw);out.toys=play
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
   const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
   for(const k of ['boy','girl']){
-   parts[k]=pair(base[k],k,lib[k],'skin',80)
+   parts[k]=pair(base[k],k,lib[k],'skin',80,{wear:true})
    for(const b of ['pack','satchel','sling']){const m=mesh(base[k],b+'2');m.geometry.computeBoundingBox();parts[k+b]=draw.batch(m.geometry,m.material.map,lib[k],60,'dye',{shadow:false});parts[k+b].box=m.geometry.boundingBox}
    for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index,id),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j,drop:new T.Vector3(0,1,0)})})}
   }
@@ -62,6 +69,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   parts.frame=[thing('roadster_frame0',14),thing('roadster_frame1',80,false)];parts.fork=[thing('roadster_fork0',14),thing('roadster_fork1',80,false)];parts.crank=[thing('crank0',26),thing('crank1',130,false)]
   parts.rick=[thing('rickshaw_frame0',8),thing('rickshaw_frame1',50)];parts.plate=draw.things(boards(),paintMany(),50,false);parts.rfork=[thing('rickshaw_fork0',8),thing('rickshaw_fork1',50,false)];parts.wheel=[thing('wheel_src0',44),draw.things(simpleWheel(),paint,320,false)]
   parts.book=draw.things(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.8}),90,false)
+  play.make()
   out.ball=new T.Mesh(new T.SphereGeometry(BALL,18,12),new T.MeshStandardMaterial({map:leather(),roughness:.6}));out.ball.castShadow=true;out.ball.visible=false;out.ball.userData.preserve=true;scene.add(out.ball)
   person=(a,kind)=>({a,kind,hint:0,lag:0,side:0,aside:0,held:0,offX:0,offZ:0,easeX:0,easeZ:0,yaw:null,clip:'idle',phase:a.phase??(a.i*.37%1),old:null,fade:1,o:{},v:0,sat:0,roll:0})
   out.people=[...roll.people.map(a=>Object.assign(person(a,a.kind),{lib:lib[a.kind],k:a.scale,tone:colours(a,tones),half:.24})),...roll.staff.map(a=>Object.assign(person(a,a.look),{lib:lib[a.look],k:ADULT,half:.27,cloth:new T.Color().setHSL(a.shade,.22,.78+.16*(a.shade*7%1))}))]
@@ -78,7 +86,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  function roster2(){for(const p of [...out.people,...out.ricks]){p.legs=today.plan.get(p.a);p.hint=0;p.lag=0;p.side=p.aside=0;p.wait=0;p.act=null}lanes.reset();match=tag=null;out.match=out.tag=null;out.schedule=window_()}
  // The time between the last one's arrival and the first one's leaving.
- function window_(){const g={};for(const p of out.people)for(const l of p.legs)if(l.game){const w=g[l.game]??={from:0,to:1e9};w.from=max(w.from,l.t0);w.to=min(w.to,l.t1)}return g}
+ function window_(){const g={};for(const p of out.people)for(const l of p.legs)if(l.game&&!l.set){const w=g[l.game]??={from:0,to:1e9};w.from=max(w.from,l.t0);w.to=min(w.to,l.t1)}return g}
  // ---- heights --------------------------------------------------------------
  const seen=new Map()
  function level(x,z,near){
@@ -188,7 +196,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  function bodies(){
   const list=[];if(!(me.wheels&&me.speed>1))for(const p of [...out.people,...out.sellers,...out.strays]){
-   if(p.a.seller&&!p.here||!(p.dist<14)||p.leg?.k==='aboard'&&lanes.off(p)<.9||p.leg?.climb||p.leg?.bed||p.thin>clockTime||me.y-p.ground>1.25||p.ground-me.y>.7)continue
+   if(p.a.seller&&!p.here||!(p.dist<14)||p.leg?.k==='aboard'&&lanes.off(p)<.9||p.leg?.climb||p.leg?.bed||p.wet||p.thin>clockTime||me.y-p.ground>1.25||p.ground-me.y>.7)continue
    const d=hypot(p.px-me.x,p.pz-me.z);if(d<8)list.push([d,p])
   }
   list.sort((a,b)=>a[0]-b[0]);const n=min(24,list.length)
@@ -215,11 +223,13 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  // ---- drawing ----------------------------------------------------------------
  const figures=new Map(),frustum=new T.Frustum(),view=new M(),ball=new T.Sphere(new V(),1.4),m=new M(),n=new M(),q=new Q(),size=new V(),pos=new V(),f1={},f0={},one=new T.Color(1,1,1),lying=new Q().setFromAxisAngle(new V(1,0,0),-PI/2)
+ const QUICK=new Set(['toss','jump','dive','hurl','flick','sink','pick','hoop','pull','shove'])
  function cadence(p,dt){
   const g=p.leg,L=p.lib.clips;let c=g.clip,v=p.stop?0:p.o.v;const act=p.act
   if(act){c=act.clip;v=act.v}else if(p.onfoot&&(g.k==='aboard'||g.climb)){c=v>.1?'walk':'idle';v=min(v,1.55)}
   else if(lanes.off(p)>.02){c=p.rick.over.t<3?'cower':'idle';v=0}
-  else  if(g.k==='game'){const f=p.actor;if(f){v=f.speed;c=f.kick>.02?'kick':f.joy>0?'cheer':v>1.75?'run':v>.25?'walk':'idle';if(c==='kick')p.phase=1-f.kick/.55}else{c='idle';v=0}}
+  else  if(g.set){const f=p.actor;c=f?f.clip:'idle';v=f?f.speed:0;if(f&&f.phase!==undefined)p.phase=f.phase}
+  else if(g.k==='game'){const f=p.actor;if(f){v=f.speed;c=f.kick>.02?'kick':f.joy>0?'cheer':v>1.75?'run':v>.25?'walk':'idle';if(c==='kick')p.phase=1-f.kick/.55}else{c='idle';v=0}}
   else if(g.k==='move'){if(p.stop||v<.12)c=c==='ride'?'ride':'idle';}
   else if(g.k==='shift'){if(g.up)c='idle';if(g.climb<0)c='idle'}
   if(!act&&(p.easeX||p.easeZ)&&g.k==='stay'){c='walk';v=1.1}
@@ -227,10 +237,10 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(c==='wait'||c==='roll')c='seat'
   const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk'
   if(!L[c])c='idle'
-  if(c!==p.clip){p.old={...frame(L[p.clip],p.phase,{})};p.clip=c;p.fade=0;if(c==='walk'||c==='run')p.phase=p.a.i*.17%1;else if(c==='jab'||c==='push')p.phase=0}
-  p.fade=min(1,p.fade+dt/(c==='kick'||c==='jab'||c==='push'||c==='reel'?.1:.32))
+  if(c!==p.clip){p.old={...frame(L[p.clip],p.phase,{})};p.clip=c;p.fade=0;if(c==='walk'||c==='run')p.phase=p.a.i*.17%1;else if(c==='jab'||c==='push'||c==='cheer'||c==='cheersit')p.phase=0;if(!act&&g.set&&p.actor?.phase!==undefined)p.phase=p.actor.phase}
+  p.fade=min(1,p.fade+dt/(c==='kick'||c==='jab'||c==='push'||c==='reel'?.1:QUICK.has(c)?.16:.32))
   const x=L[c]
-  if(c==='walk'||c==='run')p.phase+=(g.k==='game'||act?v:v*(p.lag>0&&p.near&&!p.stop?1.32:1))*dt/(x.stride*p.k);else if(c==='ride')p.phase+=v*dt/(p.kind==='05'?3.2:2.6);else if(c!=='kick')p.phase+=dt/x.dur
+  if(!act&&g.set&&p.actor?.phase!==undefined);else if(x.stride)p.phase+=(g.k==='game'||act?v:v*(p.lag>0&&p.near&&!p.stop?1.32:1))*dt/(x.stride*p.k);else if(c==='ride')p.phase+=v*dt/(p.kind==='05'?3.2:2.6);else if(c!=='kick')p.phase+=dt/x.dur
   if(c==='ride')p.roll+=v*dt
  }
  const far=(p)=>{pos.set(p.px,p.py+.8,p.pz);ball.center.copy(pos);return p.dist<limits.far&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz))&&(p.dist<4||frustum.intersectsSphere(ball))}
@@ -246,7 +256,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
   f.lip=p.lip||0;place(p);const l=p.dist<(tier?26:15)?0:1
   if(p.a.teacher||p.a.seller||p.kind==='05'){parts[p.kind][l].put(m,f,p.cloth,one);return}
-  parts[p.kind][l].put(m,f,p.tone.skin,black);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
+  parts[p.kind][l].put(m,f,p.tone.skin,black,p.leg.home&&!(p.leg.clip==='change'&&p.act)?outfit(p.a):null);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
   if(g.carry&&p.dist<70){
    if(p.a.carry!=='books')parts[p.kind+p.a.carry].put(m,f,p.tone.bag,p.tone.mean)
    else{const row=(f.w>.5?f.b:f.a)*L.width*4+L.index[(p.kind==='girl'?'Left':p.a.hand)+'Hand']*12,e=L.pixels;HAND.set(e[row],e[row+1],e[row+2],e[row+3],e[row+4],e[row+5],e[row+6],e[row+7],e[row+8],e[row+9],e[row+10],e[row+11],0,0,0,1)
@@ -260,6 +270,32 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   HAND.set(e[row],e[row+1],e[row+2],e[row+3],e[row+4],e[row+5],e[row+6],e[row+7],e[row+8],e[row+9],e[row+10],e[row+11],0,0,0,1);grab.copy(palm.get(p.kind)).applyMatrix4(HAND);place(p);CONE.makeTranslation(grab.x,grab.y+.045,grab.z+.02);parts.snack.put(n.multiplyMatrices(m,CONE))
  }
  const grab=new V(),palm=new Map([['boy',new V(.70,1.2,.02)],['girl',new V(.68,1.16,.02)]])
+ // Where a hand is in the world: of one who plays, or writes on his slate.
+ const palmR=new Map([...palm].map(([k,v])=>[k,new V(-v.x,v.y,v.z)]))
+ function handOf(p,side){
+  if(!p||!p.shown||p.dist>58||p.px===undefined)return null
+  const L=p.lib,e=L.pixels;frame(L.clips[p.clip],p.phase,f0);const col=L.index[side?'RightHand':'LeftHand']*12,A=f0.a*L.width*4+col,B=f0.b*L.width*4+col,w=f0.w,v=i=>e[A+i]+(e[B+i]-e[A+i])*w
+  HAND.set(v(0),v(1),v(2),v(3),v(4),v(5),v(6),v(7),v(8),v(9),v(10),v(11),0,0,0,1);place(p);return new V().copy((side?palmR:palm).get(p.kind)).applyMatrix4(HAND).applyMatrix4(m)
+ }
+ // The things of every game in sight, and what is heard of it.
+ const ground=(x,z)=>level(x,z),handIn=(set,i,side)=>{const p=out.of(set.kids[i]);return p.leg?.set===set&&!p.act?handOf(p,side):null}
+ function playthings(){
+  play.begin(cam,clockTime)
+  for(const v of televisions){const d=hypot(v.at[0]-cam.position.x,v.at[1]-cam.position.z);if(d>150)continue;const [x,z,y,yaw]=v.tv;play.put('mast',v.mast[0],v.mast[2],v.mast[1],{yaw})
+   if(d<62&&!today.sets.some(q=>q.p===v&&t>=q.from-9&&t<=q.to+4))play.put('tv',x,y,z,{yaw,off:true})}
+  for(const set of today.sets){
+   if(t<set.from-9||t>set.to+4)continue;const d=hypot(set.at[0]-me.x,set.at[1]-me.z);if(d>limits.far+40)continue
+   play.show(set,t,ground,handIn,i=>out.of(set.kids[i]).k)
+   if(d>45||t<set.from||t>set.to)continue
+   const q=round_(set,t),was=set.heard??t;set.heard=t;if(t-was>1||t<was)continue
+   const at={x:set.at[0],y:3,z:set.at[1]}
+   if(set.kind==='swim')set.kids.forEach((a,i)=>{const p=out.of(a),wet=p.actor?.y<-.3;if(wet&&!p.under)out.noise.push({id:'splash',at:{x:p.px,y:.3,z:p.pz},gain:.55,near:7,rate:.92+.05*(i%4)});p.under=wet})
+   if(d<20&&clockTime-(set.said||-9)>11&&clockTime-said>3){const p=out.of(set.kids[floor(Math.random()*set.n)]);if(p.dist<16&&!p.act&&!(p.actor?.y<-.5)){const goal=set.kind==='tv'&&q.t>12&&q.t<14.6,line=set.kind==='tv'?goal?CALLS.play.tv[0]:any(CALLS.play.tv.slice(1)):any(CALLS.play[set.kind]);if(mind.say(p,line,2.8)){set.said=said=clockTime}}}
+  }
+  // The nearest one who practises his letters.
+  let one=null;for(const p of out.people)if(p.leg.clip==='slate'&&!p.act&&!p.easeX&&p.dist<30&&(!one||p.dist<one.dist)&&far(p))one=p
+  if(one)play.lesson(one.px,one.ground-one.lib.seat*one.k,one.pz,one.yaw,one.k,min(1,(t-one.leg.t0)/34),handOf(one,1))
+ }
  // In class the bag stands under the desk.
  function luggage(p){
   if(p.a.teacher||p.a.carry==='books'||p.leg.carry||p.leg.k==='aboard'||p.dist>28||t<TIME.bell-140||t>TIME.close+30||!p.inClass)return
@@ -292,7 +328,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    const c=createStudent(p.a,base,tones,clone);c.joints=p.lib.joints.map(n=>c.bones[n]);const F=new Map(p.lib.fingers);for(const e of c.rest){const v=F.get(e[0].name);if(v){e[1].copy(v);e[0].quaternion.copy(v)}}
    c.model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=tier>0;o.receiveShadow=true;o.userData.preserve=true;o.material.userData.preserve=true}});scene.add(c.model);g={c,used:0};figures.set(p.a,g)
   }
-  const c=g.c,ride=p.leg.cycle==='with'||p.leg.k==='aboard'&&p.a.kind==='girl';g.used=clockTime;c.model.visible=true;c.detail(p.dist<3.2&&tier>0?0:1);c.carry(!!p.leg.carry&&!(ride&&p.a.carry==='books'))
+  const c=g.c,ride=p.leg.cycle==='with'||p.leg.k==='aboard'&&p.a.kind==='girl';g.used=clockTime;c.model.visible=true;c.detail(p.dist<3.2&&tier>0?0:1);c.dress(!!p.leg.home);c.carry(!!p.leg.carry&&!(ride&&p.a.carry==='books'))
   if(p.leg.k==='aboard'&&p.a.carry==='books')c.carry(true)
   c.lip.value=p.lip||0;place(p);c.model.position.copy(pos);c.model.quaternion.copy(q);const b=p.a.build
   frame(p.lib.clips[p.clip],p.phase,f1);strike(p.lib,c.joints,c.bones.Hips,f1,p.old,p.fade*p.fade*(3-2*p.fade))
@@ -316,7 +352,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(k.dist>limits.far||k.taken)continue;ball.center.set(k.px,k.py+.9,k.pz);ball.radius=2;const vis=frustum.intersectsSphere(ball);ball.radius=1.4;if(!vis)continue
    machine('rick',k.px,k.py,k.pz,k.yaw,1,k.roll,k.dist<(tier?14:8)?0:1,k.clip==='ride'?k.phase*2*PI:.9,k.a.i*7%BOARDS,lanes.tilted(k));if(!k.gone&&!k.stray)paint(k)
   }
-  draw.end();out.near=near;out.drawn=order.length
+  playthings();draw.end();out.near=near;out.drawn=order.length
  }
  function simpleWheel(){
   const parts=[],put=(g,c)=>{g=g.toNonIndexed();const n=g.attributes.position.count,k=new T.Color(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)k.toArray(a,i*3);parts.push([g,a])}
@@ -337,6 +373,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    const pal=out.today.news.find(n=>n.includes(p.a));mind.say(p,(pal?'আজকে নতুন '+(p.a.kind==='girl'?'বান্ধবী':'বন্ধু')+' পাইছি!':any(p.a.kind==='girl'?CALLS.girls:CALLS.boys)));return}
  }
  // ---- every frame --------------------------------------------------------------
+ const NOWHERE={x:0,z:0}
  function update(dt){
   clockTime+=dt;if(!out.ready)return
   const start=performance.now();t=now();let dawn=false
@@ -362,15 +399,16 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    // The step aside itself takes time, also round corners.
    {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,(p.yield?.until>clockTime?3.2:2.2)*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
    let x=o.x+p.offX,z=o.z+p.offZ,yaw=o.yaw+(p.veer||0)
-   const acted=!!p.actor;p.actor=g.k==='game'?(g.game==='ball'?match?.men[g.n]:tag?.kids[g.n]):null
-   if(p.actor){const a=p.actor;x=SCHOOL.x+a.x;z=SCHOOL.z+a.z;yaw=a.yaw}
+   const acted=!!p.actor;p.actor=g.set?(!(p.dist>limits.far+30)||p.dist===undefined?pose(g.set,g.n,t,ground,p.mime??={},p.k):null):g.k==='game'?(g.game==='ball'?match?.men[g.n]:tag?.kids[g.n]):null
+   p.wet=!!g.set&&p.actor?.y!==undefined
+   if(p.actor){const a=p.actor,w=g.set?NOWHERE:SCHOOL;x=w.x+a.x;z=w.z+a.z;yaw=a.yaw}
    // Where the day only says "now by the chair", he walks there from the bed.
    if(!jump&&p.px!==undefined&&hypot(p.px-x,p.pz-z)<9&&(acted!==!!p.actor||g.k==='stay'&&p.was!==g&&p.was?.k==='stay')){p.easeX=p.px-x;p.easeZ=p.pz-z}p.was=g
    if(p.easeX||p.easeZ){const l=hypot(p.easeX,p.easeZ),k=max(0,l-1.1*dt)/l;yaw=k&&g.k==='stay'?atan2(-p.easeX,-p.easeZ):yaw;p.easeX*=k;p.easeZ*=k;if(!k)p.easeX=p.easeZ=0;x+=p.easeX;z+=p.easeZ}
    // Busy with him; and never one inside the other.
    if(p.act){const a=mind.drive(p,dt,x,z);x=a.x;z=a.z;yaw=a.yaw}
    if(p.rider){const w=lanes.carry(p,dt,x,z,yaw);if(w)[x,z,yaw]=w}
-   else if(p.near&&me.on&&!g.seat&&g.k!=='aboard'&&!g.climb&&!g.bed&&p.sat<.05&&abs(me.y-(p.ground??me.y))<.7){
+   else if(p.near&&me.on&&!g.seat&&g.k!=='aboard'&&!g.climb&&!g.bed&&!p.wet&&p.sat<.05&&abs(me.y-(p.ground??me.y))<.7){
     const cyc=wheeled(p),u=cyc?T.MathUtils.clamp((me.x-x)*sin(yaw)+(me.z-z)*cos(yaw),-.72,.80):0
     if(cyc){
      // The nearest point of the machine to him, and out to the side from there.
@@ -405,6 +443,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(!p.act&&g.k==='shift'&&(g.climb||g.seat||g.up)){const seat=g.climb?p.rick.py+.81:g.p[2]>g.q[2]||g.up?g.p[2]:g.q[2],floorY=g.climb?level(x,z):p.a.room&&(g.up?g.q[2]:g.p[2]);p.py=(floorY===floorY?floorY:y)+(seat-floorY)*p.sat}
    if(p.onfoot&&(g.k==='aboard'||g.climb)){p.sat=0;p.py=y}else if(off){p.sat=1-off;p.ground=level(x,z);p.py=p.ground+(p.rick.py+.81-p.ground)*(1-off)+.25*sin(off*PI)}else if(g.k==='aboard')p.py=p.rick.py+.81
    if(p.rider){p.gone=g.early&&t<TIME.out-20||t>TIME.night+40;if(g.clip==='wait'){p.px=x;p.pz=z}}
+   // In the air, on the sheath, or in the water: as the game has it.
+   if(g.set&&p.actor&&!p.act){if(p.wet)p.ground=p.py=p.actor.y;else if(p.actor.h)p.py=y+p.actor.h}
    if(p.dist<limits.far)cadence(p,dt)
   }
   for(const p of out.sellers){p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);const on=t>OPEN[0]&&t<OPEN[1];if(on!==p.here&&(jump||p.dist>22||p.here===undefined))p.here=on;if(p.act){const a=mind.drive(p,dt,p.px,p.pz);if(p.act)p.yaw=a.yaw}if(p.here&&p.dist<limits.far){p.o.v=0;const d=hypot(me.x-p.px,me.z-p.pz),w=d<3&&p.a.seller.clip!=='ground'?T.MathUtils.clamp(atan2(me.x-p.px,me.z-p.pz),-.6,.6):0;if(!p.act)p.yaw=T.MathUtils.damp(p.yaw,w,4,dt);p.near=d<18;p.ground=p.py;p.shown=true;cadence(p,dt)}}

@@ -13,6 +13,7 @@ import {createRig,loadCaptures} from './body/captures.js'
 import {createAnatomy} from './body/anatomy.js'
 import {loadLocomotion} from './body/locomotion.js'
 import {loadJoints,fitJoints} from './body/joints.js'
+import {feet} from './body/feet.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
@@ -30,6 +31,9 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   human.model.traverse(m=>{
     if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}
   })
+  // Himself once more, for poses set by hand (the prayer), and his bare feet.
+  human.bareFeet=feet(human.model)
+  human.poses=(make,options)=>{const g=clone(template);g.position.y+=.85;return make(g,captures,options)}
   const cloth=shirt(skin),figure=createRig(skin,captures),folds=createAnatomy(figure)
   const interact=attachDrivePlayer(root,bones,skin,animations,solve,ph.runtime.world)
   const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015},rig:human.rig,stand:.85,
@@ -182,7 +186,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     // What the hands have hold of outside himself: the rod, another hand.
     keepHold(human.bones,human.acting.hands,bearing.rod>.97?bearing.grips:human.acting.grips,steady,dt)
     human.acting.seat();bearing.seat(dt)
-    ph.custodyPose?.(human,dt)
+    ph.custodyPose?.(human,dt);ph.visitPose?.(human,dt)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle

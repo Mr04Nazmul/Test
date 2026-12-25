@@ -1,3 +1,4 @@
+import {barren} from './worn.js'
 import {airUniforms,airCode,airStalk} from './wind.js'
 import * as T from 'three'
 import {clearance} from './nature.js'
@@ -41,6 +42,7 @@ export function banks(scene,height,bank,river,time){
    const u=x+random()*3.6-1.8,v=z+random()*3.6-1.8,d=bank(u,v)
    if(d<.15||d>5.65||!free(u,v))continue
    const k=Math.floor(u/23)*1000+Math.floor(v/23)
+   if(barren(u,v)){random();random();random();continue}
    if(!cells.has(k))cells.set(k,[])
    cells.get(k).push([u,height(u,v)-.105,v,.48+random()*.42,.53+random()*.54+.2*seed,random()])
   }

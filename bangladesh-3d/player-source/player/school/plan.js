@@ -5,10 +5,13 @@ import {PLACES} from './sellers.js'
 import layout from '../../layout.json' with {type:'json'}
 import parcels from '../../parcels.json' with {type:'json'}
 import alignments from '../../alignments.json' with {type:'json'}
-const {sin,cos,hypot,abs,min,max,floor,ceil,round,atan2,PI}=Math
+const {sin,cos,hypot,abs,min,max,floor,ceil,round,atan2,PI,sqrt}=Math
 
 import {DAY,T,clock} from './clock.js'
 import {outer} from '../../land.js'
+import grounds from '../../playgrounds.json' with {type:'json'}
+import owners from '../../televisions.json' with {type:'json'}
+import {KINDS,FIT,slots} from './games.js'
 export {DAY,T,clock}
 
 const random=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -71,11 +74,20 @@ export const sites=[
  ...parcels.sites.filter(b=>b.kind==='home').map(b=>({id:b.id,x:b.x,z:b.z,a:b.a,n:b.variant,front:.7,access:b.access})),
 ]
 for(const b of sites){b.door=spot(b,0,b.front);b.gate=b.access[0];b.road=hook(b.access[1])}
+// Where they play when school is over.
+export const playgrounds=grounds.map((p,i)=>({...p,i,road:hook(p.road)}))
 const gate=at(0,SCHOOL.gate),mouth=hook(at(0,83))
 knit(spans,town)
-const root=node(...mouth),far=nodes.map(()=>Infinity),via=[]
-{far[root]=0;const open=new Set([root]);while(open.size){let i=-1;for(const j of open)if(i<0||far[j]<far[i])i=j;open.delete(i);for(const [j,l,w] of links[i])if(far[i]+l<far[j]-1e-9){far[j]=far[i]+l;via[j]=[i,w];open.add(j)}}}
+function reach(root,most=Infinity){const far=nodes.map(()=>Infinity),via=[];far[root]=0;const open=new Set([root]);while(open.size){let i=-1;for(const j of open)if(i<0||far[j]<far[i])i=j;open.delete(i);if(far[i]>most)break;for(const [j,l,w] of links[i])if(far[i]+l<far[j]-1e-9){far[j]=far[i]+l;via[j]=[i,w];open.add(j)}}return {far,via,root}}
+const root=node(...mouth),{far,via}=reach(root)
+for(const p of playgrounds)p.node=node(...p.road)
+const ways_=new Map(),toward=p=>ways_.get(p)||ways_.set(p,reach(p.node,330)).get(p)
+// Road corners from a node to a playground.
+function path_(from,p){const {via,root}=toward(p),out=[];let i=from,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
 for(const b of sites){b.node=node(...b.road);b.far=far[b.node]+hypot(b.gate[0]-b.road[0],b.gate[1]-b.road[1])}
+// The few houses with a television. It stands on the veranda, beside the door;
+// those who watch sit in the yard before it.
+export const televisions=owners.map((id,i)=>{const b=sites.find(b=>b.id===id),s=(x,z)=>spot(b,x,b.front+z);return {kind:'tv',i,id,node:b.node,road:b.road,gate:b.gate,at:s(1.6,2.9),face:b.a+PI,tv:[...s(1.75,.62),2.31,b.a],lamp:[...s(2.85,1.2),2.31],mast:[...s(4.02,-.4),2]}})
 // From a home's stretch of road to the school: [x, z, road width] corners.
 function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
 
@@ -125,7 +137,8 @@ function curve(points,r){
  const out=[points[0]]
  for(let i=1;i<points.length-1;i++){
   const a=points[i-1],b=points[i],c=points[i+1],l=hypot(a[0]-b[0],a[1]-b[1]),m=hypot(c[0]-b[0],c[1]-b[1]),k=min(r,l*.45,m*.45)
-  if(k<.03){out.push(b);continue}
+  // As good as straight on: nothing to round off.
+  if(k<.03||r<3&&l<2&&m<2&&abs((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))<.06*l*m&&(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1])>0){out.push(b);continue}
   const p=b.map((v,j)=>v+(a[j]-v)*k/l),q=b.map((v,j)=>v+(c[j]-v)*k/m)
   for(let t=0;t<=1;t+=.2)out.push(b.map((v,j)=>(1-t)**2*p[j]+2*t*(1-t)*v+t*t*q[j]))
  }
@@ -160,8 +173,28 @@ function soften(points){
  return q
 }
 const wood=new Map()
-export function plant(trees){for(const t of trees){const k=floor(t.x/2)*1e4+floor(t.z/2);(wood.get(k)||wood.set(k,[]).get(k)).push(t)}}
-const trunk=(x,z)=>{let d=9;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const t of wood.get((floor(x/2)+i)*1e4+floor(z/2)+j)||[])d=min(d,hypot(t.x-x,t.z-z));return d}
+export function plant(trees){nigh.clear();for(const t of trees){const k=floor(t.x/2)*1e4+floor(t.z/2);(wood.get(k)||wood.set(k,[]).get(k)).push(t)}}
+// Round the trunks beside the path, coming near and leaving gently.
+function clearOf(way){
+ const points=[way[0]];for(let i=1;i<way.length;i++){const a=way[i-1],b=way[i],k=a[2]===b[2]||a[2]===undefined&&b[2]===undefined?Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/.5):1;for(let j=1;j<k;j++)points.push([a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k,...a.slice(2)]);points.push(b)}
+ const side=new Map(),n=points.length,ox=new Float32Array(n),oz=new Float32Array(n)
+ for(let i=1;i<n-1;i++){const [x,z]=points[i];let b=null,d=.66;for(const t of stand(x,z)){const l=hypot(t.x-x,t.z-z);if(l<d){d=l;b=t}}
+  // Past each trunk on one side only.
+  if(b){const [ax,az]=points[i-1],[cx,cz]=points[i+1],l=hypot(cx-ax,cz-az)||1,u=(cx-ax)/l,v=(cz-az)/l,lat=(x-b.x)*v-(z-b.z)*u,s=side.get(b)??(side.set(b,lat<0?-1:1),lat<0?-1:1),k=max(0,sqrt(max(0,.66*.66-((x-b.x)*u+(z-b.z)*v)**2))-lat*s)*s;ox[i]=v*k;oz[i]=-u*k}}
+ return points.map((p,i)=>{let x=0,z=0;for(let j=max(0,i-4);j<=min(n-1,i+4);j++){const w=1-abs(i-j)/5;if(hypot(ox[j],oz[j])*w>hypot(x,z)){x=ox[j]*w;z=oz[j]*w}}return x||z?[p[0]+x,p[1]+z,...p.slice(2)]:p})
+}
+// The trees of a square of 2 m and of those around it.
+const nigh=new Map()
+function stand(x,z){const u=floor(x/2),v=floor(z/2),k=u*1e4+v;let l=nigh.get(k);if(!l){l=[];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)l.push(...wood.get(k+i*1e4+j)||[]);nigh.set(k,l)}return l}
+// A kite needs the open sky. Nothing may stand within the sweep of its line, for
+// what it touches it stays caught in: how far off the nearest crown is.
+export function sky(x,z,a){
+ let room=99;for(const l of wood.values())for(const w of l){const dx=w.x-x,dz=w.z-z;if(hypot(dx,dz)>50)continue
+  for(let k=-2;k<3;k++){const u=sin(a+k*.21),v=cos(a+k*.21),s=max(0,min(29,dx*u+dz*v));room=min(room,hypot(dx-u*s,dz-v*s)-(w.radius||4.5))}}
+ return room
+}
+const upward=(x,z)=>{let best=1.5,a=null;for(let k=0;k<24;k++){const r=sky(x,z,k*PI/12);if(r>best){best=r;a=k*PI/12}}return a}
+const trunk=(x,z)=>{let d=9;for(const t of stand(x,z))d=min(d,hypot(t.x-x,t.z-z));return d}
 export function sample(path,d,out={}){
  d=max(0,min(path.length,d));const {s,x,y,z}=path;let a=0,b=path.n-1
  while(b-a>1){const m=a+b>>1;s[m]<=d?a=m:b=m}
@@ -229,7 +262,8 @@ export function enrol(students,marks,seed=1971){
   k.x=x;k.rider.rick=k
  }
  for(const a of [...people,...staff])a.inside=indoors(a.home,marks)
- return {people,staff,ricks,cycles,marks,seed}
+ const haunts=new Map(people.map(a=>[a,playgrounds.map(p=>({p,d:toward(p).far[a.home.node]+hypot(a.home.gate[0]-a.home.road[0],a.home.gate[1]-a.home.road[1])})).filter(q=>q.d<230).sort((a,b)=>a.d-b.d)]))
+ return {near:haunts,people,staff,ricks,cycles,marks,seed}
 }
 // The chair and the bed of a home, and the way to its door.
 function indoors(b,marks){
@@ -256,6 +290,7 @@ const end=(path,i=path.n-1)=>[path.x[i],path.z[i],path.y[i]]
 const heading=(path,last)=>{const a=last?max(0,path.length-.4):0;const p=sample(path,a),q=sample(path,a+.4);return atan2(q.x-p.x,q.z-p.z)}
 
 export function school(roll,day){
+ const arrived=new Map()
  const {people,staff,ricks}=roll,r=random(roll.seed*131+day*977),plan=new Map(),news=[]
  // Who is late today: never two in one class, and some more often than others.
  const late=new Map(),taken=new Set()
@@ -292,9 +327,18 @@ export function school(roll,day){
    else{const w=turn+i/g.length*2*PI,p=at(c[0]+R*sin(w),c[1]+R*cos(w));circle.set(a,{p:[...p,NaN,w+PI],clip:sit?'ground':i===day%g.length?'talk':'chat'})}
   })
  }
+ // Many a circle has a game of its own; the free pitch is for those who run.
+ const party=new Map(),sets=[]
+ const gather=(set,list)=>{Object.assign(set,{n:list.length,kids:list,seed:floor(r()*97)});set.spots=slots(set);sets.push(set);list.forEach((a,i)=>party.set(a,{set,n:i}))}
+ {let kites=0,line=null;for(const g of groups){const c=circle.get(g[0]);if(!c||c.p[2]===HIGH||g.length<2||g.length>5||r()<.3)continue
+   const x=g.reduce((v,a)=>v+circle.get(a).p[0],0)/g.length,z=g.reduce((v,a)=>v+circle.get(a).p[1],0)/g.length,girls=g[0].kind==='girl'
+   const kind=girls?(g.length>2&&r()<.75?'iching':'marble'):!kites&&g.length<5&&z>SCHOOL.z+30&&(line=upward(x,z))!==null&&++kites?'kite':g.length<5&&r()<.6?'lattu':'marble'
+   gather({kind,at:[x,z],r:1.4,a:kind==='iching'?0:kind==='kite'?line:r()*6.28},g)}
+  if(!match){const free=pool.filter(a=>!play.has(a)&&!party.has(a)&&!a.room.up),of=(kind,n)=>free.filter(a=>a.kind===kind&&!party.has(a)).slice(0,n);
+   for(const [kind,rx,rz,who] of [['hoop',12.4,7,[...of('boy',3),...of('girl',1)]],['khol',7,3.4,[]]]){const list=who.length?who:[...of('girl',1),...of('boy',2)];if(list.length>=KINDS[kind].min)gather({kind,at:at(0,GOAL.z),r:7,rx,rz,a:0},list)}}}
  // At tiffin some circles go out to the sellers at the gate; after school others stop there.
  const stands=()=>shuffle(PLACES.map(q=>({...q,p:[...at(q.x,q.z),NaN,q.face]})),r),noon=new Map(),dusk=stands()
- {const free=stands();for(const g of shuffle(groups,r)){if(g.some(a=>a.room.up||circle.get(a)?.p[2]===HIGH)||g.length>4||noon.size>13)continue
+ {const free=stands();for(const g of shuffle(groups,r)){if(g.some(a=>party.has(a)||a.room.up||circle.get(a)?.p[2]===HIGH)||g.length>4||noon.size>13)continue
   const v=[...new Set(free.map(q=>q.v))].find(v=>free.filter(q=>q.v===v).length>=min(g.length,v.at.length))||free[0].v
   for(const a of g){const i=max(0,free.findIndex(q=>q.v===v));noon.set(a,free.splice(i,1)[0])}}}
  // ---- the students
@@ -354,7 +398,7 @@ export function school(roll,day){
   let due=scolded?T.bell+9+r()*26+6.5:T.bell-6-(a.early*.75+r()*.25)*130-(room.up?0:4)
   const set=max(T.out-6+r()*10,due-trip)
   for(const g of legs){g.t0+=set;g.t1+=set}
-  legs.unshift(leg('stay',T.out-18-a.early*8,set,'sit',chair),);legs.unshift(leg('stay',0,legs[0].t0,'lie',bed))
+  legs.unshift(leg('stay',T.out-18-a.early*8,set,'sit',chair),);legs.unshift(leg('stay',0,legs[0].t0,'lie',{...bed,home:1}))
   if(a.mode==='rickshaw'){a.rick.due={...a.rick.due,start:legs[2+a.rick.board].t1,arrive:legs[2+a.rick.board+1].t1}}
   if(a.mode==='cycle')for(const g of legs){if(!g.cycle)g.cycle=cycleHome}
   const park=rack?{cycle:rack}:{}
@@ -365,19 +409,20 @@ export function school(roll,day){
   const turn=(s.row===2?0:s.row===1?2.4:4.8)+(s.inner?0:1.2)+(s.side>0?.6:0)
   study(T.tiffin+.6+turn+r()*.5)
   push('shift',.8,'walk',{p:seat,q:stand,up:1,...park})
-  const role=play.get(a);let goal,clip,extra={}
+  const role=play.get(a),mate=party.get(a);let goal,clip,extra={}
   if(role?.game==='ball'){goal=kickoff(role.n);clip='idle';extra={game:'ball',n:role.n}}
   else if(role?.game==='chase'){goal=[...at(24+2.6*sin(role.n*.63),29+2.6*cos(role.n*.63)),NaN,role.n*.63+PI];clip='idle';extra={game:'chase',n:role.n}}
+  else if(mate){goal=mate.set.spots[mate.n].slice();goal=[goal[0],goal[1],NaN,goal[2]];clip='idle';extra={game:'play',n:mate.n,set:mate.set}}
   else if(role){const k=role.watch,up=k%2;goal=[...at(-11+3.4*(k>>1)+r()*.8,up?54.9+r()*.5:32.9-r()*.5),NaN,up?PI:0];clip='watch'}
   else if(noon.has(a)){goal=noon.get(a).p;clip='eat';extra={shop:noon.get(a).v.id}}
   else{const c=circle.get(a);goal=c.p;clip=c.clip}
-  const high=goal[2]===HIGH,fast=role?.game||extra.shop||r()<.3?'run':'walk'
+  const high=goal[2]===HIGH,fast=role?.game||mate||extra.shop||r()<.3?'run':'walk'
   const out=high?curve([...back(bench(room,s)),...inside([room.x+.22,3.3,room.y],[room.x+.4,4.0,HIGH]),[goal[0],goal[1],HIGH]],.25)
    :extra.shop?[...leave(lead(12,72,1,sway*.5)),...past(goal,1,sway)]
    :[...leave([]),...around([goal[0],goal[1]],1)]
   move(out,fast,park)
   const ret=high?curve([[goal[0],goal[1],HIGH],...inside([room.x-.4,4.0,HIGH],[room.x-.22,3.3,room.y]),...bench(room,s)],.25):extra.shop?[...past(goal,-1,sway),...curve([...lead(72,12,-1,sway*.5),...hall(room,false),...bench(room,s)],.3)]:[...back(around([goal[0],goal[1]],-1)),...curve([...hall(room,false),...bench(room,s)],.3)]
-  const homeward=role?.game||extra.shop||room.up&&!high?'run':'walk',rp=polyline(ret),rv=PACE[homeward]*a.pace,need=lasts(rp,rv,RAMP[homeward])
+  const homeward=role?.game||mate||extra.shop||room.up&&!high?'run':'walk',rp=polyline(ret),rv=PACE[homeward]*a.pace,need=lasts(rp,rv,RAMP[homeward])
   let from=legs.at(-1).t1,leaveAt=T.back-need-2-r()*9-(5-turn)
   if(leaveAt<from+3)leaveAt=from+3
   legs.push(leg(extra.game?'game':'stay',from,leaveAt,clip,{p:goal,...extra,...park}))
@@ -412,10 +457,58 @@ export function school(roll,day){
    move(curve([[d[0],d[1]],[...B.gate],...back(I.way),indoor],.4),'walk')
   }
   for(let i=first;i<legs.length;i++)legs[i].carry=1
-  const tail=a.mode==='cycle'?{cycle:cycleHome}:{}
-  push('shift',.9,'sit',{p:[...indoor,I.face],q:[...I.chair,I.face],seat:1,...tail})
-  until(T.night+a.early*80,'write',{...chair,...tail});until(DAY,'lie',{...bed,...tail})
+  // Home. The uniform comes off first, whatever he does then.
+  const tail=a.mode==='cycle'?{cycle:cycleHome}:{};arrived.set(a,legs.at(-1).t1)
+  push('stay',4.5+r()*3,'change',{p:[...indoor,I.face],...tail});push('stay',4,'change',{p:[...indoor,I.face],home:1,...tail})
   plan.set(a,legs)
+ }
+ evening()
+ // ---- the afternoon at home, and the evening
+ function evening(){
+  const {near}=roll,crew=new Map(),list=shuffle(people.filter(a=>arrived.get(a)<T.dusk-190),r)
+  for(const p of playgrounds){const fit=FIT[p.kind],kind=fit[(day+p.i)%fit.length];crew.set(p,{kind,p,kids:[]})}
+  // To a place not far off, best one where somebody is already.
+  const suits=(kind,a)=>kind==='swim'?(a.kind==='girl'?70:-25):kind==='iching'?(a.kind==='boy'?45:-25):kind==='hoop'||kind==='kite'?-15:kind==='mango'?-12:0
+  const pick=(a,not)=>{let best=null,b=1e9;for(const {p,d} of near.get(a)){const c=crew.get(p),n=c.kids.length;if(c===not||c.shut||n>=KINDS[c.kind].max||d>190)continue;if(n&&abs(arrived.get(c.kids[0])-arrived.get(a))>150)continue;const v=d+suits(c.kind,a)-(n?55:0);if(v<b){b=v;best=c}}best?.kids.push(a)}
+  for(const a of list)pick(a)
+  // Too few for a game: they go where others are.
+  for(const c of [...crew.values()].sort((a,b)=>a.kids.length-b.kids.length))if(c.kids.length&&c.kids.length<KINDS[c.kind].min){c.shut=true;const l=c.kids;c.kids=[];for(const a of l)pick(a,c)}
+  for(const c of crew.values())if(c.kids.length<KINDS[c.kind].min)c.kids=[]
+  const lit=new Set(televisions),dim=new Set(playgrounds.filter(p=>p.kind==='boats'||p.kind==='swim')),night=new Map()
+  const direct=p=>p.kind==='pond'||p.edge?atan2(p.edge[0]-p.at[0],p.edge[1]-p.at[1]):atan2(p.road[0]-p.at[0],p.road[1]-p.at[1])
+  const put=(set,p)=>{const {spots:_,...rest}=set;Object.assign(set,rest,{p,at:p.at,edge:p.edge,r:p.r||3.2,tall:p.tall,tv:p.tv,lamp:p.lamp,seed:floor(r()*97),a:p.face??direct(p)+(set.kind==='iching'?PI/2:0),n:set.kids.length,out:1});set.spots=slots(set);
+   // Round the trees on it, or between them.
+   if(p.kind==='wide'&&(set.kind==='hoop'||set.kind==='khol')){let best=-1,way;for(let R=set.r-.8;R>=3.4&&best<1.3;R-=.35)for(let k=0;k<9&&best<1.3;k++){const o=k?min(1.6,set.r-.8-R+.5):0,c=[p.at[0]+o*sin(k*PI/4),p.at[1]+o*cos(k*PI/4)];let d=9;for(let j=0;j<40;j++)d=min(d,trunk(c[0]+R*sin(j*PI/20),c[1]+R*cos(j*PI/20)));if(d>best){best=d;way=[c,R]}}
+    set.at=way[0];set.rx=set.rz=way[1];delete set.track;set.spots=slots(set)}
+   // Not with his back in the next tree.
+   if(set.kind==='mango')for(const k of [.35,-.35,.7,-.7,1.05,-1.05]){if(set.spots.every(q=>trunk(q[0],q[1])>.62))break;set.a=direct(p)+k;set.spots=slots(set)}
+   sets.push(set);return set}
+  const tools=a=>{const legs=plan.get(a),tail=a.mode==='cycle'?{cycle:legs.at(-1).cycle,home:1}:{home:1},I=a.inside,B=a.home,indoor=[I.chair[0],I.chair[1],LOW],side=w=>max(.45,w/2-.5-a.i%3*.18)
+   const move=(points,mode)=>{const path=polyline(clearOf(points)),t=legs.at(-1).t1;legs.push(leg('move',t,t+lasts(path,PACE[mode]*a.pace,RAMP[mode]),mode,{path,ramp:RAMP[mode],...tail}))}
+   const stay=(t,clip,o)=>{const f=legs.at(-1).t1;if(t>f+.01)legs.push(leg('stay',f,t,clip,{...o,...tail}))}
+   return {legs,tail,I,B,indoor,side,move,stay,trim:q=>q.length>2?q.slice(1,-1):q}}
+  // From home to a place on a playground, back again, and from one to another.
+  const goto_=(a,from,p,s,mode)=>{const k=tools(a),road=k.trim(lane(path_(from??k.B.node,p),k.side,2)),head=from===undefined?[...k.I.way,[...k.B.gate]]:[[k.legs.at(-1).p[0],k.legs.at(-1).p[1]],[...nodes[from]]];if(from===undefined)head.unshift(k.indoor);k.move(curve([...head,...road,[...p.road],...(p.gate?[[...p.gate]]:[]),...(p.edge?[[p.at[0],p.at[1]]]:[]),[s[0],s[1]]],.4),mode)}
+  const homeward=(a,p,mode)=>{const k=tools(a),s=k.legs.at(-1).p,road=k.trim(lane(turned(path_(k.B.node,p)),k.side,2));return curve([[s[0],s[1]],...(p.edge?[[p.at[0],p.at[1]]]:[]),...(p.gate?[[...p.gate]]:[]),[...p.road],...road,[...k.B.gate],...back(k.I.way),k.indoor],.4)}
+  for(const c of crew.values()){if(!c.kids.length)continue;const set=put({kind:c.kind,kids:c.kids},c.p),end=T.dusk+(r()-.5)*36
+   // Whoever comes last is not waited for longer than this.
+   c.kids.forEach((a,i)=>{const s=set.spots[i];goto_(a,undefined,c.p,s,r()<.6||near.get(a).find(q=>q.p===c.p).d>90?'run':'walk')})
+   set.kids.forEach((a,i)=>{const s=set.spots[i],k=tools(a);k.legs.push(leg('game',k.legs.at(-1).t1,max(end,k.legs.at(-1).t1+20),'idle',{p:[s[0],s[1],NaN,s[2]],game:'play',n:i,set,...k.tail}))})
+   // After dark: the television, or the fireflies by the water.
+   const some=[...lit,...dim].map(p=>({p,d:toward(p).far[c.p.node]})).filter(q=>q.d<150&&(night.get(q.p)?.length||0)+c.kids.length<=(lit.has(q.p)?8:5)).sort((a,b)=>a.d-b.d+(lit.has(a.p)?-40:0)-(lit.has(b.p)?-40:0))[0]
+   if(some&&r()<.8)for(const a of c.kids){const h=toward(some.p).far[a.home.node]+hypot(a.home.gate[0]-a.home.road[0],a.home.gate[1]-a.home.road[1]);if(h<190)(night.get(some.p)||night.set(some.p,[]).get(some.p)).push([a,c.p])}
+  }
+  for(const [p,who] of night){if(who.length<2)continue;const set=put({kind:lit.has(p)?'tv':'fire',kids:who.map(q=>q[0])},p)
+   who.forEach(([a,from],i)=>{const s=set.spots[i];goto_(a,from.node,p,s,toward(p).far[from.node]>75?'run':'walk');const k=tools(a),path=polyline([[s[0],s[1]],[s[0]+1,s[1]]]);k.legs.push(leg('game',k.legs.at(-1).t1,T.late,'idle',{p:[s[0],s[1],NaN,s[2]],game:'play',n:i,set,...k.tail}))
+    // Home in time to be in bed before the day is over.
+    const g=k.legs.at(-1),need=lasts(polyline(homeward(a,p)),PACE.run*a.pace,RAMP.run);g.t1=max(g.t0+4,min(T.late+r()*14,DAY-22-need));k.home=p})
+  }
+  for(const a of people){const k=tools(a),last=k.legs.at(-1),chair={p:[...k.I.chair,k.I.face],seat:1},bed={p:[...k.I.bed,k.I.a],bed:1}
+   if(last.set)k.move(homeward(a,last.set.p),last.set.kind==='tv'||last.set.kind==='fire'?'run':'walk')
+   // Slate and chalk by the light of the lamp, then to bed.
+   const t=k.legs.at(-1).t1;if(t<T.sleep-30){k.legs.push(leg('shift',t,t+.9,'sit',{p:[...k.indoor,k.I.face],q:[...k.I.chair,k.I.face],seat:1,...k.tail}));k.stay(min(T.sleep-20,max(t+30,1470)),'write',chair);k.stay(T.sleep+a.early*60,'slate',chair)}
+   k.stay(DAY,'lie',bed)
+  }
  }
  // ---- the teachers walk in before everybody and look after their own class
  for(const a of staff){
@@ -454,7 +547,9 @@ export function school(roll,day){
   roll(go);until(d.leave,{p:stop});roll(back);until(d.home+2.5,{p:drop})
   const f=legs.at(-1).t1;legs.push(leg('move',f,f+lasts(turn,1.5,.6),'ride',{path:turn,ramp:.6}));until(DAY,{p:start});plan.set(k,legs)
  }
- return {day,plan,late:[...late.keys()],match,chase,groups,news,play}
+ // A game goes on while all of them are there.
+ for(const s of sets){s.from=0;s.to=1e9;for(const a of s.kids){const g=plan.get(a).find(l=>l.set===s);s.from=max(s.from,g.t0+1.2);s.to=min(s.to,g.t1)}}
+ return {day,plan,sets,arrived,late:[...late.keys()],match,chase,groups,news,play}
 }
 const turned=road=>[...road].reverse().map((p,i,l)=>[p[0],p[1],(l[i-1]||p)[2]])
 function spotOf(b,x,z){const g=b.gate,d=[b.door[0]-g[0],b.door[1]-g[1]],l=hypot(...d)||1,k=min(z+.6,l*.4);return [g[0]+d[0]/l*k+d[1]/l*x,g[1]+d[1]/l*k-d[0]/l*x]}

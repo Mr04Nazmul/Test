@@ -103,6 +103,7 @@ export async function start({scene,cam,canvas,bank}){
  ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
  // Those who live round the mosques, and their day.
  const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village
+ const visit=ph.visit=(await import('./village/visit.js')).visits({scene,ph,s,cam,man,village,school,now:second,tell:c.tell})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
@@ -242,7 +243,8 @@ export async function start({scene,cam,canvas,bank}){
   cam.near=near;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
   // Whoever stands right before the camera, between it and him, is not drawn:
   // a back that fills the picture is no use to anybody.
-  veiling=!s.first&&!manual&&d>1.2
+  veiling=!s.first&&!manual&&d>1.2&&!s.visit
+  visit.tick(dt);visit.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.chatter?.tick(dt)
@@ -252,5 +254,5 @@ export async function start({scene,cam,canvas,bank}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
  man.syncAppearance?.(s,1/60)
- return {update,s,man,c,ph,ui,people,school,village}
+ return {update,s,man,c,ph,ui,people,school,village,visit}
 }

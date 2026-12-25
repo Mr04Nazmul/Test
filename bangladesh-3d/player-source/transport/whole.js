@@ -12,8 +12,10 @@ function build(e) {
   const { scene } = e, parts = [], own = [];
   scene.updateMatrixWorld(true);
   const back = scene.matrixWorld.clone().invert();
+  // The stand folds up as he rides off: it stays a piece of its own.
+  const stand = new Set(); scene.getObjectByName("Stand")?.traverse((o) => stand.add(o));
   scene.traverse((o) => {
-    if (!o.isMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
+    if (stand.has(o) || !o.isMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) return;
     own.push(o);
     if (!o.material.transparent && o.visible && o.geometry.attributes.normal) parts.push(o);
   });
