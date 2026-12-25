@@ -1,5 +1,6 @@
 import {airUniforms,airCode,airStalk} from './wind.js'
 import {mire} from './mire.js'
+import {TOP,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
 import {press,presses,trodden,aside,wader} from './real.js'
@@ -73,6 +74,14 @@ function tuft(kind){
 }
 // On the outer hills the tea stands close and nothing else grows under it.
 export const tea=(x,z)=>z<-650&&hills.some(([a,b,w,d])=>((x-a)/w)**2+((z-b)/d)**2<.9)
+// But on the footpaths between the rows, and round the round house, there is grass.
+const lawn=(x,z)=>{
+ const off=offWalk(x,z);if(off<.95||hypot(x-TOP[0],z-TOP[1])<4.2||hypot(x-SHED[0],z-SHED[1])<2)return false
+ if(teaOpen(x,z))return true
+ const h=hills.find(([a,b,w,d])=>((x-a)/w)**2+((z-b)/d)**2<.9);if(!h)return false
+ const ring=hypot((x-h[0])/h[2],(z-h[1])/h[3])*min(h[2],h[3])/ROW,k=ring/LANE
+ return ring<2||abs(k-Math.round(k))*LANE<.5
+}
 export const botanical=[]
 const shapes=[0,1,2].map(tuft),tiles=new Map(),tmp=new T.Object3D(),color=new T.Color()
 const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
@@ -110,7 +119,7 @@ export function meadow(scene,cam,q,time,height,bank){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
    if(abs(u)>LIMIT-.35||abs(v)>LIMIT-.35||h<-.055||!free(u,v))continue
    if(abs(u-102)<7.7 && v>77.8 && v<96.6)continue
-   if(fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>3&&tea(u,v))continue
+   if(fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>2.6&&tea(u,v)&&!lawn(u,v)||offWalk(u,v)<.95||hypot(u-SHED[0],v-SHED[1])<2.2)continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
    if(u>83&&u<134&&v>-223&&v<-213.4&&rand()<.93)continue

@@ -2,6 +2,7 @@
 // shopkeepers do for him. Everything offered here is what the buttons show.
 import * as T from 'three'
 import {homes,bright,dark} from '../structures.js'
+import {rests} from '../teahouse.js'
 import {setHour,hour} from '../sky'
 import {keepers} from './keepers.js'
 import {fumes} from './fumes.js'
@@ -87,7 +88,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
   return head(best)
  }
  function seat(r){
-  const seats=[...stalls.filter(b=>Math.hypot(b.g.position.x-s.p.x,b.g.position.z-s.p.z)<12).flatMap(b=>b.store.benches),...homes.filter(h=>Math.hypot(h.x-s.p.x,h.z-s.p.z)<9).flatMap(h=>[...h.benches,...h.floors.flatMap(f=>f.chairs)])]
+  const seats=[...stalls.filter(b=>Math.hypot(b.g.position.x-s.p.x,b.g.position.z-s.p.z)<12).flatMap(b=>b.store.benches),...homes.filter(h=>Math.hypot(h.x-s.p.x,h.z-s.p.z)<9).flatMap(h=>[...h.benches,...h.floors.flatMap(f=>f.chairs)]),...rests]
   return seats.filter(q=>at(q,r)).sort((a,b)=>a.distanceToSquared(s.p)-b.distanceToSquared(s.p))[0]
  }
  ph.seatNear=()=>{const q=seat(1.35);return q?sit(q):false}

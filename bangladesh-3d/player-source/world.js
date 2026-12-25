@@ -9,6 +9,7 @@ import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
 import {ponds,LIMIT,OLD} from './land.js'
 import {teaGarden,streamTea} from './tea.js'
+import {teaHouse,streamHouse} from './teahouse.js'
 import {addNetwork} from './network.js'
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 const compressed = [];
@@ -333,11 +334,11 @@ export function expand(){
   const trim=o.isInstancedMesh && span<.8 && o.geometry.attributes.position.count>100
   fixed.push({o,b,trim})
  }
- banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time)
+ banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
  settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  flush()
 }
-export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
+export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamHouse(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
  for(const tile of fixed){
   const {o,b,trim}=tile
