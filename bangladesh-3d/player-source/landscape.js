@@ -452,6 +452,17 @@ export function gardens(ctx, kit) {
     finish(start, 75);
   }
 }
+const size = new T.Matrix4(), box = new T.Box3();
+function tall(o) {
+  if (!o.isInstancedMesh || !o.count) return 9;
+  o.geometry.boundingBox || o.geometry.computeBoundingBox();
+  o.getMatrixAt(0, size);
+  box.copy(o.geometry.boundingBox).applyMatrix4(size);
+  const h = box.max.y - box.min.y;
+  // Flat things throw no shadow either.
+  if (h < 0.3) o.castShadow = false;
+  return h;
+}
 export function gardenVisibility(cam, q) {
   let p = cam.position;
   for (let t of patches) {
@@ -470,8 +481,9 @@ export function gardenVisibility(cam, q) {
     let b = o.boundingSphere;
     // From high above the fields show by their beds alone.
     if (p.y > 350 && (o.userData.garden !== 330 || (o.sown ??= o.geometry.index?.count > 1500 || o.geometry.boundingSphere?.radius < .5))) { o.visible = false; continue; }
-    o.visible =
-      p.distanceTo(b.center) <
-      b.radius + (o.userData.garden === 330 ? p.y * 3 : 0) + o.userData.garden * [0.55, 0.72, 1, 1.16, 1.45][q];
+    let far = o.userData.garden * [0.55, 0.72, 1, 1.16, 1.45][q] + (o.userData.garden === 330 ? p.y * 3 : 0);
+    // A bed of earth or young rice three hundred metres off is less than a line.
+    if (q < 2) far = Math.min(far, Math.max(p.y * 9, (o.userData.tall ??= tall(o)) * 85 + 60));
+    o.visible = p.distanceToSquared(b.center) < (b.radius + far) ** 2;
   }
 }

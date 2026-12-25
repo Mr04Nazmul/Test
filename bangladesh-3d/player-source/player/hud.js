@@ -19,17 +19,31 @@ const tasks=['মাটি খুঁড়ুন','বীজ বুনুন','প�
 const stretches=roads.flatMap(r=>{const p=line(r),out=[];for(let i=0;i<p.length-1;i+=12){const pts=p.slice(i,i+13),x=pts.map(a=>a[0]),z=pts.map(a=>a[1]);out.push({pts,width:r.width,box:[min(...x)-8,min(...z)-8,max(...x)+8,max(...z)+8]})}return out})
 const shore=Array.from({length:2*LIMIT/20+1},(_,i)=>i*20-LIMIT)
 const marks=[...layout.zones.map(([n,x,z],i)=>[n,x,z,['🏠','🏪','🕌','🏫','🏫','✚','🏛','🌉','🌳','🌾'][i]]),['Farm',0,0,'🌱'],...outer.zones]
-function map(canvas,s,large,patch){
- const ctx=canvas.getContext('2d'),width=canvas.width,r=width/2,scale=large?width/(2.1*LIMIT):width/144*s.mapScale
- ctx.fillStyle='#748343';ctx.fillRect(0,0,width,width)
- const x=large?0:s.p.x,z=large?0:s.p.z
- ctx.save();ctx.translate(r,r);ctx.scale(scale,scale);ctx.translate(-x,-z)
- const half=r/scale*1.01,sees=(a,b,c,d)=>c>x-half&&a<x+half&&d>z-half&&b<z+half
+const ground={}
+function land(ctx,x,z,half,scale){
+ const sees=(a,b,c,d)=>c>x-half&&a<x+half&&d>z-half&&b<z+half
  for(let [a,b,c,d] of [...fields,...layout.orchards])if(sees(a,b,c,d)){ctx.fillStyle='#a7a348';ctx.fillRect(a,b,c-a,d-b)}
  ctx.fillStyle='#50899c';for(let [a,b,c,d] of ponds)if(sees(a-c,b-d,a+c,b+d)){ctx.beginPath();ctx.ellipse(a,b,c,d,0,0,7);ctx.fill()}
  ctx.strokeStyle='#50899c';ctx.lineWidth=40;ctx.beginPath();for(const v of shore)if(sees(-LIMIT,v-30,LIMIT,v+30))ctx.lineTo(river(v),v);ctx.stroke()
  ctx.strokeStyle='#d6bd88';for(const {pts,width:w,box} of stretches)if(sees(...box)){ctx.lineWidth=max(w,2/scale);ctx.beginPath();for(const a of pts)ctx.lineTo(...a);ctx.stroke()}
  for(let b of layout.buildings.concat(sites))if(sees(b.x-9,b.z-9,b.x+9,b.z+9)){ctx.fillStyle=(b.type||b.kind)==='home'?'#764533':'#9e4c28';ctx.fillRect(b.x-4,b.z-3,8,6)}
+}
+function map(canvas,s,large,patch){
+ const ctx=canvas.getContext('2d'),width=canvas.width,r=width/2,scale=large?width/(2.1*LIMIT):width/144*s.mapScale
+ ctx.fillStyle='#748343';ctx.fillRect(0,0,width,width)
+ const x=large?0:s.p.x,z=large?0:s.p.z
+ const half=r/scale*1.01,sees=(a,b,c,d)=>c>x-half&&a<x+half&&d>z-half&&b<z+half
+ if(large){ctx.save();ctx.translate(r,r);ctx.scale(scale,scale);ctx.translate(-x,-z);land(ctx,x,z,half,scale)}
+ else{
+  // Fields, water, roads and roofs do not change: painted now and then for a wider
+  // piece of land, and in between that picture is only moved.
+  const g=ground,reach=half*1.7
+  if(!g.c||g.scale!==scale||Math.max(Math.abs(x-g.x),Math.abs(z-g.z))>reach-half){
+   g.c??=document.createElement('canvas');g.scale=scale;g.x=x;g.z=z;const n=g.c.width=g.c.height=Math.ceil(2*reach*scale),k=g.c.getContext('2d')
+   k.fillStyle='#748343';k.fillRect(0,0,n,n);k.translate(n/2,n/2);k.scale(scale,scale);k.translate(-x,-z);land(k,x,z,reach,scale)
+  }
+  ctx.save();const n=g.c.width/2;ctx.drawImage(g.c,r-n+(g.x-x)*scale,r-n+(g.z-z)*scale)
+ }
  ctx.restore();ctx.textAlign='center';ctx.textBaseline='middle'
  for(let [j,[n,a,b,sign]] of marks.entries()){
    if(n==='Farm'){a=patch.x;b=patch.z}

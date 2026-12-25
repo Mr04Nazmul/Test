@@ -84,7 +84,7 @@ export function createRise(o){
   root.rotation.y=was;root.updateMatrixWorld(true)
   return build(o,first.pick)
 }
-function build({rig,root,setYaw,height,world,clear,base=null,home=null,rate=1.15},pick){
+function build({rig,root,setYaw,height,world,clear,solid=null,base=null,home=null,rate=1.15},pick){
   const pose=[]
   const hips=rig.bones.Hips.getWorldPosition(new V())
   rig.sample(pick.name,0,pose,pick.mirror)
@@ -94,6 +94,9 @@ function build({rig,root,setYaw,height,world,clear,base=null,home=null,rate=1.15
     const hit=world.castRay(new R.Ray({x,y:hips.y+.7,z},{x:0,y:-1,z:0}),2.6,true,R.QueryFilterFlags.ONLY_FIXED)
     return hit?hips.y+.7-hit.timeOfImpact:null
   }
+  // A van or a cycle stands in the way as a wall does, low or high.
+  const barred=(y,way,l)=>world.castRay(new R.Ray({x:hips.x,y,z:hips.z},way),l,true,R.QueryFilterFlags.ONLY_FIXED)||
+    solid&&[y,y+.22].some(y=>world.castRay(new R.Ray({x:hips.x,y,z:hips.z},way),l,true,R.QueryFilterFlags.EXCLUDE_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,solid))
   // Somewhere to stand with nothing solid between it and the hips. The level
   // the fall began on comes first, before any ledge or bench beside it.
   let spot=null
@@ -101,7 +104,7 @@ function build({rig,root,setYaw,height,world,clear,base=null,home=null,rate=1.15
     const a=i*Math.PI/4,x=natural.x+d*Math.sin(a),z=natural.z+d*Math.cos(a),y=ground(x,z)
     if(y===null||Math.abs(y-hips.y)>.75||base!==null&&(level?Math.abs(y-base)>.2:y>base+.25))continue
     const way=new V(x-hips.x,0,z-hips.z),l=way.length()
-    if(l>.05&&world.castRay(new R.Ray({x:hips.x,y:hips.y+.28,z:hips.z},way.divideScalar(l)),l,true,R.QueryFilterFlags.ONLY_FIXED))continue
+    if(l>.05&&barred(hips.y+.28,way.divideScalar(l),l))continue
     if(clear(new V(x,y,z))){spot=new V(x,y,z);break search}
   }
   // Boxed in: go back to where the body stood before the fall.

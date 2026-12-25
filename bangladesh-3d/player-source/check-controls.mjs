@@ -23,7 +23,8 @@ await page.evaluate(()=>{
  const act=c.act;c.act=k=>{const r=act(k);K.done.push(k+':'+r);return r}
  K.go=(n,each)=>{for(let i=0;i<n;i++){g.update(1/60);each?.(i)}}
  K.far=()=>cam.position.distanceTo(new V(s.p.x,s.p.y+1.02,s.p.z))
- K.home=()=>{s.p.set(-60,2.3,95.5);s.yaw=Math.PI/2;s.pitch=.129;ph.place();K.go(60)}
+ // Running into something parked throws him: up again first.
+ K.home=()=>{for(let i=0;i<900&&s.fall;i++)g.update(1/60);s.p.set(-60,2.3,95.5);s.yaw=Math.PI/2;s.pitch=.129;ph.place();K.go(60)}
  K.home()
 })
 const go=n=>page.evaluate(n=>K.go(n),n)

@@ -1,3 +1,4 @@
+import {inView} from '../bubble.js'
 // What kind of person each of them is, and what they do about him: one says
 // salaam, one wants to show his marks, one is afraid, one plays a trick, a
 // teacher tells him off, and three of the big boys look for a quarrel. Whoever
@@ -62,7 +63,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   if(!line||p.dist>16)return false
   let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
   time=max(time,.3+(s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0))
-  b.p=p;b.until=now()+time;b.el.textContent=line;b.w=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
+  b.p=p;b.until=now()+time;b.el.textContent=line;b.w=b.tall=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
  }
  const kindOf=p=>p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
  function words(){
@@ -72,7 +73,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    at.set(p.px,p.py+1.86*p.k*(p.a.teacher||p.stray||p.a.seller||p.rider?1.09:1)-.35*(p.sat||0),p.pz).project(cam)
    const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue
    // Two who speak at once: one above the other.
-   const w=b.w||=b.el.offsetWidth,x=(at.x+1)/2*innerWidth;let y=max(34,(1-at.y)/2*innerHeight)
+   const w=b.w||=b.el.offsetWidth,[x,y0]=inView((at.x+1)/2*innerWidth,(1-at.y)/2*innerHeight,w,b.tall||=b.el.offsetHeight);let y=y0
    for(let i=0;i<4;i++){const q=taken.find(q=>abs(q[0]-x)<(q[2]+w)/2+4&&abs(q[1]-y)<30);if(!q)break;y=q[1]-31}
    taken.push([x,y,w]);b.el.style.transform='translate(-50%,-100%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
   }

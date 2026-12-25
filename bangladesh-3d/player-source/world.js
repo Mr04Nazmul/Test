@@ -343,7 +343,11 @@ export function expand(){
  banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
  settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  flush()
+ // Thousands of these stand where they are for ever: nobody need ask each of
+ // them in every frame whether it has moved.
+ for(const o of scene.children)if(o.isInstancedMesh&&!o.children.length){o.updateMatrixWorld(true);o.matrixAutoUpdate=false;o.updateMatrixWorld=still}
 }
+const still=()=>{}
 const sized=new T.Matrix4()
 function rough(g,n){
  const m=n+1,idx=[],o=new T.BufferGeometry(),s=4
@@ -353,7 +357,7 @@ function rough(g,n){
  const rest=g.index.array;for(let i=n*n*6;i<rest.length;i++)idx.push(rest[i])
  o.setIndex(idx);o.boundingSphere=g.boundingSphere;return o
 }
-export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamHouse(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
+export function stream(cam,q,grade=q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamHouse(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
  for(const tile of fixed){
   const {o,b,trim}=tile

@@ -2,6 +2,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as T from "three";
 import { board } from "./plates.js";
+import { whole } from "./whole.js";
 const files = import.meta.glob(["./*.glb", "./motor/*.glb"], {
   query: "?url",
   import: "default",
@@ -22,5 +23,5 @@ export async function loadModel(id) {
     }
   });
   if (id === 'rickshaw') scene.add(board());
-  return scene;
+  return whole(scene);
 }
