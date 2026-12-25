@@ -355,7 +355,7 @@ export function controller(s,ph,bank){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
    s.angle+=delta*(1-Math.exp(-dt*cfg.turnSpeed))
   }
-  s.lookYaw=Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
+  s.lookYaw=s.custody==='held'?0:Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
   facing.set(sin(s.angle),0,cos(s.angle))
   const reach=review&&input.analog&&n>.05?T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(n,.15,.6)):n
   const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(reach*pace)

@@ -143,7 +143,15 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    if(a.t>9+share(p.a.i,6)*8)home(a)
   },
   // Out of the way of a vehicle.
-  dodge(p,a,dt){const l=hypot(a.gx-a.x,a.gz-a.z);if(l>.08&&a.t<1.1){walk(p,a,a.gx,a.gz,3.6,dt);return}stand(a,a.t<1.6?'cower':'idle',dt);if(a.t>2.2)home(a)},
+  // Runs until it cannot reach him any more, and waits there, startled, until it is past.
+  dodge(p,a,dt){
+   const w=ph.danger.threat(a.x,p.py,a.z,a.side,.95)
+   if(w){a.side=w.k;a.gx=a.x+w.x*w.far;a.gz=a.z+w.z*w.far;a.t=min(a.t,2)}
+   if(a.stuck>.35){a.stuck=0;if(a.side)a.side=-a.side}
+   const l=hypot(a.gx-a.x,a.gz-a.z);if(l>.1&&a.t<2.6){walk(p,a,a.gx,a.gz,4.1,dt);if(a.v)a.ran=a.t;return}
+   const c=ph.danger.near(a.x,p.py,a.z),since=a.t-(a.ran||0);a.v=0;a.clip=since<1.1?'cower':'idle';face(a,dt,c?atan2(c.x-a.x,c.z-a.z):undefined)
+   if(c&&a.t<30)a.calm=0;else if((a.calm=(a.calm||0)+dt)>.9&&since>1.3)home(a)
+  },
   reel(p,a,dt){const k=max(0,1-a.t/.42);if(k&&!a.still){const l=a.push*2.4*k*dt;if(open(p,a,a.dx,a.dz,.3)){a.x+=a.dx*l;a.z+=a.dz*l}}a.v=0;a.clip='reel';if(a.t>.62){const n=a.next;p.act=null;if(n)n();else begin(p,'back')}},
   tell(p,a,dt){
    const d=hypot(me.x-a.x,me.z-a.z);if(d>1.7&&d<11&&a.t<6&&!a.still&&!(a.stuck>.6)&&!a.on){walk(p,a,me.x,me.z,2.1,dt,1.5);return}
@@ -289,12 +297,15 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  function tick(dt){
   words()
   const strike=s.strike||null;if(strike&&strike!==wasStrike&&strike.a===null&&now()-scare>6&&crowdNear(5).length)alarm(5);wasStrike=strike
-  // On wheels: whoever is in front jumps aside.
-  if((s.riding||ph.police?.driving)&&me.speed>1.5){
-   const ux=me.vx/me.speed,uz=me.vz/me.speed
-   for(const p of out.people){if(!(p.dist<30)||!free(p)||p.act?.k==='dodge'||!same(p))continue
-    const dx=p.px-me.x,dz=p.pz-me.z,f=dx*ux+dz*uz,lat=dx*uz-dz*ux
-    if(f>-.3&&f<1.2+me.speed*1.05&&abs(lat)<.95){const g=(lat<0?-1:1)*(1.5-abs(lat));if(begin(p,'dodge',{gx:p.px+uz*g,gz:p.pz-ux*g})&&now()-last>1.6){last=now();say(p,pick(LINES.dodge),1.8)}}
+  // Whatever drives at them: those on foot jump aside, those on wheels pull over.
+  if(ph.danger.list.some(c=>c.live))for(const p of [...out.people,...out.ricks,...out.strays]){
+   if(!(p.dist<110)||p.px!==p.px||p.taken||p.act?.k==='dodge'||p.leg?.k==='aboard'||p.a.seller)continue
+   const y=p.ground??p.py??me.y,w=ph.danger.threat(p.px,y,p.pz,p.yield?.until>now()?p.yield.k:0,p.half>.4?1.05:.75);if(!w)continue
+   if(p.rider||p.leg?.clip==='ride'||p.leg?.cycle){
+    const u=cos(p.yaw??0),n=-sin(p.yaw??0),c=u*w.x+n*w.z
+    p.yield=abs(c)>.45?{k:w.k,until:now()+1.1,side:p.side+w.far*(c<0?-1:1)}:{k:w.k,until:now()+.5,side:p.side,cross:true}
+   }else if(!p.act||!['flee','reel'].includes(p.act.k)){
+    if(begin(p,'dodge',{gx:p.px+w.x*w.far,gz:p.pz+w.z*w.far,side:w.k})&&p.dist<16&&now()-last>1.1&&w.car.v>.8){last=now();say(p,pick(w.car.police&&Math.random()<.4?LINES.afraid:LINES.dodge),1.8)}
    }
   }
   if(now()<next)return;next=now()+.3

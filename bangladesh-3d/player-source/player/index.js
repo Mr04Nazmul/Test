@@ -1,3 +1,4 @@
+import {danger} from './danger'
 import {voices} from './voice'
 import {beam} from '../transport/headlight.js'
 import {onRoad} from './school/plan.js'
@@ -80,7 +81,7 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
- s.voice=voices(s,c.a.world)
+ s.voice=voices(s,c.a.world);ph.danger=danger(s,ph)
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -115,6 +116,7 @@ export async function start({scene,cam,canvas,bank}){
  function update(dt,manual=false){
   if(orbit(dt)){school.update(dt);return}
   if(!manual)ui.read(dt)
+  ph.danger.tick(dt)
   c.update(dt)
   people.update(dt)
   ph.transport?.restore()

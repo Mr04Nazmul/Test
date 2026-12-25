@@ -93,6 +93,11 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  function heed(p,dt,near){
   const o=p.o,g=p.leg,wheels=g.clip==='ride',fx=sin(o.yaw),fz=cos(o.yaw),tight=o.y===o.y
   // Held up for long, one says sorry and squeezes past.
+  // Something big comes: over to the edge of the road, and wait there.
+  if(p.yield&&p.yield.until>clockTime){
+   const y=p.yield,lim=T.MathUtils.clamp(y.side,-3.4,3.4);if(!y.cross){p.side=p.aside=p.side+T.MathUtils.clamp(lim-p.side,-2.9*dt,2.9*dt);p.stop=abs(lim-p.side)<.5;p.lag+=dt*(p.stop?1:.45)}
+   return
+  }
   const patient=p.held<(wheels?6:2.2);let stop=p.halt>clockTime||p.bumped,want=0,held=false
   if(near&&g.k==='move'&&o.v>.05){
    const X=o.x+fz*p.side,Z=o.z-fx*p.side,look=wheels?1.6+o.v*.75:1.5
@@ -345,7 +350,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)
    if(p.stop)locate(g,t-p.lag,o,null)
    // The step aside itself takes time, also round corners.
-   {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,2.2*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
+   {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,(p.yield?.until>clockTime?3.2:2.2)*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
    let x=o.x+p.offX,z=o.z+p.offZ,yaw=o.yaw
    const acted=!!p.actor;p.actor=g.k==='game'?(g.game==='ball'?match?.men[g.n]:tag?.kids[g.n]):null
    if(p.actor){const a=p.actor;x=SCHOOL.x+a.x;z=SCHOOL.z+a.z;yaw=a.yaw}
@@ -371,6 +376,14 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(p.onfoot&&(g.k==='aboard'||g.climb)){const k=p.rick;yaw=k.o.yaw;x=k.o.x-2.6*sin(yaw)+.6*cos(yaw);z=k.o.z-2.6*cos(yaw)-.6*sin(yaw)}
    // Off the seat before it goes over, and up again when it stands on its wheels.
    const off=g.k==='aboard'?lanes.off(p):0;if(off){const e=lanes.beside(p.rick);x+=(e[0]-x)*off;z+=(e[1]-z)*off;yaw=atan2(p.rick.px-x,p.rick.pz-z)}
+   // Nobody ever stands inside a car.
+   if(g.k!=='aboard'&&!g.climb&&p.dist<110&&!jump&&!g.seat&&!g.bed){
+    const w=ph.danger.inside(x+(p.evX||0),p.ground??o.y??me.y,z+(p.evZ||0),p.half>.4?.6:.3)
+    if(w&&p.act){p.act.x+=w.x;p.act.z+=w.z;x+=w.x;z+=w.z}
+    else if(w){const l=hypot(w.x,w.z),k=min(1,5*dt/l);p.evX=(p.evX||0)+w.x*k;p.evZ=(p.evZ||0)+w.z*k}
+    else if(p.evX||p.evZ){const l=hypot(p.evX,p.evZ),k=max(0,l-1.1*dt)/l,q=ph.danger.inside(x+p.evX*k,p.ground??me.y,z+p.evZ*k,p.half>.4?.66:.36);if(!q){p.evX*=k;p.evZ*=k}}
+    if(!p.act&&(p.evX||p.evZ)){x+=p.evX;z+=p.evZ}
+   }else p.evX=p.evZ=0
    p.dist=hypot(x-eye.x,z-eye.z,((o.y===o.y?o.y:2.1)+1-eye.y));p.px=x;p.pz=z
    p.gaze=0;if(p.near&&!p.act&&d0<4.5&&me.on&&abs(me.y-(p.ground??me.y))<1.2&&!g.bed&&!s.sleep){const w=diff(atan2(me.x-x,me.z-z),yaw);if(abs(w)<2.1)p.gaze=T.MathUtils.clamp(w,-1.05,1.05);if(g.k==='stay'&&!g.seat&&!p.actor&&!p.a.teacher&&d0<3.4)yaw+=p.gaze*.7}
    p.yaw=p.yaw===null||g.k==='aboard'||p.dist>60?yaw:p.yaw+diff(yaw,p.yaw)*(1-Math.exp(-dt*(p.hull?40:g.clip==='ride'?14:10)))

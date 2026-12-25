@@ -121,6 +121,9 @@ export function temper(s,ph,residents,cam){
  }
  // The arm that goes with it: pointing and wagging at him.
  function gesture(a){
+  // Startled: both hands up before the chest.
+  const up=a.dodge&&a.dodge.t-a.dodge.ran>.15&&a.dodge.t-a.dodge.ran<1.7?1:0;a.scare=(a.scare||0)+(up-(a.scare||0))*.16
+  if(a.scare>.03&&a.rig){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q);for(const [side,k] of [['Left',1],['Right',-1]])reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],pos(b[side+'Arm']).add(l(-k*.03,.03,.34)),l(k*.9,-1,-.2),a.scare)}
   const w=a.point||0;if(w<.02||!a.rig||a.acting?.id)return
   const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),beat=.5+.5*sin(clock*9)
   const goal=pos(b.RightArm).add(l(-.02+.03*sin(clock*2.1),-.02+.12*beat,.46));reach(b.RightArm,b.RightForeArm,b.RightHand,goal,l(-.8,-1,.1),w)
@@ -131,6 +134,22 @@ export function temper(s,ph,residents,cam){
  // null leaves him to his own business.
  function tick(a,p,range,dt){
   if(a.point&&!a.quarrel)a.point=max(0,a.point-dt*4)
+  // Something with wheels comes straight at him: he runs out of its way, and
+  // stands there with his hands up until it is past.
+  if(!a.police&&!a.meet){
+   const f=foot(a,p),w=ph.danger.threat(f.x,f.y,f.z,a.dodge?.k||0,a.dodge?1.05:.75)
+   if(w){
+    if(!a.dodge){a.dodge={t:0,ran:0,k:w.k};a.acting?.stop();a.wave=0;a.point=0;a.quarrel=a.calling=null;a.joy=max(0,(a.joy||0)-.15);if(range<17)say(a,pick(w.car.police&&Math.random()<.4?SAY.afraid:SAY.dodge),2.2)}
+    const q=a.dodge;q.k=w.k;q.ran=q.t;q.x=w.x;q.z=w.z;q.t+=dt;q.held=(a.blocked||0)>.4?(q.held||0)+dt:0;if(q.held>.3){q.k=-q.k;q.held=0;a.blocked=0}
+    return {face:false,go:true,dx:w.x,dz:w.z,free:true,pace:4.1}
+   }
+   if(a.dodge){
+    const q=a.dodge,c=ph.danger.near(f.x,f.y,f.z);q.t+=dt;if(c&&q.t<30)q.calm=0;else q.calm=(q.calm||0)+dt
+    if(q.t-q.ran<.22)return {face:false,go:true,dx:q.x,dz:q.z,free:true,pace:3}
+    if(q.t-q.ran<1.3||q.calm<.8)return {yaw:c?atan2(c.x-f.x,c.z-f.z):undefined,face:!c,go:false,dx:0,dz:0,free:false}
+    a.dodge=null
+   }
+  }
   if(a.away)return away(a,p,range,dt)
   if(a.quarrel)return quarrel(a,p,range,dt)
   if(a.police)return null
@@ -143,21 +162,6 @@ export function temper(s,ph,residents,cam){
   }
   if(a.keeper&&!a.angry&&!a.flee&&!(a.sore>0)&&!a.point&&calls(a)&&range<9){a.calling={t:0};return stay()}
   if(a.keeper&&!a.angry&&!(a.sore>0)&&(range>9||s.custody)){a.away={k:'wait',t:0};a.nav={};return stay()}
-  // Something with wheels comes straight at him: a jump to the side, and a word.
-  if(a.dodge){
-   const w=a.dodge;w.t+=dt;if(w.t<.75)return {face:false,go:true,dx:w.x,dz:w.z,free:true,pace:3.3}
-   if(w.t<2.2)return stay()
-   a.dodge=null
-  }
-  const f=foot(a,p),dx=f.x-s.p.x,dz=f.z-s.p.z
-  if(wheels()&&pace.v>1.6&&range<2.2+pace.v*1.1&&!a.meet){
-   const along=(dx*pace.x+dz*pace.z)/pace.v,side=(dx*pace.z-dz*pace.x)/pace.v
-   if(along>0&&abs(side)<1.5){
-    let k=side<0?-1:1;const u=pace.z/pace.v,w=-pace.x/pace.v
-    if(!walk.clear(f,f.x+u*k*1.9,f.z+w*k*1.9,a.body))k=-k
-    a.dodge={t:0,x:u*k,z:w*k};a.acting?.stop();a.wave=0;a.joy=max(0,(a.joy||0)-.15);say(a,pick(SAY.dodge),2.2);return stay()
-   }
-  }
   // Somebody is being taken away, or the police run past: that is worth a look.
   const show=s.custody==='held',cops=!show&&ph.law?.state.stage==='chase'
   if((show||cops)&&range<13&&!a.meet&&!((a.fearful||0)>clock&&range<4)){
