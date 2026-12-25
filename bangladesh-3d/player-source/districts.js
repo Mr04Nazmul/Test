@@ -8,8 +8,9 @@ import plan from "./parcels.json";
 import { sites, outer } from "./land.js";
 import { measured } from "./film.js";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
-import { saf } from "./civic.js";
-const carpet = saf(21, 7);
+import { saf, front, musalla } from "./civic.js";
+const carpet = saf(21, 7),
+  ahead = front(21, 1);
 const { sin, cos, PI } = Math,
   V = T.Vector3;
 const white = 0xfff2d0,
@@ -346,6 +347,8 @@ function facility(s) {
       put(dome, iron, jade, a * 7.14, 9.7, 3, 1.79, 2.19, 1.79);
     }
     box(carpet, white, 0, 0.142, -2.83, 13.86, 0.03, 8.96);
+    box(ahead, white, 0, 0.142, -7.6, 13.86, 0.03, 0.58);
+    box(musalla, white, 0, 0.16, -6.9, 0.82, 0.014, 1.38);
   } else {
     roof(0, -2, 4.24, 15.6, 12.7, red);
     for (let a of [-1, 1])

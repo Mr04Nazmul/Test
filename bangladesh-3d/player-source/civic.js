@@ -104,6 +104,78 @@ export const saf = (nx, ny) =>
     1,
   );
 const rug = saf(27, 7);
+// In front of the rows the carpet goes on without niches, up to the wall; and
+// on it lies the imam's own prayer mat.
+const speckle = (x, w, h) => {
+  const d = x.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const k = 0.88 + 0.2 * Math.random();
+    for (let j = 0; j < 3; j++) d.data[i + j] *= k;
+  }
+  x.putImageData(d, 0, 0);
+};
+export const front = (nx, ny) =>
+  woven(
+    128,
+    128,
+    (x, w, h) => {
+      x.fillStyle = "#176049";
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = "#b99a58";
+      for (const [X, Y] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]])
+        for (const [a, b, r] of [[0, 0, 5], [11, 0, 2.6], [-11, 0, 2.6], [0, 11, 2.6], [0, -11, 2.6]]) {
+          x.beginPath();
+          x.arc(X + a, Y + b, r, 0, 7);
+          x.fill();
+        }
+      speckle(x, w, h);
+    },
+    nx,
+    ny,
+    1,
+  );
+export const musalla = woven(
+  256,
+  432,
+  (x, w, h) => {
+    x.fillStyle = "#c8ab66";
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = "#6f1722";
+    x.fillRect(5, 12, w - 10, h - 24);
+    x.strokeStyle = "#d8bf80";
+    x.lineWidth = 3;
+    x.strokeRect(14, 22, w - 28, h - 44);
+    x.strokeRect(36, 46, w - 72, h - 92);
+    x.fillStyle = "#d8bf80";
+    for (let i = 0; i < 24; i++)
+      for (const X of [25, w - 25]) {
+        x.beginPath();
+        x.arc(X, 36 + i * 15.6, 4, 0, 7);
+        x.fill();
+      }
+    x.beginPath();
+    x.moveTo(54, h - 60);
+    x.lineTo(54, 178);
+    x.bezierCurveTo(54, 118, 108, 112, 128, 66);
+    x.bezierCurveTo(148, 112, w - 54, 118, w - 54, 178);
+    x.lineTo(w - 54, h - 60);
+    x.closePath();
+    x.fillStyle = "#1b4a5e";
+    x.fill();
+    x.stroke();
+    x.fillStyle = "#d8bf80";
+    for (const [X, Y, r] of [[128, 128, 9], [128, 152, 5], [112, 140, 5], [144, 140, 5], [128, 330, 6], [90, 330, 4], [166, 330, 4]]) {
+      x.beginPath();
+      x.arc(X, Y, r, 0, 7);
+      x.fill();
+    }
+    speckle(x, w, h);
+  },
+  1,
+  1,
+  1,
+);
+const ahead = front(27, 3);
 const tile = woven(
   128,
   128,
@@ -560,6 +632,9 @@ export function civic(
       rail([2.16 + s * 0.5, 0.98, -4.03], [2.16 + s * 0.5, 1.84, -5.68], 0.08);
     }
     box(tile, 0xc9c0ad, 0, 0.002, 1.1, 18.5, 0.012, 15.1);
+    box(tile, 0xc9c0ad, 0, 0.002, -6.6, 2.1, 0.012, 0.86);
+    box(ahead, 0xffffff, 0, 0.018, -4.93, 17.82, 0.03, 2.23);
+    box(musalla, 0xffffff, 0, 0.036, -5.0, 0.82, 0.014, 1.38);
     box(rug, 0xffffff, 0, 0.018, 0.56, 17.82, 0.03, 8.75);
     for (let x of [-5.6, 0, 5.6]) for (let z of [-2.4, 2.05]) fan(x, z, 4.69);
     start(b, -14, 3);
