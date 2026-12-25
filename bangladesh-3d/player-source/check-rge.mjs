@@ -49,14 +49,25 @@ try{
  })
  console.table(results)
  await page.waitForFunction(()=>test.game.people.residents.some(a=>a.model),null,{timeout:15000})
- const npc=await page.evaluate(()=>{
+ const npc=await page.evaluate(async()=>{
    const {game:g}=test,{s,c,ph}=g
    // Who goes home for the day leaves the world: then the next one is met.
    const here=a=>a.model&&a.body?.isValid()
-   let a=g.people.residents.find(here)
+   // The old and the timid run away from the first shove, as they should: one
+   // who stands his ground is needed here.
+   const bold=a=>here(a)&&!a.police&&!a.keeper&&g.people.mind.bold(a)
+   let a=g.people.residents.find(bold)
+   for(const r of g.people.residents){
+     if(a)break
+     if(r.police||r.keeper||r.inside||!g.people.mind.bold(r))continue
+     s.p.set(r.x+1.6,2.5,r.z+2.2);ph.place()
+     for(let i=0;i<60&&!r.model;i++){for(let k=0;k<10;k++)g.update(1/60,true);await new Promise(f=>setTimeout(f,60))}
+     if(bold(r))a=r
+   }
+   if(!a)throw Error('Nobody bold about')
    const run=n=>{for(let i=0;i<n;i++)g.update(1/60,true)}
    const approach=()=>{
-     if(!here(a))a=g.people.residents.find(here)
+     if(!here(a))a=g.people.residents.find(bold)||g.people.residents.find(here)
      const p=a.body.translation()
      s.p.set(p.x,p.y-a.h/2+.05,p.z+.86)
      s.angle=Math.PI

@@ -152,14 +152,15 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   }
   p.bumped=false;p.held=stop?p.held+dt:patient?max(0,p.held-dt*2):p.held+dt>(wheels?7.5:4.5)?0:p.held+dt
   p.stop=stop;if(stop)p.lag+=dt;else if(p.lag>0)p.lag=p.dist>90&&p.lag>8?0:max(0,p.lag-dt*(p.dist<45?.32:1))
-  if(near&&g.k==='move'&&!wheels){ // never one inside the other
+  const seen=near||p.dist<55
+  if(seen&&g.k==='move'&&!wheels){ // never one inside the other, as far as one can tell them apart
    const apart=(x,z,r,k)=>{const dx=p.px-x,dz=p.pz-z,d=hypot(dx,dz);if(d<r&&p.px===p.px){const lat=dx*fz-dz*fx,push=(r-d)*k*dt*(abs(lat)<.02?(p.a.i%2?1:-1):lat>0?1:-1),lim=tight?.36:1;p.side=T.MathUtils.clamp(p.side+push,-lim,lim)}}
    if(me.on&&abs(me.y-(p.ground??me.y))<1.2)apart(me.x,me.z,me.wide+.36,14)
-   const cx=floor(p.px/2),cz=floor(p.pz/2);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of grid.get((cx+i)*8192+cz+j)||[])if(q!==p&&!q.rider&&abs((q.ground??0)-(p.ground??0))<1){apart(q.px,q.pz,.42,5);if(q.a.i<p.a.i&&hypot(q.px-p.px,q.pz-p.pz)<.3&&fx*sin(q.yaw)+fz*cos(q.yaw)>.5)p.lag+=dt*.5}
+   const cx=floor(p.px/2),cz=floor(p.pz/2);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of grid.get((cx+i)*8192+cz+j)||[])if(q!==p&&!q.rider&&abs((q.ground??0)-(p.ground??0))<1){apart(q.px,q.pz,.42,5);if(q.a.i<p.a.i&&hypot(q.px-p.px,q.pz-p.pz)<.36&&fx*sin(q.yaw)+fz*cos(q.yaw)>.5)p.lag+=dt*.6}
   }
   // Each has his own line to walk on, all to the left, so that those who come
   // and those who go do not walk through each other.
-  const line=near&&g.k==='move'&&!wheels&&g.path?.length>3?max(0,min(1,o.d/1.3,(g.path.length-o.d)/1.3))*(tight?.05+.21*(p.a.i*.618%1):.08+.5*(p.a.i*.618%1)):0
+  const line=seen&&g.k==='move'&&!wheels&&g.path?.length>3?max(0,min(1,o.d/1.3,(g.path.length-o.d)/1.3))*(tight?.05+.21*(p.a.i*.618%1):.08+.5*(p.a.i*.618%1)):0
   const aim=stop?p.side:near&&want?p.side+want:line;p.aside=T.MathUtils.damp(p.aside,aim,want?7:2.4,dt);p.side=T.MathUtils.damp(p.side,p.aside,9,dt)
  }
  // ---- the games ------------------------------------------------------------
@@ -393,7 +394,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(was.x===was.x&&dt>0){me.vx=T.MathUtils.clamp((s.p.x-was.x)/dt,-9,9);me.vz=T.MathUtils.clamp((s.p.z-was.z)/dt,-9,9)}was.copy(s.p);me.x=s.p.x;me.z=s.p.z;me.y=s.p.y;me.on=!s.boating&&!s.swim;me.wheels=!!(s.riding||ph.police?.driving);me.wide=me.wheels?.8:.3;me.speed=hypot(me.vx,me.vz)
   const eye=cam.position
   games(dt)
-  mind.tick(dt);lanes.tick(dt);grid.clear();for(const p of out.people)if(p.near&&p.leg&&(p.leg.k!=='aboard'||lanes.off(p)>.3)&&!p.leg.bed){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
+  mind.tick(dt);lanes.tick(dt);grid.clear();for(const p of out.people)if((p.near||p.dist<58)&&p.leg&&(p.leg.k!=='aboard'||lanes.off(p)>.3)&&!p.leg.bed){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.ricks)if(p.near&&!p.taken){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   // The rickshaws first: their passengers sit where they are.
   for(const p of [...out.ricks,...out.people]){
