@@ -146,7 +146,7 @@ water.onBeforeRender = function (...args) {
     !underRoof(p) &&
     !(p.x < -21 && p.x > -27 && p.z < 92 && p.z > 86 && p.y < 5)
   )
-    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView?bank(p.x,p.z)>60?2.5:bank(p.x,p.z)>18?.25:0:0)){reflect.apply(this,args);lastReflection=time.value}
+    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView?bank(p.x,p.z)>60?8:bank(p.x,p.z)>18?.5:0:0)){reflect.apply(this,args);lastReflection=time.value}
 };
 water.material.vertexShader = `uniform mat4 textureMatrix; varying vec4 proj; varying vec3 wp;
 void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
@@ -293,6 +293,7 @@ export function climate(name) {
   scene.fog = new T.FogExp2(name === "Sunset" ? 0xb69e96 : f, d);
 }
 climate(weather);
+const toSun = new V(), across = new V(), along = new V(), nudge = new V();
 export function sunlight(cam, q) {
   if(weather==="Cycle")cycle()
   water.material.uniforms.mudBed.value = mud.map;
@@ -322,6 +323,16 @@ export function sunlight(cam, q) {
     .copy(sun.target.position)
     .addScaledVector(uniforms.sunDir.value, 148);
   sun.position.y += 23 + Math.min(110, v.y * 0.4);
+  // The picture of the shadows moves on by whole points only: their edges do not
+  // crawl while he walks.
+  {
+    const step = 98 / [512, 768, 1536, 3072, 4096][q];
+    toSun.copy(sun.position).sub(sun.target.position).normalize();
+    across.set(0, 1, 0).cross(toSun).normalize(); along.copy(toSun).cross(across);
+    const u = sun.target.position.dot(across), w = sun.target.position.dot(along);
+    nudge.copy(across).multiplyScalar(Math.round(u / step) * step - u).addScaledVector(along, Math.round(w / step) * step - w);
+    sun.target.position.add(nudge); sun.position.add(nudge);
+  }
   sun.castShadow = !high && q > 0;
   let size = [512, 768, 1536, 3072, 4096][q];
   if (sun.shadow.mapSize.x !== size) {

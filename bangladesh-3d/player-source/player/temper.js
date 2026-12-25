@@ -1,3 +1,4 @@
+import {inView} from './bubble.js'
 // What goes on in the people of the village: gladness, fear, anger, and what
 // they remember of him. One who is afraid runs to some other place, hides there,
 // calls the police if it was bad enough, and goes on with his day from there.
@@ -40,7 +41,7 @@ export function temper(s,ph,residents,cam){
   const b=boxes.find(b=>b.a===a)||boxes.find(b=>!b.a)||boxes.reduce((x,y)=>x.until<y.until?x:y)
   // Heard from his mouth: the words stay up as long as he speaks.
   time=max(time,.3+voiced(a,line))
-  b.a=a;b.until=clock+time;b.el.textContent=line;b.w=0;words.push([a.id,line]);if(words.length>40)words.shift();return true
+  b.a=a;b.until=clock+time;b.el.textContent=line;b.w=b.tall=0;words.push([a.id,line]);if(words.length>40)words.shift();return true
  }
  const VOICE={1:'m1',2:'w',3:'m2',4:'w',5:'m2',6:'m1'}
  const voiced=(a,line)=>s.voice?.say(a.id,a.voice||(a.police?'pl':VOICE[a.appearance]||'m1'),line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
@@ -52,7 +53,7 @@ export function temper(s,ph,residents,cam){
    const head=b.a.rig?.bones.Head;if(head)head.getWorldPosition(at);else at.copy(b.a.model.position).setY(b.a.model.position.y+b.a.h-.1)
    if(at.distanceTo(s.p)>24){b.el.style.display='none';continue}
    at.y+=.34;at.project(cam);const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue
-   const w=b.w||=b.el.offsetWidth,x=(at.x+1)/2*innerWidth;let y=max(34,(1-at.y)/2*innerHeight)
+   const w=b.w||=b.el.offsetWidth,[x,y0]=inView((at.x+1)/2*innerWidth,(1-at.y)/2*innerHeight,w,b.tall||=b.el.offsetHeight);let y=y0
    for(let i=0;i<4;i++){const q=taken.find(q=>abs(q[0]-x)<(q[2]+w)/2+4&&abs(q[1]-y)<30);if(!q)break;y=q[1]-31}
    taken.push([x,y,w]);b.el.style.transform='translate(-50%,-100%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
   }

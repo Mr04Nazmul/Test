@@ -89,7 +89,8 @@ export const botanical=[]
 const shapes=[0,1,2].map(tuft),tiles=new Map(),tmp=new T.Object3D(),color=new T.Color()
 const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
 let ready=false
-export function meadow(scene,cam,q,time,height,bank){
+let sow=null,lastX=0,lastZ=0
+export function meadow(scene,cam,q,time,height,bank,grade=q){
  if(!ready){
   ready=true
   mat.onBeforeCompile=s=>{
@@ -99,7 +100,7 @@ export function meadow(scene,cam,q,time,height,bank){
    `+airStalk(.95,2.4)+trodden+aside)
   }
  }
- const {x,y,z}=cam.position,range=[12,18,24,30,36][q],wanted=new Set()
+ const {x,y,z}=cam.position,range=[12,18,24,30,36][q],wanted=new Set(),all=!tiles.size||hypot(x-lastX,z-lastZ)>7
  // Stable seeded prefixes. Thin individual instances instead of swapping a tile.
  function densityAt(parts,d){
   const t=T.MathUtils.smoothstep(d,range*.38,range+4)
@@ -108,17 +109,19 @@ export function meadow(scene,cam,q,time,height,bank){
    o.visible=o.count>0
   }
  }
- const altitude=Math.max(0,y-height(x,z)-2)
+ const altitude=Math.max(0,y-height(x,z)-2);let best=null,wait=1e9,empty=0
  if(altitude<range+4)for(let i=Math.floor((x-range-4)/8);i<=Math.floor((x+range+4)/8);i++)for(let j=Math.floor((z-range-4)/8);j<=Math.floor((z+range+4)/8);j++){
   const X=i*8+4,Z=j*8+4,dist=hypot(X-x,Z-z,altitude)
   if(dist>range+4||abs(X)>LIMIT||abs(Z)>LIMIT)continue
-  const key=[i,j,q].join('/')
+  const key=[i,j,grade].join('/')
   wanted.add(key)
   if(tiles.has(key)){densityAt(tiles.get(key),dist);continue}
+  // While he walks they are sown one at a time, the nearest first.
+  if(!all){empty++;if(dist<wait){wait=dist;best=[i,j]}if(!(sow&&sow[0]===i&&sow[1]===j))continue}
   const free=clearance(X,Z),groups=Array.from({length:10},()=>[])
   let seed=(i*73856093 ^ j*19349663)^173
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  for(let k=0;k<[310,545,870,1100,1330][q];k++){
+  for(let k=0;k<[310,545,870,1100,1330][grade];k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
    if(abs(u)>LIMIT-.35||abs(v)>LIMIT-.35||h<-.055||!free(u,v))continue
    if(abs(u-102)<7.7 && v>77.8 && v<96.6)continue
@@ -128,9 +131,9 @@ export function meadow(scene,cam,q,time,height,bank){
    if(u>83&&u<134&&v>-223&&v<-213.4&&rand()<.93)continue
    if(mire(u,v)>.12+.8*rand())continue
    let kind=d<3.65?1:rand()<.011?2:0
-   if(q>0&&d>2){
+   if(grade>0&&d>2){
     const pick=rand()
-    const type=pick<.004&&q>1?2:pick<.016?1:pick<.21?0:-1
+    const type=pick<.004&&grade>1?2:pick<.016?1:pick<.21?0:-1
     if(botanical[type])kind=type+3
     if(kind===0&&botanical[3])kind=6
    }
@@ -155,6 +158,7 @@ export function meadow(scene,cam,q,time,height,bank){
   densityAt(parts,dist)
   tiles.set(key,parts)
  }
+ sow=best;lastX=x;lastZ=z
  for(const [key,parts] of tiles)if(!wanted.has(key)){
   for(const o of parts){o.removeFromParent();o.dispose()}
   tiles.delete(key)

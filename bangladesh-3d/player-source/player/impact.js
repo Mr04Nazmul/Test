@@ -206,7 +206,7 @@ export function impact(a,world,direction,kind='hit'){
     pose()
     model.updateMatrixWorld(true)
     const size=a.collider.shape
-    rise=createRise({rig:a.rig,root:model,setYaw:a.setYaw,height:a.stand,world,base,home:time>5?stood:null,rate:a.vigor??1.4,
+    rise=createRise({rig:a.rig,root:model,setYaw:a.setYaw,height:a.stand,world,base,home:time>5?stood:null,rate:a.vigor??1.4,solid:heavy,
       clear:at=>{
         at.y+=a.h/2+a.cfg.skinWidth+.01
         return !world.intersectionWithShape(at,new Q(),size,undefined,undefined,a.collider,a.body,
@@ -218,6 +218,30 @@ export function impact(a,world,direction,kind='hit'){
     a.body.setTranslation(target,true);a.body.setEnabled(true);a.collider?.setCollisionGroups(own)
     a.lastRise=rise.pick
   }
+  // Come down on a van or across a cycle he does not get up through it: he
+  // rolls off the nearer side first, or the other where that is against a wall.
+  const heavy=o=>{const b=o.parent();return !!b&&b.isDynamic()&&b.mass()>15&&!parts.some(p=>p.body.handle===b.handle)}
+  function offLoad(){
+    for(const i of [0,2,1]){
+      const c=parts[i].body.translation()
+      const hit=world.castRay(new R.Ray({x:c.x,y:c.y+.05,z:c.z},{x:0,y:-1,z:0}),.55,true,R.QueryFilterFlags.EXCLUDE_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,heavy)
+      if(!hit)continue
+      const load=hit.collider.parent(),q=new Q().copy(load.rotation()),side=new V(1,0,0).applyQuaternion(q).setY(0).normalize()
+      const h=parts[0].body.translation(),mid=load.translation()
+      if((h.x-mid.x)*side.x+(h.z-mid.z)*side.z<0)side.negate()
+      const wall=d=>world.castRay(new R.Ray({x:h.x,y:h.y+.1,z:h.z},d),1.5,true,R.QueryFilterFlags.ONLY_FIXED)
+      if(rolling)side.copy(rolling);else{if(wall(side)&&!wall(side.clone().negate()))side.negate();rolling=side.clone()}
+      const turn=up.clone().cross(side)
+      for(const {body,part} of parts){
+        const v=body.linvel(),soft=/pelvis|spine|chest|head|thigh/.test(part)
+        body.setLinearDamping(.3);body.setLinvel({x:side.x*1.5,y:Math.max(v.y,soft?.55:.4),z:side.z*1.5},true)
+        if(soft)body.setAngvel({x:turn.x*2.6,y:0,z:turn.z*2.6},true)
+      }
+      return true
+    }
+    return false
+  }
+  let rolling=null
   let apart=kind!=='ko'
   function clearOf(){
     apart=true
@@ -241,7 +265,7 @@ export function impact(a,world,direction,kind='hit'){
       const v=parts[0].body.linvel(),w=parts[0].body.angvel()
       quiet=Math.hypot(v.x,v.y,v.z)<.32&&Math.hypot(w.x,w.y,w.z)<.9?quiet+dt:0
       // Stay down longer after a harder knock.
-      if(time>1.1&&(quiet>.28+(a.daze||0)||time>3.2)&&time>retry){retry=time+.25;getUp()}
+      if(time>1.1&&(quiet>.28+(a.daze||0)||time>3.2)&&time>retry){retry=time+.25;if(!(time<6&&offLoad()))getUp()}
       if(rise||!a.player||time<7)return
     }
     if(time<1.65)return

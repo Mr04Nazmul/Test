@@ -54,6 +54,6 @@ export function tiny(scene,cam,height,now){
     const o=small[turn++%small.length],g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const b=g.boundingSphere;if(!(b.radius>0))continue
     const e=o.matrixWorld.elements,w=Math.sqrt(Math.max(e[0]*e[0]+e[1]*e[1]+e[2]*e[2],e[4]*e[4]+e[5]*e[5]+e[6]*e[6],e[8]*e[8]+e[9]*e[9]+e[10]*e[10]))
     const px=b.radius*w*k/Math.max(.1,at.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(seen)-b.radius*w)
-    o.layers.mask=px<(o.layers.mask?1.3:1.7)?0:1
+    o.layers.mask=o.userData.whole||px<(o.layers.mask?1.3:1.7)?0:1
   }
 }

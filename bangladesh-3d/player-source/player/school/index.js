@@ -96,9 +96,13 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   // Held up for long, one says sorry and squeezes past.
   // Something big comes: over to the edge of the road, and wait there.
   if(p.yield&&p.yield.until>clockTime){
-   const y=p.yield,lim=T.MathUtils.clamp(y.side,-3.4,3.4);if(!y.cross){p.side=p.aside=p.side+T.MathUtils.clamp(lim-p.side,-2.9*dt,2.9*dt);p.stop=abs(lim-p.side)<.5;p.lag+=dt*(p.stop?1:.45)}
+   const y=p.yield,lim=T.MathUtils.clamp(y.side,-3.4,3.4);if(!y.cross){
+    // Wheels do not go sideways: he steers over while they roll.
+    const most=(.3+.6*max(o.v||0,2))*dt,d=T.MathUtils.clamp(lim-p.side,-most,most);p.side=p.aside=p.side+d;p.stop=abs(lim-p.side)<.3
+    p.veer=T.MathUtils.damp(p.veer||0,p.stop?0:T.MathUtils.clamp(atan2(d/dt,max(o.v||0,2)),-.55,.55),7,dt);if(p.stop)p.lag+=dt}
    return
   }
+  if(p.veer)p.veer=abs(p.veer)<.004?0:T.MathUtils.damp(p.veer,0,5,dt)
   const patient=p.held<(wheels?6:2.2);let stop=p.halt>clockTime||p.bumped,want=0,held=false
   if(near&&g.k==='move'&&o.v>.05){
    const X=o.x+fz*p.side,Z=o.z-fx*p.side,look=wheels?1.6+o.v*.75:1.5
@@ -353,7 +357,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(p.stop)locate(g,t-p.lag,o,null)
    // The step aside itself takes time, also round corners.
    {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,(p.yield?.until>clockTime?3.2:2.2)*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
-   let x=o.x+p.offX,z=o.z+p.offZ,yaw=o.yaw
+   let x=o.x+p.offX,z=o.z+p.offZ,yaw=o.yaw+(p.veer||0)
    const acted=!!p.actor;p.actor=g.k==='game'?(g.game==='ball'?match?.men[g.n]:tag?.kids[g.n]):null
    if(p.actor){const a=p.actor;x=SCHOOL.x+a.x;z=SCHOOL.z+a.z;yaw=a.yaw}
    // Where the day only says "now by the chair", he walks there from the bed.

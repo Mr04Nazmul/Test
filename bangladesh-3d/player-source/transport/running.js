@@ -67,8 +67,9 @@ export function running(
   if(patrol)world.createCollider(R.ColliderDesc.cuboid(.85,.58,1.19).setTranslation(0,1.22,-.24).setMass(0),body)
   if (track && !cart && !patrol)
     world.createCollider(
-      R.ColliderDesc.cuboid(0.65, 0.26, 0.51)
-        .setTranslation(0, 0.55, -rear)
+      // The bed of the van is as long and as high as one sees it.
+      (id === "van" ? R.ColliderDesc.cuboid(0.65, 0.275, 0.66).setTranslation(0, 0.555, -1.06) : R.ColliderDesc.cuboid(0.65, 0.26, 0.51)
+        .setTranslation(0, 0.55, -rear))
         .setMass(0),
       body,
     );

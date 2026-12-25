@@ -1,3 +1,4 @@
+import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
 import {economy,tiny} from './efficiency.js'
@@ -72,6 +73,21 @@ renderer.shadowMap.enabled = true;
 // Asking the driver for its shader log makes it wait for every single one.
 renderer.debug.checkShaderErrors = capture;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
+// Where a figure is, for sorting: from some of its points. All of them, each bent
+// by its bones, stopped the game for a moment whenever somebody came into view.
+T.SkinnedMesh.prototype.computeBoundingSphere = function () {
+  const n = this.geometry.attributes.position.count, step = Math.max(1, Math.floor(n / 160)), v = new T.Vector3(), box = new T.Box3();
+  for (let i = 0; i < n; i += step) box.expandByPoint(this.getVertexPosition(i, v));
+  this.boundingSphere ??= new T.Sphere(); box.getBoundingSphere(this.boundingSphere); this.boundingSphere.radius *= 1.1;
+};
+// A phone reads the shadows four times for every point of the picture, not sixteen.
+if (matchMedia("(pointer:coarse)").matches) {
+  const key = "shadowmap_pars_fragment", code = T.ShaderChunk[key],
+    from = code.indexOf("shadow = (", code.indexOf("defined( SHADOWMAP_TYPE_PCF_SOFT )")), to = code.indexOf("( 1.0 / 9.0 );", from);
+  if (from > 0 && to > 0) T.ShaderChunk[key] = code.slice(0, from) + `vec2 g = smoothstep( 0.0, 1.0, f );
+      shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), g.x ),
+        mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), g.x ), g.y );` + code.slice(to + 14);
+}
 let cam = new T.PerspectiveCamera(53, innerWidth / innerHeight, 0.08, 14000);
 cam.rotation.order = "YXZ";
 const cameras = {
@@ -577,8 +593,8 @@ function draw(ms) {
     move(time.value);
     animate(time.value, cam);
     sunlight(cam, q);
-    stream(cam, Math.max(0,q-load));
-    if(playing)tiny(scene,cam,innerHeight,time.value);
+    stream(cam, Math.max(0,q-load), q);
+    if(playing){tiny(scene,cam,innerHeight,time.value);wholes(cam,q>1?30:load?11:16)}
     if(eco&&!hd)economy(scene)
     takeTurns(renderer, q, load);
     if (survey) renderPlan(renderer, scene);
