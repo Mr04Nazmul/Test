@@ -24,8 +24,9 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
   try{
    captures??=await loadCaptures()
    const id=figures[b.serial%figures.length]
-   if(!files.has(id))files.set(id,(await loader.loadAsync('./characters/village-'+id+'.glb')).scene)
-   const body=clone(files.get(id)),box=new T.Box3().setFromObject(files.get(id),true),k=TALL/(box.max.y-box.min.y),model=new T.Group()
+   if(!files.has(id))files.set(id,await loader.loadAsync('./characters/village-'+id+'.glb'))
+   if(b.out)throw Error('gone meanwhile')
+   const body=clone(files.get(id).scene),box=new T.Box3().setFromObject(files.get(id).scene,true),k=TALL/(box.max.y-box.min.y),model=new T.Group()
    body.scale.multiplyScalar(k);body.position.y=-box.min.y*k;model.add(body);model.name='keeper '+b.id
    model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true}})
    const rig=createRig(model,captures);model.updateMatrixWorld(true)
@@ -33,10 +34,33 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    const stride=rig.clip('Stride',level,.16,{as:'Walk'}),pace=captures.clips.Stride.stride*rig.leg/stride.duration,mixer=new T.AnimationMixer(model)
    const idle=mixer.clipAction(standingArms(model,b.serial)).play(),walk=mixer.clipAction(stride);walk.play().setEffectiveWeight(0);idle.time=b.serial*.7
    const hull=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());world.createCollider(R.ColliderDesc.capsule(.55,.24),hull)
-   const a={b,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
+   const a={b,figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
    staff.set(b.id,a);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
-  }catch(e){retry=clock+15;console.warn('No shopkeeper',b.id,e)}
+  }catch(e){if(!b.out){retry=clock+15;console.warn('No shopkeeper',b.id,e)}}
   loading=false
+ }
+ // ---- not at his work ---------------------------------------------------------
+ // Hit, or told to get out, he is a person like any other in the village: he
+ // runs, quarrels or hits back, and comes back to his shop when it is over.
+ const NATURE=['flee','quarrel','fight','flee','quarrel']
+ const beside=reach=>{let best=null;for(const a of staff.values()){const p=a.model.position,x=p.x-s.p.x,z=p.z-s.p.z,d=hypot(x,z);if(d<reach&&abs(p.y-s.p.y)<.6&&(x*sin(s.angle)+z*cos(s.angle))/(d||1)>-.2){best=a;reach=d}}return best}
+ function stepOut(a){
+  const b=a.b,nature=b.nature??=NATURE[b.serial%5],p=a.model.position.clone(),yaw=a.model.rotation.y
+  a.order&&settle(a,false);b.kettle&&(b.kettle.hidden=false);a.acting.stop()
+  a.mixer.stopAllAction();a.model.removeFromParent();world.removeRigidBody(a.hull);staff.delete(b.id);b.out=true
+  const r=ph.people.adopt({id:'keeper-'+b.id,name:'দোকানদার',role:b.title,appearance:+a.figure,i:b.serial%6,keeper:b,nature,x:p.x,z:p.z,since:clock,
+   home(r){ph.people.dismiss(r);b.out=false;tell(b.title+': দোকান আবার খোলা')},gone(){b.out=false}},files.get(a.figure),captures,p,yaw)
+  if(!r)b.out=false
+  return r
+ }
+ ph.rouse=test=>{const a=beside(test?1.9:2.3);if(test)return !!a;return a&&stepOut(a)}
+ function evict(b){
+  const a=staff.get(b.id),r=a&&stepOut(a);if(!r)return false
+  const mind=ph.temper;r.wantsCall=true;ph.law?.crime('evict',r,1.5)
+  if(b.nature==='flee')mind.flee(r,mind.SAY.evicted.flee[b.serial%2])
+  else if(b.nature==='fight'){mind.say(r,mind.SAY.evicted.fight[b.serial%2],3);r.angry=14;s.fight=3}
+  else mind.scold(r,[mind.SAY.evicted.quarrel[b.serial%2],mind.SAY.quarrel[b.serial%3],mind.SAY.quarrel[3],mind.SAY.quarrel[4]],()=>{r.calling={t:0}})
+  return true
  }
  function dismiss(a){
   if(a.order)settle(a,false)
@@ -153,7 +177,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    look=.4
    const close=stores.map(b=>[hypot(b.matrix.elements[12]-s.p.x,b.matrix.elements[14]-s.p.z),b]).filter(([d])=>d<24).sort((a,b)=>a[0]-b[0])
    for(const a of staff.values()){const i=close.findIndex(([,b])=>b===a.b);if(!a.order&&(i<0||i>MOST))dismiss(a)}
-   const next=close.slice(0,MOST).find(([d,b])=>d<19&&!staff.has(b.id));if(next&&!loading&&clock>retry)hire(next[1])
+   const next=close.slice(0,MOST).find(([d,b])=>d<19&&!staff.has(b.id)&&!b.out);if(next&&!loading&&clock>retry)hire(next[1])
   }
   for(const a of [...staff.values()]){
    const p=local(a.b,s.p),d=hypot(p.x-a.x,p.z-a.z)
@@ -173,5 +197,5 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
- return {update,order,staff,at:b=>staff.get(b.id),jobs}
+ return {update,order,staff,stores,evict,at:b=>staff.get(b.id),jobs}
 }

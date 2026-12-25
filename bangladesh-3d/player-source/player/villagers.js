@@ -10,6 +10,9 @@ import {contacts} from './contact.js'
 import {createBrawl} from './brawl.js'
 import {createFighter,createFlinch} from './body/fight.js'
 import {prepare,velocity} from './crowd'
+import {temper} from './temper.js'
+import {uniform} from './uniform.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
 import {outer} from '../land.js'
@@ -46,7 +49,8 @@ const manners={
   '06-Kabir':['পড়াশোনা চলছে তো?','সময়ের মূল্য দিও']}
 const greeting=a=>{const l=manners[a.id]||['কেমন আছেন?'];return a.beaten?'আমার কাছে আইবেন না!':l[a.met=((a.met??-1)+1)%l.length]}
 
-function release(model) {
+// `shared`: the pictures on it are those of others too.
+function release(model,shared=false) {
   const resources = new Set()
   model.traverse(o=>{
     if(!o.isMesh)return
@@ -54,14 +58,14 @@ function release(model) {
     if(o.skeleton)resources.add(o.skeleton)
     for(const m of [o.material].flat()){
       resources.add(m)
-      for(const tex of Object.values(m))if(tex?.isTexture)resources.add(tex)
+      if(!shared)for(const tex of Object.values(m))if(tex?.isTexture)resources.add(tex)
     }
   })
   model.removeFromParent()
   for(const r of resources)r.dispose()
 }
 
-export function villagers(scene,ph,s,tell,sound){
+export function villagers(scene,ph,s,tell,sound,cam){
   const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
   const world=ph.world
   const residents=routes.map(([id,name,role,h,x,z,bx,bz],i)=>{
@@ -70,10 +74,20 @@ export function villagers(scene,ph,s,tell,sound){
   })
   // Somebody in every village out in the country.
   outer.folk.forEach(({look,...a},k)=>residents.push({...a,i:k%6,appearance:look,retry:0,progress:0}))
-  function officer(id,x,z,bx,bz,face){
-    const a={id,name:'পুলিশ',role:id==='station'?'বাজার ফাঁড়ি':'টহল',h:1.674,x,z,bx,bz,
-      i:11+face,retry:0,police:true,face}
+  // A policeman: `more` has his name and rank, and what tells him what to do.
+  function officer(id,x,z,more){
+    const a={id,name:'পুলিশ',role:'রূপনগর থানা',h:1.71,x,z,bx:x,bz:z,appearance:6,
+      i:10,retry:0,progress:0,police:true,...more}
     residents.push(a)
+    return a
+  }
+  // Somebody who was here already in another part, such as a shopkeeper, with
+  // the figure he had, where he stood.
+  function adopt(more,file,captures,p,yaw){
+    const a={h:1.67,retry:0,progress:0,bx:more.x,bz:more.z,...more}
+    residents.push(a);prepare(a);a.brain=residentBrain(a);a.shared=true
+    try{raise(a,file.scene,file.animations,captures,{x:p.x,y:p.y+a.h/2+.02,z:p.z},yaw)}
+    catch(e){residents.splice(residents.indexOf(a),1);console.warn('Nobody there',a.id,e);return null}
     return a
   }
   function dismiss(a){
@@ -82,15 +96,15 @@ export function villagers(scene,ph,s,tell,sound){
     residents.splice(residents.indexOf(a),1)
   }
   let loading=0,clock=0
-  function distance(a){return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
+  function distance(a){const p=a.model&&(a.away||a.duty)?a.body.translation():a;return Math.hypot(s.p.x-p.x,s.p.z-p.z)}
   function clear(a){
     a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
     a.mixer.stopAllAction()
     a.mixer.uncacheRoot(a.model)
-    release(a.model)
-    a.meet=false
+    release(a.model,a.shared)
+    a.meet=false;a.quarrel=a.away=a.dodge=null
     a.fighter=a.flinch=a.strike=a.knock=null;a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
   }
   function spot(a){
@@ -119,6 +133,21 @@ export function villagers(scene,ph,s,tell,sound){
         : './villagers/'+(a.police?'police.glb':a.id+'-NPC.glb')
       const [file,captures]=await Promise.all([loader.loadAsync(url),loadCaptures()])
       model=file.scene
+      if(a.removed||!a.far&&distance(a)>24){release(model);return}
+      const pos=a.aboard?{x:a.x,y:-40,z:a.z}:a.y!==undefined?{x:a.x,y:a.y+a.h/2+.04,z:a.z}:spot(a)
+      if(!pos){release(model);a.retry=clock+1;return}
+      raise(a,model,file.animations,captures,pos)
+      model=null
+    }catch(e){
+      if(model)release(model)
+      a.retry=clock+20
+      console.warn('Villager unavailable',a.id,e)
+    }finally{loading--;a.loading=false}
+  }
+  // Puts the figure on its feet: the ways it moves, and the body it has here.
+  function raise(a,model,animations,captures,pos,yaw){
+      const file={animations}
+      if(a.shared){model=clone(model);model.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=o.material.clone()}})}
       if(a.appearance){
         const bounds=new T.Box3().setFromObject(model,true)
         const scale=a.h/(bounds.max.y-bounds.min.y)
@@ -128,9 +157,7 @@ export function villagers(scene,ph,s,tell,sound){
         wrapper.add(model)
         model=wrapper
       }
-      if(a.removed||distance(a)>24){release(model);return}
-      const pos=spot(a)
-      if(!pos){release(model);a.retry=clock+1;return}
+      const paint=a.police&&uniform(model,a.h,a.appearance,a.rank)
       model.name=a.id
       model.traverse(o=>{
         if(a.face&&o.morphTargetInfluences?.length>=a.face)o.morphTargetInfluences[a.face-1]=1
@@ -146,7 +173,7 @@ export function villagers(scene,ph,s,tell,sound){
       if(rig){
         model.updateMatrixWorld(true)
         const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y
-        const woman=/^0[24]-/.test(a.id)
+        const woman=/^0[24]-/.test(a.id)&&!a.police
         for(const key of ['Walk','Run','Back']){
           const take=key==='Walk'&&!woman?'Stride':key
           const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(take,ankle),0)).y
@@ -174,6 +201,7 @@ export function villagers(scene,ph,s,tell,sound){
       }
       a.rig=rig;a.acting=acting;a.meet=false
       if(rig)a.flesh=softBody(model)
+      if(paint)paint()
       a.pose=residentMotion(model,world)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
@@ -184,29 +212,31 @@ export function villagers(scene,ph,s,tell,sound){
       Object.assign(a,{model,mixer,actions,body,collider,control,action:'Idle',toward:true,
         pause:1+a.i*.23,wave:0,cooldown:0,blocked:0,offset:pos.z-a.z})
       model.position.set(pos.x,pos.y-a.h/2,pos.z)
-      model.rotation.y=Math.atan2(s.p.x-pos.x,s.p.z-pos.z)
+      model.rotation.y=yaw??a.facing??Math.atan2(s.p.x-pos.x,s.p.z-pos.z)
+      if(a.aboard)body.setEnabled(false)
       scene.add(model)
-    }catch(e){
-      if(model)release(model)
-      a.retry=clock+20
-      console.warn('Villager unavailable',a.id,e)
-    }finally{loading--;a.loading=false}
   }
   function update(dt){
     clock+=dt
-    for(const a of residents)if(a.model&&distance(a)>27)clear(a)
+    for(const a of [...residents])if(a.model&&!a.far&&distance(a)>27){clear(a);if(a.keeper){residents.splice(residents.indexOf(a),1);a.gone?.(a)}}
     if(loading<2){
-      const next=residents.filter(a=>!a.model&&!a.loading&&clock>=a.retry&&distance(a)<20)
+      const next=residents.filter(a=>!a.model&&!a.loading&&clock>=a.retry&&!a.keeper&&(a.far||distance(a)<20))
         .sort((a,b)=>distance(a)-distance(b))[0]
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
       if(a.fall){a.fall.pose();a.flesh?.update(dt);continue}
+      // On a seat, of a car or behind a desk, and on the way there or back.
+      if(a.aboard){a.aboard(a,dt);a.flesh?.update(dt);continue}
       const p=a.body.translation()
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
+      if(a.shift){a.shift.multiplyScalar(Math.exp(-dt*5));a.model.position.add(a.shift);if(a.shift.lengthSq()<1e-5)a.shift=null}
       a.pose(a,s,dt)
+      a.model.updateMatrixWorld(true);mind.gesture(a);a.after?.(a,dt)
       a.flesh?.update(dt)
     }
+    for(const a of [...residents])if(a.leaving)a.home(a)
+    mind.update(dt)
   }
   // Run into by the cycle or van the player is riding.
   function struck(a,p,cart){
@@ -215,11 +245,12 @@ export function villagers(scene,ph,s,tell,sound){
     const c=cart.translation(),d=new T.Vector3(p.x-c.x,0,p.z-c.z),dir=v.clone().divideScalar(speed)
     const ahead=d.dot(dir),aside=Math.abs(d.x*dir.z-d.z*dir.x)
     if(ahead<0||ahead>1.3+speed*.03||aside>.52||Math.abs(p.y-a.h/2-c.y)>1.1)return false
-    a.daze=Math.min(1.6,speed*.2)
+    a.daze=Math.min(1.6,speed*.2);ph.law?.crime('hit',a,2.5);mind.hurt(a);mind.alarm(a)
     impact(a,ph.world,v.multiplyScalar(.85),'hit')
     return !!a.fall
   }
-  const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound)
+  const mind=temper(s,ph,residents,cam);ph.temper=mind
+  const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound,mind)
   createMeeting(s,ph,residents,tell)
   const last=s.p.clone()
   function tick(dt){
@@ -228,6 +259,7 @@ export function villagers(scene,ph,s,tell,sound){
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
     for(const a of residents)if(a.model){
       if(a.fall){a.fall.tick(dt);continue}
+      if(a.aboard)continue
       const p=a.body.translation(),m=a.model
       const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
       a.pause-=dt
@@ -236,7 +268,7 @@ export function villagers(scene,ph,s,tell,sound){
       const cart=s.riding&&range<3.2&&ph.transport?.cart?.body
       if(cart&&struck(a,p,cart))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
-      if(near&&a.cooldown<=0&&!s.action&&!s.message){
+      if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
@@ -244,14 +276,15 @@ export function villagers(scene,ph,s,tell,sound){
           tell(a.name+' · '+a.role+(a.police||s.fight>0?'':' — '+greeting(a)))
         }
       }
-      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=brawl.tick(a,p,range,dt)
+      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)
+      a.pace=mood?.pace;if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
       const greet=mood?mood.face:a.meet||!free&&((near&&!a.patrol)||a.wave>0)
-      const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
+      const yaw=mood?.yaw!==undefined?mood.yaw:greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       m.rotation.y+=T.MathUtils.clamp(turn,-a.cfg.turnSpeed*dt,a.cfg.turnSpeed*dt)
-      const move=mood?mood.go&&(mood.face||Math.abs(turn)<.6):!greet&&a.pause<=0&&Math.abs(turn)<.25
+      const move=mood?mood.go&&(mood.face||mood.yaw!==undefined||Math.abs(turn)<.9):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
       a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
@@ -263,7 +296,7 @@ export function villagers(scene,ph,s,tell,sound){
       const action=a.wave>0?'Wave':mood?.push&&a.actions.Back?speed>.25?'Back':'Idle':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
         a.actions[a.action].fadeOut(.21)
-        a.actions[action].reset().fadeIn(.21).play()
+        const next=a.actions[action].reset().fadeIn(.21);a.pose.start(()=>next.play())
         a.action=action
       }
       if(action==='Run')a.actions.Run.timeScale=speed/(a.actions.Run.getClip().pace||a.cfg.runSpeed)
@@ -271,5 +304,5 @@ export function villagers(scene,ph,s,tell,sound){
       if(action==='Walk')a.actions.Walk.timeScale=speed/(a.actions.Walk.getClip().pace||1.22)
     }
   }
-  return {update,tick,residents,officer,dismiss}
+  return {update,tick,residents,officer,dismiss,adopt,mind,brawl}
 }

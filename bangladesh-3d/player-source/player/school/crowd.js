@@ -18,7 +18,7 @@ export function crowd(scene,shadows){
   const g=new T.BufferGeometry();for(const [k,a] of Object.entries(geometry.attributes))if(/position|normal|^uv$|skin/.test(k))g.setAttribute(k,a);g.setIndex(geometry.index)
   const beat=new T.InstancedBufferAttribute(new Float32Array(limit*4),4),one=new T.InstancedBufferAttribute(new Float32Array(limit*3),3),two=new T.InstancedBufferAttribute(new Float32Array(limit*3),3)
   for(const a of [beat,one,two])a.setUsage(T.DynamicDrawUsage);g.setAttribute('beat',beat);g.setAttribute('one',one);g.setAttribute('two',two)
-  const m=new T.MeshStandardMaterial({map,roughness:rough,metalness:0});m.userData.preserve=true
+  const m=new T.MeshStandardMaterial({map,roughness:rough,metalness:0,side:paint==="skin"?T.FrontSide:T.DoubleSide});m.userData.preserve=true
   m.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s);s.vertexShader='attribute vec3 one,two;varying vec3 vOne,vTwo;\n'+s.vertexShader.replace('vec3 transformed=','vOne=one;vTwo=two;vec3 transformed=')
    s.fragmentShader='varying vec3 vOne,vTwo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+PAINT[paint].replace('LOW',low).replace('HIGH',high))}
   m.customProgramCacheKey=()=>'school-'+paint+low

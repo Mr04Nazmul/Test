@@ -2,17 +2,16 @@
 // or put their hands up and get away.
 import {Vector3 as V,MathUtils as M} from 'three'
 import {moves,mark} from './body/fight.js'
-export function createBrawl(s,ph,residents,sound=()=>{}){
+export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
   // The young men and the police hit back; the old, and the women, get away.
-  const brave=a=>!!a.police||a.id==='05-Nahid'||a.id==='01-Rahim'
-  const away=(a,p,seconds)=>{const x=p.x-s.p.x,z=p.z-s.p.z,l=Math.hypot(x,z)||1;a.fear=seconds;a.escapeX=x/l;a.escapeZ=z/l;a.angry=0;a.guard=0}
+  const brave=a=>mind.bold(a)
   // Only one of them strikes at a time.
   const turnOf=a=>!residents.some(b=>b!==a&&b.strike)
   return {
     up(a){
       // Back on their feet: most have had enough.
       a.strike=a.knock=null;a.stun=0
-      if(brave(a)&&!a.beaten)a.angry=9;else a.flee=true
+      if(brave(a)&&(!a.beaten||a.police))a.angry=a.police?4:9;else a.flee=true
       a.beaten=(a.beaten||0)+1
     },
     // null leaves the villager to their own life.
@@ -22,13 +21,13 @@ export function createBrawl(s,ph,residents,sound=()=>{}){
       if(a.knock){
         const k=a.knock;k.time+=dt
         a.guard=M.damp(a.guard,.0,8,dt);a.strike=null;a.pause=0
-        if(k.time>=k.span){a.knock=null;a.alarm=.25;if(!a.meet)brave(a)?a.angry=9:a.flee=a.stun>40}
+        if(k.time>=k.span){a.knock=null;a.alarm=.25;if(!a.meet)brave(a)?a.angry=a.police?4:9:a.flee=true}
         else{const f=(1-M.smoothstep(k.time,k.span*.35,k.span))*1.15;return {face:true,go:false,push:{x:k.x*f,z:k.z*f},dx:0,dz:0,free:false}}
       }
       // Never inside one another.
       if(range<.64&&s.fight>0&&!s.fall){const x=(p.x-s.p.x)/range,z=(p.z-s.p.z)/range;a.pause=0;return {face:true,go:false,push:{x:x*.9,z:z*.9},dx:0,dz:0,free:false}}
-      if(a.flee){a.flee=false;away(a,p,5.5);a.wave=0;a.pause=0;return null}
-      if(a.fear>0)return null
+      if(a.flee){a.flee=false;mind.flee(a);return null}
+      if(a.fear>0||a.away)return null
       if(a.strike){
         const q=a.strike,m=moves[q.move];q.time+=dt
         if(!q.hit&&q.time>=m.at){
@@ -45,13 +44,15 @@ export function createBrawl(s,ph,residents,sound=()=>{}){
         if(q.time>=m.to-m.from)a.strike=null
         return {face:true,go:false,dx:0,dz:0,free:false}
       }
+      // Shouting goes with it.
+      if(a.angry&&!a.police&&range<7&&mind.clock-(a.cried||-9)>4.5){a.cried=mind.clock;mind.say(a,['আয় দেখি, কত সাহস তোর!','আজকে তোরে ছাড়ুম না!','আমার গায়ে হাত দিলি!'][Math.random()*3|0],2.2)}
       if(a.angry&&!s.riding&&!s.boating&&!s.swim&&range<7){
         a.wave=0;a.pause=0
         a.guard=M.damp(a.guard,1,7,dt)
         a.alarm=(a.alarm||0)-dt
         if(s.fall){a.angry=Math.min(a.angry,1.2);return {face:true,go:false,dx:0,dz:0,free:false}}
         const x=s.p.x-p.x,z=s.p.z-p.z
-        if(range>.98)return {face:true,go:true,dx:x,dz:z,free:false}
+        if(range>.98){const m=mind.go(a,p,s.p.x,s.p.z,dt,a.police?3.4:2.3,.9);if(m){m.face=!m.free||range<3;return m}return {face:true,go:true,dx:x,dz:z,free:false}}
         if(a.alarm<=0&&turnOf(a)){
           const move=Math.random()<.6?'jab':'cross',rig=()=>ph.playerRig?.()
           a.strike={move,time:0,hit:false,target:()=>{const r=rig();return r&&!s.fall?mark(r,'face'):null}}

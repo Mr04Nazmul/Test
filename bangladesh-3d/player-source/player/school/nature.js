@@ -1,8 +1,8 @@
 // What kind of person each of them is, and what they do about him: one says
 // salaam, one wants to show his marks, one is afraid, one plays a trick, a
 // teacher tells him off, and three of the big boys look for a quarrel. Whoever
-// is busy with him leaves the day's plan for that long and goes back to it by
-// the way he came.
+// is busy with him leaves the day's plan for that long. One he frightened runs
+// off to some other place and takes his day up again from there.
 import * as T from 'three'
 const {sin,cos,min,max,abs,hypot,atan2,PI,floor}=Math
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),pick=a=>a[floor(Math.random()*a.length)]
@@ -34,6 +34,9 @@ export const LINES={
  robChase:['চোর! চোর! আমার রিকশা নিয়া গেল!','ওই খাড়া! আমার রিকশা দে!','ধর ধর! রিকশা চোর!'],
  robFight:['রিকশায় হাত দিলি ক্যান!','আইজ তোরে ছাড়ুম না!'],
  robKind:['আস্তে চালাইয়েন ভাই, পরে ফেরত দিয়েন','ভাই, এইডাই আমার রুজি, ফেরত দিয়েন কিন্তু'],
+ again:['আবার আইতেছে! পালাই!','আমারে ছাইড়া দেন!','ও মা, পিছে পিছে আসে!'],
+ calm:['উফ! বাঁচলাম…','ওইদিকে আর যামু না','লোকটা ভালো না, দূরে থাকি','বুকটা এখনো ধড়ফড় করতেছে','অন্য রাস্তা দিয়া যাই'],
+ happy:['আজকে দিনটা সুন্দর!','হা হা, মজা হইছে আজকে!','মনটা ভালো আজকে ভাইয়া'],
  rider:['আমার রিকশা! এখন হাঁইটা যাইতে হবে','ও মা, রিকশা নিয়া গেল!'],
  halt:['জি ভাইয়া, বলেন?','জি, দাঁড়াইছি ভাইয়া','কী হইছে ভাইয়া?'],
  bye:['আচ্ছা ভাইয়া, আসি','যাই ভাইয়া, ক্লাস আছে'],
@@ -85,7 +88,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  const free=p=>p.stray||p.leg&&(p.leg.k==='stay'||p.leg.k==='move')&&!p.leg.seat&&!p.leg.bed&&p.leg.clip!=='ride'&&!p.leg.cycle&&!p.actor&&p.sat<.05&&!p.rider&&!p.a.seller&&p.px===p.px
  function begin(p,k,more){
   if(!free(p))return null
-  const old=p.act;return p.act={k,t:0,x:p.px,z:p.pz,yaw:p.yaw??0,v:0,clip:'idle',still:p.o.y===p.o.y&&!p.stray,trail:old?.trail||[],...more}
+  return p.act={k,t:0,x:p.px,z:p.pz,yaw:p.yaw??0,v:0,clip:'idle',still:p.o.y===p.o.y&&!p.stray,...more}
  }
  function walk(p,a,x,z,v,dt,near=0){
   const dx=x-a.x,dz=z-a.z,l=hypot(dx,dz);if(l<=near+.03||a.still){a.v=0;a.clip='idle';return true}
@@ -93,7 +96,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   if(!ok)for(const turn of [.6,-.6,1.2,-1.2]){const c=cos(turn),n=sin(turn),q=ux*c+uz*n,w=uz*c-ux*n;if(open(p,a,q,w)){ux=q;uz=w;ok=true;break}}
   if(!ok){a.v=0;a.clip='idle';a.stuck=(a.stuck||0)+dt;return false}
   const step=min(l-near,v*dt);a.x+=ux*step;a.z+=uz*step;a.v=v;a.clip=v>1.9?'run':'walk';a.yaw+=diff(atan2(ux,uz),a.yaw)*min(1,9*dt)
-  const e=a.trail.at(-1);if(!e||hypot(e[0]-a.x,e[1]-a.z)>.7)a.trail.push([a.x,a.z]);return false
+  return false
  }
  const face=(a,dt,yaw=toHim(a.x,a.z))=>{a.yaw+=diff(yaw,a.yaw)*min(1,7*dt)}
  const stand=(a,clip,dt)=>{a.v=0;a.clip=clip;face(a,dt)}
@@ -111,11 +114,26 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    stand(a,a.shows?'show':'talk',dt)
    if(a.t-a.told>(a.trick?1.3:4.2)){if(a.trick){a.k='laugh';a.t=0;say(p,pick(LINES.joke))}else home(a)}
   },
-  laugh(p,a,dt){stand(a,'laugh',dt);if(a.t>2){a.k='flee';a.t=0;a.far=4;a.sx=a.x;a.sz=a.z}},
+  laugh(p,a,dt){stand(a,'laugh',dt);if(a.t>2)home(a)},
+  // Runs for some other place, out of sight of him if there is one, looks back
+  // once there, gets his breath again and goes on from there: not back to where
+  // it happened.
   flee(p,a,dt){
-   const d=hypot(a.x-me.x,a.z-me.z),gone=hypot(a.x-a.sx,a.z-a.sz)
-   if(!a.rest&&(d<a.far+1&&gone<a.far)&&a.t<5&&!a.still&&!(a.stuck>.25)){const k=1/max(.1,d);walk(p,a,a.x+(a.x-me.x)*k*4,a.z+(a.z-me.z)*k*4,3+share(p.a.i,5)*.7,dt);if(a.v)return}
-   a.rest??=a.t;stand(a,d<3.2?'cower':'idle',dt);if(a.t-a.rest>(d<3?5:2.6))home(a)
+   const d=hypot(a.x-me.x,a.z-me.z)
+   if(a.still||p.stray&&a.short){if(a.rest===undefined&&d<4&&a.t<3&&!a.still&&!(a.stuck>.25)){const k=1/max(.1,d);walk(p,a,a.x+(a.x-me.x)*k*4,a.z+(a.z-me.z)*k*4,3.2,dt);if(a.v)return}a.rest??=a.t;stand(a,d<3.2?'cower':'idle',dt);if(a.t-a.rest>(d<3?5:2.6))home(a);return}
+   if(!a.goal||a.stuck>.5&&(a.tries=(a.tries||0)+1)<7){a.goal=refuge(p,a);a.stuck=0}
+   const l=hypot(a.goal[0]-a.x,a.goal[1]-a.z)
+   if(l>.8&&a.t<16&&!(a.stuck>.5)){walk(p,a,a.goal[0],a.goal[1],(d<9?3.4:2.7)+share(p.a.i,5)*.6,dt,.4);if(a.t>(a.cry??1.6)&&d<9){a.cry=a.t+4+share(p.a.i,9)*3;if(Math.random()<.5)say(p,pick(LINES.afraid),1.8)}return}
+   a.k='shelter';a.t=0;a.leg=p.leg;p.fear=max(p.fear||0,.6);p.shunned=now()+150
+  },
+  // Where he ran to. He keeps an eye on the man, moves off if he comes after
+  // him, and otherwise calms down and takes up his own business again.
+  shelter(p,a,dt){
+   const d=gap(p);p.fear=max(0,(p.fear||0)-dt/14)
+   if(d<4.6&&now()-(p.shunned||0)<0){a.k='flee';a.t=0;a.goal=null;a.tries=0;if(Math.random()<.6)say(p,pick(LINES.again));return}
+   a.v=0;a.clip=a.t<3&&d<12?'cower':a.t>5&&a.t<9?'talk':'idle';if(d<16)face(a,dt)
+   if(a.t>4&&!a.said){a.said=true;say(p,pick(LINES.calm))}
+   if(a.t>9+share(p.a.i,6)*8)home(a)
   },
   // Out of the way of a vehicle.
   dodge(p,a,dt){const l=hypot(a.gx-a.x,a.gz-a.z);if(l>.08&&a.t<1.1){walk(p,a,a.gx,a.gz,3.6,dt);return}stand(a,a.t<1.6?'cower':'idle',dt);if(a.t>2.2)home(a)},
@@ -147,14 +165,33 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    stand(a,'scold',dt);if(a.t>18||d>30){a.k='idle';a.t=0}else if(!a.end){a.end=true;say(p,pick(LINES.scolds))}
   },
   idle(p,a,dt){a.v=0;a.clip='idle';if(gap(p)<5)face(a,dt)},
-  // By the way he came, to where the plan has him.
+  // On to where his own day has him by now. Its hours went on while he was away,
+  // so that is further along his way, not the spot he ran from.
   back(p,a,dt,X,Z){
    if(p.stray){a.k='idle';return}
-   while(a.trail.length&&hypot(a.trail.at(-1)[0]-a.x,a.trail.at(-1)[1]-a.z)<.35)a.trail.pop()
-   const g=hypot(X-a.x,Z-a.z)<1?null:a.trail.at(-1),[x,z]=g||[X,Z]
-   const dx=x-a.x,dz=z-a.z,l=hypot(dx,dz);if(!g&&l<.1||a.still||a.t>14){p.act=null;p.easeX=a.x-X;p.easeZ=a.z-Z;if(hypot(p.easeX,p.easeZ)>9)p.easeX=p.easeZ=0;return}
-   const v=1.45,k=min(1,v*dt/l);a.x+=dx*k;a.z+=dz*k;a.v=v;a.clip='walk';a.yaw+=diff(atan2(dx,dz),a.yaw)*min(1,8*dt)
+   const l=hypot(X-a.x,Z-a.z)
+   if(l<.12||a.still||a.t>40){p.act=null;p.easeX=a.x-X;p.easeZ=a.z-Z;if(hypot(p.easeX,p.easeZ)>9)p.easeX=p.easeZ=0;return}
+   // The man still stands there: he rather waits where he is.
+   if((p.shunned||0)>now()&&hypot(X-me.x,Z-me.z)<6&&p.leg.k==='stay'&&a.t<30){a.v=0;a.clip='idle';if(gap(p)<12)face(a,dt);return}
+   if(p.dist>45){p.act=null;return}
+   if(l<2.2||a.stuck>1){const v=1.4,k=min(1,v*dt/l);a.x+=(X-a.x)*k;a.z+=(Z-a.z)*k;a.v=v;a.clip='walk';a.yaw+=diff(atan2(X-a.x,Z-a.z),a.yaw)*min(1,8*dt)}
+   else walk(p,a,X,Z,p.o.v>1.8?2.6:1.5,dt)
   },
+ }
+ // Somewhere else to be: twelve to twenty-five metres off, away from him, on
+ // open ground, and best of all behind something he cannot see through.
+ function refuge(p,a){
+  const off=atan2(a.x-me.x,a.z-me.z);let best=null,most=-9
+  for(let i=0;i<11;i++){
+   const turn=(Math.random()-.5)*(i<6?1.9:3.6),r=12+Math.random()*13,x=a.x+sin(off+turn)*r,z=a.z+cos(off+turn)*r,y=level(x,z)
+   if(!(y>.9)||abs(y-level(a.x,a.z))>.5)continue
+   ray.origin.x=a.x;ray.origin.y=p.py+.6;ray.origin.z=a.z;ray.dir.x=(x-a.x)/r;ray.dir.z=(z-a.z)/r;ray.dir.y=0
+   const hit=world.castRay(ray,r,true,undefined,WALL),way=hit?hit.timeOfImpact:r;if(way<4)continue
+   const k=min(1,(way-.8)/r),g=[a.x+(x-a.x)*k,a.z+(z-a.z)*k],l=hypot(g[0]-me.x,g[1]-me.z)
+   ray.origin.x=me.x;ray.origin.y=me.y+1.4;ray.origin.z=me.z;ray.dir.x=(g[0]-me.x)/l;ray.dir.z=(g[1]-me.z)/l
+   const hidden=!!world.castRay(ray,l-.5,true,undefined,WALL),v=l+(hidden?8:0)-abs(turn)*2;if(v>most){most=v;best=g}
+  }
+  return best||[a.x+sin(off)*6,a.z+cos(off)*6]
  }
  function drive(p,dt,X,Z){const a=p.act;a.t+=dt;acts[a.k](p,a,dt,X,Z);return p.act||a}
  // ---- what they make of him --------------------------------------------------
@@ -162,6 +199,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  const busy=()=>out.people.reduce((n,p)=>n+(p.act&&p.act.k!=='back'&&p.act.k!=='flee'?1:0),0)
  const crowdNear=r=>[...out.people,...out.sellers,...out.strays].filter(p=>p.px===p.px&&(!p.a.seller||p.here)&&p.dist<40&&gap(p)<r&&same(p)&&p.leg?.k!=='aboard')
  function meet(p){
+  // One who was frightened or hit remembers it: he gives him a wide berth.
+  if((p.shunned||0)>now()&&!p.a.seller&&!p.a.teacher&&p.nature!=='fighter'){p.seen=now()+7;if(free(p)&&gap(p)<4.2){flee(p,pick(LINES.again));return true}return false}
   const n=p.nature,d=gap(p),calm=busy()<3&&me.speed<2.2&&!s.riding&&!s.strike
   p.seen=now()+50+share(p.a.i,floor(now()))*60
   if(p.a.seller)return false
@@ -193,10 +232,11 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   else if(n==='tough'){say(left,pick(LINES.robFight));left.act={...blank(left),k:'fight',long:16,runs:true,wait:.4}}
   else if(n==='kindly'){say(left,pick(LINES.robKind),4);left.act={...blank(left),k:'idle'}}
   else{left.act={...blank(left),k:'chase'}}
+  ph.law?.other('rob',3)
   for(const a of ph.residents||[])if(a.police&&a.model&&!a.fall){const q=a.body.translation();if(hypot(q.x-me.x,q.z-me.z)<16){a.angry=12;out.wanted=now()}}
   alarm(8,left)
  }
- const blank=p=>({t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',trail:[],still:false})
+ const blank=p=>({t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',still:false})
  // The nearest one in front of him.
  function ahead(reach,cone=.45,which=()=>true){
   let best=null;for(const p of [...out.people,...out.sellers,...out.strays]){if(p.a.seller&&!p.here||p.px!==p.px||p.dist>12||!which(p)||!same(p)||p.leg?.k==='aboard')continue
@@ -209,14 +249,14 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   const hit=ahead(1.35);if(!hit)return false
   const {p,x,z}=hit,line=pick(LINES.afraid),back={dx:x,dz:z}
   p.hurt=(p.hurt||0)+1
-  if(p.a.seller){say(p,pick(LINES.scolds));alarm(6,p);return true}
+  if(p.a.seller){ph.law?.other('blow',1.2);say(p,pick(LINES.scolds));alarm(6,p);return true}
   if(p.nature==='fighter'){
    if(p.o.y===p.o.y){say(p,pick(LINES.lost));return true}
    const out_=p.hurt>=3;if(out_)p.hurt=0
    begin(p,'reel',{...back,push:name==='shove'||name==='kick'?1.1:.7,next:()=>{if(out_){flee(p,pick(LINES.lost));p.seen=now()+240}else{const a=begin(p,'fight',{long:12});if(a){a.wait=.7;a.first=true}say(p,pick(LINES.fight))}}});alarm(6,p);return true
   }
   if(adult(p)){
-   const teacher=p.a.teacher,tough=p.nature==='tough'&&p.hurt<5
+   ph.law?.other('blow',1.2);const teacher=p.a.teacher,tough=p.nature==='tough'&&p.hurt<5
    begin(p,'reel',{...back,push:name==='shove'?1:.6,next:()=>{if(tough){const a=begin(p,'fight',{long:14});if(a)a.first=true;say(p,pick(LINES.robFight))}else if(teacher&&p.hurt<2)begin(p,'tell',{line:pick(LINES.scolds)});else flee(p,'বাঁচান! বাঁচান!')}})
    alarm(8,p);return true
   }

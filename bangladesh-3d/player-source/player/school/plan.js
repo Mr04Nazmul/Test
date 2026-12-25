@@ -8,6 +8,7 @@ import alignments from '../../alignments.json' with {type:'json'}
 const {sin,cos,hypot,abs,min,max,floor,ceil,round,atan2,PI}=Math
 
 import {DAY,T,clock} from './clock.js'
+import {outer} from '../../land.js'
 export {DAY,T,clock}
 
 const random=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -34,11 +35,19 @@ export const GOAL={x:15,z:44,wide:3,high:2.45},PITCH={x:15,z0:35,z1:53}
 
 // ---- roads -----------------------------------------------------------------
 const roads=layout.roads.map(r=>({...r,points:alignments[r.id]||r.points}))
-const nodes=[],lookup=new Map(),links=[]
-const node=(x,z)=>{const k=round(x*5)+','+round(z*5);if(!lookup.has(k)){lookup.set(k,nodes.length);nodes.push([x,z]);links.push([])}return lookup.get(k)}
-const spans=roads.flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width,road:r.id,cuts:[0,1]})))
+// Corners and the stretches between them.
+function net(){
+ const nodes=[],lookup=new Map(),links=[]
+ const node=(x,z)=>{const k=round(x*5)+','+round(z*5);if(!lookup.has(k)){lookup.set(k,nodes.length);nodes.push([x,z]);links.push([])}return lookup.get(k)}
+ const join=(a,b,w)=>{if(a===b)return;const l=hypot(nodes[a][0]-nodes[b][0],nodes[a][1]-nodes[b][1]);links[a].push([b,l,w]);links[b].push([a,l,w])}
+ return {nodes,links,node,join}
+}
+const pieces=roads=>roads.flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width,road:r.id,cuts:[0,1]})))
 const foot=(s,x,z)=>{const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],t=max(0,min(1,((x-s.a[0])*dx+(z-s.a[1])*dz)/(dx*dx+dz*dz||1)));return {t,x:s.a[0]+dx*t,z:s.a[1]+dz*t,d:hypot(x-s.a[0]-dx*t,z-s.a[1]-dz*t)}}
-for(const s of spans)for(const o of spans){
+function cross(spans){
+ for(const s of spans){s.x0=min(s.a[0],s.b[0])-6;s.x1=max(s.a[0],s.b[0])+6;s.z0=min(s.a[1],s.b[1])-6;s.z1=max(s.a[1],s.b[1])+6}
+ const list=[...spans].sort((a,b)=>a.x0-b.x0),wide=max(...spans.map(s=>s.x1-s.x0)),near=s=>{let i=0,j=list.length;while(i<j){const m=i+j>>1;list[m].x0<s.x0-wide?i=m+1:j=m}const out=[];for(;i<list.length&&list[i].x0<s.x1;i++){const o=list[i];if(o.x1>s.x0&&o.z0<s.z1&&o.z1>s.z0)out.push(o)}return out}
+ for(const s of spans)for(const o of near(s)){
  if(o===s||o.road===s.road)continue
  // Roads cross, or one ends on the other.
  for(const p of [o.a,o.b]){const f=foot(s,...p);if(f.d<o.w/2+.6)s.cuts.push(f.t),(o.joins??=[]).push([p,[f.x,f.z]])}
@@ -46,8 +55,13 @@ for(const s of spans)for(const o of spans){
  if(abs(c)<1e-6)continue
  const t=((o.a[0]-x1)*ez-(o.a[1]-z1)*ex)/c,u=((o.a[0]-x1)*dz-(o.a[1]-z1)*dx)/c
  if(t>=0&&t<=1&&u>=0&&u<=1)s.cuts.push(t)
-}
-const join=(a,b,w)=>{if(a===b)return;const l=hypot(nodes[a][0]-nodes[b][0],nodes[a][1]-nodes[b][1]);links[a].push([b,l,w]);links[b].push([a,l,w])}
+}return spans}
+function knit(spans,{node,join}){for(const s of spans){
+ const list=[...new Set(s.cuts.map(t=>+t.toFixed(6)))].sort((a,b)=>a-b).map(t=>node(s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t))
+ for(let i=1;i<list.length;i++)join(list[i-1],list[i],s.w)
+ for(const [p,q] of s.joins||[])join(node(...p),node(...q),s.w)
+}}
+const town=net(),{nodes,links,node}=town,spans=cross(pieces(roads))
 // A door leads to the nearest point of the road it was laid out to.
 function hook([x,z]){let best=null;for(const s of spans){const f=foot(s,x,z);if(!best||f.d<best.d-.01)best={...f,s}}best.s.cuts.push(best.t);return [best.x,best.z]}
 
@@ -58,16 +72,31 @@ export const sites=[
 ]
 for(const b of sites){b.door=spot(b,0,b.front);b.gate=b.access[0];b.road=hook(b.access[1])}
 const gate=at(0,SCHOOL.gate),mouth=hook(at(0,83))
-for(const s of spans){
- const list=[...new Set(s.cuts.map(t=>+t.toFixed(6)))].sort((a,b)=>a-b).map(t=>node(s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t))
- for(let i=1;i<list.length;i++)join(list[i-1],list[i],s.w)
- for(const [p,q] of s.joins||[])join(node(...p),node(...q),s.w)
-}
+knit(spans,town)
 const root=node(...mouth),far=nodes.map(()=>Infinity),via=[]
 {far[root]=0;const open=new Set([root]);while(open.size){let i=-1;for(const j of open)if(i<0||far[j]<far[i])i=j;open.delete(i);for(const [j,l,w] of links[i])if(far[i]+l<far[j]-1e-9){far[j]=far[i]+l;via[j]=[i,w];open.add(j)}}}
 for(const b of sites){b.node=node(...b.road);b.far=far[b.node]+hypot(b.gate[0]-b.road[0],b.gate[1]-b.road[1])}
 // From a home's stretch of road to the school: [x, z, road width] corners.
 function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
+
+// The way by road from one place to another, for the police: road corners from
+// the point of the road nearest to `from` to the one nearest to `to`. They know
+// the roads of the whole land, which nobody at the school has to.
+let land
+export function byRoad(from,to){
+ if(!land)knit(cross(pieces([...roads,...outer.roads])),land=net())
+ const {nodes,links}=land
+ const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
+ const a=near(from),b=near(to);if(!a||!b)return null
+ if(a.i===b.i&&a.j===b.j)return [[...a.p,a.w],[...b.p,b.w]]
+ const cost=nodes.map(()=>Infinity),prev=[],open=new Set()
+ for(const [k,d] of [[a.i,a.t*a.len],[a.j,(1-a.t)*a.len]]){cost[k]=d;open.add(k)}
+ while(open.size){let i=-1;for(const j of open)if(i<0||cost[j]<cost[i])i=j;open.delete(i);for(const [j,l,w] of links[i]){const c=cost[i]+l*(w<2.6?1.6:1);if(c<cost[j]-1e-9){cost[j]=c;prev[j]=[i,w];open.add(j)}}}
+ const di=cost[b.i]+b.t*b.len,dj=cost[b.j]+(1-b.t)*b.len;let k=di<dj?b.i:b.j;if(!isFinite(cost[k]))return null
+ const out=[[...b.p,b.w]];for(;;){out.unshift([...nodes[k],prev[k]?.[1]||a.w]);if(!prev[k])break;k=prev[k][0]}
+ out.unshift([...a.p,a.w]);return tidy(out)
+}
+export const smooth=points=>soften(curve(points,3.4))
 
 // ---- paths -----------------------------------------------------------------
 // A path is points along the ground with the distance walked up to each. `y` is
@@ -167,8 +196,9 @@ export function enrol(students,marks,seed=1971){
  const close=near.filter(b=>b.far>180&&b.far<330),spare=rooms.map((_,i)=>close[floor((i+.5)*close.length/rooms.length)]),own=shuffle(near.filter(b=>!spare.includes(b)).slice(0,n),r)
  const people=students.map((a,i)=>{
   const home=own[i],d=home.far,luck=r()
-  // Near ones walk. Further off some have a cycle, the others take a rickshaw.
-  const mode=d<(roll.get(a.id).room>=7?205:245)?'walk':d<(roll.get(a.id).room>=7?250:320)?(luck<(a.kind==='boy'?.3:.12)?'cycle':'walk'):luck<(a.kind==='boy'?.76:.5)?'cycle':'rickshaw'
+  // Near ones walk. Further off most have a cycle and some take a rickshaw: more
+  // of those than about twenty stood in one long queue along the road.
+  const mode=d<(roll.get(a.id).room>=7?205:245)?'walk':d<(roll.get(a.id).room>=7?250:320)?(luck<(a.kind==='boy'?.3:.12)?'cycle':'walk'):luck<(a.kind==='boy'?.9:.74)?'cycle':'rickshaw'
   return {...a,i,home,mode,seat:roll.get(a.id),room:rooms[roll.get(a.id).room],early:r(),scale:a.height/(a.kind==='boy'?1.5:1.46),pace:d>690?1.06:.94+r()*.14}
  })
  const staff=rooms.map((room,i)=>({id:'teacher-'+(i+1),teacher:true,i:n+i,room,home:spare[i],look:['03','02','06','04'][i%4],pace:1,shade:r(),scale:1}))
@@ -190,7 +220,7 @@ export function enrol(students,marks,seed=1971){
 // The chair and the bed of a home, and the way to its door.
 function indoors(b,marks){
  const kind='Room'+((b.n+(b.n>>3))%2?'B':'A'),m=marks?.[kind]?.marks||{},f=(x,z)=>spot(b,x,b.front+z)
- const chair=m.chair?.[0]||[.9,.75,-1.6,0],bed=m.bed?.at(-1)||[-1.4,.75,-2.2]
+ const chair=m.chair?.[0]||[1.88,.76,-1.05,PI/2],bed=m.bed?.at(-1)||[-1.4,.75,-2.2]
  return {chair:[...f(chair[0],chair[2]),2+chair[1]],face:b.a+(chair[3]||0),bed:[...f(bed[0],bed[2]),2+bed[1]],a:b.a,way:[[...f(chair[0]*.6,-1.4),LOW],[...f(0,-.9),LOW],[...f(0,.4),LOW],[...f(0,1.75),LOW],[...f(0,2.6)]]}
 }
 

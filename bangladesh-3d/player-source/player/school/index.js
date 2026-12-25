@@ -155,7 +155,23 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  // people are: put there, not flung there.
  const hulls=[],GROUP=0x0010ffff;let stuck=0
  ph.taken=(x,y,z,vehicle)=>!vehicle&&hulls.some(h=>h.of&&abs(h.of.ground-y)<.9&&hypot(h.of.px-x,h.of.pz-z)<.42)
- const capsule=()=>{const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-60,0));world.createCollider(R.ColliderDesc.capsule(.52,.2).setCollisionGroups(GROUP).setSolverGroups(0x00100000),body);body.setEnabled(false);return {body}}
+ const solid=d=>d.setCollisionGroups(GROUP).setSolverGroups(0x00100000)
+ const capsule=()=>{const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-60,0)),round=world.createCollider(solid(R.ColliderDesc.capsule(.52,.2)),body),long=world.createCollider(solid(R.ColliderDesc.cuboid(.13,.4,.74).setTranslation(0,-.3,0)),body);long.setCollisionGroups(0);body.setEnabled(false);return {body,round,long}}
+ const wheeled=p=>p.leg?.cycle==='with'
+ // Cycles that stand in the rack or before a house are things one walks round.
+ const racks=[],stood=[];let raked=-1
+ function parked(){
+  if(clockTime-raked<.25)return;raked=clockTime;stood.length=0
+  for(const p of out.people){const c=p.leg?.cycle;if(!Array.isArray(c)||c.length!==4)continue;const d=hypot(c[0]-me.x,c[1]-me.z);if(d<6)stood.push([d,c])}
+  stood.sort((a,b)=>a[0]-b[0]);const n=min(18,stood.length)
+  for(let i=0;i<n;i++){const [d,[x,z,,yaw]]=stood[i]
+   const h=racks[i]??=(()=>{const body=world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0,-60,0));world.createCollider(solid(R.ColliderDesc.cuboid(.15,.45,.70)),body);return {body}})()
+   const key=x+'|'+z;if(h.key===key)continue
+   // He stands in it already: solid as soon as he has stepped out.
+   const dx=me.x-x,dz=me.z-z;if(abs(dx*cos(yaw)-dz*sin(yaw))<.44&&abs(dx*sin(yaw)+dz*cos(yaw))<.98){if(h.key){h.key=null;h.body.setTranslation({x:i*3,y:-60,z:20},false)}continue}
+   h.key=key;h.body.setTranslation({x,y:level(x,z)+.47,z},true);h.body.setRotation(turnQ.setFromAxisAngle(Y,yaw),true)}
+  for(let i=n;i<racks.length;i++)if(racks[i].key){racks[i].key=null;racks[i].body.setTranslation({x:i*3,y:-60,z:20},false)}
+ }
  function bodies(){
   const list=[];if(!(me.wheels&&me.speed>1))for(const p of [...out.people,...out.sellers,...out.strays]){
    if(p.a.seller&&!p.here||!(p.dist<14)||p.leg?.k==='aboard'&&lanes.off(p)<.9||p.leg?.climb||p.leg?.bed||p.thin>clockTime||me.y-p.ground>1.25||p.ground-me.y>.7)continue
@@ -164,6 +180,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   list.sort((a,b)=>a[0]-b[0]);const n=min(24,list.length)
   for(let i=0;i<n;i++){const p=list[i][1],h=hulls[i]??=capsule(),b=h.body,to={x:p.px,y:p.ground+.76,z:p.pz},was=b.translation()
    if(!b.isEnabled())b.setEnabled(true)
+   const w=wheeled(p);if(h.w!==w){h.w=w;h.long.setCollisionGroups(w?GROUP:0)}const wide=p.a.seller?.36:.2;if(h.wide!==wide){h.wide=wide;h.round.setRadius(wide)}
+   b.setNextKinematicRotation(turnQ.setFromAxisAngle(Y,p.yaw||0))
    if(h.of!==p||hypot(was.x-to.x,was.z-to.z)>.5||abs(was.y-to.y)>.3)b.setTranslation(to,true);h.of=p;b.setNextKinematicTranslation(to)}
   for(let i=n;i<hulls.length;i++)if(hulls[i].of){hulls[i].of=null;hulls[i].body.setTranslation({x:i*2,y:-60,z:9},false);hulls[i].body.setEnabled(false)}
   // Should somebody come to sit where he stands, he makes a step.
@@ -321,7 +339,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   // The rickshaws first: their passengers sit where they are.
   for(const p of [...out.ricks,...out.people]){
    if(p.rider){const l=max(p.lag,p.rider.lag);p.lag=l;p.rider.lag=l}
-   if(p.act)p.lag+=dt;else if(p.onfoot&&p.leg?.k==='aboard')p.lag+=dt*(1-min(1,1.5/max(.1,p.rick.o.v||0)))
+   if(p.act&&!['flee','shelter','back'].includes(p.act.k))p.lag+=dt;else if(p.act)p.lag=max(0,p.lag-dt);else if(p.onfoot&&p.leg?.k==='aboard')p.lag+=dt*(1-min(1,1.5/max(.1,p.rick.o.v||0)))
    if(jump){p.act=null;p.easeX=p.easeZ=0;p.lag=0;p.yaw=null;p.fade=1;p.old=null}
    const g=where(p,dt),o=p.o,d0=hypot(o.x-me.x,o.z-me.z);p.near=d0<18
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)
@@ -338,7 +356,17 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(p.act&&!p.actor){const a=mind.drive(p,dt,x,z);x=a.x;z=a.z;yaw=a.yaw}
    if(p.rider){const w=lanes.carry(p,dt,x,z,yaw);if(w)[x,z,yaw]=w}
    else if(p.near&&me.on&&!g.seat&&g.k!=='aboard'&&!g.climb&&!g.bed&&p.sat<.05&&abs(me.y-(p.ground??me.y))<.7){
-    const R0=me.wheels?.95:.55,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0&&(!me.wheels||me.speed>.3)){const n=d>.02?[dx/d,dz/d]:[cos(yaw),-sin(yaw)];x=me.x+n[0]*R0;z=me.z+n[1]*R0;if(p.act){p.act.x=x;p.act.z=z}else if(-n[0]*sin(yaw)-n[1]*cos(yaw)>.6)p.bumped=true}
+    const cyc=wheeled(p),u=cyc?T.MathUtils.clamp((me.x-x)*sin(yaw)+(me.z-z)*cos(yaw),-.72,.80):0
+    if(cyc){
+     // The nearest point of the machine to him, and out to the side from there.
+     const ax=x+u*sin(yaw)-me.x,az=z+u*cos(yaw)-me.z,lat=ax*cos(yaw)-az*sin(yaw),fwd=ax*sin(yaw)+az*cos(yaw),need=me.wheels?.85:.46,d=hypot(ax,az)
+     if(d<need&&(!me.wheels||me.speed>.3)){
+      const side=abs(lat)>.03?Math.sign(lat):p.side>=0?1:-1,q=Math.sqrt(max(0,need*need-fwd*fwd))-abs(lat)
+      p.shy=T.MathUtils.damp(p.shy||0,side*(abs(p.shy||0)+max(0,q)),12,dt);if(abs(lat)<.34&&u>.5)p.bumped=true
+     }else p.shy=T.MathUtils.damp(p.shy||0,0,d<1.4?0:1.6,dt)
+     if(abs(p.shy)>.004){x+=cos(yaw)*p.shy;z-=sin(yaw)*p.shy}
+    }
+    const R0=me.wheels?.95:.55,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(!cyc&&d<R0&&(!me.wheels||me.speed>.3)){const n=d>.02?[dx/d,dz/d]:[cos(yaw),-sin(yaw)];x=me.x+n[0]*R0;z=me.z+n[1]*R0;if(p.act){p.act.x=x;p.act.z=z}else if(-n[0]*sin(yaw)-n[1]*cos(yaw)>.6)p.bumped=true}
    }
    if(p.onfoot&&(g.k==='aboard'||g.climb)){const k=p.rick;yaw=k.o.yaw;x=k.o.x-2.6*sin(yaw)+.6*cos(yaw);z=k.o.z-2.6*cos(yaw)-.6*sin(yaw)}
    // Off the seat before it goes over, and up again when it stands on its wheels.
@@ -359,7 +387,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const p of out.people)if(p.a.seat){const g=p.leg;p.inClass=g.t0>TIME.bell-1&&!g.carry||g.seat&&!g.carry&&t>TIME.out+30&&t<TIME.close+30}
   // Pullers who wait sit on their own passenger seat.
   for(const k of out.ricks)if(k.clip==='seat')k.resting=true;else k.resting=false
-  bodies();if(clockTime-(out.look||0)>.12){out.look=clockTime;doors()}
+  bodies();if(me.on)parked();if(clockTime-(out.look||0)>.12){out.look=clockTime;doors()}
   show(dt);voices();out.cost.ms=T.MathUtils.lerp(out.cost.ms||0,performance.now()-start,.05)
  }
  const base0=place;place=function(p){if(!p.resting){base0(p);return leaning(p)}q.setFromAxisAngle(Y,p.yaw);pos.set(p.px-1.2*sin(p.yaw),p.py+.81-p.lib.seat*p.k,p.pz-1.2*cos(p.yaw));size.setScalar(p.k);m.compose(pos,q,size);return leaning(p)}

@@ -251,7 +251,7 @@ export function hud(s,c,canvas){
  function paint(){
   // They stay a moment after the last chance, so they do not flicker.
   if(c.canStrike())close=s.t+.8
-  const nearby=s.t<close
+  const nearby=!s.custody&&s.t<close
   for(const b of blows)if(b.hidden===nearby)b.hidden=!nearby
   const now=performance.now();if(!frameStart)frameStart=now;else frames++
   if(now-frameStart>650&&!vehicleStats){
@@ -266,7 +266,7 @@ export function hud(s,c,canvas){
   const offers=c.life.tasks.list,shop=offers.length>0,sign=panel.hidden?offers.map(o=>o.id+o.label).join('|'):''
   if(sign!==offered){offered=sign;const box=$('.offers');box.innerHTML=sign?offers.map((o,i)=>'<button data-k="offer-'+o.id+'">'+(!thumb&&!i?'<small>E</small>':'')+o.label+'</button>').join(''):''}
   say(feedback,s.message||(review?'':value))
-  lamp('interact',review?shop:value);if(review&&lamps.interact.hidden===!!shop)lamps.interact.hidden=!shop
+  lamp('interact',review?shop:value);const grab=shop&&!nearby;if(review&&lamps.interact.hidden===grab)lamps.interact.hidden=!grab // the punch button has its place
   lamp('crouch',c.crouched);lamp('sit',s.rest||s.seat||s.seek);lamp('strafe',s.strafe);say(viewName,s.first?'Character':'3rd Person')
   const heading=((s.yaw*180/PI)%360+360)%360
   compass.style.transform='translateX('+(-heading*.59).toFixed(2)+'%)'

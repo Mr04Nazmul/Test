@@ -16,7 +16,7 @@ export async function police(scene,s,c,ph,man){
    const car=driving(world,'pickup',[x,2.17,z],yaw,ph.surface)
    const model=vehicle(scene,i===1,kit)
    for(const d of model.doors){d.car=null;d.open=0}
-   const a={...model,car,door:false,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0}
+   const a={...model,car,door:false,ai:null,want:{},tailWant:0,tailOpen:0,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0}
    for(const d of a.doors)d.car=a
    return a
  })
@@ -34,11 +34,11 @@ export async function police(scene,s,c,ph,man){
   el.style.cssText='pointer-events:auto;background:#132638ed;border:1px solid #e6cc88;color:white;border-radius:24px;padding:7px 12px;font:600 14px system-ui'
   el.textContent=text;el.onclick=fn;ui.append(el);return el
  }
- const idle=()=>!s.riding&&!s.boating&&!s.pushing&&!s.action&&!s.seat&&!s.swim
+ const idle=()=>!s.custody&&!s.riding&&!s.boating&&!s.pushing&&!s.action&&!s.seat&&!s.swim
  const round=swing()
  // Near the car: beside it, or within a step or two of either end.
  const apart=a=>{const q=a.g.worldToLocal(s.p.clone());return Math.hypot(Math.max(0,Math.abs(q.x)-.95),Math.max(0,-3.02-q.z,q.z-2.5),q.y)}
- const closest=()=>cars.filter(a=>apart(a)<1.7).sort((a,b)=>apart(a)-apart(b))[0]
+ const closest=()=>cars.filter(a=>!a.ai&&apart(a)<1.7).sort((a,b)=>apart(a)-apart(b))[0]
  const driven=()=>seat.driving?seat.car:null
  const gate=button('ফটক',()=>{
   if(!idle()||gateDistance()>4)return
@@ -84,12 +84,12 @@ export async function police(scene,s,c,ph,man){
  addEventListener('blur',()=>hand=horn=false)
  addEventListener('keydown',e=>{if(!driven())return;if(e.code==='Space')hand=true;if(e.code==='KeyN')horn=true})
  addEventListener('keyup',e=>{if(e.code==='Space')hand=false;if(e.code==='KeyN')horn=false})
- function tick(dt,input){
-  seat.restore()
-  const drive=driven()
+ // The gate and the cars nobody of ours sits in.
+ function around(dt,drive,input){
   const next=T.MathUtils.damp(angle,open?1.55:0,6,dt)
   if(Math.abs(next-angle)>.00001)setGate(angle=next)
   for(const a of cars){
+   if(a.ai)continue
    const {car}=a,p=car.body.translation(),active=a===drive
    const enabled=active||dist(p.x,p.z)<23
    if(enabled!==car.body.isEnabled())car.body.setEnabled(enabled)
@@ -103,6 +103,11 @@ export async function police(scene,s,c,ph,man){
     hand:active&&hand?1:0,wet:!!s.wetGround})
    right(a,dt)
   }
+ }
+ function tick(dt,input){
+  seat.restore()
+  const drive=driven()
+  around(dt,drive,input)
   if(!drive){seat.walk(dt,input);if(!seat.driving)return false}
   ph.advanceRide()
   const done=seat.tick(dt)
@@ -116,18 +121,20 @@ export async function police(scene,s,c,ph,man){
   for(const a of cars){
    const {car,g}=a
    g.position.copy(car.body.translation());g.quaternion.copy(car.body.rotation())
-   g.visible=dist(g.position.x,g.position.z)<110
+   g.visible=dist(g.position.x,g.position.z)<(a.ai?190:110)
    for(const d of a.doors)if(!seat.controls(d)){
-    d.open=T.MathUtils.damp(d.open,a.door?1:0,7,dt)
+    d.open=T.MathUtils.damp(d.open,a.door||a.want[d.side]?1:0,7,dt)
     d.door.rotation.y=-d.side*d.open*WIDE
    }
    for(const {wheel,z,side} of a.wheels){
     const w=car.axles.find(w=>Math.sign(w.x)===side&&Math.sign(w.z)===Math.sign(z))
-    wheel.position.y=w.y;wheel.rotation.set(w.spin,z>0?car.steer:0,0,'YXZ')
+    wheel.position.y=w.y;wheel.rotation.set(w.spin,z>0?(a.ai||car).steer:0,0,'YXZ')
    }
+   // The door in the tail, and the steps that fold down when it opens.
+   a.tailOpen=T.MathUtils.damp(a.tailOpen,a.tailWant,5,dt);a.tail.rotation.y=-a.tailOpen*1.95;a.steps.rotation.x=(1-a.tailOpen)*2.05;a.steps.visible=a.tailOpen>.02
    for(const l of a.beams)l.intensity=a.head?32:0
    a.lights.head.emissiveIntensity=a.head?3:0
-   a.lights.brake.emissiveIntensity=a===drive&&(car.braking>.08||hand)?3:a.head?.6:0
+   a.lights.brake.emissiveIntensity=a===drive&&(car.braking>.08||hand)?3:a.ai&&a.ai.speed<.4?2:a.head?.6:0
    for(const side of [-1,1]){
     a.lights['blink'+side].emissiveIntensity=a.blink===side&&Math.sin(s.t*7)>0?3:0
     a.lights['bar'+side].emissiveIntensity=a.siren&&Math.sin(s.t*19)*side>0?5:0
@@ -146,5 +153,5 @@ export async function police(scene,s,c,ph,man){
   say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h · '+(drive.car.gear<0?'R':Math.abs(drive.car.speed)<.3&&drive.car.gas<.05?'N':drive.car.gear):'')
   status.hidden=!status.textContent||!seat.ready
  }
- return {tick,paint,cars,seat,get driving(){return seat.driving}}
+ return {tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return angle>1.2},get driving(){return seat.driving}}
 }
