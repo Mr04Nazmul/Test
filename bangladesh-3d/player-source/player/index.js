@@ -1,5 +1,6 @@
 import {danger} from './danger'
 import {voices} from './voice'
+import {chatter} from './chatter'
 import {beam} from '../transport/headlight.js'
 import {onRoad} from './school/plan.js'
 import {ways} from './ways.js'
@@ -92,6 +93,7 @@ export async function start({scene,cam,canvas,bank}){
  // The school: its students, their homes and the way between them.
  const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
+ ph.chatter=chatter(s,ph,{people,school,shops:c.life.tasks.shop})
  school.load().catch(e=>console.warn('No school today',e))
  // The map for all who have to find their way. What the station and other places
  // put up by themselves is on it too, but for doors and gates, which move.
@@ -241,7 +243,7 @@ export async function start({scene,cam,canvas,bank}){
   veiling=!s.first&&!manual&&d>1.2
   for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt)
-  s.voice.tick(dt)
+  s.voice.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
  }
  addEventListener('pagehide',c.save)

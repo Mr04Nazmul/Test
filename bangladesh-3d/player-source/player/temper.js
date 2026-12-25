@@ -43,7 +43,7 @@ export function temper(s,ph,residents,cam){
   b.a=a;b.until=clock+time;b.el.textContent=line;b.w=0;words.push([a.id,line]);if(words.length>40)words.shift();return true
  }
  const VOICE={1:'m1',2:'w',3:'m2',4:'w',5:'m2',6:'m1'}
- const voiced=(a,line)=>s.voice?.say(a.id,a.police?'pl':VOICE[a.appearance]||'m1',line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
+ const voiced=(a,line)=>s.voice?.say(a.id,a.voice||(a.police?'pl':VOICE[a.appearance]||'m1'),line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
  function draw(){
   const taken=[]
   for(const b of boxes){
@@ -121,6 +121,11 @@ export function temper(s,ph,residents,cam){
  }
  // The arm that goes with it: pointing and wagging at him.
  function gesture(a){
+  // Who speaks lets a hand speak along, and nods.
+  const talks=s.voice?.talking(a.id)&&!a.acting?.id&&!a.strike&&!a.angry&&!(a.wave>0)&&!(a.vx*a.vx+a.vz*a.vz>1)&&!a.custody&&!a.duty?.busy?1:0;a.chat=(a.chat||0)+(talks-(a.chat||0))*.09
+  if(a.chat>.03&&a.rig&&!a.point&&!(a.scare>.03)&&!a.police){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),t=clock*3.1+(a.i||0),v=.5+.5*sin(t)
+   reach(b.RightArm,b.RightForeArm,b.RightHand,pos(b.RightArm).add(l(.02-.10*v,-.30+.12*sin(t*1.7),.30+.05*v)),l(-.7,-1,-.2),a.chat*.92)
+   b.Head.rotateX(.045*sin(t*2.3)*a.chat);b.Head.rotateZ(.035*sin(t*.9)*a.chat)}
   // Startled: both hands up before the chest.
   const up=a.dodge&&a.dodge.t-a.dodge.ran>.15&&a.dodge.t-a.dodge.ran<1.7?1:0;a.scare=(a.scare||0)+(up-(a.scare||0))*.16
   if(a.scare>.03&&a.rig){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q);for(const [side,k] of [['Left',1],['Right',-1]])reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],pos(b[side+'Arm']).add(l(-k*.03,.03,.34)),l(k*.9,-1,-.2),a.scare)}
@@ -153,6 +158,8 @@ export function temper(s,ph,residents,cam){
   if(a.away)return away(a,p,range,dt)
   if(a.quarrel)return quarrel(a,p,range,dt)
   if(a.police)return null
+  // Deep in talk with somebody: he stays and faces him.
+  if(a.talk){const q=a.talk;if(clock<q.until&&!((a.fearful||0)>clock&&range<4)){const f=foot(a,p);return {yaw:q.who===s?atan2(s.p.x-f.x,s.p.z-f.z):atan2(q.who.model.position.x-f.x,q.who.model.position.z-f.z),face:false,go:false,dx:0,dz:0,free:false}}a.talk=null}
   // On the phone in front of him, not afraid of him at all.
   if(a.calling){
    const q=a.calling;if(!q.t){a.acting?.start('phone');say(a,pick(SAY.phone),3.6)}

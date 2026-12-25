@@ -3,6 +3,7 @@
 import * as T from 'three'
 
 import {SLIDERS} from './roster.js'
+import {lips,DROP,INSIDE} from '../lips.js'
 // Face landmarks in metres, measured on each base model in its bind pose.
 const px=(s,top,o)=>Object.fromEntries(Object.entries(o).map(([k,[x,y]])=>[k,[x*s,top-y*s]]))
 const FACE={
@@ -50,6 +51,7 @@ function tint(material,o){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{skinTone:{value:o.skin},hairTone:{value:o.hair},neckTone:{value:o.neck},seam:{value:new T.Vector2(o.seam,o.part)}})
     s.vertexShader='varying vec3 vBind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBind=position;')
+    if(o.open){s.uniforms.lipOpen=o.open;s.vertexShader='attribute vec3 lip;varying vec4 vLip;uniform float lipOpen;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLip=vec4(lip,lipOpen);transformed.y-=lipOpen*'+DROP+';')}
     s.fragmentShader='uniform vec3 skinTone,hairTone,neckTone;uniform vec2 seam;varying vec3 vBind;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       {vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float top=max(k.r,max(k.g,k.b)),sat=(k.r-k.b)/top;
        float skin=(seam.y>0.?smoothstep(.07,.17,sat):smoothstep(.22,.36,sat))*smoothstep(.13,.24,k.r);
@@ -58,9 +60,10 @@ function tint(material,o){
        // Both skins stop at one clean line and share one colour beside it.
        if(neck&&skin>.35&&rise*seam.y<-.0015)discard;
        diffuseColor.rgb*=mix(vec3(1.),skinTone,skin);diffuseColor.rgb+=hairTone*dark;
-       if(neck)diffuseColor.rgb=mix(diffuseColor.rgb,neckTone,skin*(1.-smoothstep(.004,seam.y>0.?.022:.05,abs(rise))));}`)
+       if(neck)diffuseColor.rgb=mix(diffuseColor.rgb,neckTone,skin*(1.-smoothstep(.004,seam.y>0.?.022:.05,abs(rise))));}`+(o.open?INSIDE:''))
+    if(o.open)s.fragmentShader='varying vec4 vLip;\n'+s.fragmentShader
   }
-  m.customProgramCacheKey=()=>'student-skin'
+  m.customProgramCacheKey=()=>'student-skin'+!!o.open
   return m
 }
 
@@ -69,6 +72,10 @@ function weigh(p,f,joints,index,weight,i){
   const head=ramp(f.neck[1]+.004,f.chin[1]+.01,p.y),chest=1-ramp(f.neck[1]-.05,f.neck[1]-.012,p.y)
   index.set([joints.Head,joints.Neck,joints.Spine2,0],i*4);weight.set([head,(1-head)*(1-chest),(1-head)*chest,0],i*4)
 }
+
+// How far the lips of each head are from the usual height.
+const MOUTH={b1:.003,b3:.009,g1:.007,g3:.006,g4:.003,g5:.002,g6:.010}
+const headLips=(g,kind,id)=>{if(!g.attributes.lip)lips(g,(i,v)=>v.fromBufferAttribute(g.attributes.position,i),{y:FACE[kind].mouth[1]+(MOUTH[id]||0),width:.95})}
 
 function mould(geometry,a,joints){
   const g=new T.BufferGeometry(),p=geometry.attributes.position,n=geometry.attributes.normal,count=p.count,out=new Float32Array(count*3),v=new T.Vector3()
@@ -79,6 +86,7 @@ function mould(geometry,a,joints){
   }
   g.setAttribute('position',new T.BufferAttribute(out,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('uv',geometry.attributes.uv)
   g.setAttribute('skinIndex',new T.BufferAttribute(index,4));g.setAttribute('skinWeight',new T.BufferAttribute(weight,4))
+  headLips(geometry,a.kind,a.head);const l=geometry.attributes.lip.array.slice();if(a.mirror)for(let i=0;i<count;i++)l[i*3]*=-1;g.setAttribute('lip',new T.BufferAttribute(l,3))
   if(a.mirror){const q=geometry.index.array.slice();for(let i=0;i<q.length;i+=3){const t=q[i];q[i]=q[i+2];q[i+2]=t}g.setIndex(new T.BufferAttribute(q,1))}else g.setIndex(geometry.index)
   g.boundingSphere=new T.Sphere(new T.Vector3(0,.75,0),1.2)
   return g
@@ -134,7 +142,7 @@ export function createStudent(a,base,tones,clone){
   const skin=new T.Color(...[0,1,2].map(i=>own[i]*tones[a.head][i]/tones[a.kind][i]))
   const neck=new T.Color(...[0,1,2].map(i=>own[i]*tones[a.head][i]*.86)),seam=SEAM[a.kind]
   const hair=new T.Color(.012,.006,.003).multiplyScalar(a.hair*a.hair*2.2),none=new T.Color(0,0,0)
-  const cloth=tint(bodies[0].material,{skin,hair:none,neck,seam,part:-1}),face=tint(source[0].material,{skin:tone,hair:a.head==='g6'?none:hair,neck,seam,part:1})
+  const lip={value:0},cloth=tint(bodies[0].material,{skin,hair:none,neck,seam,part:-1}),face=tint(source[0].material,{skin:tone,hair:a.head==='g6'?none:hair,neck,seam,part:1,open:lip})
   const skeleton=bodies[0].skeleton,bind=bodies[0].bindMatrix,joints={}
   skeleton.bones.forEach((b,i)=>{joints[b.name.replace(/^mixamorig[:_]?/,'')]=i})
   const heads=bodies.map(b=>{const h=new T.SkinnedMesh(undefined,face);h.bind(skeleton,bind);b.parent.add(h);h.visible=b.visible=false;b.material=cloth;return h})
@@ -178,7 +186,7 @@ export function createStudent(a,base,tones,clone){
   if(books)books.visible=false
   const bones=Object.fromEntries(skeleton.bones.map(b=>[b.name.replace(/^mixamorig[:_]?/,''),b]))
   function dispose(){model.removeFromParent();for(const h of heads)h.geometry.dispose();books?.geometry.dispose();for(const m of [cloth,face,bags[0]?.material])m?.dispose();skeleton.dispose()}
-  return {...a,model,body,bones,rest,carry,dispose,meshes:[...bodies,...heads,...bags,...(books?[books]:[])],detail,get level(){return level}}
+  return {...a,lip,model,body,bones,rest,carry,dispose,meshes:[...bodies,...heads,...bags,...(books?[books]:[])],detail,get level(){return level}}
 }
 
 // The colours of one child, for the figures drawn in the distance.
@@ -187,7 +195,8 @@ export function colours(a,tones){
   return {face:tone,skin:new T.Color(...[0,1,2].map(i=>own[i]*tones[a.head][i]/tones[a.kind][i])),hair:a.head==='g6'?new T.Color(0,0,0):new T.Color(.012,.006,.003).multiplyScalar(a.hair*a.hair*2.2),bag:a.color&&new T.Color(a.color),mean:new T.Color(a.carry==='sling'?(a.kind==='boy'?.42:.045):.62,0,0)}
 }
 // A head for the crowd: as it came, following the same bones.
-export function crowdHead(geometry,kind,index){
+export function crowdHead(geometry,kind,index,id){
   const g=geometry.clone(),p=g.attributes.position,I=new Uint16Array(p.count*4),W=new Float32Array(p.count*4),v=new T.Vector3();for(let i=0;i<p.count;i++)weigh(v.fromBufferAttribute(p,i),FACE[kind],index,I,W,i)
-  g.setAttribute('skinIndex',new T.BufferAttribute(I,4));g.setAttribute('skinWeight',new T.BufferAttribute(W,4));return g
+  g.setAttribute('skinIndex',new T.BufferAttribute(I,4));g.setAttribute('skinWeight',new T.BufferAttribute(W,4))
+  headLips(g,kind,id);return g
 }

@@ -35,7 +35,7 @@ export function state(){
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,cigs:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
  yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},lights:{},crate:[-30,2.48,101.52],
- ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,voice:0,message:'',action:null,expression:null}
+ ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,level:0,message:'',action:null,expression:null}
 }
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
@@ -254,7 +254,7 @@ export function controller(s,ph,bank){
   let task=s.action
   if(task){
    task.elapsed+=dt;let u=min(1,task.elapsed/task.duration),e=u*u*(3-2*u)
-   s.pulse=sin(u*PI);s.voice=a.level()
+   s.pulse=sin(u*PI);s.level=a.level()
    if(task.target){
     const target=task.target,dir=target.pos.clone().sub(task.start)
     const dest=task.sitting?target.angle:Math.atan2(dir.x,dir.z)

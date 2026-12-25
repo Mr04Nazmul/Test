@@ -5,6 +5,7 @@ import {createActivities} from './body/activities.js'
 import {createMeeting} from './body/meeting.js'
 import {residentMotion} from './resident-motion.js'
 import {softBody} from './body/flesh.js'
+import {speakingFace} from './lips.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
 import {createBrawl} from './brawl.js'
@@ -199,6 +200,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       a.rig=rig;a.acting=acting;a.meet=false
       if(rig)a.flesh=softBody(model)
       if(paint)paint()
+      a.lip=a.appearance?speakingFace(model,a.appearance):null
       a.pose=residentMotion(model,world)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
@@ -222,6 +224,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
+      if(a.lip)a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*Math.min(1,dt*22)
       if(a.fall){a.fall.pose();a.flesh?.update(dt);continue}
       // On a seat, of a car or behind a desk, and on the way there or back.
       if(a.aboard){a.aboard(a,dt);a.flesh?.update(dt);continue}
@@ -229,7 +232,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       if(a.shift){a.shift.multiplyScalar(Math.exp(-dt*5));a.model.position.add(a.shift);if(a.shift.lengthSq()<1e-5)a.shift=null}
       a.pose(a,s,dt)
-      a.model.updateMatrixWorld(true);mind.gesture(a);a.after?.(a,dt)
+      a.model.updateMatrixWorld(true);mind.gesture(a,dt);a.after?.(a,dt)
       a.flesh?.update(dt)
     }
     for(const a of [...residents])if(a.leaving)a.home(a)
@@ -270,7 +273,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          const hello=a.police||s.fight>0?'':greeting(a);tell(a.name+' · '+a.role+(hello&&' — '+hello));if(hello)mind.voiced(a,hello)
+          const hello=a.police||s.fight>0?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
         }
       }
       const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)

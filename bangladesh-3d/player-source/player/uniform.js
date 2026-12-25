@@ -4,7 +4,8 @@ import * as T from 'three'
 const V=T.Vector3
 export function uniform(model,h,appearance,rank=0){
  model.updateMatrixWorld(true)
- const v=new V(),scarf=appearance===5,worn=[]
+ let chin=.87;const v=new V(),scarf=appearance===5,worn=[]
+ {const b=model.getObjectByName('mixamorigHead')||model.getObjectByName('mixamorig:Head');if(b)chin=b.getWorldPosition(new V()).y/h}
  model.traverse(mesh=>{
   if(!mesh.isSkinnedMesh)return
   const n=mesh.geometry.attributes.position.count,where=new Float32Array(n*3)
@@ -15,7 +16,7 @@ export function uniform(model,h,appearance,rank=0){
  // The muscles have their say in the same material, and come first.
  const paint=()=>worn.forEach(mesh=>{
   const m=mesh.material,before=m.onBeforeCompile,key=m.customProgramCacheKey?.bind(m)
-  m.customProgramCacheKey=()=>'uniform'+scarf+(key?.()||'')
+  m.customProgramCacheKey=()=>'uniform'+scarf+chin.toFixed(4)+(key?.()||'')
   m.onBeforeCompile=(s,r)=>{
    before?.call(m,s,r)
    s.vertexShader='attribute vec3 where;varying vec3 vWhere;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWhere=where;')
@@ -26,6 +27,8 @@ export function uniform(model,h,appearance,rank=0){
     float cloth=1.-smoothstep(.50,.62,(c.r-c.b)/max(hi,.001));
     ${scarf?'cloth=max(cloth,trunk*(1.-smoothstep(.835,.85,y)));':''}
     float shirt=smoothstep(.515,.525,y)*(1.-smoothstep(.865,.88,y))*max(cloth,trunk*(1.-smoothstep(.80,.82,y)));
+    // A dark beard is no cloth: over the throat the shirt ends sooner.
+    shirt*=1.-step(.02,vWhere.z)*(1.-smoothstep(.045,.06,x))*smoothstep(${(chin-.022).toFixed(4)},${(chin-.012).toFixed(4)},y);
     float legs=1.-smoothstep(.515,.525,y);legs*=1.-smoothstep(.17,.2,x);
     float fold=clamp(l*1.5,.35,1.25);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.085,.20)*(.55+fold*.75),shirt);

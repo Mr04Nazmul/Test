@@ -9,6 +9,7 @@ import {loadCaptures,createRig} from './body/captures.js'
 import {createActivities} from './body/activities.js'
 import {standingArms} from './arms.js'
 import {product} from './goods'
+import {speakingFace} from './lips.js'
 import {stores} from '../structures.js'
 const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
 const DOWN=new V(0,-1,0),figures=['03','05','06'],TALL=1.67,MOST=2,HOME=[-.6,-1.05],post=b=>b.type===9?[1.15,-1.15]:HOME
@@ -28,13 +29,13 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    if(b.out)throw Error('gone meanwhile')
    const body=clone(files.get(id).scene),box=new T.Box3().setFromObject(files.get(id).scene,true),k=TALL/(box.max.y-box.min.y),model=new T.Group()
    body.scale.multiplyScalar(k);body.position.y=-box.min.y*k;model.add(body);model.name='keeper '+b.id
-   model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true}})
+   model.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.frustumCulled=false;o.castShadow=false;o.receiveShadow=true}})
    const rig=createRig(model,captures);model.updateMatrixWorld(true)
    const ankle=rig.bones.LeftFoot.getWorldPosition(new V()).y,level=rig.bones.Hips.parent.worldToLocal(new V(0,rig.stand('Stride',ankle),0)).y
    const stride=rig.clip('Stride',level,.16,{as:'Walk'}),pace=captures.clips.Stride.stride*rig.leg/stride.duration,mixer=new T.AnimationMixer(model)
    const idle=mixer.clipAction(standingArms(model,b.serial)).play(),walk=mixer.clipAction(stride);walk.play().setEffectiveWeight(0);idle.time=b.serial*.7
    const hull=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());world.createCollider(R.ColliderDesc.capsule(.55,.24),hull)
-   const a={b,figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
+   const a={b,id:b.id,appearance:+id,h:TALL,lip:speakingFace(model,+id),figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
    staff.set(b.id,a);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
   }catch(e){if(!b.out){retry=clock+15;console.warn('No shopkeeper',b.id,e)}}
   loading=false
@@ -186,7 +187,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
    else{
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
-    if(d<3.4&&clock-a.said>45&&!s.message&&!s.riding){a.said=clock;tell(calls[a.b.type]);voiced(a,calls[a.b.type])}
+    if(d<3.4&&clock-a.said>45&&!s.message&&!s.riding){a.said=clock;ph.temper.say(a,calls[a.b.type])}
     if(a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
    }
    a.speed=T.MathUtils.damp(a.speed,a.want,9,dt);a.mix=T.MathUtils.damp(a.mix,min(1,a.speed/.55),10,dt)
@@ -195,7 +196,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    // The mixer leaves alone what the clip holds still: undo what the hands and head did.
    if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
    a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
-   a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.model.updateMatrixWorld(true);a.acting.seat()
+   a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*min(1,dt*22);if(!a.order)ph.temper.gesture(a,dt);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
  return {update,order,staff,stores,evict,at:b=>staff.get(b.id),jobs}
