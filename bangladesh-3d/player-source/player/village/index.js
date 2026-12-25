@@ -17,6 +17,7 @@ import {trample} from '../../riparian.js'
 import {wear} from '../../nature.js'
 import {now as finish,MOSQUES,PRAYERS,START,turn,dayOf,parish,village,weekday,friday} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
+const LUNGI=['#12305c','#5c1420','#1c4a33','#3a2350','#5a3a14','#23262b','#0f4a55','#7a3a1c']
 const ADULT=1.67/1.9,diff=(a,b)=>atan2(sin(a-b),cos(a-b)),any=a=>a[floor(Math.random()*a.length)]
 const LINES={
  salam:['আসসালামু আলাইকুম','আসসালামু আলাইকুম, কেমন আছেন?','কী খবর ভাই?'],
@@ -36,8 +37,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  // ---- what they are made of: the school has it already --------------------------
  function make(){
   const {lib,adult,kids,tones}=school.kit;let boy;kids.boy.scene.traverse(o=>{if(o.isMesh&&o.name==='boy2')boy=o})
-  const heads=Object.fromEntries(['03','05','06'].map(n=>[n,{scene:adult[n],mesh:'a',limit:44}]));for(const n of ['b1','b2','b3','b4'])heads[n]={scene:kids[n].scene,mesh:n,skin:boy,kid:true,scale:1.2,limit:10}
-  coats=wardrobe(draw,adult['03'],lib['03'],heads,64)
+  const heads=Object.fromEntries(['03','05','06'].map(n=>[n,{scene:adult[n],mesh:'a',limit:64}]));for(const n of ['b1','b2','b3','b4'])heads[n]={scene:kids[n].scene,mesh:n,skin:boy,kid:true,scale:1.2,limit:24}
+  coats=wardrobe(draw,adult['03'],lib['03'],heads,110)
   const mesh=(g,n)=>{let m;g.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m},pair=(n,l)=>['a2','a3'].map((k,i)=>{const m=mesh(adult[n],k);return draw.batch(m.geometry,m.material.map,lib[n],l,'cloth',{shadow:!i})})
   women={'02':pair('02',8),'04':pair('04',8)};shirts={'05':pair('05',16),'06':pair('06',16),'03':null}
   tools=props(draw);out.lib=lib;out.tones=tones
@@ -46,7 +47,11 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function person(a,par){
   const kid=a.student,woman=a.role==='woman',day=woman?a.look:kid||a.lungi||a.look==='03'?null:a.look,p={a:{...a,build:1,teacher:woman},src:a,par,hint:0,lag:0,side:0,aside:0,held:0,phase:a.phase,fade:1,old:null,clip:'idle',o:{},k:ADULT*(kid?.88:woman?.95:.97+.06*a.shade),half:.27,yaw:null,dist:999,day}
   p.white=new T.Color(a.coat||'#fff').multiplyScalar(1.12);p.shirt=new T.Color(a.shirt||'#fff');p.dye=new T.Color().setHSL(a.shade,.22,.78+.16*(a.shade*7%1))
-  if(kid){const c=colours({head:a.look,kind:'boy',tone:TONE[a.look]||.5,warm:a.shade,hair:.6},out.tones);p.face=c.face;p.hair=c.hair;p.hand=c.face.clone().multiplyScalar(2.2)}else p.hand=new T.Color(1.6,1.45,1.3).lerp(new T.Color(1,1,1),a.shade*.6)
+  // Each his own lungi or pyjama, and a beard, short or long, black or grey.
+  const n=a.shade*97%1,w=a.own*89%1;p.low=new T.Vector4(...new T.Color(n<.34?'#f1efe6':LUNGI[floor(w*LUNGI.length)]).toArray(),1)
+  p.beard=new T.Vector4(...new T.Color(['#0b0908','#0d0a08','#17110d','#4b4742','#a29d95'][floor(w*4.99)]).toArray(),kid||a.look==='03'||n<.42?0:.35+.65*(n*7%1))
+  p.cap=new T.Color(['#ffffff','#ffffff','#f3ecd8','#ffffff','#26221f','#ffffff','#b9a27c','#dfe6ea'][floor(a.phase*7.99)])
+  if(kid){const c=colours({head:a.look,kind:'boy',tone:TONE[a.look]||.5,warm:a.shade,hair:.6},out.tones);p.face=c.face;p.hair=c.hair;p.hand=c.face.clone().multiplyScalar(1.7)}else p.hand=(a.look==='03'?new T.Color(1.6,1.45,1.3):new T.Color(2.7,2.3,2.0)).lerp(new T.Color(1,1,1),a.shade*(a.look==='03'?.6:.25))
   return p
  }
  // ---- the neighbourhoods near him ---------------------------------------------------
@@ -104,9 +109,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(talk&&c==='idle')c='talk'
   const L=(p.lib=lib(p,g)).clips;if(!L[c])c='idle'
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
-  if(c!==p.clip||g.cut&&p.cut!==g){const low=/sujud|jalsa|mat|ground|dua|wudu|angle/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:.4}p.clip=c;p.phase=g.cut?0:p.a.phase;p.cut=g}
+  if(c!==p.clip||g.cut&&p.cut!==g){const low=!g.pray&&/sujud|jalsa|mat|ground|dua|wudu|angle/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:g.pray?.22:.4}p.clip=c;p.phase=g.cut?0:p.a.phase;p.cut=g}
   p.fade=min(1,p.fade+dt/(p.pace||.4))
-  if(c==='walk')p.phase+=sp*(p.lag>0&&!stop?1.35:1)*dt/(L.walk.stride*p.k);else if(g.cut&&g.pray)p.phase=(T1-g.t0)/L[c].dur*(c==='tasleem'?1:1);else p.phase+=dt/L[c].dur
+  if(c==='walk')p.phase+=sp*(p.lag>0&&!stop?1.35:1)*dt/(L.walk.stride*p.k);else if(g.cut&&g.pray)p.phase=L[c].loop?(T1-g.t0)/L[c].dur:min(1,(T1-g.t0)/min(g.t1-g.t0,L[c].dur*1.15));else p.phase+=dt/L[c].dur
  }
  const lib=(p,g)=>g.dress==='white'||!p.day?out.lib['03']:out.lib[p.day]
  // ---- drawing ------------------------------------------------------------------------
@@ -120,7 +125,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
   f.lip=p.lip||0;pos.set(p.px,p.py,p.pz);m.compose(pos,q.setFromAxisAngle(Y,p.yaw),size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
-  if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?one:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y})
+  if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y,low:p.low,beard:p.beard})
   else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)
   if(p.dist>75)return
   // What he has in his hands.

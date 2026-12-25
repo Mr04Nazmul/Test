@@ -2,7 +2,7 @@
 // already. Everybody else gets them by putting his own head on that body; so
 // there is no other model to be loaded for it.
 import * as T from 'three'
-const V=T.Vector3,{max,min,hypot}=Math
+const V=T.Vector3,{max,min,hypot,abs}=Math
 const find=(scene,name)=>{let m;scene.traverse(o=>{if(o.isMesh&&o.name===name)m=o});return m}
 const bare=n=>n.replace(/^mixamorig[:_]?/,'')
 // Where a bone sits, as the points of the mesh are measured.
@@ -27,12 +27,19 @@ function transplant(mesh,skin,body,index,scale){
    P.push(v.x,v.y,v.z);N.push(n.getX(j),n.getY(j),n.getZ(j));U.push(u.getX(j),u.getY(j));B.push(index.Head,index.Neck,0,0);W.push(w,1-w,0,0)}I.push(used.get(j))}
  const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(P,3));o.setAttribute('normal',new T.Float32BufferAttribute(N,3));o.setAttribute('uv',new T.Float32BufferAttribute(U,2));o.setAttribute('skinIndex',new T.Uint16BufferAttribute(B,4));o.setAttribute('skinWeight',new T.Float32BufferAttribute(W,4));o.setIndex(I);return o
 }
+// How far each point of a face belongs to the beard: from ear to ear below the
+// mouth, as measured from the crown and the tip of the nose.
+function chin(g){
+ const p=g.attributes.position,out=new Float32Array(p.count),v=new V(),used=[...new Set(g.index.array)];let y=-9,z=-9,x=0,tip=0;for(const i of used)y=max(y,p.getY(i));for(const i of used){v.fromBufferAttribute(p,i);if(v.y>y-.27&&v.y<y-.09&&v.z>z){z=v.z;x=v.x;tip=v.y}}
+ const mouth=tip-.040,S=T.MathUtils.smoothstep;for(const i of used){v.fromBufferAttribute(p,i);const dx=abs(v.x-x),side=S(dx,.022,.05),top=mouth-.012+.055*side*side;out[i]=S(v.z,z-.125,z-.085)*(1-S(v.y,top-.012,top+.012))*S(v.y,mouth-.085,mouth-.055)}
+ g.setAttribute('chin',new T.BufferAttribute(out,1))
+}
 // A knitted cap that fits this head.
 function tupi(g,at,index){
  const p=g.attributes.position,v=new V();let y=-9;for(let i=0;i<p.count;i++)y=max(y,p.getY(i))
- const rim=y-.088;let x0=9,x1=-9,z0=9,z1=-9;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.y<rim-.012||v.y>y-.03)continue;x0=min(x0,v.x);x1=max(x1,v.x);z0=min(z0,v.z);z1=max(z1,v.z)}
+ const rim=y-.082;let x0=9,x1=-9,z0=9,z1=-9;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.y<rim-.012||v.y>y-.03)continue;x0=min(x0,v.x);x1=max(x1,v.x);z0=min(z0,v.z);z1=max(z1,v.z)}
  const rx=(x1-x0)/2+.006,rz=(z1-z0)/2+.006,cx=(x0+x1)/2,cz=(z0+z1)/2,P=[],I=[],B=[],W=[],U=[],n=20
- const rows=[[1.012,-.004],[1.02,.022],[1.0,.050],[.965,.072],[.86,.090],[.62,.100],[.3,.104],[0,.105]]
+ const rows=[[1.0,.010],[1.004,.028],[.995,.046],[.955,.062],[.85,.078],[.62,.089],[.3,.094],[0,.095]]
  rows.forEach(([r,h],j)=>{for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,z=cz+Math.sin(a)*rz*r;P.push(cx+Math.cos(a)*rx*r,rim+h+(z-cz)*.10,z);U.push(i/n,j/7);B.push(index.Head,0,0,0);W.push(1,0,0,0)}})
  for(let j=0;j<rows.length-1;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;I.push(a,b,a+1,b,b+1,a+1)}
  const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(P,3));o.setAttribute('uv',new T.Float32BufferAttribute(U,2));o.setAttribute('skinIndex',new T.Uint16BufferAttribute(B,4));o.setAttribute('skinWeight',new T.Float32BufferAttribute(W,4));o.setIndex(I);o.computeVertexNormals();return o
@@ -43,11 +50,11 @@ function wool(){if(knit)return knit;const c=document.createElement('canvas');c.w
 // `heads`: {name: {scene, mesh, lod, skin, scale}}. Gives what draws one of them.
 export function wardrobe(draw,lender,lib,heads,limit){
  const body=['a2','a3'].map(n=>find(lender,n)),index=lib.index,white=new T.Color(1,1,1)
- const coat=body.map((m,i)=>draw.batch(headless(m.geometry,index),m.material.map,lib,limit,'outfit',{shadow:!i,bare:['LeftFoot','LeftToeBase','LeftToe_End','RightFoot','RightToeBase','RightToe_End'].map(n=>index[n])}))
+ const coat=body.map((m,i)=>draw.batch(headless(m.geometry,index),m.material.map,lib,limit,'outfit',{shadow:!i,own:'lungi',bare:['LeftFoot','LeftToeBase','LeftToe_End','RightFoot','RightToeBase','RightToe_End'].map(n=>index[n])}))
  const step={}
  const wear={};for(const [n,h] of Object.entries(heads)){
-  const own=n==='03',geo=['2','3'].map((l,i)=>{const m=find(h.scene,h.mesh+l);return own?part(body[i].geometry,t=>t.some(j=>top(index,strong(body[i].geometry,j)))):transplant(m,h.skin||m,body[i],index,h.scale||1)})
-  wear[n]={head:geo.map((g,i)=>{const m=find(h.scene,h.mesh+['2','3'][i]);return draw.batch(g,m.material.map,lib,h.limit||limit,h.kid?'skin':'outfit',{shadow:!i,...(h.kid?{low:'.07',high:'.17'}:{})})}),cap:draw.batch(tupi(own?part(body[0].geometry,t=>t.every(j=>top(index,strong(body[0].geometry,j)))):geo[0],0,index),wool(),lib,h.limit||limit,'plain',{shadow:false})}
+  const own=n==='03',geo=['2','3'].map((l,i)=>{const m=find(h.scene,h.mesh+l);return own?part(body[i].geometry,t=>t.some(j=>top(index,strong(body[i].geometry,j)))):transplant(m,h.skin||m,body[i],index,h.scale||1)});if(!h.kid)geo.forEach(chin)
+  wear[n]={head:geo.map((g,i)=>{const m=find(h.scene,h.mesh+['2','3'][i]);return draw.batch(g,m.material.map,lib,h.limit||limit,h.kid?'skin':'outfit',{shadow:!i,...(h.kid?{low:'.07',high:'.17'}:{own:'beard'})})}),cap:draw.batch(tupi(own?part(body[0].geometry,t=>t.every(j=>top(index,strong(body[0].geometry,j)))):geo[0],0,index),wool(),lib,h.limit||limit,'knit',{shadow:false})}
  }
- return {put(name,m,f,l,{cloth,skin,cap,face,hair,bare}){const w=wear[name];step.a=f.a;step.b=f.b;step.w=f.w;step.lip=bare?1:0;coat[l].put(m,step,cloth,skin);w.head[l].put(m,f,face||white,hair||white);if(cap)w.cap.put(m,f,cap,white)}}
+ return {put(name,m,f,l,{cloth,skin,cap,face,hair,bare,low,beard}){const w=wear[name];step.a=f.a;step.b=f.b;step.w=f.w;step.lip=bare?1:0;coat[l].put(m,step,cloth,skin,low);w.head[l].put(m,f,face||white,hair||white,beard);if(cap)w.cap.put(m,f,cap,white)}}
 }

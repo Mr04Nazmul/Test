@@ -15,6 +15,8 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra}){
  for(const n of names)at[n]=bones[n].getWorldPosition(new V())
  const u=adult?1.9/1.5:girl?1.46/1.5:1,ankle=at.LeftFoot.y,seat=.45*u,parent=bones.Hips.parent,inverse=parent.matrixWorld.clone().invert()
  const up=n=>{const m=n.match(/^(Left|Right)(.*)$/);return m?(['Shoulder','UpLeg'].includes(m[2])?ABOVE[m[2]]:m[1]+ABOVE[m[2]]):ABOVE[n]}
+ // The way a bone points and the way its back looks, both settled.
+ const lie=(rest,k,d,b)=>{const m=(x,y)=>{const X=x.clone().normalize(),Z=X.clone().cross(y).normalize();return new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(X,Z.clone().cross(X),Z))};return m(d,b).multiply(m(v(rest[0]*k,rest[1],rest[2]),v(0,1,0)).invert())}
  const len=(a,b)=>at[a].distanceTo(at[b])
  // Fingers a little bent, never stretched out like a doll's.
  const fingers=[]
@@ -36,6 +38,9 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra}){
    head(nod=0,twist=0,tilt=0){const q=k=>turn(Y,twist*k).multiply(turn(X,nod*k)).multiply(turn(Z,tilt*k));G.Neck=q(.5);G.Head=q(1)},
    arm(s,a,b,hand){const n=SIDES[s];point(n[0]+'Arm','Arm',n[1],v(a[0]*n[1],a[1],a[2]));point(n[0]+'ForeArm','ForeArm',n[1],v(b[0]*n[1],b[1],b[2]));if(hand)G[n[0]+'Hand']=turn(X,hand[0]).multiply(turn(Y,(hand[1]||0)*n[1])).multiply(turn(Z,(hand[2]||0)*n[1])).multiply(G[n[0]+'ForeArm'])},
    hold(s,p,pole=[.6,-1,-.5]){const [n,k]=SIDES[s],r=place(n+'Arm'),[a,b]=reach(r,v(...p),len(n+'Arm',n+'ForeArm'),len(n+'ForeArm',n+'Hand'),v(pole[0]*k,pole[1],pole[2]));point(n+'Arm','Arm',k,a);point(n+'ForeArm','ForeArm',k,b)},
+   // A hand put down flat somewhere: where the wrist is, where the fingers
+   // point and where the back of the hand looks; the forearm turns with it.
+   lay(s,p,pole,fingers,back,twist=.55){const [n,k]=SIDES[s],F=v(fingers[0]*k,fingers[1],fingers[2]),B=v(back[0]*k,back[1],back[2]).normalize();h.hold(s,p,pole);const own=v(0,1,0).applyQuaternion(G[n+'ForeArm']),d=v(tdir.ForeArm[0]*k,tdir.ForeArm[1],0).applyQuaternion(G[n+'ForeArm']);G[n+'ForeArm']=lie(tdir.ForeArm,k,d,own.lerp(B,twist));G[n+'Hand']=lie(tdir.ForeArm,k,F,B)},
    leg(s,a,b,foot=0){const [n,k]=SIDES[s];point(n+'UpLeg','UpLeg',k,v(a[0]*k,a[1],a[2]));point(n+'Leg','Leg',k,v(b[0]*k,b[1],b[2]));G[n+'Foot']=turn(X,foot)},
    step(s,p,pole=[.1,.2,1],foot=0,out=0){const [n,k]=SIDES[s],[a,b]=reach(place(n+'UpLeg'),v(...p),len(n+'UpLeg',n+'Leg'),len(n+'Leg',n+'Foot'),v(pole[0]*k,pole[1],pole[2]));point(n+'UpLeg','UpLeg',k,a);point(n+'Leg','Leg',k,b);G[n+'Foot']=turn(Y,out*k).multiply(turn(X,foot))},
    place,set:(n,q)=>{G[n]=q},bend:(...a)=>['Spine','Spine1','Spine2','Neck','Head'].forEach((n,i)=>{G[n]=turn(X,a[i])}),thigh:len('LeftUpLeg','LeftLeg'),shin:len('LeftLeg','LeftFoot'),sole:at.LeftFoot.y}
@@ -103,7 +108,7 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra}){
   for(let i=0;i<n;i++){const f=loop?i/n:.12+.7*i/(n-1);const o=rig.sample(take,f*q.duration,s,!loop&&adult);keep(o,v(loop?o.hips.x:0,rest+(loop?o.hips.y-low.y:min(0,o.hips.y-low.y)),0))}
  }
  keep.wide=false
- for(const [name,[n,dur,fill]] of Object.entries(hand)){clip(name,n,dur,name!=='kick'&&name!=='net-throw');for(let i=0;i<n;i++)keep(...pose(h=>fill(h,i/n)))}
+ for(const [name,[n,dur,fill,once]] of Object.entries(hand)){const loop=!once&&name!=='kick'&&name!=='net-throw';clip(name,n,dur,loop);for(let i=0;i<n;i++)keep(...pose(h=>fill(h,once?i/(n-1):i/n)))}
  made.wait=made.seat
  const width=skeleton.bones.length*3,pixels=new Float32Array(width*frames.length*4);frames.forEach((r,i)=>pixels.set(r,i*width*4))
  const map=new T.DataTexture(pixels,width,frames.length,T.RGBAFormat,T.FloatType);map.needsUpdate=true

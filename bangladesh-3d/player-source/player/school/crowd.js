@@ -13,12 +13,13 @@ const PAINT={
  // Clothes in any shade, and hands and feet to go with the face.
  outfit:'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.10,.20,k.r)*step(k.r,.86);diffuseColor.rgb*=mix(vOne,vTwo,skin);}',
  plain:'diffuseColor.rgb=vOne;',
+ knit:'diffuseColor.rgb*=vOne;',
  // The teachers' clothes: the same cut in other shades.
  cloth:'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.13,.24,k.r)*step(k.r,.86);diffuseColor.rgb*=mix(vOne,vec3(1.),skin);}',
 }
 export function crowd(scene,shadows){
  const group=new T.Group();group.name='School crowd';scene.add(group);const all=[]
- function batch(geometry,map,lib,limit,paint,{shadow=true,low='.22',high='.36',rough=.85,drop,bare}={}){
+ function batch(geometry,map,lib,limit,paint,{shadow=true,low='.22',high='.36',rough=.85,drop,bare,own}={}){
   const talks=!!(drop&&geometry.attributes.lip)
   const g=new T.BufferGeometry();for(const [k,a] of Object.entries(geometry.attributes))if(/position|normal|^uv$|skin|^lip$/.test(k))g.setAttribute(k,a);g.setIndex(geometry.index)
   const beat=new T.InstancedBufferAttribute(new Float32Array(limit*4),4),one=new T.InstancedBufferAttribute(new Float32Array(limit*3),3),two=new T.InstancedBufferAttribute(new Float32Array(limit*3),3)
@@ -28,12 +29,20 @@ export function crowd(scene,shadows){
    s.fragmentShader='varying vec3 vOne,vTwo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+PAINT[paint].replace('LOW',low).replace('HIGH',high))
    if(talks){s.uniforms.lipDown={value:drop};s.vertexShader='attribute vec3 lip;varying vec4 vLip;uniform vec3 lipDown;\n'+s.vertexShader.replace('(stance*vec4(position,1.))','(stance*vec4(position-lipDown*beat.w*'+DROP+',1.))').replace('vOne=one;','vOne=one;vLip=vec4(lip,beat.w);');s.fragmentShader='varying vec4 vLip;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+INSIDE)}}
   // Sandals are left at the door: `bare` are the bones of the feet.
-  if(bare){const was=m.onBeforeCompile;m.onBeforeCompile=s=>{was(s);s.vertexShader='varying float vBare;\n'+s.vertexShader.replace('vOne=one;','vOne=one;vBare=0.;for(int i=0;i<4;i++){float b=skinIndex[i];if('+bare.map(i=>'abs(b-'+i+'.)<.5').join('||')+')vBare+=skinWeight[i];}vBare*=beat.w;');s.fragmentShader='varying float vBare;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vBare>.5)diffuseColor.rgb=vec3(.20,.098,.055)*vTwo*(.75+.6*clamp(dot(texture2D(map,vMapUv).rgb,vec3(.33))*3.,0.,1.));')}}
-  m.customProgramCacheKey=()=>'school-'+paint+low+talks+!!bare
+  if(bare){const was=m.onBeforeCompile;m.onBeforeCompile=s=>{was(s);s.vertexShader='varying float vBare;\n'+s.vertexShader.replace('vOne=one;','vOne=one;vBare=0.;for(int i=0;i<4;i++){float b=skinIndex[i];if('+bare.map(i=>'abs(b-'+i+'.)<.5').join('||')+')vBare+=skinWeight[i];}vBare*=beat.w;');s.fragmentShader='varying float vBare;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vBare>.5)diffuseColor.rgb=vec3(.135,.070,.042)*min(vTwo,vec3(1.7))*(.75+.6*clamp(dot(texture2D(map,vMapUv).rgb,vec3(.33))*3.,0.,1.));')}}
+  // What only the villagers have: the lungi below the hem in a colour of its own,
+  // and a beard that stands off the chin a little.
+  let four=null;if(own){four=new T.InstancedBufferAttribute(new Float32Array(limit*4),4);four.setUsage(T.DynamicDrawUsage);g.setAttribute('four',four);if(own==='beard')g.setAttribute('chin',geometry.attributes.chin);const was=m.onBeforeCompile
+   m.onBeforeCompile=s=>{was(s);s.vertexShader='attribute vec4 four;varying vec4 vFour;varying float vOwn;varying vec3 vRest;\n'+(own==='beard'?'attribute float chin;\n':'')+s.vertexShader.replace('vOne=one;','vOne=one;vFour=four;vRest=position;vOwn='+(own==='beard'?'chin':'position.y')+';')
+    if(own==='beard')s.vertexShader=s.vertexShader.replace('vec4(position,1.)','vec4(position+(normal*.012+vec3(0.,-.030,.006)*chin)*chin*four.w,1.)')
+    s.fragmentShader='varying vec4 vFour;varying float vOwn;varying vec3 vRest;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+(own==='beard'
+     ?'{float hair=fract(sin(dot(floor(vRest.xy*vec2(520.,110.)),vec2(12.99,78.23)))*43758.5),e=smoothstep(.16,.50,vOwn+(hair-.5)*.16)*step(.01,vFour.w);diffuseColor.rgb=mix(diffuseColor.rgb,vFour.rgb*(.75+.5*hair),e*.95);}'
+     :'{vec3 k=pow(max(texture2D(map,vMapUv).rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat),cream=smoothstep(.72,.82,k.r)*step(k.b,k.r-.03),low=(1.-smoothstep(.56,.62,vOwn))*(1.-skin)*(1.-cream*smoothstep(.46,.50,vOwn))*smoothstep(.07,.10,vOwn);float t=smoothstep(.25,.80,k.g);vec3 c=vFour.r>.5?vFour.rgb*.86:mix(vFour.rgb,vec3(.80,.78,.72),t*.8);diffuseColor.rgb=mix(diffuseColor.rgb,c,low);}'))}}
+  m.customProgramCacheKey=()=>'school-'+paint+low+talks+!!bare+(own||'')
   const o=new T.InstancedMesh(g,m,limit);o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;o.visible=false;o.frustumCulled=false;o.userData.preserve=true;o.receiveShadow=true;o.castShadow=shadow&&shadows
   if(o.castShadow){const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});d.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s,true)};d.customProgramCacheKey=()=>'school-depth';o.customDepthMaterial=d}
-  group.add(o);const b={o,beat,one,two,limit,n:0,tris:g.index.count/3
-   ,put(matrix,f,a,c){if(b.n>=limit)return;const i=b.n++;matrix.toArray(o.instanceMatrix.array,i*16);beat.array[i*4]=f.a;beat.array[i*4+1]=f.b;beat.array[i*4+2]=f.w;beat.array[i*4+3]=f.lip||0;a.toArray(one.array,i*3);c.toArray(two.array,i*3)}}
+  group.add(o);const b={o,beat,one,two,four,limit,n:0,tris:g.index.count/3
+   ,put(matrix,f,a,c,d){if(b.n>=limit)return;const i=b.n++;matrix.toArray(o.instanceMatrix.array,i*16);beat.array[i*4]=f.a;beat.array[i*4+1]=f.b;beat.array[i*4+2]=f.w;beat.array[i*4+3]=f.lip||0;a.toArray(one.array,i*3);c.toArray(two.array,i*3);if(four&&d)d.toArray(four.array,i*4)}}
   all.push(b);return b
  }
  // Things without bones: cycles, books, wheels.
@@ -44,5 +53,5 @@ export function crowd(scene,shadows){
  }
  const fresh=(a,n)=>{a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true}
  return {group,batch,things,all,begin(){for(const b of all)b.n=0},
-  end(){for(const b of all){b.o.count=b.n;b.o.visible=b.n>0;if(!b.n)continue;fresh(b.o.instanceMatrix,b.n);if(b.beat){fresh(b.beat,b.n);fresh(b.one,b.n);fresh(b.two,b.n)}if(b.o.instanceColor)fresh(b.o.instanceColor,b.n)}}}
+  end(){for(const b of all){b.o.count=b.n;b.o.visible=b.n>0;if(!b.n)continue;fresh(b.o.instanceMatrix,b.n);if(b.beat){fresh(b.beat,b.n);fresh(b.one,b.n);fresh(b.two,b.n);if(b.four)fresh(b.four,b.n)}if(b.o.instanceColor)fresh(b.o.instanceColor,b.n)}}}
 }

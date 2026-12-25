@@ -37,7 +37,91 @@ const shade = new T.MeshStandardMaterial({
   emissive: 0xffd18a,
   emissiveIntensity: 0.46,
 });
-const rug = new T.MeshStandardMaterial({ roughness: 1, color: 0x165c44 });
+// The prayer carpet: a niche for every man, shoulder to shoulder, woven; and
+// the pale polished floor under it.
+function woven(w, h, draw, nx, ny, rough) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const map = new T.CanvasTexture(c);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(nx, ny);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new T.MeshStandardMaterial({ map, roughness: rough });
+}
+export const saf = (nx, ny) =>
+  woven(
+    128,
+    240,
+    (x, w, h) => {
+      x.fillStyle = "#0f4636";
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = "#c2a45f";
+      x.fillRect(0, 0, w, 5);
+      x.fillStyle = "#6f1d24";
+      x.fillRect(0, 5, w, 15);
+      x.fillStyle = "#c2a45f";
+      x.fillRect(0, 20, w, 3);
+      for (let i = 0; i < 8; i++) {
+        x.beginPath();
+        x.arc(8 + i * 16, 12.5, 3.2, 0, 7);
+        x.fill();
+      }
+      const niche = (i) => {
+        x.beginPath();
+        x.moveTo(8 + i, h);
+        x.lineTo(8 + i, 92);
+        x.bezierCurveTo(8 + i, 58, 48, 54 + i, 64, 32 + i * 1.6);
+        x.bezierCurveTo(80, 54 + i, w - 8 - i, 58, w - 8 - i, 92);
+        x.lineTo(w - 8 - i, h);
+      };
+      niche(0);
+      x.fillStyle = "#176049";
+      x.fill();
+      x.strokeStyle = "#c2a45f";
+      x.lineWidth = 2.6;
+      x.stroke();
+      niche(8);
+      x.lineWidth = 1;
+      x.stroke();
+      x.fillStyle = "#b99a58";
+      for (const [X, Y, r] of [[64, 74, 6], [64, 90, 3.4], [54, 82, 3], [74, 82, 3], [18, 44, 3.4], [110, 44, 3.4], [64, 150, 2.4], [40, 180, 2.4], [88, 180, 2.4], [64, 212, 2.4]]) {
+        x.beginPath();
+        x.arc(X, Y, r, 0, 7);
+        x.fill();
+      }
+      const d = x.getImageData(0, 0, w, h);
+      for (let i = 0; i < d.data.length; i += 4) {
+        const k = 0.86 + 0.2 * Math.random() + ((i / 4 / w) & 1 ? 0.05 : 0);
+        for (let j = 0; j < 3; j++) d.data[i + j] *= k;
+      }
+      x.putImageData(d, 0, 0);
+    },
+    nx,
+    ny,
+    1,
+  );
+const rug = saf(27, 7);
+const tile = woven(
+  128,
+  128,
+  (x, w, h) => {
+    x.fillStyle = "#cfc6b2";
+    x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      x.fillStyle = ["#b9ad95", "#e2dccb", "#a99b82", "#d8cfbb"][i % 4];
+      x.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6);
+    }
+    x.strokeStyle = "#9d927c";
+    x.lineWidth = 1.5;
+    x.strokeRect(0, 0, w, h);
+  },
+  36,
+  30,
+  0.42,
+);
 const ring = new T.TorusGeometry(0.33, 0.024, 9, 32);
 const arch = new T.TorusGeometry(1.22, 0.136, 10, 40, PI);
 const disk = new T.CircleGeometry(1, 40);
@@ -475,32 +559,8 @@ export function civic(
       column(2.16 + s * 0.5, 0, -5.68, 1.85, 0.071, 0xb19677, plank);
       rail([2.16 + s * 0.5, 0.98, -4.03], [2.16 + s * 0.5, 1.84, -5.68], 0.08);
     }
-    for (let j = 0; j < 7; j++)
-      for (let k = -9; k <= 9; k++) {
-        const x = k * 0.88,
-          z = -3.19 + j * 1.25;
-        if (
-          Math.abs(Math.abs(x) - 3.7) < 0.62 &&
-          Math.min(Math.abs(z + 3), Math.abs(z - 2.5)) < 0.96
-        )
-          continue;
-        box(rug, 0xffffff, x, 0.021, z, 0.87, 0.036, 1.23);
-        for (let s of [-1, 1])
-          box(plain, 0xd4ba78, x + s * 0.393, 0.041, z, 0.016, 0.006, 1.13);
-        box(plain, 0xd4ba78, x, 0.041, z - 0.56, 0.79, 0.008, 0.03);
-        put(
-          arch,
-          plain,
-          0xccb480,
-          x,
-          0.043,
-          z - 0.19,
-          0.248,
-          0.244,
-          0.035,
-          -PI / 2,
-        );
-      }
+    box(tile, 0xc9c0ad, 0, 0.002, 1.1, 18.5, 0.012, 15.1);
+    box(rug, 0xffffff, 0, 0.018, 0.56, 17.82, 0.03, 8.75);
     for (let x of [-5.6, 0, 5.6]) for (let z of [-2.4, 2.05]) fan(x, z, 4.69);
     start(b, -14, 3);
     box(moss, 0xc6c5b5, 0, 0.14, 0, 3.9, 0.35, 7);
