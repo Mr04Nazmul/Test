@@ -13,6 +13,7 @@ import {wardrobe} from './dress.js'
 import {props} from './props.js'
 import {survey} from './places.js'
 import {azan} from './azan.js'
+import {tilawat} from './tilawat.js'
 import {trample} from '../../riparian.js'
 import {wear} from '../../nature.js'
 import {now as finish,MOSQUES,PRAYERS,START,turn,dayOf,parish,village,weekday,friday} from './plan.js'
@@ -32,7 +33,7 @@ const LINES={
 }
 export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1}){
  const {world,R}=ph,out={ready:false,live:[],people:[],cost:{},errors:[]},draw=crowd(scene,tier>0);draw.group.name='Village people'
- const far=[70,95,135,170,200][tier];let coats,women,shirts,tools,call,clockTime=0,t=0,last=null,looked=-9,working=null
+ const far=[70,95,135,170,200][tier];let coats,women,shirts,tools,call,reading,clockTime=0,t=0,last=null,looked=-9,working=null
  const seen=new Map(),level=(x,z,near)=>{if(near!==undefined){const h=ph.floor({x,y:near+.3,z,clone(){return new V(x,near+.3,z)}},.7,1.7);if(h&&abs(h.y-near)<.8)return h.y}const k=floor(x*4)*8192+floor(z*4);let y=seen.get(k);if(y===undefined){if(seen.size>20000)seen.clear();y=max(height(x,z),road(x,z));seen.set(k,y)}return y}
  // ---- what they are made of: the school has it already --------------------------
  function make(){
@@ -142,6 +143,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    else{p.pull=undefined;tools.bunch.put(n.compose(pos.copy(h1).setY(h1.y-.38),q2.identity(),size.set(1,1,1)))}
   }else if(g.clip==='pour'){hand(p,f,'Right',h1);const over=h1.y>p.py+1.45;tools.mug.put(n.compose(h1,q2.setFromAxisAngle(dir.set(cos(p.yaw),0,-sin(p.yaw)),over?2.1:.2),size.set(1,1,1)))}
   else if(g.clip==='wudu')tools.pot.put(n.compose(pos.set(p.px+sin(p.yaw)*.62+cos(p.yaw)*.28,p.py,p.pz+cos(p.yaw)*.62-sin(p.yaw)*.28),q,size.set(1,1,1)))
+  else if(p.clip==='tilawat'&&g.recite){hand(p,f,'Right',h1);hand(p,f,'Left',h2);pos.addVectors(h1,h2).multiplyScalar(.5);pos.y+=.012;pos.x-=sin(p.yaw)*.035;pos.z-=cos(p.yaw)*.035;tools.mushaf.put(n.compose(pos,q2.setFromAxisAngle(dir.set(cos(p.yaw),0,-sin(p.yaw)),-.50).multiply(q),size.set(1,1,1)))}
+  else if(p.clip==='tilawat-mat'&&g.recite){pos.set(p.px+sin(p.yaw)*.47,p.py+.02,p.pz+cos(p.yaw)*.47);tools.rehal.put(n.compose(pos,q,size.set(1,1,1)));pos.y+=.235;tools.mushaf.put(n.compose(pos,q2.setFromAxisAngle(dir.set(cos(p.yaw),0,-sin(p.yaw)),-.12).multiply(q),size.set(1,1,1)))}
   else if(g.clip==='khutba'){hand(p,f,'Right',h1);pos.set(h1.x,p.py,h1.z);tools.staff.put(n.compose(pos,q,size.set(1,max(.5,(h1.y-p.py+.12)/1.15),1)))}
  }
  const CLOTH=['#3f7d8c','#a5483f','#5d7d3a','#b98a2f','#6b4f8f'].map(c=>new T.Color(c))
@@ -178,7 +181,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(clockTime-spoke<2.4||!school.mind)return
   let best=null,line='';for(const p of out.people){if(p.dist>11||clockTime-(p.said??-99)<38)continue;const g=p.leg,d=hypot(p.px-me.x,p.pz-me.z)
    if(g.bathing&&d<4.2&&me.on){best=p;line=any(LINES.curtain);break}
-   if(p.hid||g.pray||p.a.role==='woman'&&g.clip!=='ground'&&g.clip!=='chat')continue
+   if(p.hid||g.pray||g.recite||g.listens==='quran'||p.a.role==='woman'&&g.clip!=='ground'&&g.clip!=='chat')continue
    if(g.sermon&&d<16){best=p;line=any(LINES.sermon);p.said=clockTime-31;break}
    if(d>4.5||best)continue
    if(g.clip==='angle'){best=p;line=any(LINES.fish)}else if(g.tool==='net'&&g.k==='stay'){best=p;line=any(LINES.net)}else if(g.wet){best=p;line=any(LINES.bath)}
@@ -189,10 +192,10 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  out.splash=(x,z,gain=.5)=>call?.world.once('splash',{at:{x,y:0,z},gain,rate:.9+.2*Math.random(),near:5})
  function water(dt){splashed-=dt;if(splashed>0)return;splashed=.9+Math.random()*1.2;const p=out.people.filter(p=>p.dist<26&&(p.leg.wet||p.leg.bathing));if(p.length){const a=any(p);out.splash(a.px,a.pz,a.leg.bathing?.35:.28)}}
  // How many are at prayer in the mosque that stands there: its sound follows them.
- out.hum=(x,z)=>{const l=out.live.find(l=>hypot(l.m.x-x,l.m.z-z)<8);if(!l)return 0;let k=0;for(const p of l.group)if(p.leg?.pray||p.leg?.listens||p.leg?.sermon)k++;return min(1,k/7)}
+ out.hum=(x,z)=>{const l=out.live.find(l=>hypot(l.m.x-x,l.m.z-z)<8);if(!l)return 0;let k=0;for(const p of l.group)if(p.leg?.pray||p.leg?.listens===true||p.leg?.sermon)k++;return min(1,k/7)}
  // ---- every frame ----------------------------------------------------------------------------------
  function update(dt){
-  clockTime+=dt;if(!out.ready){if(!school.ready||!school.kit||!ph.ways)return;if((out.wait=(out.wait||0)+1)<30)return;try{make()}catch(e){console.warn('No village',e);out.errors.push(String(e));out.ready=null}if(out.ready===null){update.off=true;return}call=azan({s,cam,world:sound});out.ready=true}
+  clockTime+=dt;if(!out.ready){if(!school.ready||!school.kit||!ph.ways)return;if((out.wait=(out.wait||0)+1)<30)return;try{make()}catch(e){console.warn('No village',e);out.errors.push(String(e));out.ready=null}if(out.ready===null){update.off=true;return}call=azan({s,cam,world:sound});reading=tilawat({s,world:sound});out.ready=true}
   const from=performance.now();t=now();const u=turn(t),day=dayOf(school.day,t),jump=last===null||abs(t-last)>5&&!(last>DAY-4&&t<4);last=t
   if(was.x===was.x&&dt>0)me.speed=hypot(s.p.x-was.x,s.p.z-was.z)/dt;was.copy(s.p);me.x=s.p.x;me.y=s.p.y;me.z=s.p.z;me.on=!s.boating&&!s.swim;me.wide=s.riding||ph.police?.driving?.8:.3
   if(clockTime-looked>.5||jump){looked=clockTime;neighbours()}work()
@@ -200,12 +203,13 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   grid.clear();for(const p of out.people)if(p.near&&!p.hid&&p.px!==undefined){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.people)move(p,dt,jump||p.px===undefined,u,p.par.days.get(day))
   bodies();show();talk();water(dt)
+  reading.tick(out.people.find(p=>p.leg?.recite&&p.clip===p.leg.clip&&p.fade>=1&&p.dist<70),jump)
   const c=call.tick(dt,u,friday(day),jump)
   if(c)tell(c.jumuah?'আজ শুক্রবার — জুমার আযান হচ্ছে':({fajr:'ফজরের',dhuhr:'যোহরের',asr:'আসরের',maghrib:'মাগরিবের',isha:'এশার'})[c.id]+' আযান হচ্ছে')
   out.cost.ms=T.MathUtils.lerp(out.cost.ms||0,performance.now()-from,.05)
  }
  Object.assign(out,{update:dt=>{if(!update.off)update(dt)},MOSQUES,PRAYERS,kept,draw,me})
  out.plan1=(l,d)=>finish(village(l,l.places,d))
- const live={t:()=>t,today:()=>weekday(dayOf(school.day,t)),call:()=>call,busy:()=>!!working};for(const [k,get] of Object.entries(live))Object.defineProperty(out,k,{get})
+ const live={t:()=>t,today:()=>weekday(dayOf(school.day,t)),call:()=>call,reading:()=>reading,busy:()=>!!working};for(const [k,get] of Object.entries(live))Object.defineProperty(out,k,{get})
  return out
 }

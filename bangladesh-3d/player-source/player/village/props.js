@@ -29,6 +29,10 @@ export function props(draw){
  O.horn=draw.things(join([at(tint(new T.CylinderGeometry(.055,.24,.34,14,1,true).rotateX(-Math.PI/2),'#c9ced2'),0,0,.20),at(tint(cyl(.07,.07,.16,10).rotateX(Math.PI/2),'#5d6468'),0,0,-.04),at(tint(new T.BoxGeometry(.03,.3,.03),'#4a4f52'),0,-.16,0)]),solid,48)
  O.mic=draw.things(join([at(tint(cyl(.012,.012,1.42,6),'#30343a'),0,.71,0),at(tint(cyl(.11,.13,.03,12),'#30343a'),0,.015,0),at(tint(new T.SphereGeometry(.035,8,6),'#1b1d20'),0,1.45,.02)]),solid,4)
  O.staff=draw.things(at(tint(cyl(.013,.016,1.15,6),'#6b4726'),0,.575,0),solid,2)
+ // The Quran, lying open, and the folding stand for it.
+ const leaf=s=>join([tint(new T.BoxGeometry(.150,.014,.215),'#f6efda').rotateZ(s*.16).translate(s*.075,.022,0),tint(new T.BoxGeometry(.158,.007,.228),'#1d5a3c').rotateZ(s*.16).translate(s*.078,.011,0),...[...Array(9).keys()].map(i=>tint(new T.BoxGeometry(.112,.001,.006),'#4a4438').rotateZ(s*.16).translate(s*.075,.0298,-.08+i*.02)),...[-1,1].map(k=>tint(new T.BoxGeometry(.126,.001,.003),'#b28a3c').rotateZ(s*.16).translate(s*.075,.0298,k*.096))])
+ O.mushaf=draw.things(join([leaf(-1),leaf(1)]),solid,4)
+ O.rehal=draw.things(join([-1,1].map(s=>tint(new T.BoxGeometry(.018,.36,.21),'#6a4022').rotateZ(s*.72).translate(0,.135,s*.004))),solid,4)
  O.sandals=draw.things(join([-1,1].map(s=>join([tint(new T.CylinderGeometry(.5,.5,.025,14).scale(.095,1,.26),'#4a3222').translate(s*.065,.013,0),tint(new T.TorusGeometry(.036,.008,5,8,Math.PI),'#2a1c14').translate(s*.065,.02,.035)]))),solid,80,false)
  return O
 }
