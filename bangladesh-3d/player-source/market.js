@@ -1,5 +1,6 @@
 import { indirect } from "./lighting.js";
 import * as T from "three";
+import { grey } from "./lean.js";
 import {SIZE,measured} from "./film.js";
 const V = T.Vector3,
   { sin, cos, PI } = Math;
@@ -27,7 +28,7 @@ function pbr(name, amt) {
     aoMap: arm,
     metalnessMap: arm,
     metalness: 1,
-    displacementMap: texture(name + "h"),
+    displacementMap: grey(texture(name + "h"), T.RedFormat),
     displacementScale: amt,
     displacementBias: -amt * 0.5,
     side: T.DoubleSide,

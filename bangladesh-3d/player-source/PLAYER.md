@@ -11,3 +11,7 @@ Run npm test for world checks. Run python3 -m http.server 3241 -d dist and then 
 
 ## Credits
 Existing village and Amar avatar remain under their original terms. See ASSETS.md and actor/ASSET-LICENSE.md. Rapier 3D compat under Apache 2.0, Three.js MIT and Lucide ISC with inherited MIT terms, see LICENSES. New pose code, generated feedback sounds and test tones are made for this player. No external voice or motion capture clips included.
+
+## Memory on phones
+
+An iPhone closes a page that takes too much memory and opens it again, which looks like the game starting over. `lean.js` keeps pictures inside models packed until they are drawn, and lets go of copies the graphics chip already has. Do not read `texture.image` of a model after it has been drawn.

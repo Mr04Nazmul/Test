@@ -1,3 +1,4 @@
+import { handOver } from "./lean.js";
 import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
 import { ponds, LIMIT } from "./land.js";
 import { rain, rings, wader, waves, daySky } from "./real.js";
@@ -24,7 +25,7 @@ sun.shadow.bias = -0.00016;
 new RGBELoader().load("./dawn.hdr", (t) => {
   daySky(t);
   t.mapping = T.EquirectangularReflectionMapping;
-  scene.environment = t;
+  scene.environment = handOver(t);
 });
 const uniforms = {
   clock: time,

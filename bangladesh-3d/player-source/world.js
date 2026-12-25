@@ -12,6 +12,7 @@ import {teaGarden,streamTea} from './tea.js'
 import {teaHouse,streamHouse} from './teahouse.js'
 import {addNetwork} from './network.js'
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import {grey,handOver,shared} from "./lean.js"
 const compressed = [];
 export async function startTextures(renderer) {
   const manager = T.DefaultLoadingManager;
@@ -30,7 +31,7 @@ export async function startTextures(renderer) {
           t.anisotropy = 4;
           t.repeat.y = -1;
           t.offset.y = 1;
-          m.map = t;
+          m.map = handOver(t);
         } catch {
           m.map = tex(n + "_diff.jpg", true);
         }
@@ -59,7 +60,7 @@ function tex(name, color = false) {
   t.wrapS = t.wrapT = T.RepeatWrapping;
   t.anisotropy = 4;
   if (color) t.colorSpace = T.SRGBColorSpace;
-  return t;
+  return shared(t, name);
 }
 function surface(n) {
   let get = (b) => tex(n + "_" + b + ".jpg", b == "diff");
@@ -70,8 +71,8 @@ function surface(n) {
   ].includes(n);
   const m = new T.MeshStandardMaterial({
     map: compress ? null : get("diff"),
-    roughnessMap: get("rough"),
-    aoMap: get("ao"),
+    roughnessMap: grey(get("rough"), T.RGFormat),
+    aoMap: grey(get("ao"), T.RedFormat),
     normalMap: get("nor_gl"),
     side: T.DoubleSide,
   });
@@ -189,7 +190,7 @@ function field(x, z) {
       0.5 * sin(sin(Math.floor(u) * 43.23 + Math.floor(v) * 63.15) * 386.16),
   ];
 }
-const shadeField=canopy()
+const shadeField=handOver(canopy())
 grass.vertexColors = true;
 grass.onBeforeCompile = (s) => {
   s.vertexShader='varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nland=position;')
@@ -249,6 +250,7 @@ let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05); if(edge)dirt=
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
+  const weave=g.index.array;g.index.array=weaves[weave.length+weave.constructor.name]??=weave;
   let o = new T.Mesh(g, grass);
   o.name = "ground";
   if(size===100&&depth===100&&n%4===0)o.userData.side=n;
@@ -258,6 +260,8 @@ let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05); if(edge)dirt=
 // The land outside: coarser where it is flat, as fine as the old by the water.
 // Every piece has a hem hanging down, so no gap shows between two finenesses.
 // The outermost ring only carries the view on; he cannot walk on to it.
+// Pieces of one fineness are woven alike: the weave is kept once.
+const weaves={},outer={}
 function outskirts(){
  let state=9241
  const r=()=>(state=state*16807%2147483647)/2147483647
@@ -283,7 +287,7 @@ function outskirts(){
   // A byte each is enough for these two, there is a lot of land.
   const bytes=(a,Kind,top)=>{const n=a.length/3,out=new Kind(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)out[i*4+k]=Math.round(max(-1,min(1,a[i*3+k]))*top);return out}
   g.setAttribute('normal',new T.BufferAttribute(bytes(nor,Int8Array,127),4,true));g.setAttribute('color',new T.BufferAttribute(bytes(rgb,Uint8Array,255).map((v,i)=>i%4===3?255:v),4,true))
-  g.setIndex(idx)
+  g.setIndex(new T.BufferAttribute(outer[n]??=new Uint16Array(idx),1))
   const o=new T.Mesh(g,grass);o.name=rim?'horizon':'ground';if(!rim&&n%4===0)o.userData.side=n;o.receiveShadow=true;scene.add(o)
  }
 }

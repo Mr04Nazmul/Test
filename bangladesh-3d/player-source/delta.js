@@ -1,3 +1,4 @@
+import { grey, shared } from "./lean.js";
 import {airUniforms,airCode,airTree} from './wind.js'
 import {crown,leafage,leafShadow,HEIGHT} from './foliage.js'
 import * as T from "three";
@@ -87,7 +88,7 @@ export function roadSections(scene, r, mat) {
 
 export function canopyModels(scene, time, stock, groups) {
   const texture = (id, color = true) => {
-    const t = new T.TextureLoader().load("./" + id);
+    const t = shared(new T.TextureLoader().load("./" + id), id);
     if (color) t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.anisotropy = 4;
@@ -96,7 +97,7 @@ export function canopyModels(scene, time, stock, groups) {
   const wood = new T.MeshStandardMaterial({
     map: texture("bark_brown_01_diff.jpg"),
     normalMap: texture("bark_brown_01_nor_gl.jpg", false),
-    roughnessMap: texture("bark_brown_01_rough.jpg", false),
+    roughnessMap: grey(texture("bark_brown_01_rough.jpg", false), T.RGFormat),
     vertexColors: true,
     side: T.DoubleSide,
   });

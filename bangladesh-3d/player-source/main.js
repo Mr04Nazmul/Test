@@ -1,3 +1,4 @@
+import "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'

@@ -51,13 +51,13 @@ export function samples(s){
   for(const f of names)for(let i=0;i<4;i++)try{
    const u='./voice/'+f+'.bin';let r=await box?.match(u)
    if(!r){r=await fetch(u);if(!r.ok)throw Error(r.status);try{await box?.put(u,r.clone())}catch{}}
-   raw.set(f,await r.arrayBuffer());break
+   raw.set(f,await r.blob());break
   }catch(e){console.warn('voices',f,e.message);await new Promise(r=>setTimeout(r,3000*(i+1)))}
  }
  function fetch_(name){
   let w=words.get(name);if(w){words.delete(name);words.set(name,w);return w}
   const [f,o,n]=where.get(name)||[],have=raw.get(f)
-  w=(have?Promise.resolve(have.slice(o,o+n)):load('./voice/'+name+'.mp3')).then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).then(b=>{b.open=loudness(b);return b}).catch(e=>{words.delete(name);console.warn('voice',name,e);return null})
+  w=(have?have.slice(o,o+n).arrayBuffer():load('./voice/'+name+'.mp3')).then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).then(b=>{b.open=loudness(b);return b}).catch(e=>{words.delete(name);console.warn('voice',name,e);return null})
   words.set(name,w);if(words.size>70)words.delete(words.keys().next().value);return w
  }
  // How far the mouth is open, thirty times a second.

@@ -7,22 +7,29 @@ const CELL=.5,FOOT=.27,CAR=1.12,TILE=8,HEAD=1.55,STEP=.47
 export function ways(boxes,ground){
  // ---- what stands where ------------------------------------------------------
  const tiles=new Map(),key=(i,j)=>(i+4096)*8192+j+4096
- const place=boxes=>{for(const {pos:c,size:s,q} of boxes){
-  // Its three axes; the one that points up most is its height.
+ // Its three axes; the one that points up most is its height.
+ const shape=({pos:c,size:s,q})=>{
   const {x,y,z,w}=q,ax=[[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)],[2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]],h=[s.x/2,s.y/2,s.z/2]
   let k=1;for(const i of [0,2])if(abs(ax[i][1])>abs(ax[k][1])+.01)k=i
   const n=ax[k][1]<0?ax[k].map(v=>-v):ax[k],[a,b]=[0,1,2].filter(i=>i!==k)
-  const wide=i=>h[0]*abs(ax[0][i])+h[1]*abs(ax[1][i])+h[2]*abs(ax[2][i]),X=wide(0),Z=wide(2),box={c,n,hn:h[k],flat:n[1]>.72}
+  const wide=i=>h[0]*abs(ax[0][i])+h[1]*abs(ax[1][i])+h[2]*abs(ax[2][i]),X=wide(0),Z=wide(2),box={c,n,hn:h[k],flat:n[1]>.72,X,Z}
   if(n[1]>.72){const f=i=>{const l=hypot(ax[i][0],ax[i][2])||1;return [ax[i][0]/l,ax[i][2]/l,h[i]*l]};box.u=f(a);box.v=f(b)}else{box.u=[1,0,X];box.v=[0,1,Z];box.hy=wide(1)}
+  return box
+ }
+ // Only noted down where it stands: most of the land nobody ever asks about,
+ // and worked out for all of it the shapes took a great deal of memory.
+ const place=boxes=>{for(const b of boxes){
+  const {c,X,Z}=shape(b)
   if(!(X<200&&Z<200))continue
-  for(let i=floor((c.x-X-CAR)/TILE);i<=floor((c.x+X+CAR)/TILE);i++)for(let j=floor((c.z-Z-CAR)/TILE);j<=floor((c.z+Z+CAR)/TILE);j++){const t=key(i,j);(tiles.get(t)||tiles.set(t,[]).get(t)).push(box)}
+  for(let i=floor((c.x-X-CAR)/TILE);i<=floor((c.x+X+CAR)/TILE);i++)for(let j=floor((c.z-Z-CAR)/TILE);j<=floor((c.z+Z+CAR)/TILE);j++){const t=key(i,j);(tiles.get(t)||tiles.set(t,[]).get(t)).push(b)}
  }}
+ const standsAt=t=>{const l=tiles.get(t);if(l)for(let i=l.length;i--&&l[i].pos;)l[i]=shape(l[i]);return l}
  place(boxes)
  // The floors to stand on at a point: [height, free on foot, free for a car], lowest first.
  const spots=new Map(),none=[]
  function spot(i,j){
   const id=key(i,j);let out=spots.get(id);if(out)return out
-  const x=i*CELL,z=j*CELL,g=ground(x,z),near=tiles.get(key(floor(x/TILE),floor(z/TILE)))
+  const x=i*CELL,z=j*CELL,g=ground(x,z),near=standsAt(key(floor(x/TILE),floor(z/TILE)))
   if(!near){out=g>.9?[[g,true,true]]:none;spots.set(id,out);return out}
   const at=[],tops=g>.9?[g]:[]
   for(const b of near){
