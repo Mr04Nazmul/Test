@@ -7,6 +7,7 @@ import { lying } from "./lift.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { running } from "./running.js";
+import { standSign } from "./motor/stand.js";
 import { driving, isMotor, make, motors } from "./motor/drive.js";
 import { motoring } from "./motor/rider.js";
 import { dress } from "./motor/paint.js";
@@ -320,9 +321,10 @@ export async function manual(scene, s, ph, man, id) {
     return hand;
   }
   const list = parking(id);
+  standSign(scene, ph);
   const all = await Promise.all(
     ["roadster", "rickshaw", "van", ...motors.filter((k) => k !== "pickup")].flatMap((k) =>
-      Array.from({ length: k === "cng" ? 3 : isMotor(k) ? 2 : 5 }, () => unit(scene, s, ph, man, k, 0)),
+      Array.from({ length: k === "sport" ? 2 : isMotor(k) ? 3 : 5 }, () => unit(scene, s, ph, man, k, 0)),
     ),
   );
   const stream = streamParking(all, list, s, ph);
@@ -358,7 +360,8 @@ export async function manual(scene, s, ph, man, id) {
     if (approach || !available()) return;
     current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
-  const reach = (u) => (u.id === "cng" ? 2.6 : 2.15);
+  // One that lies there is reached from its ends too, which are further from the saddle.
+  const reach = (u) => (u.id === "cng" || lying(u.cart.body) ? 2.8 : 2.15);
   function mount() {
     if (s.riding) return current.ride.toggle();
     if (approach) {

@@ -188,7 +188,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0).length(), fast = before.length();
     crash = Math.max(0, crash - dt);
     if (state === "ride" || state === "braking") {
-      const most = auto ? 6.5 : ph.yields?.(cart.body.translation()) ? 4.2 : 2.1;
+      const most = auto ? 6.5 : ph.yields?.(cart.body.translation()) ? 4.6 : 3.2;
       if (fast > 3 && jolt > most) return thrown(before.clampLength(0, 13)), true;
       if (jolt > 1.4 && !crash) { crash = 0.8; s.health = Math.max(1, s.health - jolt * 1.6); s.injury = Math.min(100, s.injury + jolt); s.crashed = jolt; }
       if (lying(cart.body) || (!auto && cart.lost)) {

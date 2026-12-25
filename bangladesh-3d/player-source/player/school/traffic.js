@@ -18,6 +18,13 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
   if(now()-listed>.4){listed=now();list=(ph.transport?.all||[]).filter(u=>u.slot&&!(s.riding&&u.cart===ph.transport.cart)).map(u=>u.cart.body.translation()).filter(p=>hypot(p.x-me.x,p.z-me.z)<26)}
   return list
  }
+ // Does one stand in the other, as they are turned? Beside it is not in it.
+ const HALF={roadster:[.25,.9],commuter:[.38,1],naked:[.38,1],sport:[.38,1],cng:[.7,1.45]}
+ function within(u,p,w,spare){
+  const q=u.cart.body.translation(),dx=q.x-p.x,dz=q.z-p.z;if(hypot(dx,dz)>3.4)return false
+  const r=u.cart.body.rotation(),a=atan2(2*(r.x*r.z+r.w*r.y),1-2*(r.x*r.x+r.y*r.y))-w,c=abs(cos(a)),n=abs(sin(a)),[half,len]=HALF[u.id]||[.62,1.45]
+  return abs(dx*cos(w)-dz*sin(w))<.52+half*c+len*n+spare&&abs(dx*sin(w)+dz*cos(w))<1.02+half*n+len*c+spare
+ }
  const mine=()=>s.riding?ph.transport?.cart?.body:ph.police?.driving?ph.police.seat.car?.car.body:null
  // What a rider may lose in one blow without being thrown: these give way.
  ph.yields=at=>out.ricks.some(k=>k.hull&&hypot(k.px-at.x,k.pz-at.z)<3.4)
@@ -35,7 +42,7 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
    const h=k.hull,b=h.body,p=b.translation(),v=b.linvel(),r=b.rotation(),w=2*atan2(r.y,r.w),car=mine()
    if(h.fresh)h.fresh--
    // Never put into a vehicle that already stands there: only solid once clear of it.
-   const close=(ph.transport?.all||[]).some(u=>{if(!u.slot)return false;const q=u.cart.body.translation();return hypot(q.x-p.x,q.z-p.z)<(h.ghost?2.7:2)}),ghost=close&&(h.fresh>0||!!h.ghost)
+   const close=(ph.transport?.all||[]).some(u=>u.slot&&within(u,p,w,h.ghost?.3:0)),ghost=close&&(h.fresh>0||!!h.ghost)
    if(ghost!==h.ghost){h.ghost=ghost;h.c.setEnabled(!ghost)}
    const dx=v.x-h.cx,dz=v.z-h.cz,blow=hypot(dx,dz),c=car&&!h.fresh&&car.translation()
    if(c&&!ghost&&blow>.55&&hypot(c.x-p.x,c.z-p.z)<4.2&&!(k.knock&&k.knock.t<.35)){

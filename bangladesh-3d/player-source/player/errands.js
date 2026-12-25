@@ -118,7 +118,8 @@ export function errands(scene,s,c,ph,man,stalls,near){
    if(!busy&&!s.using&&!b.store?.out){
     const all=services(b)
     for(const [i,v] of all.entries())if(out.length<2&&(b.i!==0||i===0)&&!v[5]?.(b))add('do'+i,bn(v[0]),()=>{const no=serve(b,i);if(no)c.tell(no);return !no})
-    if(a&&!s.rest&&out.length<3)add('evict','দোকানদারকে বের করে দিন',()=>shop.evict(b.store))
+    // Beside a bench the place on the list is for sitting down.
+    if(a&&!s.rest&&out.length<3&&!(!s.seek&&seat(1.6)))add('evict','দোকানদারকে বের করে দিন',()=>shop.evict(b.store))
     if(out.length<4&&!b.store.out)add('shop','দোকান: জিনিস কিনুন',()=>{c.openShop('list');return true})
    }
   }

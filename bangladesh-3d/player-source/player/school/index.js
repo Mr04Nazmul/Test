@@ -95,7 +95,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const o=p.o,g=p.leg,wheels=g.clip==='ride',fx=sin(o.yaw),fz=cos(o.yaw),tight=o.y===o.y
   // Held up for long, one says sorry and squeezes past.
   // Something big comes: over to the edge of the road, and wait there.
-  if(p.yield&&p.yield.until>clockTime){
+  // Unless he has been told to stop, or has been run into: then he stays.
+  if(p.yield&&p.yield.until>clockTime&&!(p.halt>clockTime)){
    const y=p.yield,lim=T.MathUtils.clamp(y.side,-3.4,3.4);if(!y.cross){p.side=p.aside=p.side+T.MathUtils.clamp(lim-p.side,-2.9*dt,2.9*dt);p.stop=abs(lim-p.side)<.5;p.lag+=dt*(p.stop?1:.45)}
    return
   }

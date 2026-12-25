@@ -211,9 +211,9 @@ const groups={
   const heel=(a)=>{const b=tr.cart.body,p=b.translation(),q=b.rotation(),z=new Q().setFromAxisAngle(new V(0,0,1),a);b.setTranslation({x:p.x,y:p.y+.3,z:p.z},true);b.setRotation(new Q(q.x,q.y,q.z,q.w).multiply(z),true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true)}
   const tilt=()=>new V(0,1,0).applyQuaternion(tr.cart.body.rotation()).y
   const once=(name,side)=>{
-   heel(side*1.5);go(110);const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null
+   heel(side*1.5);go(110);const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null // was: where his hips were, once the lift has him
    while(tr.ride.metrics.state!=='ride'&&n++<1500){go(1);const st=tr.ride.metrics.state;if(st==='lift'){r.lifted++;if(n%6===0)r.torn=Math.max(r.torn,skin().torn)}
-    const v=s.p.clone();if(was&&st==='lift')r.hips=Math.max(r.hips,v.distanceTo(was));was=v}
+    const v=s.p.clone();if(was&&st==='lift')r.hips=Math.max(r.hips,v.distanceTo(was));was=st==='lift'&&r.lifted>1?v:null}
    r.state=tr.ride.metrics.state;r.up=tilt();go(30)
    for(let i=0;i<500&&tr.ride.metrics.state!=='walk';i++){if(i===0)tr.ride.toggle();go(1)}go(30)}
   go(40);once('left',1);once('right',-1)

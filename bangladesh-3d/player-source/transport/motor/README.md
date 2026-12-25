@@ -17,3 +17,16 @@ Controls: stick to ride and steer, `ব্রেক` (Space) brakes, `হর্�
 
 Rebuild a model with Blender's Python module, `python cng.py`, then compress it with
 `gltfpack -i cng.glb -o cng.glb -cc -kn -km -vp 14 -vc 8 -vn 10`.
+
+## Where they stand
+
+`find-spots.mjs` tries places in the running game (level ground, nothing touching,
+off every road, room to get on, a way out) and writes the good ones to
+`spots.json`, which `../parking.js` reads. Run it again after moving houses,
+fences, trees or roads:
+
+    CHROME=/path/to/chromium node transport/motor/find-spots.mjs http://127.0.0.1:3000/
+
+Autos queue at the stand (its board is `stand.js`), at the corner of the bazaar,
+the bus stop and the clinic; motorcycles stand in rows between the shops, at
+mosques, offices and schools, and in some yards.

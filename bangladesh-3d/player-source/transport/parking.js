@@ -2,6 +2,7 @@ import * as T from "three";
 import layout from "../layout.json";
 import parcels from "../parcels.json";
 import { lying } from "./lift.js";
+import spots from "./motor/spots.json";
 import { isMotor, make } from "./motor/drive.js";
 const V = T.Vector3,
   up = new V(0, 1, 0);
@@ -10,7 +11,8 @@ export function parking(primary) {
   const list = [];
   function add(id, place, x, z, yaw, first = false) {
     const p = new V(x, 2.15, z);
-    if (list.some((a) => a.p.distanceTo(p) < 3.85)) return;
+    const apart = (a) => (isMotor(id) && isMotor(a.id) ? 1.1 : isMotor(a.id) || isMotor(id) ? (id === "roadster" && a.id !== "cng" ? 2.2 : 2.9) : 3.85);
+    if (list.some((a) => a.p.distanceTo(p) < apart(a))) return;
     list.push({
       id,
       place,
@@ -20,14 +22,15 @@ export function parking(primary) {
     });
   }
   const types = ["roadster", "rickshaw", "van"];
-  [primary, ...types.filter((k) => k !== primary), "roadster"].slice(0, 4).forEach(
+  const cycle = isMotor(primary) ? "roadster" : primary;
+  [cycle, ...types.filter((k) => k !== cycle), "roadster"].slice(0, 4).forEach(
     (id, i) =>
       add(id, "bazaar", -32.01 + [0, -5, 10, 16][i], 96.48, Math.PI / 2, true),
   );
-  // Motorcycles and autos wait at the bazaar too, clear of the way out for the cycles.
-  const engines = ["cng", "sport", "naked", "commuter", "cng"];
-  if (isMotor(primary)) engines.splice(engines.indexOf(primary), 1);
-  for (const [i, id] of engines.entries()) add(id, "bazaar", -41.8 + [0, -4.6, 30.6, 35.2, -9.2][i], 96.48, Math.PI / 2, true);
+  // Autos queue at their stand, motorcycles stand in rows between the shops, in
+  // yards and before offices: each spot measured by motor/find-spots.mjs.
+  for (const [id, place, x, z, yaw] of spots) add(id, place, x, z, yaw);
+  if (isMotor(primary)) add(primary, "bazaar", -32.01, 98.9, Math.PI / 2, true);
   // Face along the road with the mounting side away from the building.
   let home = 0,
     shop = 0;
@@ -36,10 +39,7 @@ export function parking(primary) {
     if (kind === "graves" || !b.access) continue;
     let id = "roadster";
     if (kind === "home") {
-      if (home++ % 2) {
-        if (home % 3) continue;
-        id = ["commuter", "naked", "commuter", "sport"][(home / 6) % 4 | 0];
-      } else
+      if (home++ % 2) continue;
       if (home % 7 === 0) id = "van";
     } else if (
       kind === "farm" ||
@@ -62,21 +62,25 @@ export function parking(primary) {
     )
       id = "rickshaw";
     else {
-      id = shop++ % 2 ? ["commuter", "cng", "naked", "cng", "sport"][(shop / 2) % 5 | 0] : types[(shop - 1) % 3];
+      if (shop++ % 2) continue;
+      id = types[shop % 3];
     }
     const [[gx, gz], [rx, rz]] = b.access;
     const angle = Math.atan2(rx - gx, rz - gz);
     const inward = new V(Math.sin(angle), 0, Math.cos(angle));
     const side = new V(inward.z, 0, -inward.x);
     const gap = Math.hypot(rx - gx, rz - gz);
-    const verge = Math.min(gap - 0.75, (roads.get(b.street) || 4) / 2 + 0.85);
+    // Between the two rows of the market the way stays free: cycles only, at the wall.
+    const lane = kind === "shop" && gap < 3;
+    if (lane) id = "roadster";
+    const verge = lane ? gap - 0.5 : Math.min(gap - 0.75, (roads.get(b.street) || 4) / 2 + 0.85);
     for (const shift of kind === "stand"
       ? [-3.5, 1, 5.5]
-      : [kind === "home" ? (b.id === "home-136" ? -3.1 : 3.1) : 2.25]) {
+      : [kind === "home" ? (b.id === "home-136" ? -3.1 : 3.1) : lane ? 2.9 : 2.25]) {
       const pos = new V(rx, 0, rz)
         .addScaledVector(inward, -verge)
         .addScaledVector(side, shift);
-      add(kind === "stand" && shift === 1 ? "cng" : id, b.id, pos.x, pos.z, angle + Math.PI / 2);
+      add(id, b.id, pos.x, pos.z, angle + Math.PI / 2);
     }
   }
   return list;
@@ -84,7 +88,8 @@ export function parking(primary) {
 
 export function streamParking(all, list, s, ph) {
   const zero = new V();
-  let prior = null;
+  let prior = null,
+    again = 0;
   function activate(slot, u) {
     const { p, q } = slot;
     if (!slot.used && !slot.first) {
@@ -102,7 +107,7 @@ export function streamParking(all, list, s, ph) {
       const ground = probes.map(([x, z]) =>
         ph.footing(new V(x, 0, z).applyQuaternion(q).add(p), u.cart.body),
       );
-      if (ground.some((g) => !g || g.y < 1.84 || g.y > 2.38)) return;
+      if (ground.some((g) => !g || g.y < 1.84 || g.y > 2.38)) return false;
       p.y = ground[3].y + 0.025;
     }
     const body = u.cart.body;
@@ -116,6 +121,7 @@ export function streamParking(all, list, s, ph) {
     slot.used = true;
     u.model.visible = true;
     u.dress?.(slot);
+    return true;
   }
   for (const u of all) {
     u.cart.body.setEnabled(false);
@@ -135,7 +141,9 @@ export function streamParking(all, list, s, ph) {
   };
   return stream;
   function stream(current, locked) {
-    if (prior && prior.distanceToSquared(s.p) < 1) return;
+    // The ground may not have been there yet, or somebody stood in the way: look again.
+    if (prior && prior.distanceToSquared(s.p) < 1 && !(again && !--again)) return;
+    again = 0;
     prior = s.p.clone();
     for (const u of all) {
       if (!u.slot || (locked && u === current)) continue;
@@ -158,7 +166,7 @@ export function streamParking(all, list, s, ph) {
       .filter((a) => !a.live && dist(a) < 20 ** 2)
       .sort((a, b) => dist(a) - dist(b))) {
       const vacant = all.find((u) => !u.slot && u.id === slot.id);
-      if (vacant) activate(slot, vacant);
+      if (vacant && !activate(slot, vacant)) again = 40;
     }
   };
 }
