@@ -265,7 +265,7 @@ export function impact(a,world,direction,kind='hit'){
       const v=parts[0].body.linvel(),w=parts[0].body.angvel()
       quiet=Math.hypot(v.x,v.y,v.z)<.32&&Math.hypot(w.x,w.y,w.z)<.9?quiet+dt:0
       // Stay down longer after a harder knock.
-      if(time>1.1&&(quiet>.28+(a.daze||0)||time>3.2)&&time>retry){retry=time+.25;if(!(time<6&&offLoad()))getUp()}
+      if(time>1.1&&(quiet>.28+(a.daze||0)||time>3.2+Math.max(0,(a.daze||0)-1.6))&&time>retry){retry=time+.25;if(!(time<6&&offLoad()))getUp()}
       if(rise||!a.player||time<7)return
     }
     if(time<1.65)return

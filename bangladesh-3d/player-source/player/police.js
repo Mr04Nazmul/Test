@@ -1,3 +1,4 @@
+import {dazed,shaken} from '../transport/accident.js'
 import {carBeam} from '../transport/headlight.js'
 import {say} from './touch.js'
 import * as T from 'three'
@@ -105,12 +106,18 @@ export async function police(scene,s,c,ph,man){
    right(a,dt)
   }
  }
+ let bumped=0
  function tick(dt,input){
   seat.restore()
   const drive=driven()
+  if(drive&&dazed(s))input={x:0,y:0}
+  const had=drive&&new T.Vector3().copy(drive.car.body.linvel())
   around(dt,drive,input)
   if(!drive){seat.walk(dt,input);if(!seat.driving)return false}
   ph.advanceRide()
+  // The belt and the wheel hold him, but he feels it.
+  bumped=Math.max(0,bumped-dt)
+  if(drive&&seat.ready&&!bumped){const jolt=had.sub(drive.car.body.linvel()).setY(0).length();if(jolt>1.2){bumped=.8;shaken(s,jolt);if(jolt>5)ph.temper?.wreck?.(jolt)}}
   const done=seat.tick(dt)
   if(done&&done!==true){done.door=false;return true}
   if(seat.state==='in')seat.car.door=false

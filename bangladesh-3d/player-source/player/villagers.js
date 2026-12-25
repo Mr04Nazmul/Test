@@ -279,7 +279,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          const hello=a.police||s.fight>0?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
+          const hello=a.police||s.fight>0||mind.mishap?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
         }
       }
       const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)

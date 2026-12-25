@@ -203,15 +203,12 @@ export function controller(s,ph,bank){
    const shin=steps<2&&(at(.16)||at(.30)),chest=at(1.05)
    if(shin&&!chest){
     s.unsteady=1.4
-    if(fast>3.3||s.fatigue>80)falls('trip',fast,before.x,before.z)
-    else s.stumble={...dir,k:.55+fast*.14}
-    a.play('land');return
+    // He catches himself: a quick step, no fall. So with a wall and with mud.
+    s.stumble={...dir,k:.1+fast*.05};return
    }
    if(chest&&fast>3.2){
     s.unsteady=1.2
-    if(fast>4.6)falls('crash',fast,-before.x*.52,-before.z*.52)
-    else s.stumble={x:-dir.x,z:-dir.z,k:.8}
-    a.play('land');return
+    s.stumble={x:-dir.x,z:-dir.z,k:.06+fast*.04};return
    }
   }
   // Asking the shoes for more than a slick surface can give.
@@ -219,9 +216,7 @@ export function controller(s,ph,bank){
   s.skid=excess>0&&m.state.mu<.5&&fast>1.9?(s.skid||0)+dt*(.6+excess*2.2)*(fast/3):max(0,(s.skid||0)-dt*2)
   if(s.skid>.2){
    s.skid=0;s.unsteady=1.6
-   if(fast>3.2)falls('slip',fast*.8,before.x,before.z)
-   else s.stumble={...dir,k:.75}
-   a.play('land')
+   s.stumble={...dir,k:.1+fast*.05}
   }
  }
  function complete(t){
@@ -272,6 +267,7 @@ export function controller(s,ph,bank){
   s.reel=max(0,(s.reel||0)-dt*12)
   if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
   if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.12:.06))
+  if(s.hobble&&!s.fall)s.hobble=max(0,s.hobble-dt*(s.rest?3:1))
   s.wetGround=weather==='Rain'
   s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
@@ -439,7 +435,7 @@ export function controller(s,ph,bank){
   if(!s.swim&&result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
    const hardFall=review
-    ? vy < -7.2||vy < -5.6&&s.speed>4.2
+    ? vy < -7.6
     : vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight
    if(hardFall){s.fall=1.62;knock('drop',abs(vy));s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
   }

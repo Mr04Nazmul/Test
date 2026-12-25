@@ -19,6 +19,7 @@ export const SAY={
  dodge:['আরে আরে! দেইখা চালান!','ওই মিয়া, চোখ নাই?','আস্তে চালান ভাই!','উফ! অল্পের জন্য বাঁচলাম!'],
  gawk:['পুলিশ ধরছে! ভালো হইছে।','দেখছেন, পুলিশ লোকটারে নিয়া যাইতেছে!','আহারে, কী করছিল লোকটা?','এইবার বুঝবো মজা!','যাক, এখন শান্তি।'],
  cops:['পুলিশ আইছে! কী হইছে?','ওই দেখেন, পুলিশ দৌড়াইতেছে!'],
+ wreck:['আরে আরে! লাগছে নাকি ভাই?','ইশ! খুব ব্যথা পাইছেন?','আস্তে উঠেন ভাই, আস্তে!'],
  shy:['আমার কাছে আইবেন না!','আপনারে আমি চিনি, দূরে থাকেন','ওই যে, ওই লোকটা!'],
  evicted:{flee:['দোকান নেন ভাই, আমারে ছাড়েন!','যাইতেছি ভাই, যাইতেছি! মাইরেন না!'],
   fight:['আমার দোকান থেইকা আমারে বাইর করবি? আয়!','বাপের দোকান পাইছস? আয় দেখি!'],
@@ -138,6 +139,17 @@ export function temper(s,ph,residents,cam){
  }
  // ---- every step ------------------------------------------------------------------
  // null leaves him to his own business.
+ // An accident: those near by come to see whether he is hurt.
+ let mishap=null
+ function wreck(speed){if(speed>2.2&&!ph.law?.state.stage)mishap={until:clock+9+speed,said:0,next:clock+1.1,who:new Set()}}
+ function help(a,p,range,dt){
+  const w=mishap;if(!s.fall&&pace.v>.8)w.until=min(w.until,clock+1.2);if(clock>w.until){mishap=null;return null}
+  if(!w.who.has(a)){if(w.who.size>=3||range>16)return range<11?stay():null;w.who.add(a);a.acting?.stop();a.wave=0}
+  a.pause=0
+  if(range<8&&clock>w.next&&w.said<w.who.size+1&&a!==w.last){w.said++;w.last=a;w.next=clock+2.8;say(a,pick(SAY.wreck),3)}
+  if(range>1.9+.35*[...w.who].indexOf(a)){const m=go(a,p,s.p.x,s.p.z,dt,3.1,1.7);if(m)return m}
+  return stay()
+ }
  function tick(a,p,range,dt){
   if(a.point&&!a.quarrel)a.point=max(0,a.point-dt*4)
   // Something with wheels comes straight at him: he runs out of its way, and
@@ -159,6 +171,7 @@ export function temper(s,ph,residents,cam){
   if(a.away)return away(a,p,range,dt)
   if(a.quarrel)return quarrel(a,p,range,dt)
   if(a.police)return null
+  if(mishap&&!a.keeper&&!a.meet&&!a.angry&&!a.calling&&!((a.fearful||0)>clock)){const m=help(a,p,range,dt);if(m)return m}
   // Deep in talk with somebody: he stays and faces him.
   if(a.talk){const q=a.talk;if(clock<q.until&&!((a.fearful||0)>clock&&range<4)){const f=foot(a,p);return {yaw:q.who===s?atan2(s.p.x-f.x,s.p.z-f.z):atan2(q.who.model.position.x-f.x,q.who.model.position.z-f.z),face:false,go:false,dx:0,dz:0,free:false}}a.talk=null}
   // On the phone in front of him, not afraid of him at all.
@@ -206,5 +219,5 @@ export function temper(s,ph,residents,cam){
    else{a.wantsCall=true;flee(a,Math.random()<.6?pick(SAY.afraid):null)}
   }
  }
- return {SAY,voiced,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock}}
+ return {SAY,voiced,wreck,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock},get mishap(){return !!mishap&&clock<mishap.until}}
 }

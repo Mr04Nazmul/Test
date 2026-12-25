@@ -333,12 +333,23 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   if(car?.ai){const i=police.cars.indexOf(car);car.ai.put(i?107:102,i?92:91,0);car.ai.free();car.siren=false;car.want={};car.tailWant=0;state.car=null}
   if(hypot(s.p.x-YARD.x,s.p.z-YARD.gate)>5)police.gate(false)
  }
+ // The ground is only there round the player. One who fell far behind has kept
+ // running meanwhile: he comes on from where he would be by now.
+ function nearer(a){
+  const f=foot(a),way=atan2(f.x-s.p.x,f.z-s.p.z)
+  for(const r of [58,48,38])for(const t of [0,.4,-.4,.8,-.8,1.3,-1.3]){
+   const x=s.p.x+sin(way+t)*r,z=s.p.z+cos(way+t)*r,g=ph.floor(new V(x,s.p.y+.8,z),.3,3)
+   if(!g||g.y<-.4||ph.world.intersectionWithShape({x,y:g.y+a.h/2+.12,z},{x:0,y:0,z:0,w:1},new ph.R.Capsule(a.h/2-.3,.3)))continue
+   a.body.setTranslation({x,y:g.y+a.h/2+.03,z},true);a.vy=0;a.nav={};return
+  }
+ }
  // Runs until he is caught, has got away, or is off on wheels.
  function*chase(men){
   let near=0,gone=0,off=0,cry=0,water=0,met=false,t=0
   for(;;){
    const dt=yield,up=men.filter(a=>a.model&&!a.fall),d=min(99,...up.map(a=>far(a)))
    if((cry-=dt)<0&&d<20&&up.length){cry=4.5+Math.random()*3;say(pick(up),men.some(a=>a.angry>0)?LINES.fight:LINES.chase,2.2)}
+   for(const a of up)if(far(a)>88||foot(a).y<-1.5)nearer(a)
    for(const a of men)if(a.task?.k!=='chase')a.task={k:'chase',side:men.indexOf(a)?1.1:-1.1}
    off=moving()&&d>9?off+dt:max(0,off-dt);if(off>2.2)return 'drive'
    if(s.boating||s.swim){water+=dt;if(water>120)return 'lost';if(water>4&&water%11<dt&&d<20&&up.length)say(up[0],['পানি থেইকা উঠ!','কতক্ষণ পানিতে থাকবি? উঠ!'])}

@@ -12,7 +12,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  const later=(dt,f)=>plan.push([clock+dt,f])
  const length=line=>max(1.4,line.length*.085)
  const spoken=(who,line)=>{const v=s.voice.speaking.get(who);return v?v.until-clockOf()-1.2:length(line)},clockOf=()=>s.voice.clock
- const own=(k,wait=0,chance=1)=>{if(random()>chance)return;const line=fresh(book.ME[k]);later(wait,()=>{if(!s.sleep&&!(k==='cops'&&s.custody))mind().say(me,line)})}
+ const own=(k,wait=0,chance=1)=>{if(random()>chance)return;const line=fresh(book.ME[k]);later(wait,()=>{if(!s.sleep&&!s.fall&&!(k==='greet'&&mind().mishap)&&!(k==='cops'&&s.custody))mind().say(me,line)})}
  // ---- who is there -------------------------------------------------------------
  const calm=a=>a.model&&!a.away&&!a.quarrel&&!a.fall&&!a.angry&&!a.aboard&&!a.dodge&&!a.calling&&!a.meet&&!a.veiled&&!a.strike&&!a.talk&&!(a.point>0)&&!((a.fearful||0)>mind().clock)
  const off=p=>hypot(p.x-s.p.x,p.z-s.p.z)
@@ -68,6 +68,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
   if(st!==stage){if(st==='chase'&&!s.custody)own('cops',1.4,.8);stage=st}
   if(L&&L.give!==me.give){me.give=L.give;if(L.give)own('give',.2)}
   if(s.using!==using){if(using==='eat'&&!s.custody)own('eat',.5);using=s.using}
+  if(s.ouch){s.ouch=false;own('ouch',.7)}
   if(s.fight>0&&fight<=0&&!s.custody)own('hit',.3,.6);fight=s.fight||0
   if(s.custody||s.sleep)return
   idle=hypot(s.motionX||0,s.motionZ||0)<.2&&!s.using?idle+dt:0
@@ -81,7 +82,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return
-   if(ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
+   if(mind().mishap||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
    next=clock+1
    // Whoever had no turn last time comes first.
    for(const f of [...kinds].sort((a,b)=>(a===last)-(b===last))){if(f===yard&&!school.ready)continue;const t=f();if(t){last=f;next=clock+t+1+random()*2.6;return}}

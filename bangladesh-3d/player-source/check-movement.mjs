@@ -86,9 +86,11 @@ const groups={
  falls(){
   const {s,c,ph,h,go,reset,out,V,box}=K;let lens=9,deep=9
   const recover=()=>{let t=null;const cam=test.cam;go(1);if(ph.actor.body.isEnabled())return 'no ragdoll';go(720,0,0,false,0,i=>{if(s.fall)for(const n of ['Head','LeftHand','RightHand','LeftLeg','RightLeg','LeftFoot','RightFoot']){const p=h.bones[n].getWorldPosition(new V()),q=ph.world.castRay(new K.R.Ray({x:p.x,y:p.y+1.2,z:p.z},{x:0,y:-1,z:0}),6,true,K.R.QueryFilterFlags.ONLY_FIXED);if(q&&q.timeOfImpact>.05)deep=Math.min(deep,q.timeOfImpact-1.2)}const f=ph.world.castRay(new K.R.Ray({x:cam.position.x,y:cam.position.y+1.5,z:cam.position.z},{x:0,y:-1,z:0}),20,true,K.R.QueryFilterFlags.ONLY_FIXED);lens=Math.min(lens,f?f.timeOfImpact-1.5:9);if(t===null&&i>5&&!s.fall&&ph.actor.body.isEnabled())t=i/60});return t}
-  const hit=(name,make,limit=150)=>{
+  // Running into things does not throw him; `down` lays him there to see him get up.
+  const hit=(name,make,limit=150,down=null)=>{
    reset();const undo=make?.();let kind=null
    for(let i=0;i<limit&&!s.fall;i++)go(1,0,1,true)
+   if(down&&!s.fall){const a=h.model.rotation.y;s.fall=1.62;s.tumble={kind:down,x:Math.sin(a)*3.5,z:Math.cos(a)*3.5,force:4}}
    kind=s.fall?s.tumble?.kind:null
    out[name]={kind,recovered:kind?recover():null,ground:s.ground,upright:h.bones.Head.getWorldPosition(new V()).y-s.p.y}
    // He stands on the ground after it, both feet.
@@ -97,6 +99,8 @@ const groups={
   }
   hit('kerb',()=>box(-52,.38,.16))
   hit('wall',()=>box(-52,1.6,.2))
+  hit('kerbDown',()=>box(-52,.38,.16),150,'trip')
+  hit('wallDown',()=>box(-52,1.6,.2),150,'crash')
   hit('clear',null,120)
   // Wet: slips come from a hard change of direction, not from walking.
   reset();const m=ph.actor.momentum
@@ -173,6 +177,8 @@ const groups={
   const b=cart().body,q=b.rotation(),f=new V(0,0,1).applyQuaternion(q),p=b.translation()
   const x=p.x+f.x*3.2,z=p.z+f.z*3.2
   const col=ph.world.createCollider(R.ColliderDesc.cuboid(2,1,.15).setTranslation(x,p.y+.6,z).setRotation(q))
+  // At full speed. Slower than that he only jerks and stays on.
+  b.setLinvel({x:f.x*5.5,y:b.linvel().y,z:f.z*5.5},true)
   let t=null,kind=null,at=0;for(let i=0;i<200&&!s.fall;i++){at=cart().speed;go(1,1)}
   kind=s.tumble?.kind;go(1);const ragdoll=!ph.actor.body.isEnabled();let far=0,bad=0
   go(720,0,0,false,0,i=>{far=Math.max(far,Math.hypot(s.p.x-x,s.p.z-z));if(!isFinite(s.p.x))bad++;if(t===null&&!s.fall)t=i/60})
@@ -407,9 +413,9 @@ try{
  }
  if(r.kerb){
   assert.ok(r.lens>.02,'camera stays above ground');assert.ok(r.deep.deepest>-.12,'body stays above ground')
-  assert.ok(r.kerb.stands<.17&&r.wall.stands<.17,'both feet down after getting up: '+[r.kerb.stands,r.wall.stands]);assert.equal(r.kerb.kind,'trip');assert.equal(r.wall.kind,'crash');assert.equal(r.clear.kind,null)
-  assert.equal(r.wetWalk.fall,0);assert.equal(r.wetTurn.kind,'slip');assert.ok(r.wetTurn.recovered>1)
-  for(const k of ['kerb','wall'])assert.ok(r[k].recovered<8&&r[k].recovered>1&&r[k].upright>1.3,k+' recovery')
+  assert.ok(r.kerbDown.stands<.17&&r.wallDown.stands<.17,'both feet down after getting up: '+[r.kerbDown.stands,r.wallDown.stands]);assert.equal(r.kerb.kind,null);assert.equal(r.wall.kind,null);assert.equal(r.clear.kind,null)
+  assert.equal(r.wetWalk.fall,0);assert.equal(r.wetTurn.kind,null)
+  for(const k of ['kerbDown','wallDown'])assert.ok(r[k].recovered<8&&r[k].recovered>1&&r[k].upright>1.3,k+' recovery')
  }
  if(r.thrown){
   assert.equal(r.mounted.mode,'ride');assert.ok(r.riding.speed>2.2&&r.riding.speed<3,'cycle keeps its earlier pace')

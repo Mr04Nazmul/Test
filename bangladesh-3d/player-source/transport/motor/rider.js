@@ -1,3 +1,4 @@
+import { dazed, lurch, shaken, spill } from "../accident.js";
 // On and off a motorcycle or into the front of an auto-rickshaw, and driving it.
 //
 // A motorcycle is mounted from the side he comes from: a hand on the bar, the
@@ -136,15 +137,10 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     s.poles = s.elbows = null;
   }
   function thrown(v, high = 0.9) {
-    const speed = v.length();
     s.p.copy(local(0, 0.12, auto ? 0.4 : 0.1));
     clear();
-    s.ground = false;
-    s.fall = 1.62;
-    s.tumble = { kind: "thrown", x: v.x * 0.72, z: v.z * 0.72, y: high, force: Math.min(9, speed) };
-    s.injury = Math.min(100, s.injury + speed * 2);
-    s.health = Math.max(1, s.health - speed * 1.8);
-    s.limp = Math.min(1, speed * 0.12);
+    // From an auto he goes out at the open side, not through the windscreen.
+    spill(s, ph, cart.body, { v: v.clone().multiplyScalar(auto && high > 0.3 ? 0.25 : 0.72), speed: v.length(), lift: auto ? Math.min(high, 0.4) : high, tips: !auto && high > 0.3, out: auto ? 3.4 : 0 });
   }
   const press = (el, set) => {
     el.onpointerdown = (e) => { try { el.setPointerCapture(e.pointerId); } catch {} set(true); };
@@ -175,6 +171,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
       if (a < 0.12 || t > 4) { state = "walk"; b.setAngvel({ x: 0, y: 0, z: 0 }, true); lift?.(); }
       return false;
     }
+    if (dazed(s)) input = { x: 0, y: 0 };
     const pilot = state === "ride";
     if (pilot && wet() > 0.45) state = "braking";
     // Pulling the stick back brakes, and from a standstill backs up.
@@ -188,9 +185,9 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0).length(), fast = before.length();
     crash = Math.max(0, crash - dt);
     if (state === "ride" || state === "braking") {
-      const most = auto ? 6.5 : ph.yields?.(cart.body.translation()) ? 4.6 : 3.2;
-      if (fast > 3 && jolt > most) return thrown(before.clampLength(0, 13)), true;
-      if (jolt > 1.4 && !crash) { crash = 0.8; s.health = Math.max(1, s.health - jolt * 1.6); s.injury = Math.min(100, s.injury + jolt); s.crashed = jolt; }
+      const most = auto ? 9 : ph.yields?.(cart.body.translation()) ? 4.6 : 3.2;
+      if (fast > 3.6 && jolt > most) return thrown(before.clampLength(0, 13)), true;
+      if (jolt > 1.2 && !crash) { crash = 0.8; shaken(s, jolt); }
       if (lying(cart.body) || (!auto && cart.lost)) {
         const over = up.clone().applyQuaternion(cart.body.rotation()).setY(0).normalize();
         thrown(new V().copy(cart.body.linvel()).setY(0).clampLength(0, 11).addScaledVector(over, 1.4), 0.12);
@@ -286,7 +283,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     roll += (tilt - roll) * 0.25;
     const comp = going ? 0 : (-k * roll) / rad, dive = going ? 0 : cart.braking * Math.min(1, Math.abs(cart.speed) / 6) * 4 - cart.gas * 2;
     const tuck = going ? 0 : clamp((Math.abs(cart.speed) - 12) / 16, 0, 1) * (id === "sport" ? 12 : 5);
-    const P = going ? clip.pelvis(t) : [0, auto ? -4 : lean * 0.45, 0], C = going ? clip.chest(t) : [0, lean + dive + tuck + 0.5 * breath, comp * 0.25], L = going ? clip.look(t) : [-k * cart.steer * 26, 2, comp * 0.7];
+    const P = going ? clip.pelvis(t) : [0, (auto ? -4 : lean * 0.45) + (auto ? 22 : 10) * lurch(s), 0], C = going ? clip.chest(t) : [0, lean + dive + tuck + 0.5 * breath + (auto ? 54 : 34) * lurch(s), comp * 0.25], L = going ? clip.look(t) : [-k * cart.steer * 26, 2, comp * 0.7];
     const H = going ? clip.hips(t) : [k * down * 0, seat[1] + 0.085, seat[2] - (id === "sport" ? 0.02 * tuck / 12 : 0)];
     const foot = (which) => {
       const near = which === "outer";

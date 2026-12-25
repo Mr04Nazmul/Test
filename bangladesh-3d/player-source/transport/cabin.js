@@ -1,3 +1,4 @@
+import { lurch } from "./accident.js";
 // Getting into a car, driving it and getting out again.
 //
 // It is a high car: he opens the door by its handle, takes hold of the wheel,
@@ -608,7 +609,7 @@ export function cabin(s, ph, man) {
       const breath = Math.sin(s.t * 1.55);
       const roll = -k * sway.roll * seated,
         pitch = sway.pitch * seated;
-      const P = moving ? clip.pelvis(t) : [0, -13, 0],
+      const P = moving ? clip.pelvis(t) : [0, -13 + 24 * lurch(s), 0],
         C = moving ? clip.chest(t) : [0, -5, 0],
         L = moving ? clip.look(t) : [0, 0, 0];
       const H = moving ? clip.hips(t) : SEAT;
@@ -636,8 +637,8 @@ export function cabin(s, ph, man) {
         body: new Q().setFromAxisAngle(up, s.angle).slerp(frame, view),
         hips: [H[0], H[1] + sway.heave * seated, H[2]],
         pelvis: P,
-        chest: [C[0], C[1] + pitch + 0.5 * breath, C[2] - roll],
-        look: [L[0] - k * lead, L[1] - pitch * 0.4, L[2] - roll * 0.35],
+        chest: [C[0], C[1] + pitch + 0.5 * breath + 58 * lurch(s), C[2] - roll],
+        look: [L[0] - k * lead, L[1] - pitch * 0.4 + 16 * lurch(s), L[2] - roll * 0.35],
         feet: { inner: foot("inner"), outer: foot("outer") },
         hands: moving
           ? { inner: held(clip.innerHand, "inner"), outer: held(clip.outerHand, "outer") }

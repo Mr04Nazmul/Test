@@ -168,7 +168,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
     if(!a.hit&&a.blow>.24){a.hit=true
      if(d<1.2&&!s.fall&&!s.vault&&!s.riding&&!s.rest&&same(p)){
       const dir={x:(me.x-a.x)/(d||1),z:(me.z-a.z)/(d||1)};sound?.(a.shove?'shove':'jab');s.fight=3.2
-      s.health=max(5,s.health-(a.shove?.4:1.4));s.injury=min(100,(s.injury||0)+(a.shove?.3:1.2));s.stumble={x:dir.x,z:dir.z,k:a.shove?.5:.25}}}
+      s.health=max(5,s.health-(a.shove?.4:1.4));s.injury=min(100,(s.injury||0)+(a.shove?.3:1.2));s.stumble={x:dir.x,z:dir.z,k:a.shove?.28:.14}}}
     if(a.blow>.68){a.blow=undefined;a.wait=a.t+.9+Math.random()*1.1}return
    }
    if(d>.98){walk(p,a,me.x,me.z,d>2.2?3.3:1.5,dt,.9);if(a.stuck>1.5)home(a);return}

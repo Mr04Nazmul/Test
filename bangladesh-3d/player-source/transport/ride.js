@@ -1,3 +1,4 @@
+import { dazed, lurch, shaken, spill } from "./accident.js";
 import { key, say } from "../player/touch.js";
 import { barGrip } from "../player/body/grip.js";
 import * as T from "three";
@@ -13,7 +14,7 @@ const V = T.Vector3,
 let clipPack;
 // m/s, and m/s lost within one physics step.
 // Another vehicle gives way, so it takes more to throw him off there.
-const THROW = { speed: 2.4, jolt: 1.5, give: 4.2 };
+const THROW = { speed: 3.4, jolt: 2.2, give: 4.4 };
 export async function riding(s, ph, man, cart, model, id, local, near, panel, sides) {
   clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
   const clip = (await clipPack).animations[1];
@@ -44,7 +45,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     t = 0,
     brake = false,
     stopWeight = 1,
-    blocked = false;
+    blocked = false,
+    crash = 0;
   // The movement under way, and the crank angle it began at.
   let moves = null,
     crank0 = 0;
@@ -131,21 +133,13 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   button.onclick = toggle;
   function thrown(v, lift = 0.9) {
     s.poles = null;
-    const speed = v.length();
     s.p.copy(local(0, 0.12, 0.1));
     ph.offBoard();
     cart.load(0);
     state = "walk";
     t = 0;
     brake = false;
-    s.riding = false;
-    s.ground = false;
-    s.speed = 0;
-    s.fall = 1.62;
-    s.tumble = { kind: "thrown", x: v.x * 0.8, z: v.z * 0.8, y: lift, force: speed };
-    s.injury = Math.min(100, s.injury + speed * 2);
-    s.health = Math.max(1, s.health - speed * 1.5);
-    s.limp = Math.min(1, speed * 0.16);
+    spill(s, ph, cart.body, { v: v.clone().multiplyScalar(0.8), speed: v.length(), lift, tips: !wide && lift > 0.3 });
   }
   // How deep the wheels stand in the water.
   const wet = () => -cart.body.translation().y;
@@ -190,6 +184,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       if (!lift.tick(dt)) state = "walk";
       return true;
     }
+    if (dazed(s)) input = { x: 0, y: 0 };
+    crash = Math.max(0, crash - dt);
     const pilot = state === "ride",
       slow = !pilot || brake || input.y < -0.1;
     const power = slow || s.stamina < 2 ? 0 : Math.min(1, Math.max(0, input.y));
@@ -208,6 +204,11 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     if ((pilot || state === "braking") && before.length() > THROW.speed && jolt.length() > (ph.yields?.(cart.body.translation()) ? THROW.give : THROW.jolt)) {
       thrown(before);
       return true;
+    }
+    // Less than that he holds: a jerk, and it is over.
+    if (pilot && jolt.length() > 0.9 && !crash) {
+      crash = 0.7;
+      shaken(s, jolt.length());
     }
     // It goes over, and he goes with it.
     if (lying(cart.body)) {
@@ -339,7 +340,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       .sub(pivot.getWorldPosition(new V()))
       .normalize();
     const goal = forward()
-      .multiplyScalar(0.46)
+      .multiplyScalar(0.46 + 0.55 * lurch(s))
       .addScaledVector(up, 0.89)
       .normalize();
     const worldQ = pivot.parent.getWorldQuaternion(new Q());

@@ -28,6 +28,15 @@ const placed={
       k.hand(side,k.hip(s*(.135+.05*(1-down)),-.02-.26*down,.115+.05*(1-down)),[s,-.1,-.8],w)
     }
   }},
+  // Bent over what hurts: one hand on the thigh, the other in the back, then
+  // to the head.
+  sore:{length:5.6,pose(k,t){
+    const w=bell(t,0,.7,4.8,5.5),h=ease(t,2.5,3.2)*(1-ease(t,4.5,5.2)),b=ease(t,0,.7)*(1-ease(t,2.3,3.1))
+    k.bones.Spine.rotateX((.16+.22*b)*w);k.bones.Head.rotateX((.16+.05*Math.sin(t*3))*w);k.bones.Head.rotateZ(.10*Math.sin(t*2.1)*h)
+    k.hand('Left',k.hip(.15,-.24+.03*Math.sin(t*4),.13),[1,-.1,-.8],w)
+    if(b>0)k.hand('Right',k.hip(-.12,.10,-.13),[-1,-.1,-.7],b)
+    if(h>0)k.hand('Right',k.head(-.12,.09,.05),[-1,-.4,.1],h)
+  }},
   // The open hand beside the head, rocking from the elbow.
   Wave:{length:2.6,pose(k,t){
     const w=bell(t,0,.5,2.0,2.55),a=.30*Math.sin((t-.4)*8.6)*bell(t,.3,.6,1.8,2.2)
@@ -62,7 +71,7 @@ export function createLiving(rig,model,random=Math.random){
   // What this person would plausibly do now, weighted by condition.
   function choose(c){
     const options={hair:1,shirt:1,look:1.5,hips:.7,
-      Yawn:.15+2.2*c.sleepy,Stretch:.35+1.1*c.sleepy,wipe:.25+3.2*effort}
+      Yawn:.15+2.2*c.sleepy,Stretch:.35+1.1*c.sleepy,sore:9*(c.limp||0),wipe:.25+3.2*effort}
     delete options[last]
     let r=random()*Object.values(options).reduce((a,b)=>a+b,0)
     for(const [name,w] of Object.entries(options))if((r-=w)<=0)return name
