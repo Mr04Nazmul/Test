@@ -12,7 +12,7 @@ export const KINDS={
  mango:{name:'আম পাড়া',min:2,max:4},fire:{name:'জোনাকি ধরা',min:2,max:5},tv:{name:'টিভি দেখা',min:2,max:8},
 }
 // What a playground of each sort is good for, by day; and in the evening.
-export const FIT={swim:['swim'],boats:['boats'],mango:['mango'],wide:['hoop','khol','kite'],open:['marble','iching','lattu']}
+export const FIT={swim:['swim'],boats:['boats'],mango:['mango'],wide:['hoop','khol'],sky:['kite'],open:['marble','iching','lattu']}
 const hash=(a,b=0)=>{const x=sin(a*127.1+b*311.7)*43758.5453;return x-floor(x)}
 const clamp=(v,a,b)=>min(b,max(a,v)),ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)},mix=(a,b,f)=>a+(b-a)*f
 const FLOAT=1.10 // how deep a swimmer hangs in the water, in his own measure

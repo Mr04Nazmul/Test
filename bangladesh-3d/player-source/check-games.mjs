@@ -19,6 +19,8 @@ for(const day of [0,1,2,3,4,5,6,7,8,9,10,11,12]){
  let near=9,which='';for(const q of out)for(let t=q.from;t<q.to&&t<q.from+40;t+=.25)for(let i=0;i<q.n;i++){if(q.edge)break;pose(q,i,t,()=>2,{},1);const o=pose(q,i,t,()=>2,{}),d=Math.min(...trees.filter(k=>Math.abs(k.x-q.at[0])<9&&Math.abs(k.z-q.at[1])<9).map(k=>Math.hypot(k.x-o.x,k.z-o.z)));if(d<near){near=d;which=q.kind+' '+q.at}}
  ok(near>.45,'clear of the trees by',near.toFixed(2),'m',which)
  ok(out.filter(q=>q.kind==='tv').every(q=>televisions.includes(q.p)&&q.spots.every(s=>Math.hypot(s[0]-q.tv[0],s[1]-q.tv[1])<4.2)),'television only at a house that has one,',out.filter(q=>q.kind==='tv').length,'of',televisions.length,'on tonight')
+ let crown=99,at='';for(const q of s.sets)if(q.kind==='kite')for(let t=q.from;t<q.to;t+=.5)things(q,t,()=>2,(k,x,y,z,o)=>{if(k!=='kite'&&k!=='line'&&k!=='ribbon')return;for(const w of trees)if(Math.abs(w.x-x)<14&&Math.abs(w.z-z)<14){const d=Math.hypot(w.x-x,w.z-z)-(w.radius||4.5);if(d<crown){crown=d;at=(q.out?'':'school ')+q.at}}},()=>null)
+ ok(crown>1&&(s.sets.some(q=>q.kind==='kite')),'kite, line and tail clear of every crown by',crown.toFixed(1),'m',at)
  ok(inn.every(q=>q.kids.every(a=>!s.plan.get(a).find(l=>l.set===q).home)),'in uniform at school')
  ok([...s.plan].filter(([a])=>a.seat).every(([,L])=>L.at(-1).bed&&L.at(-1).t0<DAY-5),'all in bed by',Math.max(...[...s.plan].filter(([a])=>a.seat).map(([,L])=>L.at(-1).t0)).toFixed(0),'of',DAY)
  // Nobody moves faster than a child can, or stands in another.

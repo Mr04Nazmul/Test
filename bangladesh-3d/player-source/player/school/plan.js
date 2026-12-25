@@ -75,7 +75,6 @@ export const sites=[
 ]
 for(const b of sites){b.door=spot(b,0,b.front);b.gate=b.access[0];b.road=hook(b.access[1])}
 // Where they play when school is over.
-export const airy=p=>open_(p)
 export const playgrounds=grounds.map((p,i)=>({...p,i,road:hook(p.road)}))
 const gate=at(0,SCHOOL.gate),mouth=hook(at(0,83))
 knit(spans,town)
@@ -171,7 +170,7 @@ function soften(points){
  return q
 }
 const wood=new Map()
-export function plant(trees){nigh.clear();skies.clear();for(const t of trees){const k=floor(t.x/2)*1e4+floor(t.z/2);(wood.get(k)||wood.set(k,[]).get(k)).push(t)}}
+export function plant(trees){nigh.clear();for(const t of trees){const k=floor(t.x/2)*1e4+floor(t.z/2);(wood.get(k)||wood.set(k,[]).get(k)).push(t)}}
 // Round the trunks beside the path, coming near and leaving gently.
 function clearOf(way){
  const points=[way[0]];for(let i=1;i<way.length;i++){const a=way[i-1],b=way[i],k=a[2]===b[2]||a[2]===undefined&&b[2]===undefined?Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/.5):1;for(let j=1;j<k;j++)points.push([a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k,...a.slice(2)]);points.push(b)}
@@ -184,19 +183,14 @@ function clearOf(way){
 // The trees of a square of 2 m and of those around it.
 const nigh=new Map()
 function stand(x,z){const u=floor(x/2),v=floor(z/2),k=u*1e4+v;let l=nigh.get(k);if(!l){l=[];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)l.push(...wood.get(k+i*1e4+j)||[]);nigh.set(k,l)}return l}
-// A kite needs the sky: where on a playground to stand, and which way the line
-// goes, with the fewest crowns between. `c` is how much of them is left in the way.
-const skies=new Map()
-function open_(p){
- let best=skies.get(p);if(best)return best;best={c:1e9};const close=[...wood.values()].flat().filter(w=>hypot(w.x-p.at[0],w.z-p.at[1])<27)
- for(let i=-2;i<3;i++)for(let j=-2;j<3;j++){const x=p.at[0]+i*1.4,z=p.at[1]+j*1.4;if(close.some(w=>hypot(w.x-x,w.z-z)<2.6))continue
-  for(let k=0;k<24;k++){const a=k*PI/12,u=sin(a),v=cos(a);let c=(abs(i)+abs(j))*.01
-   for(const w of close){const dx=w.x-x,dz=w.z-z,s=dx*u+dz*v,d=abs(dx*v-dz*u),r=w.radius||4.5;
-    // The line climbs at about 45 degrees; a crown reaches up to the height of its tree.
-    if(s>-r&&d<r+.8&&max(0,s-r*.5)*1.05<(w.height||9)-1)c+=1-d/(r+1)*.6}
-   if(c<best.c)best={c,at:[x,z],a}}}
- if(best.c>1e8)best={c:9,at:p.at,a:0};skies.set(p,best);return best
+// A kite needs the open sky. Nothing may stand within the sweep of its line, for
+// what it touches it stays caught in: how far off the nearest crown is.
+export function sky(x,z,a){
+ let room=99;for(const l of wood.values())for(const w of l){const dx=w.x-x,dz=w.z-z;if(hypot(dx,dz)>50)continue
+  for(let k=-2;k<3;k++){const u=sin(a+k*.21),v=cos(a+k*.21),s=max(0,min(29,dx*u+dz*v));room=min(room,hypot(dx-u*s,dz-v*s)-(w.radius||4.5))}}
+ return room
 }
+const upward=(x,z)=>{let best=1.5,a=null;for(let k=0;k<24;k++){const r=sky(x,z,k*PI/12);if(r>best){best=r;a=k*PI/12}}return a}
 const trunk=(x,z)=>{let d=9;for(const t of stand(x,z))d=min(d,hypot(t.x-x,t.z-z));return d}
 export function sample(path,d,out={}){
  d=max(0,min(path.length,d));const {s,x,y,z}=path;let a=0,b=path.n-1
@@ -333,10 +327,10 @@ export function school(roll,day){
  // Many a circle has a game of its own; the free pitch is for those who run.
  const party=new Map(),sets=[]
  const gather=(set,list)=>{Object.assign(set,{n:list.length,kids:list,seed:floor(r()*97)});set.spots=slots(set);sets.push(set);list.forEach((a,i)=>party.set(a,{set,n:i}))}
- {let kites=0;for(const g of groups){const c=circle.get(g[0]);if(!c||c.p[2]===HIGH||g.length<2||g.length>5||r()<.3)continue
+ {let kites=0,line=null;for(const g of groups){const c=circle.get(g[0]);if(!c||c.p[2]===HIGH||g.length<2||g.length>5||r()<.3)continue
    const x=g.reduce((v,a)=>v+circle.get(a).p[0],0)/g.length,z=g.reduce((v,a)=>v+circle.get(a).p[1],0)/g.length,girls=g[0].kind==='girl'
-   const kind=girls?(g.length>2&&r()<.75?'iching':'marble'):!kites&&g.length<5&&z>SCHOOL.z+30&&++kites?'kite':g.length<5&&r()<.6?'lattu':'marble'
-   gather({kind,at:[x,z],r:1.4,a:kind==='iching'?0:kind==='kite'?2.2:r()*6.28},g)}
+   const kind=girls?(g.length>2&&r()<.75?'iching':'marble'):!kites&&g.length<5&&z>SCHOOL.z+30&&(line=upward(x,z))!==null&&++kites?'kite':g.length<5&&r()<.6?'lattu':'marble'
+   gather({kind,at:[x,z],r:1.4,a:kind==='iching'?0:kind==='kite'?line:r()*6.28},g)}
   if(!match){const free=pool.filter(a=>!play.has(a)&&!party.has(a)&&!a.room.up),of=(kind,n)=>free.filter(a=>a.kind===kind&&!party.has(a)).slice(0,n);
    for(const [kind,rx,rz,who] of [['hoop',12.4,7,[...of('boy',3),...of('girl',1)]],['khol',7,3.4,[]]]){const list=who.length?who:[...of('girl',1),...of('boy',2)];if(list.length>=KINDS[kind].min)gather({kind,at:at(0,GOAL.z),r:7,rx,rz,a:0},list)}}}
  // At tiffin some circles go out to the sellers at the gate; after school others stop there.
@@ -469,7 +463,7 @@ export function school(roll,day){
  // ---- the afternoon at home, and the evening
  function evening(){
   const {near}=roll,crew=new Map(),list=shuffle(people.filter(a=>arrived.get(a)<T.dusk-190),r)
-  for(const p of playgrounds){const fit=FIT[p.kind],turn=fit[(day+p.i)%fit.length],kind=p.kind!=='wide'?turn:open_(p).c<.5&&(day+p.i)%5<3?'kite':(day+p.i)%2?'hoop':'khol';crew.set(p,{kind,p,kids:[]})}
+  for(const p of playgrounds){const fit=FIT[p.kind],kind=fit[(day+p.i)%fit.length];crew.set(p,{kind,p,kids:[]})}
   // To a place not far off, best one where somebody is already.
   const suits=(kind,a)=>kind==='swim'?(a.kind==='girl'?70:-25):kind==='iching'?(a.kind==='boy'?45:-25):kind==='hoop'||kind==='kite'?-15:kind==='mango'?-12:0
   const pick=(a,not)=>{let best=null,b=1e9;for(const {p,d} of near.get(a)){const c=crew.get(p),n=c.kids.length;if(c===not||c.shut||n>=KINDS[c.kind].max||d>190)continue;if(n&&abs(arrived.get(c.kids[0])-arrived.get(a))>150)continue;const v=d+suits(c.kind,a)-(n?55:0);if(v<b){b=v;best=c}}best?.kids.push(a)}
@@ -483,7 +477,6 @@ export function school(roll,day){
    // Round the trees on it, or between them.
    if(p.kind==='wide'&&(set.kind==='hoop'||set.kind==='khol')){let best=-1,way;for(let R=set.r-.8;R>=3.4&&best<1.3;R-=.35)for(let k=0;k<9&&best<1.3;k++){const o=k?min(1.6,set.r-.8-R+.5):0,c=[p.at[0]+o*sin(k*PI/4),p.at[1]+o*cos(k*PI/4)];let d=9;for(let j=0;j<40;j++)d=min(d,trunk(c[0]+R*sin(j*PI/20),c[1]+R*cos(j*PI/20)));if(d>best){best=d;way=[c,R]}}
     set.at=way[0];set.rx=set.rz=way[1];delete set.track;set.spots=slots(set)}
-   if(set.kind==='kite'){const o=open_(p);set.at=o.at;set.a=o.a;set.spots=slots(set)}
    // Not with his back in the next tree.
    if(set.kind==='mango')for(const k of [.35,-.35,.7,-.7,1.05,-1.05]){if(set.spots.every(q=>trunk(q[0],q[1])>.62))break;set.a=direct(p)+k;set.spots=slots(set)}
    sets.push(set);return set}
