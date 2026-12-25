@@ -5,11 +5,12 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {brick,plank} from './market.js'
 import {hills} from './nature.js'
-import {walk,TOP,GATE,SHED,ROW} from './teapath.js'
+import {walk,TOP,GATE,SHED,ROW,PEAK,climb} from './teapath.js'
 import {reach,pos} from './player/body/reach.js'
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,floor}=Math,V=T.Vector3
 // Places to sit, as errands.js wants them.
 export const rests=[]
+const groups=[]
 let ground=()=>2,house,basket
 const rnd=i=>{const v=sin(i*91.7+3.1)*43758.5453;return v-floor(v)}
 // ---- building ---------------------------------------------------------------
@@ -45,7 +46,7 @@ function heap(r,h,n,l){
 }
 export function teaHouse(scene,height,{soil,straw,poles,weave}){
  ground=height;house=new T.Group();house.name='Tea garden';scene.add(house)
- const Y=yard(),{put,cube,frame,solid}=Y
+ let Y=yard();const {cube,frame}=Y,put=(...a)=>Y.put(...a),solid=(...a)=>Y.solid(...a)
  const of=(m,o={})=>{const k=m.clone();k.vertexColors=true;k.side=T.DoubleSide;Object.assign(k,o);k.onBeforeCompile=m.onBeforeCompile;k.customProgramCacheKey=m.customProgramCacheKey;return k}
  const wood=of(plank),masonry=of(brick),thatch=of(straw),wicker=of(weave),leaf=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),lime=new T.MeshStandardMaterial({vertexColors:true,roughness:.9}),petal=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),timber=paint(0xd9a878,1.5),bamboo=paint(0xc9a866),cream=paint(0xe9dfc4)
  // Petals and leaves are lit alike from both sides.
@@ -64,7 +65,7 @@ export function teaHouse(scene,height,{soil,straw,poles,weave}){
   put(wood,cube(3.66,.78,.1),local(G,0,2.81,0),timber)
  }
  // ---- the round house at the top
- {const [x,z]=TOP;let low=99,high=-99;for(let i=0;i<16;i++){const h=height(x+3.4*cos(i*PI/8),z+3.4*sin(i*PI/8));low=min(low,h);high=max(high,h)}
+ const round=([x,z],walk)=>{let low=99,high=-99;for(let i=0;i<16;i++){const h=height(x+3.4*cos(i*PI/8),z+3.4*sin(i*PI/8));low=min(low,h);high=max(high,h)}
   // Its way in looks down the path.
   const gone=walk.at(-2),face=atan2(gone[0]-x,gone[1]-z),y=max(high,height(x,z))+.16,G=frame(x,y,z,face),R=3.05
   const base=tube(3.42,y-low+.5,8).rotateY(PI/8),bu=base.attributes.uv;for(let i=0;i<bu.count;i++)bu.setXY(i,bu.getX(i)*17,bu.getY(i)*(y-low+.5)*.8);put(masonry,base,local(G,0,-(y-low+.5)/2-.07,0),[1,.9,.84]);put(lime,tube(3.56,.09,8).rotateY(PI/8),local(G,0,-.045,0),paint(0xa9805e))
@@ -89,6 +90,7 @@ export function teaHouse(scene,height,{soil,straw,poles,weave}){
   put(thatch,roof(4.15,2.3,.9,4.0),G,[1,.93,.78]);put(thatch,roof(1.55,3.82,.03,4.95,28),G,[1,.93,.78]);put(wood,tube(.05,.5,8,.3),local(G,0,5.1,0),timber)
   for(let i=0;i<16;i++){const a=(i+.5)*PI/8,s=[3.9,.55],m=(s[0]+s[1])/2;put(poles,tube(.035,hypot(s[0]-s[1],1.72),6),local(G,m*sin(a),3.0,m*cos(a),a,-atan2(s[0]-s[1],1.72)),bamboo)}
  }
+ round(TOP,walk)
  // ---- the shed by the gate: here the leaf is weighed
  {const [x,z]=SHED,y=height(x,z),G=frame(x,y,z,2.3)
   for(const [i,k] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const h=k<0?2.15:2.55,m=local(G,i*1.9,h/2-.1,k*1.25);put(poles,tube(.06,h+.2,9),m,bamboo);solid(m,.12,h,.12)}
@@ -107,6 +109,7 @@ export function teaHouse(scene,height,{soil,straw,poles,weave}){
  const pink=bloom(900,5,.85,1.45,[[1.15,.07,.42],[1.3,.16,.62],[1.0,.05,.55]],[.07,.17,.03]),gold=bloom(150,77,.24,.42,[[1.3,.50,.02],[1.35,.78,.04]],[.06,.17,.03])
  for(const [i,k,s] of [[-3.1,.75,1],[3.1,.75,1.1],[-4.9,.7,.8],[4.9,.7,.85],[-3.4,-.75,.8],[3.5,-.75,.9]]){const x=GATE[0]+k,z=GATE[1]-i;put(petal,pink,frame(x,height(x,z)-.05,z,i).multiply(new T.Matrix4().makeScale(s,s,s)))}
  // ---- the way up, a little hollow, on the ground as it is
+ const ribbon=walk=>{
  const curve=new T.CatmullRomCurve3(walk.map(([x,z])=>new V(x,0,z)),false,'centripetal'),N=Math.round(curve.getLength()/.45),pts=curve.getSpacedPoints(N),P=[],U=[],C=[],I=[];let edge=0
  pts.forEach((p,i)=>{const a=pts[max(0,i-1)],b=pts[min(N,i+1)],l=hypot(b.x-a.x,b.z-a.z),sx=-(b.z-a.z)/l,sz=(b.x-a.x)/l
   for(let j=0;j<7;j++){const u=(j-3)/3,w=.86+.1*sin(i*.31)+.05*sin(i*.83+u*3),x=p.x+sx*u*w,z=p.z+sz*u*w,o=Math.abs(u);P.push(x,height(x,z)+(o>.9?-.05:.055-.018*(1-o)),z);U.push(u*.5,i*.45/2);const d=(.80+.12*sin(i*.7+j)+.12*o);C.push(d*1.0,d*.86,d*.70);if(i&&j){const k=i*7+j;I.push(k-8,k-1,k,k-8,k,k-7)}}
@@ -114,13 +117,25 @@ export function teaHouse(scene,height,{soil,straw,poles,weave}){
  {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals()
   if(g.attributes.normal.getY(10)<0){for(let i=0;i<I.length;i+=3)[I[i+1],I[i+2]]=[I[i+2],I[i+1]];g.setIndex(I);g.computeVertexNormals()}
   const o=new T.Mesh(g,soil.vertexColors?soil:of(soil));o.receiveShadow=true;house.add(o)}
+ }
+ ribbon(walk)
+ const close=(x,z)=>{
  for(const [m,list] of Y.parts){const o=new T.Mesh(mergeGeometries(list),m);if(m===poles)o.material=of(poles);o.castShadow=o.receiveShadow=true;house.add(o)}
  for(const o of house.children){o.userData.preserve=true;o.matrixAutoUpdate=false;o.updateMatrix()}
- ;(scene.userData.extensionSolids??=[]).push(...Y.solids)
+ ;(scene.userData.extensionSolids??=[]).push(...Y.solids);groups.push({g:house,x,z})
+ }
+ close(-8,-762)
+ // ---- the lookout on the high hill in the north-east
+ house=new T.Group();house.name='Lookout';scene.add(house);Y=yard()
+ round(PEAK,climb);ribbon(climb)
+ {const x=climb[0][0]+2.6,z=climb[0][1]-3.2,G=frame(x,height(x,z),z,0),sign=board('নীলটিলা','উপরে ওঠার পথ')
+  for(const k of [-1,1]){const m=local(G,k*1.25,1.05,0);put(wood,cube(.12,2.3,.12),m,timber);solid(m,.12,2.3,.12)}
+  put(wood,cube(2.7,.66,.08),local(G,0,1.75,0),timber);for(const k of [1,-1]){const o=new T.Mesh(new T.PlaneGeometry(2.6,.57),sign);o.applyMatrix4(local(G,0,1.75,k*.05,k>0?0:PI));house.add(o)}}
+ close(1000,-1190)
  const tan=weaveBasket(.19,.36),tc=new Float32Array(tan.attributes.position.count*3);for(let i=0;i<tc.length;i+=3)tc.set([.95,.78,.5],i);tan.setAttribute('color',new T.BufferAttribute(tc,3))
  basket={wicker,leaf,g:tan,h:heap(.17,.10,120,.045),s:mergeGeometries([-1,1].map(k=>new T.TubeGeometry(new T.CatmullRomCurve3([[.12,.32,.13],[.12,.385,.19],[.115,.40,.265],[.11,.34,.345],[.125,.22,.375],[.155,.11,.33],[.165,.05,.2],[.1,.04,.10]].map(([x,y,z])=>new V(k*x,y,z))),26,.008,5))),cord:new T.MeshLambertMaterial({color:0x9a5a32})}
 }
-export function streamHouse(cam,q){if(house)house.visible=hypot(cam.position.x+8,cam.position.z+762)<[190,240,290,360,440][q]}
+export function streamHouse(cam,q){for(const {g,x,z} of groups)g.visible=hypot(cam.position.x-x,cam.position.z-z)<[230,280,330,400,480][q]}
 // ---- the women ---------------------------------------------------------------
 // They stand on the footpaths between the rows, pluck for a while and go a step on.
 const names=[['লক্ষ্মী',2],['সাবিত্রী',4],['মালতী',2],['ফুলমণি',4],['রাধা',2]]

@@ -1014,7 +1014,9 @@ export function districts(scene, materials) {
       } };
     cells.push(cell); LAZY.push(cell);
   }
+  const others = scene.userData.nearSolids;
   scene.userData.nearSolids = (x, z, add) => {
+    others?.(x, z, add);
     for (const c of LAZY) if (!c.handed && Math.hypot(c.sphere.center.x - x, c.sphere.center.z - z) < 84 + c.sphere.radius) {
       if (!c.solids) c.build();
       c.handed = true; c.solids.forEach(add); c.solids.length = 0;
@@ -1069,7 +1071,8 @@ export function streamDistricts(cam, q) {
     basis.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
   );
   const radius = Math.max((q ? 135 : 86) + 48 * q, cam.position.y * 3);
-  for (const b of batches.values()) if (b.o) b.o.count = 0;
+  // Something new may have come with a yard that was only built to be bumped into.
+  for (const b of batches.values()) if (b.o) b.o.count = 0; else if (yards) raise(b, b.n);
   let room = 2; // how many yards may be set up in one frame
   for (const cell of cells) {
     const d = cell.sphere.distanceToPoint(cam.position);

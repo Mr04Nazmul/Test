@@ -15,7 +15,8 @@ export async function physics(scene,p){
  world.timestep=dt
  const index=new Map(),moving=[],tiles=[],active=new Map()
  const key=(x,z)=>Math.floor(x/12)*10000+Math.floor(z/12)
- function add(pos,size,q=new T.Quaternion(),type='concrete'){
+ const still=new T.Quaternion(),trunk=new V(.38,2.7,.38)
+ function add(pos,size,q=still,type='concrete'){
   let k=key(pos.x,pos.z)
   if(!index.has(k))index.set(k,[])
   index.get(k).push({pos,size,q,type})
@@ -49,7 +50,7 @@ export async function physics(scene,p){
   }
  }
  for(const h of homes)moving.push(...h.floors)
- for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
+ for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),trunk,undefined,'wood')
  const roadType=new Map()
  const roadMaterials=new Map(roads.map(r=>[r.id,'road']))
  const material=new Map()

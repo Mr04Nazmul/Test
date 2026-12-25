@@ -62,7 +62,7 @@ if (typeof document !== "undefined") {
 
 // ---- the village's houses and shops ---------------------------------------
 import layout from "./layout.json" with { type: "json" };
-import { sites as plots } from "./land.js";
+import { sites as plots, OLD } from "./land.js";
 import { shops as trades } from "./trades.js";
 const TINTED = new Set(["tin", "limewash", "joinery", "cloth"]);
 const HOMES = ["HomeTin", "HomeBera", "HomeSemi", "HomeMud", "HomePucca", "HomeTwo"];
@@ -77,7 +77,7 @@ function put(unit, far, matrix, range, tint) {
   const at = new V().setFromMatrixPosition(matrix), p = { unit, far, matrix, at, range, tint, sphere: new T.Sphere(at.clone().add(new V(0, 2.6, 0)), 6.4), shown: true };
   places.push(p); return p;
 }
-function solids(unit, matrix, out) {
+function walls(unit, matrix, out) {
   const turn = new T.Quaternion().setFromRotationMatrix(matrix);
   for (const [x, y, z, w, h, d, a, type, tilt = 0] of info[unit]?.solids || [])
     out.push({ pos: new V(x, y, z).applyMatrix4(matrix), size: new V(w, h, d), q: turn.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt, a, 0, "YXZ"))), type });
@@ -91,6 +91,13 @@ function lamp(id, matrix, at, kind) {
 }
 export function settle(scene) {
   const out = (scene.userData.extensionSolids ??= []);
+  // Out in the country they are worked out when he comes near.
+  const later = [], near = scene.userData.nearSolids;
+  const solids = (unit, m) => { const x = m.elements[12], z = m.elements[14]; Math.max(Math.abs(x), Math.abs(z)) < OLD ? walls(unit, m, out) : later.push({ x, z, unit, m }); };
+  scene.userData.nearSolids = (x, z, add) => {
+    near?.(x, z, add);
+    for (const l of later) if (!l.done && Math.hypot(l.x - x, l.z - z) < 96) { l.done = true; const list = []; walls(l.unit, l.m, list); list.forEach(add); }
+  };
   const sites = [
     ...layout.buildings.filter((b) => b.type === "home").map((b, i) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, n: i, front: FRONT.main, kitchen: [5.3, -5.7] })),
     ...plots.filter((b) => b.kind === "home").map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, n: b.variant, front: FRONT.parcel, kitchen: [6.1, -2.4] })),

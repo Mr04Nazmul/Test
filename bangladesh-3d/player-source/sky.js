@@ -97,7 +97,11 @@ for(let j=0;j<CELLS;j++)for(let i=0;i<CELLS;i++){
  wet.push(...lakeMesh.index.array.subarray(a,a+6))
  regions.push(new T.Sphere(new V(x,0,z),5.7))
 }
-lakeMesh.setIndex(wet)
+{// Keep only the corners in use.
+ const old=lakeMesh.attributes,map=new Map(),from=[]
+ const idx=wet.map(i=>{if(!map.has(i)){map.set(i,from.length);from.push(i)}return map.get(i)})
+ for(const k of Object.keys(old)){const a=old[k],n=a.itemSize,out=new Float32Array(from.length*n);from.forEach((i,j)=>{for(let c=0;c<n;c++)out[j*n+c]=a.array[i*n+c]});lakeMesh.setAttribute(k,new T.BufferAttribute(out,n))}
+ lakeMesh.setIndex(idx)}
 const visibleWater=new T.Frustum(),waterMatrix=new T.Matrix4()
 let water = new Reflector(lakeMesh, {
   textureWidth: 640,

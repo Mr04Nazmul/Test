@@ -1,6 +1,6 @@
 import {airUniforms,airCode,airStalk} from './wind.js'
 import {mire} from './mire.js'
-import {TOP,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
+import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
 import {press,presses,trodden,aside,wader} from './real.js'
@@ -18,8 +18,11 @@ export function rise(x,z){
  return h*(1+.051*sin(x*.18+z*.06)+.033*cos(z*.21))
 }
 // The tea hills of the north, the same numbers as in outskirts.py.
-export const hills=[[-50,-770,75,88,17],[115,-790,58,96,15],[-262,-775,74,100,20],[110,-946,64,42,10],[-255,-935,68,50,13]]
-const ridges=[[-42,-444,65,73,15],[18,-483,61,80,18],[26,-407,61,50,8],[-229,-493,48,30,5],[469,-434,40,76,9],...hills]
+export const hills=[[-50,-770,75,88,17],[115,-790,58,96,15],[-262,-775,74,100,20],[110,-946,64,42,10],[-255,-935,68,50,13],
+ [40,-1118,112,88,20],[-226,-1114,56,86,15],[-424,-1112,88,90,18],[-55,-1365,84,100,22],[-300,-1366,112,98,24]]
+// The high wooded hills of the north-east, the same numbers as in outlands.py.
+const wilds=[[1000,-1300,190,165,34],[815,-1345,110,112,19],[1215,-1330,130,130,22]]
+const ridges=[[-42,-444,65,73,15],[18,-483,61,80,18],[26,-407,61,50,8],[-229,-493,48,30,5],[469,-434,40,76,9],...hills,...wilds]
 const segments=[]
 for(const {points,width} of [...roads.map(r=>({...r,points:line(r)})),...bridges,...layout.buildings.map(s=>({points:s.access,width:2})),...plots.map(s=>({points:s.access,width:2}))]){
  for(let i=1;i<points.length;i++){
@@ -119,7 +122,7 @@ export function meadow(scene,cam,q,time,height,bank){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
    if(abs(u)>LIMIT-.35||abs(v)>LIMIT-.35||h<-.055||!free(u,v))continue
    if(abs(u-102)<7.7 && v>77.8 && v<96.6)continue
-   if(fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>2.6&&tea(u,v)&&!lawn(u,v)||offWalk(u,v)<.95||hypot(u-SHED[0],v-SHED[1])<2.2)continue
+   if(fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>2.6&&tea(u,v)&&!lawn(u,v)||offWalk(u,v)<.95||hypot(u-SHED[0],v-SHED[1])<2.2||hypot(u-PEAK[0],v-PEAK[1])<4.2)continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
    if(u>83&&u<134&&v>-223&&v<-213.4&&rand()<.93)continue

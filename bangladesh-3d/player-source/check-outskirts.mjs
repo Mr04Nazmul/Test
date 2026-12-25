@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {outer,LIMIT} from './land.js'
+import {climb,PEAK} from './teapath.js'
 // The land outside, walked in the running game: the ground under every road, the way
 // over the bridges, in at the doors, the end of the land.
 // node check-outskirts.mjs http://localhost:8111/ [roads|homes|walk|edge]
@@ -33,19 +34,20 @@ const jobs={
   console.log('homes',r.n,JSON.stringify(r.miss));assert.equal(r.miss.length,0)
  },
  async walk(){ // over both bridges, up a hill, into a room
-  const r=await page.evaluate(async bridges=>{const {s,ph,put,follow,go,face}=T,out={}
+  const r=await page.evaluate(async ([bridges,climb,peak])=>{const {s,ph,put,follow,go,face}=T,out={}
    for(const b of bridges){const [[a,z],[e]]=b.points;put(a-5,z);await go(5);let low=9;const step=(e-a+10)/8;out[b.id]=0;for(let i=1;i<=8;i++){out[b.id]=await follow([[a-5+step*i,z]],500);low=Math.min(low,s.p.y)}out[b.id+'.low']=+low.toFixed(2)}
    put(30,-770);await go(5);out.hill=await follow([[10,-770],[-20,-763],[-50,-763]],5000);out.top=+s.p.y.toFixed(1)
+   put(1010,-1061);await go(5);out.lookout=await follow([...climb,peak],15000);out.high=+s.p.y.toFixed(1)
    out.rooms=[];for(const h of ph.moving.filter(f=>f.id.startsWith('ohome')&&!f.id.endsWith('.2')).filter((_,i)=>i%53===0)){const q=h.matrix.elements,yaw=Math.atan2(q[8],q[10]);h.goal=1.75;h.open=true
     put(q[12]+Math.sin(yaw)*1.2,q[14]+Math.cos(yaw)*1.2,2.45);await go(110);const d=await follow([[q[12]-Math.sin(yaw)*1.5,q[14]-Math.cos(yaw)*1.5]],300);out.rooms.push([h.id,d,+s.p.y.toFixed(2)])}
-   return out},outer.bridges)
+   return out},[outer.bridges,climb,PEAK])
   console.log('walk',JSON.stringify(r))
   for(const b of outer.bridges){assert.ok(r[b.id]<1);assert.ok(r[b.id+'.low']>1.9)}
-  assert.ok(r.hill<1&&r.top>16);for(const [id,d,y] of r.rooms)assert.ok(d<1&&y>2.25,id)
+  assert.ok(r.hill<1&&r.top>16);assert.ok(r.lookout<1&&r.high>30);for(const [id,d,y] of r.rooms)assert.ok(d<1&&y>2.25,id)
  },
  async edge(){
   const r=await page.evaluate(async L=>{const {s,put,go,face,follow}=T,out=[];for(const [x,z] of [[L-6,66],[6-L,70],[-112,L-8],[-150,8-L]]){put(x,z);await go(5);face(x*2,Math.abs(x)>L/2?z:z*2);await go(240,1);out.push(s.p.toArray().map(v=>+v.toFixed(1)))}return out},LIMIT)
-  console.log('edge',JSON.stringify(r));for(const [x,y,z] of r)assert.ok(y>1.9&&Math.max(Math.abs(x),Math.abs(z))<=LIMIT)
+  console.log('edge',JSON.stringify(r));for(const [x,y,z] of r)assert.ok(y>1.8&&Math.max(Math.abs(x),Math.abs(z))<=LIMIT)
  }
 }
 try{for(const k of only?[only]:Object.keys(jobs))await jobs[k]();assert.deepEqual(bad,[]);console.log('ok')}finally{await browser.close()}

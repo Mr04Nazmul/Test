@@ -251,6 +251,7 @@ let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05); if(edge)dirt=
   g.computeVertexNormals();
   let o = new T.Mesh(g, grass);
   o.name = "ground";
+  if(size===100&&depth===100&&n%4===0)o.userData.side=n;
   o.receiveShadow = true;
   scene.add(o);
 }
@@ -265,7 +266,7 @@ function outskirts(){
   const rim=abs(x)>LIMIT||abs(z)>LIMIT
   let wet=false,high=false
   for(let i=-50;i<=50;i+=10)for(let j=-50;j<=50;j+=10){if(bank(x+i,z+j)<9)wet=true;if(rise(x+i,z+j)>0)high=true}
-  const n=rim?(wet?25:12):wet?80:high?40:25,m=n+1,pos=[],uv=[],rgb=[],nor=[],idx=[],e=.6
+  const n=rim?(wet?25:12):wet?(max(abs(x),abs(z))>1000?56:80):high?40:25,m=n+1,pos=[],uv=[],rgb=[],nor=[],idx=[],e=.6
   const vertex=(i,j,drop)=>{
    const X=x-50+100*i/n,Z=z-50+100*j/n,h=height(X,Z),d=bank(X,Z),[edge,t]=field(X,Z)
    let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05);if(edge)dirt=max(dirt,.39)
@@ -278,9 +279,12 @@ function outskirts(){
   const base=m*m;for(const [i,j] of hem)vertex(i,j,.35)
   hem.forEach(([i,j],k)=>{const next=(k+1)%hem.length,[u,v]=hem[next],a=j*m+i,b=v*m+u;idx.push(a,b,base+k,b,base+next,base+k)})
   const g=new T.BufferGeometry()
-  for(const [name,data,size] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(name,new T.Float32BufferAttribute(data,size))
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  // A byte each is enough for these two, there is a lot of land.
+  const bytes=(a,Kind,top)=>{const n=a.length/3,out=new Kind(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)out[i*4+k]=Math.round(max(-1,min(1,a[i*3+k]))*top);return out}
+  g.setAttribute('normal',new T.BufferAttribute(bytes(nor,Int8Array,127),4,true));g.setAttribute('color',new T.BufferAttribute(bytes(rgb,Uint8Array,255).map((v,i)=>i%4===3?255:v),4,true))
   g.setIndex(idx)
-  const o=new T.Mesh(g,grass);o.name=rim?'horizon':'ground';o.receiveShadow=true;scene.add(o)
+  const o=new T.Mesh(g,grass);o.name=rim?'horizon':'ground';if(!rim&&n%4===0)o.userData.side=n;o.receiveShadow=true;scene.add(o)
  }
 }
 export const [clay, weave, poles, rust, stain, mud] = [
@@ -332,11 +336,22 @@ export function expand(){
   let b=o.isInstancedMesh?o.boundingSphere:o.geometry.boundingSphere
   const span=o.geometry.boundingSphere.radius
   const trim=o.isInstancedMesh && span<.8 && o.geometry.attributes.position.count>100
-  fixed.push({o,b,trim})
+  let size=span,fine=0
+  if(o.isInstancedMesh){o.getMatrixAt(0,sized);size*=sized.getMaxScaleOnAxis();fine=(o.geometry.index||o.geometry.attributes.position).count/3}
+  fixed.push({o,b,trim,size,fine,side:o.userData.side,full:o.geometry})
  }
  banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
  settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  flush()
+}
+const sized=new T.Matrix4()
+function rough(g,n){
+ const m=n+1,idx=[],o=new T.BufferGeometry(),s=4
+ for(const k of Object.keys(g.attributes))o.setAttribute(k,g.attributes[k])
+ for(let j=0;j<n;j+=s)for(let i=0;i<n;i+=s){const k=j*m+i,d=s*m;idx.push(k,k+d,k+s,k+s,k+d,k+d+s)}
+ // With the hem as it is.
+ const rest=g.index.array;for(let i=n*n*6;i<rest.length;i++)idx.push(rest[i])
+ o.setIndex(idx);o.boundingSphere=g.boundingSphere;return o
 }
 export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamHouse(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
@@ -345,6 +360,14 @@ export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,
   const distance=pos.distanceTo(b.center)-b.radius
   const continuous=o.name==="ground" || o.name==="road" || o.name==="horizon"
   o.visible=distance<(continuous?Math.max(300,range):o.userData.detail?32:trim?65+16*q:range)
+  // From high above, only what would still be seen as more than a speck.
+  if(pos.y>350&&!continuous&&o.isInstancedMesh&&(tile.size*420<distance||tile.fine>300))o.visible=false
+  // Fine ground far away is drawn with a quarter of its rows. What he walks on
+  // is another matter: that is the full one, whatever is drawn.
+  if(tile.side&&o.visible){
+   const want=distance>(o.geometry===tile.full?380:340)?tile.rough??=rough(tile.full,tile.side):tile.full
+   if(want!==o.geometry){o.geometry.dispose();o.geometry=want}
+  }
   // Keep collision arrays on CPU. Release GPU buffers outside a hysteresis band.
   if(o.name==='ground'){
    if(o.visible)tile.resident=true

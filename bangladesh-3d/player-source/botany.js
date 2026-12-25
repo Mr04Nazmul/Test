@@ -41,7 +41,7 @@ export function plants(clock){
 }
 // Soft canopy occlusion in map coordinates, independent of sun shadow resolution.
 export function canopy(){
- const n=2048,size=2*LIMIT, data=new Uint8Array(n*n)
+ const n=3072,size=2*LIMIT, data=new Uint8Array(n*n)
  for(const t of grove){
   const x=(t.x/size+.5)*n,z=(t.z/size+.5)*n,r=Math.min(9,t.radius||4)*n/size
   for(let i=Math.max(0,Math.floor(x-r));i<Math.min(n,x+r);i++)

@@ -468,6 +468,8 @@ export function gardenVisibility(cam, q) {
   }
   for (let o of batches) {
     let b = o.boundingSphere;
+    // From high above the fields show by their beds alone.
+    if (p.y > 350 && (o.userData.garden !== 330 || (o.sown ??= o.geometry.index?.count > 1500 || o.geometry.boundingSphere?.radius < .5))) { o.visible = false; continue; }
     o.visible =
       p.distanceTo(b.center) <
       b.radius + (o.userData.garden === 330 ? p.y * 3 : 0) + o.userData.garden * [0.55, 0.72, 1, 1.16, 1.45][q];
