@@ -82,10 +82,10 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
  const path=(m,x,to)=>{const H=m.floor,k=Math.sign(x);return (m.big?[[k*.7,7.0],[k*.12,5.9]]:[[3.0*k,2.7]]).map(([x,z])=>at(m,x,z,H)).concat([at(m,to.x,min(m.aisle,to.z+3),H),new V(to.p[0],H,to.p[1])])}
  // ---- the sandals ------------------------------------------------------------------------------
  const stay=new V();let stayYaw=0
- function lay(f){for(const [i,o] of pair.entries()){const [x,y,z,a]=sandal(i?-1:1,f),c=cos(stayYaw),n=sin(stayYaw);o.position.set(stay.x+x*c+z*n,stay.y+y+.002,stay.z-x*n+z*c);o.rotation.y=stayYaw+a}}
+ function lay(f){for(const [i,o] of pair.entries()){const [x,y,z,a]=sandal(i?-1:1,f),c=cos(stayYaw),n=sin(stayYaw);o.position.set(stay.x+x*c+z*n,stay.y+y+.002,stay.z-x*n+z*c);o.rotation.set(0,stayYaw+a,0)}}
  function off(l,r){human.bareFeet.set(l,r);if(pair){pair[0].visible=!!l;pair[1].visible=!!r}}
  // In his left hand, sole against sole, or on the shelf: `held` goes from 0, where
- // they lie, to 1, in the hand; `rest0` is where that is.
+ // they lie, to 1, in the hand.
  let held=0,lying='ground';const hq=new Q(),gq=new Q(),hp=new V(),gp=new V(),e0=new T.Euler(0,0,0,'YXZ')
  function shelved(m,x){const e=place(m,x);for(const [i,o] of pair.entries()){const c=cos(e.yaw),n=sin(e.yaw),a=(i?-1:1)*.062;o.position.set(e.p[0]+a*c,e.p[2]+.002,e.p[1]-a*n);o.rotation.set(0,e.yaw,0)}}
  function carry(){

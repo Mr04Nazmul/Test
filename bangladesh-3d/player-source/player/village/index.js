@@ -101,10 +101,12 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(stop)p.lag+=dt;else if(p.lag>0)p.lag=p.dist>80?0:max(0,p.lag-dt*.35)
   tune(p,stop?p.side:want?p.side+want:0,dt)
   let x=o.x+fz*p.side,z=o.z-fx*p.side,yaw=o.yaw
-  if(me.on&&!s.visit&&p.near&&!p.hid&&abs(me.y-(p.ground??me.y))<.9){const R0=me.wide>.5?.95:.52,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0){const n=d>.02?[dx/d,dz/d]:[1,0];x=me.x+n[0]*R0;z=me.z+n[1]*R0}}
+  if(me.on&&!s.visit&&p.near&&!p.hid&&!(g.bench&&g.k!=='move')&&abs(me.y-(p.ground??me.y))<.9){const R0=me.wide>.5?.95:.52,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0){const n=d>.02?[dx/d,dz/d]:[1,0];x=me.x+n[0]*R0;z=me.z+n[1]*R0}}
   if(p.near&&!p.hid&&!g.pray){const w=ph.danger.inside(x+(p.evX||0),p.ground??me.y,z+(p.evZ||0),.3);if(w){p.evX=(p.evX||0)+w.x*.2;p.evZ=(p.evZ||0)+w.z*.2}else if(p.evX||p.evZ){p.evX*=.97;p.evZ*=.97;if(hypot(p.evX,p.evZ)<.02)p.evX=p.evZ=0}x+=p.evX||0;z+=p.evZ||0}
   const e=cam.position,d0=hypot(x-me.x,z-me.z)
   if(g.k==='stay'&&['talk','chat','idle'].includes(g.clip)&&d0<2.6&&!g.pray&&me.on)yaw+=T.MathUtils.clamp(diff(atan2(me.x-x,me.z-z),yaw),-1.1,1.1)*.8
+  // He makes room on the bench for him who sits there already.
+  if(g.bench&&g.k!=='move'&&s.rest){const ax=cos(yaw),az=-sin(yaw),dx=x-me.x,dz=z-me.z,l=dx*ax+dz*az;if(abs(dx*az-dz*ax)<.5&&abs(l)<.52&&abs(me.y-o.y)<.8){const w=(l<0?-.52:.52)-l;x+=ax*w;z+=az*w}}
   p.px=x;p.pz=z;p.yaw=p.yaw===null||p.yaw!==p.yaw?yaw:p.yaw+diff(yaw,p.yaw)*(1-Math.exp(-dt*8))
   const y=o.y===o.y?o.y:level(x,z,d0<12?p.ground??me.y:undefined);p.ground=y;p.py=p.py===undefined||jump||p.dist>40?y:T.MathUtils.damp(p.py,y,14,dt)
   p.dist=hypot(x-e.x,z-e.z,y+1-e.y)
@@ -249,6 +251,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  }
  // Which way they pray here, and a door that opens for one who comes home.
  out.qibla=(x,z)=>{const m=MOSQUES.reduce((a,b)=>hypot(a.x-x,a.z-z)<hypot(b.x-x,b.z-z)?a:b);return m.a+PI};out.open=f=>school.opening?.(f)
+ ph.sitters=()=>out.people.filter(p=>p.leg?.bench&&p.leg.k!=='move'&&!p.hid)
  Object.assign(out,{update:dt=>{if(!update.off)update(dt)},MOSQUES,PRAYERS,kept,draw,me})
  out.plan1=(l,d)=>finish(village(l,l.places,d))
  const live={t:()=>t,today:()=>weekday(dayOf(school.day,t)),call:()=>call,reading:()=>reading,busy:()=>!!working};for(const [k,get] of Object.entries(live))Object.defineProperty(out,k,{get})

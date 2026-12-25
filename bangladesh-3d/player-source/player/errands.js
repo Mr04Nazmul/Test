@@ -74,7 +74,10 @@ export function errands(scene,s,c,ph,man,stalls,near){
  // a table in front, over which bench he then steps.
  function sit(q){
   if(shut()||s.rest||s.jumpStage||!s.ground)return false
-  const out=new V(Math.sin(q.a),0,Math.cos(q.a)),along=new V(Math.cos(q.a),0,-Math.sin(q.a)),rel=s.p.clone().sub(q),half=q.chair?0:.55,k=T.MathUtils.clamp(rel.dot(along),-half,half)
+  const out=new V(Math.sin(q.a),0,Math.cos(q.a)),along=new V(Math.cos(q.a),0,-Math.sin(q.a)),rel=s.p.clone().sub(q),half=q.chair?0:.55,want=T.MathUtils.clamp(rel.dot(along),-half,half)
+  // Beside those who sit there already, not on their laps.
+  const others=(ph.sitters?.()||[]).filter(o=>Math.hypot(o.px-q.x,o.pz-q.z)<1.4&&Math.abs(o.py-q.y)<1).map(o=>(o.px-q.x)*along.x+(o.pz-q.z)*along.z),k=[want,...[-4,-3,-2,-1,0,1,2,3,4].map(i=>i*half/4)].filter(k=>others.every(o=>Math.abs(o-k)>.5)).sort((a,b)=>Math.abs(a-want)-Math.abs(b-want))[0]
+  if(k===undefined){c.tell('বেঞ্চে জায়গা নেই');return false}
   const mid=q.clone().addScaledVector(along,k),ways=[]
   for(const f of q.chair||q.wall?[1]:[1,-1]){
    const face=out.clone().multiplyScalar(f)
