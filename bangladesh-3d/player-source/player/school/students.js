@@ -4,6 +4,7 @@ import * as T from 'three'
 
 import {SLIDERS} from './roster.js'
 import {lips,DROP,INSIDE} from '../lips.js'
+import {CUT,GARB,outfit} from './clothes.js'
 // Face landmarks in metres, measured on each base model in its bind pose.
 const px=(s,top,o)=>Object.fromEntries(Object.entries(o).map(([k,[x,y]])=>[k,[x*s,top-y*s]]))
 const FACE={
@@ -52,9 +53,11 @@ function tint(material,o){
     Object.assign(s.uniforms,{skinTone:{value:o.skin},hairTone:{value:o.hair},neckTone:{value:o.neck},seam:{value:new T.Vector2(o.seam,o.part)}})
     s.vertexShader='varying vec3 vBind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvBind=position;')
     if(o.open){s.uniforms.lipOpen=o.open;s.vertexShader='attribute vec3 lip;varying vec4 vLip;uniform float lipOpen;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLip=vec4(lip,lipOpen);transformed.y-=lipOpen*'+DROP+';')}
-    s.fragmentShader='uniform vec3 skinTone,hairTone,neckTone;uniform vec2 seam;varying vec3 vBind;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    if(o.wear){s.uniforms.wearA=o.wear.one;s.uniforms.wearB=o.wear.two;s.vertexShader='uniform vec4 wearB;\n'+CUT+s.vertexShader.replace('vBind=position;','vBind=position;transformed=cut(transformed,wearB.w);')}
+    s.fragmentShader=(o.wear?'#define WEAR\n#define wearP vBind\nuniform vec4 wearA,wearB;\n':'')+'uniform vec3 skinTone,hairTone,neckTone;uniform vec2 seam;varying vec3 vBind;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      ${GARB}
       {vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float top=max(k.r,max(k.g,k.b)),sat=(k.r-k.b)/top;
-       float skin=(seam.y>0.?smoothstep(.07,.17,sat):smoothstep(.22,.36,sat))*smoothstep(.13,.24,k.r);
+       float skin=(seam.y>0.?smoothstep(.07,.17,sat):smoothstep(.22,.36,sat))*smoothstep(.13,.24,k.r)*(1.-garb);
        float dark=(1.-smoothstep(.16,.26,top))*(1.-skin),rise=vBind.y-seam.x;
        bool neck=abs(vBind.x)<.075&&abs(rise)<.075;
        // Both skins stop at one clean line and share one colour beside it.
@@ -63,7 +66,7 @@ function tint(material,o){
        if(neck)diffuseColor.rgb=mix(diffuseColor.rgb,neckTone,skin*(1.-smoothstep(.004,seam.y>0.?.022:.05,abs(rise))));}`+(o.open?INSIDE:''))
     if(o.open)s.fragmentShader='varying vec4 vLip;\n'+s.fragmentShader
   }
-  m.customProgramCacheKey=()=>'student-skin'+!!o.open
+  m.customProgramCacheKey=()=>'student-skin'+!!o.open+!!o.wear
   return m
 }
 
@@ -142,7 +145,7 @@ export function createStudent(a,base,tones,clone){
   const skin=new T.Color(...[0,1,2].map(i=>own[i]*tones[a.head][i]/tones[a.kind][i]))
   const neck=new T.Color(...[0,1,2].map(i=>own[i]*tones[a.head][i]*.86)),seam=SEAM[a.kind]
   const hair=new T.Color(.012,.006,.003).multiplyScalar(a.hair*a.hair*2.2),none=new T.Color(0,0,0)
-  const lip={value:0},cloth=tint(bodies[0].material,{skin,hair:none,neck,seam,part:-1}),face=tint(source[0].material,{skin:tone,hair:a.head==='g6'?none:hair,neck,seam,part:1,open:lip})
+  const wear={one:{value:new T.Vector4(0,0,0,0)},two:{value:new T.Vector4(0,0,0,0)}},lip={value:0},cloth=tint(bodies[0].material,{wear,skin,hair:none,neck,seam,part:-1}),face=tint(source[0].material,{skin:tone,hair:a.head==='g6'?none:hair,neck,seam,part:1,open:lip})
   const skeleton=bodies[0].skeleton,bind=bodies[0].bindMatrix,joints={}
   skeleton.bones.forEach((b,i)=>{joints[b.name.replace(/^mixamorig[:_]?/,'')]=i})
   const heads=bodies.map(b=>{const h=new T.SkinnedMesh(undefined,face);h.bind(skeleton,bind);b.parent.add(h);h.visible=b.visible=false;b.material=cloth;return h})
@@ -186,7 +189,8 @@ export function createStudent(a,base,tones,clone){
   if(books)books.visible=false
   const bones=Object.fromEntries(skeleton.bones.map(b=>[b.name.replace(/^mixamorig[:_]?/,''),b]))
   function dispose(){model.removeFromParent();for(const h of heads)h.geometry.dispose();books?.geometry.dispose();for(const m of [cloth,face,bags[0]?.material])m?.dispose();skeleton.dispose()}
-  return {...a,lip,model,body,bones,rest,carry,dispose,meshes:[...bodies,...heads,...bags,...(books?[books]:[])],detail,get level(){return level}}
+  let home=false;function dress(on){if(on===home)return;home=on;const o=outfit(a);wear.one.value.fromArray(on?o.one:o.off);wear.two.value.fromArray(on?o.two:o.off)}
+  return {...a,lip,dress,model,body,bones,rest,carry,dispose,meshes:[...bodies,...heads,...bags,...(books?[books]:[])],detail,get level(){return level}}
 }
 
 // The colours of one child, for the figures drawn in the distance.

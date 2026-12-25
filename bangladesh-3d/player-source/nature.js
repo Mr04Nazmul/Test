@@ -1,3 +1,4 @@
+import {barren} from './worn.js'
 import {airUniforms,airCode,airStalk} from './wind.js'
 import {mire} from './mire.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
@@ -140,6 +141,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    if(grasses.Short&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
    const wild=.5+.27*sin(u*.41+1.7*sin(v*.23))+.23*sin(v*.67-u*.19+sin(u*.9))
    const scale=(.69+.74*rand()+.38*density)*(.80+.36*wild)
+   if(barren(u,v)){rand();rand();rand();continue}
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand(),.70+.85*wild*wild+.3*rand()])
   }
   let parts=[]

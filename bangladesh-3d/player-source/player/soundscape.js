@@ -93,6 +93,8 @@ export function soundscape(s,c,ph,cam){
   // Water: the river is heard, a pond hardly.
   const stream=abs(p.x-river(p.z))-20
   w.bed('river',max(.55*near(stream,0,38),.12*near(shore,0,9)))
+  // A child goes into the pond, a mango comes down.
+  if(s.school?.noise)for(const e of s.school.noise.splice(0))w.once(e.id,e)
   if(s.swim!==wet){if(wet=s.swim)w.once('splash',{gain:.6})}
   if(s.swim){const n=Math.floor(s.phase*2);if(n!==stroke&&s.speed>.3&&t>=arm){stroke=n;arm=t+.8;w.once('swim',{gain:.55,rate:vary(.1)})}}
   const pull=!!s.boating&&s.rowWet>.45

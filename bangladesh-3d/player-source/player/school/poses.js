@@ -85,6 +85,51 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
   teach:[20,4.4,(h,f)=>{const a=.5+.5*wave(f),b=.5+.5*wave(f,3);h.hips(.02*wave(f),hipY,0);h.body(.03,-.25*a);h.head(.04,.3*wave(f,1,.3));stand(h);h.arm(1,[.45+.4*a,-1+.85*a,.25-.35*a],[.25+.4*a,.2+.35*a,.7-.6*a]);h.arm(0,[.2,-1,.12],[-.3+.2*b,.05+.25*b,1])}],
   scold:[14,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY,0);h.body(.1);h.head(.16,.05*wave(f));stand(h);h.arm(1,[.22,-.75,.6],[-.05,.75+.35*a,1-.4*a]);h.arm(0,[.75,-1,-.2],[-1,-.35,.35])}],
  })
+  // The games of games.js. Those in LED are moved along by hand, from their first frame to the last.
+ const down=(h,y=.25,z=-.12,b=.42)=>{h.hips(0,y*u,z*u);h.pelvis(.18);h.body(b);for(const s of [0,1])h.step(s,[(s?-1:1)*.12*u,ankle,.05*u],[.6,.5,1],0,.35)}
+ const knees=(h,s,w=0)=>h.hold(s,[(s?-1:1)*(.15+w)*u,.44*u,.27*u],[1,-.3,-.6])
+ const smooth=v=>{v=min(1,max(0,v));return v*v*(3-2*v)}
+ if(!adult)Object.assign(hand,{
+  squat:[10,4,(h,f)=>{down(h);h.head(-.22+.05*wave(f),.22*wave(f,1,.2));for(const s of [0,1])knees(h,s,.01*wave(f))}],
+  flick:[14,1,(h,f)=>{const a=smooth(f/.3),k=smooth((f-.52)/.1);down(h,.21,-.05,.42+.62*a);h.head(-.3-.35*a);knees(h,0);h.hold(1,[-.07*u,(.42-.32*a)*u,(.27+.16*a+.07*k)*u],[1,.2,-.6])}],
+  gather:[12,1.3,(h,f)=>{down(h,.21,-.05,1);h.head(-.6);knees(h,0);h.hold(1,[(-.03+.10*wave(f))*u,.10*u,(.44+.06*wave(f,1,.25))*u],[1,.2,-.6])}],
+  lookdown:[10,4.6,(h,f)=>{h.hips(.012*wave(f),hipY-.03*u,-.04*u);h.body(.26+.01*wave(f));h.head(.34,.08*wave(f));stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.13*u,.62*u,.17*u],[1,-.3,-.7])}],
+  lookup:[12,5,(h,f)=>{h.hips(.012*wave(f),hipY,0);h.body(-.09);h.head(-.42+.03*wave(f),.10*wave(f,1,.3));stand(h);if(girl)hang(h,1);else h.hold(1,[-.05*u,1.40*u,.17*u],[1,.1,-.1]);hang(h,0)}],
+  clap:[12,.75,(h,f)=>{const a=.5+.5*wave(f);h.hips(.01*wave(f),hipY-.01*u*a,0);h.body(.05);h.head(.02,.06*wave(f));stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*(.02+.12*a)*u,1.05*u,.29*u],[1,-.7,-.3])}],
+  // The string round the top.
+  wind:[14,.8,(h,f)=>{h.hips(0,hipY,0);h.body(.14);h.head(.42);stand(h);h.hold(1,[-.06*u,.92*u,.25*u],[1,-.7,-.3]);h.hold(0,[(.04+.05*wave(f))*u,(.93+.06*wave(f,1,.25))*u,.27*u],[1,-.7,-.3])}],
+  toss:[14,1,(h,f)=>{const a=smooth(f/.4),b=smooth((f-.42)/.18),c=smooth((f-.62)/.38);h.hips(0,hipY-.05*u*b,.03*u*b);h.pelvis(0,-.3*a+.45*b-.15*c);h.body(.08+.30*b-.08*c,-.2*a+.3*b);h.head(.2);stand(h);h.arm(0,[.45,-.8,.3],[.2,-.5,.8]);h.hold(1,[(-.14-.12*a+.12*b)*u,(.95+.35*a-.62*b+.1*c)*u,(.22-.14*a+.42*b-.1*c)*u],[1,-.3,-.5])}],
+  pick:[14,1,(h,f)=>{const k=smooth(f/.4)*(1-smooth((f-.6)/.4));h.hips(0,(hipY/u-(hipY/u-.34)*k)*u,-.14*k*u);h.body(.06+.72*k);h.head(.2-.35*k);for(const s of [0,1])h.step(s,[(s?-1:1)*.1*u,ankle,.02*u],[.4,.3,1],0,.25);hang(h,0,.1*k);h.hold(1,[(-.13+.10*k)*u,(.72-.62*k)*u,(.12+.32*k)*u],[1,-.1,-.6])}],
+  // Two who sit foot to foot, their hands one above the other: higher from round to round.
+  stack:[10,1,(h,f)=>{h.hips(0,.11*u,-.04*u);h.pelvis(-.05);h.body(.26);h.head(-.12-.1*f);for(const s of [0,1])h.step(s,[(s?-1:1)*.24*u,.10*u,.40*u],[1,.6,.1],-.5,.5);for(const s of [0,1])h.hold(s,[(s?-1:1)*.035*u,(.20+.30*f+(s?.05:0))*u,.50*u],[1,-.4,-.3])}],
+  jump:[16,1,(h,f)=>{const a=sin(f*PI);h.hips(0,hipY-.03*u,0);h.pelvis(.12);h.body(.18*a);h.head(-.05);for(const s of [0,1]){const lead=s?1:-.3,z=(.30*lead*(1-f*.8)+.02)*u;h.step(s,[(s?-1:1)*.09*u,ankle+(.30*a+.05)*u,z],[.25,.2,1],.35*a,.1);h.arm(s,[.9,-.35+.75*a,.2],[.6,.1+.8*a,.35])}}],
+  rest:[12,1.7,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY-.03*u,-.03*u);h.body(.24+.05*a);h.head(-.08+.05*a,.1*wave(f));stand(h);h.hold(0,[.12*u,.60*u,.16*u],[1,-.2,-.7]);h.hold(1,[-.22*u,.80*u,.22*u],[1,-.6,-.5])}],
+  // In the sheath, knees up, a hand on either edge.
+  slide:[12,.6,(h,f)=>{h.hips(.008*wave(f)*u,(.115+.008*wave(f,2))*u,-.12*u);h.pelvis(-.18);h.body(.20+.02*wave(f,2),.04*wave(f));h.head(-.06,.12*wave(f));for(const s of [0,1]){h.step(s,[(s?-1:1)*.08*u,.10*u,.26*u],[.2,1,.3],0,.05);h.hold(s,[(s?-1:1)*.22*u,.17*u,-.02*u],[1,.2,-.8])}}],
+  fly:[16,2.4,(h,f)=>{const a=.5+.5*wave(f),b=1-a;h.hips(.012*wave(f),hipY-.01*u,0);h.pelvis(-.04);h.body(-.10);h.head(-.42,.06*wave(f));h.step(0,[.10*u,ankle,.10*u],[.12,.1,1],0,.2);h.step(1,[-.10*u,ankle,-.10*u],[.12,.1,1],0,.3);h.hold(1,[-.06*u,(1.22+.20*a)*u,(.33-.10*b)*u],[1,-.7,-.2]);h.hold(0,[.05*u,(1.02+.14*b)*u,(.28-.07*a)*u],[1,-.8,-.2])}],
+  reel_:[12,1.1,(h,f)=>{h.hips(.01*wave(f),hipY,0);h.body(-.05);h.head(-.34);stand(h);h.hold(0,[.12*u,.98*u,.27*u],[1,-.7,-.3]);h.hold(1,[(-.12+.02*wave(f))*u,(.98+.04*wave(f,1,.25))*u,.27*u],[1,-.7,-.3])}],
+  // Off the bank with the arms up, then under, then up again and swimming.
+  dive:[14,1,(h,f)=>{const a=smooth(f/.3),b=smooth((f-.55)/.45);h.hips(0,hipY,0);h.pelvis(.12*a);h.body(.10*a);h.head(-.12);for(const s of [0,1]){h.step(s,[(s?-1:1)*.10*u,ankle+(.34*a-.22*b)*u,(.10*a+(s?-.06:.06))*u],[.35,.2,1],.4*b,.1);h.arm(s,[.55,.5+.6*a,.1],[.25,1,.1+.1*wave(f,2,s*.5)])}}],
+  sink:[10,1.1,(h,f)=>{h.hips(0,hipY,0);h.body(.06);h.head(-.25);for(const s of [0,1]){h.leg(s,[.12,-1,.35*wave(f,1,s*.5)],[.03,-1,-.25],.6);h.arm(s,[.9,.55+.2*wave(f),.15],[.5,.9,.2])}}],
+  swim:[20,1.35,(h,f)=>{h.hips(0,hipY,-.10*u);h.pelvis(.30);h.body(.06);h.head(-.32,.08*wave(f));for(const s of [0,1]){h.leg(s,[.16,-1,.42*wave(f,2,s*.5)],[.03,-1,-.45+.35*wave(f,2,s*.5)],.7);const a=f*2*PI,o=.5-.5*Math.cos(a);h.hold(s,[(s?-1:1)*(.10+.30*o)*u,(1.10-.05*sin(a))*u,(.40-.22*o)*u],[1,-.4,-.4])}}],
+  launch:[14,1,(h,f)=>{const k=smooth((f-.25)/.3)*(1-smooth((f-.72)/.28));down(h,.21,-.05,.45+.60*k);h.head(-.12-.4*k);knees(h,0);h.hold(1,[(-.12+.06*k)*u,(.44-.36*k)*u,(.27+.27*k)*u],[1,.1,-.6])}],
+  fold:[12,1,(h,f)=>{down(h);h.head(.25);h.hold(0,[(.05+.02*wave(f))*u,.52*u,.30*u],[1,-.4,-.4]);h.hold(1,[(-.05-.03*wave(f,1,.3))*u,(.53+.02*wave(f,2))*u,.31*u],[1,-.4,-.4])}],
+  // A stone up into the tree.
+  hurl:[16,1,(h,f)=>{const a=smooth(f/.5),b=smooth((f-.6)/.14),c=smooth((f-.78)/.22);h.hips(0,hipY-.02*u*a,(-.05*a+.09*b)*u);h.pelvis(-.10*a+.12*b,-.45*a+.75*b-.3*c);h.body(-.14*a+.28*b-.10*c,-.25*a+.45*b);h.head(-.36+.2*b);h.step(0,[.10*u,ankle,.12*a*u],[.12,.1,1],0,.15);h.step(1,[-.10*u,ankle,-.12*a*u],[.12,.1,1],0,.3);h.arm(0,[.55,.1*a-.5,.8],[.2,.35*a-.3,.9]);h.hold(1,[(-.20-.06*a+.12*b)*u,(.85+.45*a+.12*b-.6*c)*u,(.10-.20*a+.55*b-.25*c)*u],[1,.1,-.4])}],
+  bite:[16,2.8,(h,f)=>{const a=max(0,wave(f,1,.1))**.6;h.hips(.015*wave(f),hipY,0);h.pelvis(0,0,.02*wave(f));h.body(.05);h.head(.08,.10*wave(f,1,.4));stand(h);hang(h,0);h.hold(1,[-.035*u,(1.12+.17*a)*u,(.29-.08*a)*u],[1,-.7,-.2])}],
+  catch:[14,1,(h,f)=>{const k=sin(f*PI)**.7;h.hips(0,hipY+.02*u*k,0);h.body(-.08*k);h.head(-.3*k);stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*(.16-.10*k)*u,(.75+.62*k)*u,(.18+.14*k)*u],[1,-.4,-.3])}],
+  jar:[12,4,(h,f)=>{h.hips(.012*wave(f),hipY,0);h.body(.05);h.head(.12+.04*wave(f));stand(h);h.hold(0,[.05*u,1.12*u,.29*u],[1,-.7,-.3]);h.hold(1,[-.05*u,1.22*u,.28*u],[1,-.7,-.3])}],
+  cheersit:[10,.7,(h,f)=>{h.hips(0,(.115+.02*max(0,wave(f)))*u,0);h.body(-.02);h.head(-.15);for(const s of [0,1]){h.step(s,[(s?-.1:.1)*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);h.arm(s,[.45,1,.15],[.12+.15*wave(f,1,s*.3),1,.1])}}],
+  // The school clothes off over the head, and the old ones on.
+  change:[16,3,(h,f)=>{const k=.5-.5*Math.cos(f*2*PI);h.hips(.01*wave(f),hipY,0);h.body(.10+.06*wave(f,2));h.head(.24*(1-k)-.06*k);stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*(.07+.10*sin(f*2*PI)**2)*u,(.80+.62*k)*u,(.20-.03*k)*u],[1,.1+.4*k,.1])}],
+  // With chalk on the slate that lies before him.
+  slate:[16,2.4,(h,f)=>{seated(h);h.body(.32+.01*wave(f));h.head(.50,.05*wave(f));h.hold(0,[.16*u,.81*u,.33*u],[1,-.9,-.1]);h.hold(1,[(-.02+.075*(2*f-1))*u,(.83+.006*wave(f,4))*u,(.37+.012*wave(f,3))*u],[1,-.9,-.1])}],
+ })
+ const LED=['kick','flick','toss','pick','stack','jump','dive','launch','hurl','catch']
+ // Arms of their own over captured legs: the stick to the hoop, the stalk behind the back, both hands at another's shoulders.
+ const armed={hoop:['run',h=>{stand(h);h.hips(0,hipY,0);h.body(.05);h.hold(1,[-.24*u,.80*u,.34*u],[1,-.5,-.5]);h.arm(0,[.35,-.9,-.1],[.1,-.35,.9])}],
+  pull:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.05);for(const s of [0,1])h.hold(s,[(s?-1:1)*.10*u,.58*u,-.22*u],[1,-.1,.2])}],
+  shove:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.05);for(const s of [0,1])h.hold(s,[(s?-1:1)*.12*u,.86*u,.42*u],[1,-.5,-.3])}]}
  // Astride: `cycle` is the size of the machine in this figure's own measure.
  const c=cycle;hand.ride=[16,1,(h,f)=>{const a=f*2*PI,bob=.008*wave(f,2);h.hips(.01*wave(f),.915*c+.075*u+bob,-.19*c);h.pelvis(.14);h.body(adult?.2:.26);h.head(-.02)
   for(const s of [0,1]){const w=a+(s?PI:0),y=.313*c+.164*c*cos(w),z=-.045*c+.164*c*sin(w);h.step(s,[(s?-1:1)*.125*c,y+.085*u,z-.085*u],[.12,.35,1],.16+.14*sin(w))
@@ -102,7 +147,12 @@ export function library(source,pack,{adult=false,girl=false,cycle}){
   for(let i=0;i<n;i++){const f=loop?i/n:.12+.7*i/(n-1);const o=rig.sample(take,f*q.duration,s,!loop&&adult);keep(o,v(loop?o.hips.x:0,rest+(loop?o.hips.y-low.y:min(0,o.hips.y-low.y)),0))}
  }
  keep.wide=false
- for(const [name,[n,dur,fill]] of Object.entries(hand)){clip(name,n,dur,name!=='kick');for(let i=0;i<n;i++)keep(...pose(h=>fill(h,i/n)))}
+ if(!adult)for(const [name,[from,fill]] of Object.entries(armed)){
+  const [over]=pose(fill),c=made[from],take=from==='run'?'Run':'Stride',q=pack.clips[take],low={y:0};for(let i=0;i<q.n;i++)low.y+=rig.sample(take,i/q.fps,[]).hips.y/q.n
+  clip(name,c.n,c.dur,true,{stride:c.stride})
+  for(let i=0;i<c.n;i++){const o=rig.sample(take,i/c.n*q.duration,[]);names.forEach((n,j)=>{if(/Shoulder$|Arm$|Hand$/.test(n))o[j].copy(over[j])});keep(o,v(o.hips.x,rig.stand(take,ankle)+o.hips.y-low.y,0))}
+ }
+ for(const [name,[n,dur,fill]] of Object.entries(hand)){clip(name,n,dur,!LED.includes(name));for(let i=0;i<n;i++)keep(...pose(h=>fill(h,i/n)))}
  made.wait=made.seat
  const width=skeleton.bones.length*3,pixels=new Float32Array(width*frames.length*4);frames.forEach((r,i)=>pixels.set(r,i*width*4))
  const map=new T.DataTexture(pixels,width,frames.length,T.RGBAFormat,T.FloatType);map.needsUpdate=true

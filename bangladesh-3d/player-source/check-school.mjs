@@ -31,8 +31,8 @@ for(const day of process.argv[2]?[+process.argv[2]]:[0,1,2,3,7]){
  ok(s.late.every(k=>staff.some(a=>s.plan.get(a).some(g=>g.scold===k))),'each by the teacher of the class')
  ok(people.every(a=>{const q=place(a,T.bell+45,{});return q.g.seat}),'all 150 in class at 45 s after the bell')
  ok(people.filter(a=>place(a,T.back+14,{}).g.seat).length>=146,'back after tiffin',people.filter(a=>place(a,T.back,{}).g.seat).length,'at the bell,',people.filter(a=>place(a,T.back+14,{}).g.seat).length,'soon after')
- const t0=people.map(a=>s.plan.get(a).findLast(g=>g.k==='shift'&&g.seat).t1);ok(Math.max(...t0)<T.night,'home by',h(Math.max(...t0)),'half of them by',h(pct(t0,.5)))
- console.log('    tiffin:',s.match?(s.match.girls?'girls':'boys')+' football 12, watching '+[...s.play.values()].filter(v=>v.watch>=0).length:'no match',', chase',s.chase.length,', circles',s.groups.length,', time to play',Math.round(Math.min(...people.map(a=>{const g=s.plan.get(a).find(g=>g.game==='ball'||g.k==='stay'&&g.t0>T.tiffin+2&&!g.seat);return g.t1-g.t0}))),'s at least')
+ const t0=people.map(a=>s.arrived.get(a));ok(Math.max(...t0)<T.night,'home by',h(Math.max(...t0)),'half of them by',h(pct(t0,.5)))
+ console.log('    tiffin:',s.match?(s.match.girls?'girls':'boys')+' football 12, watching '+[...s.play.values()].filter(v=>v.watch>=0).length:'no match',', chase',s.chase.length,', circles',s.groups.length,', time to play',Math.round(Math.min(...people.map(a=>{const g=s.plan.get(a).find(g=>g.game==='ball'||g.set||g.k==='stay'&&g.t0>T.tiffin+2&&!g.seat);return g.t1-g.t0}))),'s at least')
  // How near do they come to each other, and to the trees?
  const where={};let close=0,pairs=0,trunk=[];const P=everyone.map(a=>({a,o:{}}))
  for(let t=0;t<DAY;t+=.5){for(const p of P)place(p.a,t,p.o);const cell=new Map();for(const p of P){if(p.o.g.k==='aboard'||p.o.g.climb||p.o.g.k==='stay'&&t<T.out||p.o.g.game)continue;if(p.o.g.k==='move'&&tree(p.o.x,p.o.z)<(p.a.rider?.68:.42))trunk.push(p.a.id+(p.a.mode||'')+' '+p.o.x.toFixed(1)+','+p.o.z.toFixed(1))

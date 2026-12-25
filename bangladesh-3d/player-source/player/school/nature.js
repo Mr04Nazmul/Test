@@ -89,7 +89,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  }
  // Free to leave what he is doing: on his feet, not on wheels, not in a game.
  // For something serious he also leaves a game or gets up from his seat.
- const URGENT=['flee','reel','tell','fight'],loose=p=>p.leg&&(p.leg.k==='game'||(p.leg.k==='stay'||p.leg.k==='shift'&&!p.leg.climb)&&!p.leg.bed&&p.leg.clip!=='ride')&&!p.rider&&!p.a.seller&&p.px===p.px
+ const URGENT=['flee','reel','tell','fight'],loose=p=>p.leg&&!p.wet&&(p.leg.k==='game'||(p.leg.k==='stay'||p.leg.k==='shift'&&!p.leg.climb)&&!p.leg.bed&&p.leg.clip!=='ride')&&!p.rider&&!p.a.seller&&p.px===p.px
  const free=p=>p.stray||p.leg&&(p.leg.k==='stay'||p.leg.k==='move')&&!p.leg.seat&&!p.leg.bed&&p.leg.clip!=='ride'&&!p.leg.cycle&&!p.actor&&p.sat<.05&&!p.rider&&!p.a.seller&&p.px===p.px
  function begin(p,k,more){
   if(!free(p)&&!(URGENT.includes(k)&&loose(p)))return null
