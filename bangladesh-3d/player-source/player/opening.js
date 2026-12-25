@@ -28,9 +28,8 @@ export function opening({cam,game,dawn,stream}){
   .catch(()=>{voice.src=soundURL;speak()})
  let t=0,warm=0,running=false,over=false,shot=-1,after=0
  const hidden=new Set(),frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Sphere(new V(),1.4)
- // There is nothing to press: no switch for the sound and no way past it. Most
- // browsers hold sound back until the first touch or key, wherever it lands;
- // that brings the voice in at the right word. One that comes while the
+ // No way past it. Where the browser holds sound back until a touch, the loading
+ // page asks for one before the flight begins. One that comes while the
  // village is still loading counts too: it starts silent and waits.
  function speak(touch){
   if(over||!voice.src||!voice.paused)return

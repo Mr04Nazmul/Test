@@ -60,11 +60,12 @@ export async function physics(scene,p){
  const EDGE=LIMIT-2.4,end=(x,z,X,Z)=>solid(R.ColliderDesc.cuboid(x,40,z).setTranslation(X,0,Z),'concrete').setCollisionGroups(0x0008fffb)
  for(const k of [-1,1]){end(1,LIMIT+2,k*(LIMIT-1),0);end(LIMIT+2,1,0,k*(LIMIT-1))}
  let prior=''
+ let known=null
  function region(force=false){
   const id=key(p.x,p.z)
   if(!force&&prior===id)return
   prior=id
-  scene.userData.nearSolids?.(p.x,p.z,({pos,size,q,type})=>add(pos,size,q,type))
+  const fresh=[];scene.userData.nearSolids?.(p.x,p.z,({pos,size,q,type})=>{add(pos,size,q,type);fresh.push({pos,size,q})});known?.ways?.add(fresh)
   const keys=new Set()
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
    let k=id+i*10000+j;keys.add(k)
@@ -241,10 +242,11 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ const simulation={R,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b
  }}
+ known=simulation
  return simulation
 }

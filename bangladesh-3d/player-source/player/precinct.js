@@ -384,11 +384,6 @@ export function vehicle(scene,van,kit){
  mesh(helm,new T.CylinderGeometry(.021,.024,.31,12),dark,0,-.16,0)
  batch(rim)
  for(const [x,y] of [[-.505,.735],[-.415,.745],[-.305,.745]])box(g,rubber,x,y,.545,.062,.085,.02,.006).rotation.x=-.5
- const beams=[]
- for(const x of [-.68,.68]){
-  const l=new T.SpotLight(0xffefcb,0,26,.43,.55)
-  l.position.set(x,1.05,2.4);l.target.position.set(x,.25,11);g.add(l,l.target);beams.push(l)
- }
  batch(g)
- return {g,doors,wheels,lights,beams,rim}
+ return {g,doors,wheels,lights,rim}
 }

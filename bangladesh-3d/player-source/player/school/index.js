@@ -218,7 +218,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(c==='walk'||c==='run')p.phase+=(g.k==='game'||act?v:v*(p.lag>0&&p.near&&!p.stop?1.32:1))*dt/(x.stride*p.k);else if(c==='ride')p.phase+=v*dt/(p.kind==='05'?3.2:2.6);else if(c!=='kick')p.phase+=dt/x.dur
   if(c==='ride')p.roll+=v*dt
  }
- const far=(p)=>{pos.set(p.px,p.py+.8,p.pz);ball.center.copy(pos);return p.dist<limits.far&&(p.dist<4||frustum.intersectsSphere(ball))}
+ const far=(p)=>{pos.set(p.px,p.py+.8,p.pz);ball.center.copy(pos);return p.dist<limits.far&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz))&&(p.dist<4||frustum.intersectsSphere(ball))}
  let place=p=>{ // figure to world
   const g=p.leg,sit=p.sat;let y=p.py;q.setFromAxisAngle(Y,p.yaw)
   if(g.bed&&!p.easeX&&!p.easeZ){pos.set(p.px+sin(p.yaw)*.62,y+.1,p.pz+cos(p.yaw)*.62);q.multiply(lying);y=pos.y}else pos.set(p.px,y-p.lib.seat*p.k*sit,p.pz)
@@ -339,7 +339,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   // The rickshaws first: their passengers sit where they are.
   for(const p of [...out.ricks,...out.people]){
    if(p.rider){const l=max(p.lag,p.rider.lag);p.lag=l;p.rider.lag=l}
-   if(p.act&&!['flee','shelter','back'].includes(p.act.k))p.lag+=dt;else if(p.act)p.lag=max(0,p.lag-dt);else if(p.onfoot&&p.leg?.k==='aboard')p.lag+=dt*(1-min(1,1.5/max(.1,p.rick.o.v||0)))
+   if(p.act&&(!['flee','shelter','back'].includes(p.act.k)||!p.act.still&&p.o.y===p.o.y))p.lag+=dt;else if(p.act)p.lag=max(0,p.lag-dt);else if(p.onfoot&&p.leg?.k==='aboard')p.lag+=dt*(1-min(1,1.5/max(.1,p.rick.o.v||0)))
    if(jump){p.act=null;p.easeX=p.easeZ=0;p.lag=0;p.yaw=null;p.fade=1;p.old=null}
    const g=where(p,dt),o=p.o,d0=hypot(o.x-me.x,o.z-me.z);p.near=d0<18
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)
@@ -353,7 +353,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(!jump&&p.px!==undefined&&hypot(p.px-x,p.pz-z)<9&&(acted!==!!p.actor||g.k==='stay'&&p.was!==g&&p.was?.k==='stay')){p.easeX=p.px-x;p.easeZ=p.pz-z}p.was=g
    if(p.easeX||p.easeZ){const l=hypot(p.easeX,p.easeZ),k=max(0,l-1.1*dt)/l;yaw=k&&g.k==='stay'?atan2(-p.easeX,-p.easeZ):yaw;p.easeX*=k;p.easeZ*=k;if(!k)p.easeX=p.easeZ=0;x+=p.easeX;z+=p.easeZ}
    // Busy with him; and never one inside the other.
-   if(p.act&&!p.actor){const a=mind.drive(p,dt,x,z);x=a.x;z=a.z;yaw=a.yaw}
+   if(p.act){const a=mind.drive(p,dt,x,z);x=a.x;z=a.z;yaw=a.yaw}
    if(p.rider){const w=lanes.carry(p,dt,x,z,yaw);if(w)[x,z,yaw]=w}
    else if(p.near&&me.on&&!g.seat&&g.k!=='aboard'&&!g.climb&&!g.bed&&p.sat<.05&&abs(me.y-(p.ground??me.y))<.7){
     const cyc=wheeled(p),u=cyc?T.MathUtils.clamp((me.x-x)*sin(yaw)+(me.z-z)*cos(yaw),-.72,.80):0
@@ -374,15 +374,17 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    p.dist=hypot(x-eye.x,z-eye.z,((o.y===o.y?o.y:2.1)+1-eye.y));p.px=x;p.pz=z
    p.gaze=0;if(p.near&&!p.act&&d0<4.5&&me.on&&abs(me.y-(p.ground??me.y))<1.2&&!g.bed&&!s.sleep){const w=diff(atan2(me.x-x,me.z-z),yaw);if(abs(w)<2.1)p.gaze=T.MathUtils.clamp(w,-1.05,1.05);if(g.k==='stay'&&!g.seat&&!p.actor&&!p.a.teacher&&d0<3.4)yaw+=p.gaze*.7}
    p.yaw=p.yaw===null||g.k==='aboard'||p.dist>60?yaw:p.yaw+diff(yaw,p.yaw)*(1-Math.exp(-dt*(p.hull?40:g.clip==='ride'?14:10)))
-   const y=o.y===o.y&&!(p.onfoot&&(g.k==='aboard'||g.climb))?o.y:level(x,z,d0<14&&!g.seat);p.ground=y;p.py=p.py===undefined||jump||p.dist>40||g.seat||g.k==='aboard'?y:T.MathUtils.damp(p.py,y,16,dt)
+   const y=p.act&&!p.act.still?level(x,z,d0<14):o.y===o.y&&!(p.onfoot&&(g.k==='aboard'||g.climb))?o.y:level(x,z,d0<14&&!g.seat);p.ground=y;p.py=p.py===undefined||jump||p.dist>40||g.seat||g.k==='aboard'?y:T.MathUtils.damp(p.py,y,16,dt)
    // Down on the bench, up on the saddle: by how much of the pose is seated.
    const f=g.k==='shift'?o.f:0;if((p.easeX||p.easeZ)&&g.k==='stay')p.py=level(x,z,d0<14);p.sat=(p.easeX||p.easeZ)&&g.k==='stay'?0:g.k==='aboard'||g.k==='stay'&&g.seat?1:g.k==='shift'?(g.climb>0||g.seat?f*f*(3-2*f):g.up||g.climb<0?1-f:0):0
-   if(g.k==='shift'&&(g.climb||g.seat||g.up)){const seat=g.climb?p.rick.py+.81:g.p[2]>g.q[2]||g.up?g.p[2]:g.q[2],floorY=g.climb?level(x,z):p.a.room&&(g.up?g.q[2]:g.p[2]);p.py=(floorY===floorY?floorY:y)+(seat-floorY)*p.sat}
+   // Up from his seat in a fright, or away from it.
+   p.up=T.MathUtils.damp(p.up||0,p.act&&!g.climb&&g.k!=='aboard'?1:0,9,dt);if(p.up>.01&&p.sat){if(g.k==='stay'&&g.seat&&p.act?.still!==false){p.py=y-.43*p.up}p.sat*=1-p.up}
+   if(!p.act&&g.k==='shift'&&(g.climb||g.seat||g.up)){const seat=g.climb?p.rick.py+.81:g.p[2]>g.q[2]||g.up?g.p[2]:g.q[2],floorY=g.climb?level(x,z):p.a.room&&(g.up?g.q[2]:g.p[2]);p.py=(floorY===floorY?floorY:y)+(seat-floorY)*p.sat}
    if(p.onfoot&&(g.k==='aboard'||g.climb)){p.sat=0;p.py=y}else if(off){p.sat=1-off;p.ground=level(x,z);p.py=p.ground+(p.rick.py+.81-p.ground)*(1-off)+.25*sin(off*PI)}else if(g.k==='aboard')p.py=p.rick.py+.81
    if(p.rider){p.gone=g.early&&t<TIME.out-20||t>TIME.night+40;if(g.clip==='wait'){p.px=x;p.pz=z}}
    if(p.dist<limits.far)cadence(p,dt)
   }
-  for(const p of out.sellers){p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);const on=t>OPEN[0]&&t<OPEN[1];if(on!==p.here&&(jump||p.dist>22||p.here===undefined))p.here=on;if(p.here&&p.dist<limits.far){p.o.v=0;const d=hypot(me.x-p.px,me.z-p.pz),w=d<3&&p.a.seller.clip!=='ground'?T.MathUtils.clamp(atan2(me.x-p.px,me.z-p.pz),-.6,.6):0;p.yaw=T.MathUtils.damp(p.yaw,w,4,dt);p.near=d<18;p.ground=p.py;p.shown=true;cadence(p,dt)}}
+  for(const p of out.sellers){p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);const on=t>OPEN[0]&&t<OPEN[1];if(on!==p.here&&(jump||p.dist>22||p.here===undefined))p.here=on;if(p.act){const a=mind.drive(p,dt,p.px,p.pz);if(p.act)p.yaw=a.yaw}if(p.here&&p.dist<limits.far){p.o.v=0;const d=hypot(me.x-p.px,me.z-p.pz),w=d<3&&p.a.seller.clip!=='ground'?T.MathUtils.clamp(atan2(me.x-p.px,me.z-p.pz),-.6,.6):0;if(!p.act)p.yaw=T.MathUtils.damp(p.yaw,w,4,dt);p.near=d<18;p.ground=p.py;p.shown=true;cadence(p,dt)}}
   for(const p of out.strays){const a=mind.drive(p,dt,p.px,p.pz);p.px=a.x;p.pz=a.z;p.yaw=a.yaw;p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);p.near=true;p.ground=level(p.px,p.pz,true);p.py=T.MathUtils.damp(p.py,p.ground,16,dt);cadence(p,dt)}
   for(const p of out.people)if(p.a.seat){const g=p.leg;p.inClass=g.t0>TIME.bell-1&&!g.carry||g.seat&&!g.carry&&t>TIME.out+30&&t<TIME.close+30}
   // Pullers who wait sit on their own passenger seat.

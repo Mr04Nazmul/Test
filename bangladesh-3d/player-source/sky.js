@@ -123,10 +123,12 @@ water.material.depthWrite = true;
 let reflectionInterval=0,lastReflection=-2,shadowTurn=false
 // On phones the shadows and the mirror of the water take turns, so that no
 // frame has to draw the village three times.
-export function takeTurns(renderer,q){
+let round=0
+export function takeTurns(renderer,q,load=0){
   const map=renderer.shadowMap
   map.autoUpdate=q>1
-  shadowTurn=q<2&&(!shadowTurn||!sun.shadow.map)
+  if(load){map.autoUpdate=false;round=(round+1)%3;shadowTurn=!round||!sun.shadow.map}
+  else shadowTurn=q<2&&(!shadowTurn||!sun.shadow.map)
   if(shadowTurn)map.needsUpdate=true
 }
 const reflect = water.onBeforeRender;
@@ -144,7 +146,7 @@ water.onBeforeRender = function (...args) {
     !underRoof(p) &&
     !(p.x < -21 && p.x > -27 && p.z < 92 && p.z > 86 && p.y < 5)
   )
-    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView&&bank(p.x,p.z)>18?.25:0)){reflect.apply(this,args);lastReflection=time.value}
+    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView?bank(p.x,p.z)>60?2.5:bank(p.x,p.z)>18?.25:0:0)){reflect.apply(this,args);lastReflection=time.value}
 };
 water.material.vertexShader = `uniform mat4 textureMatrix; varying vec4 proj; varying vec3 wp;
 void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;

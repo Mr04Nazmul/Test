@@ -82,10 +82,21 @@ function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...node
 // The way by road from one place to another, for the police: road corners from
 // the point of the road nearest to `from` to the one nearest to `to`. They know
 // the roads of the whole land, which nobody at the school has to.
-let land
+let land,lanes
+function all(){
+ if(!land){knit(cross(pieces([...roads,...outer.roads])),land=net())
+  // Each stretch by squares of 16 m, so that a question about one place is quick.
+  lanes=new Map();land.links.forEach((l,i)=>{for(const [j,,w] of l)if(j>i){const a=land.nodes[i],b=land.nodes[j],s=[a[0],a[1],b[0]-a[0],b[1]-a[1],w],r=max(.5,w/2)
+   for(let u=Math.floor((min(a[0],b[0])-r)/16);u<=Math.floor((max(a[0],b[0])+r)/16);u++)for(let v=Math.floor((min(a[1],b[1])-r)/16);v<=Math.floor((max(a[1],b[1])+r)/16);v++){const k=u*4096+v;(lanes.get(k)||lanes.set(k,[]).get(k)).push(s)}}})}
+ return land
+}
+const beside=(s,x,z)=>{const t=max(0,min(1,((x-s[0])*s[2]+(z-s[1])*s[3])/(s[2]*s[2]+s[3]*s[3]||1)));return hypot(x-s[0]-s[2]*t,z-s[1]-s[3]*t)}
+// How far from the middle of the nearest road, less half its width.
+export function offRoad(x,z){const {nodes,links}=all();let d=1e9;links.forEach((l,i)=>{for(const [j,,w] of l)if(j>i){const a=nodes[i],b=nodes[j];d=min(d,beside([a[0],a[1],b[0]-a[0],b[1]-a[1]],x,z)-w/2)}});return d}
+// Well on a road.
+export function onRoad(x,z){all();return (lanes.get(Math.floor(x/16)*4096+Math.floor(z/16))||[]).some(s=>beside(s,x,z)<=max(.5,s[4]/2-.4))}
 export function byRoad(from,to){
- if(!land)knit(cross(pieces([...roads,...outer.roads])),land=net())
- const {nodes,links}=land
+ const {nodes,links}=all()
  const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
  const a=near(from),b=near(to);if(!a||!b)return null
  if(a.i===b.i&&a.j===b.j)return [[...a.p,a.w],[...b.p,b.w]]

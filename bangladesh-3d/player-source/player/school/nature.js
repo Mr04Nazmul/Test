@@ -85,10 +85,13 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   return abs(level(a.x+ux*l,a.z+uz*l)-level(a.x,a.z))<.3
  }
  // Free to leave what he is doing: on his feet, not on wheels, not in a game.
+ // For something serious he also leaves a game or gets up from his seat.
+ const URGENT=['flee','reel','tell','fight'],loose=p=>p.leg&&(p.leg.k==='game'||(p.leg.k==='stay'||p.leg.k==='shift'&&!p.leg.climb)&&!p.leg.bed&&p.leg.clip!=='ride')&&!p.rider&&!p.a.seller&&p.px===p.px
  const free=p=>p.stray||p.leg&&(p.leg.k==='stay'||p.leg.k==='move')&&!p.leg.seat&&!p.leg.bed&&p.leg.clip!=='ride'&&!p.leg.cycle&&!p.actor&&p.sat<.05&&!p.rider&&!p.a.seller&&p.px===p.px
  function begin(p,k,more){
-  if(!free(p))return null
-  return p.act={k,t:0,x:p.px,z:p.pz,yaw:p.yaw??0,v:0,clip:'idle',still:p.o.y===p.o.y&&!p.stray,...more}
+  if(!free(p)&&!(URGENT.includes(k)&&loose(p)))return null
+  const play=!!p.actor
+  return p.act={k,t:0,x:p.px,z:p.pz,yaw:p.yaw??0,v:0,clip:'idle',still:!play&&p.o.y===p.o.y&&!p.stray,...more}
  }
  function walk(p,a,x,z,v,dt,near=0){
   const dx=x-a.x,dz=z-a.z,l=hypot(dx,dz);if(l<=near+.03||a.still){a.v=0;a.clip='idle';return true}
@@ -101,7 +104,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  const face=(a,dt,yaw=toHim(a.x,a.z))=>{a.yaw+=diff(yaw,a.yaw)*min(1,7*dt)}
  const stand=(a,clip,dt)=>{a.v=0;a.clip=clip;face(a,dt)}
  const home=a=>{a.k='back';a.t=0;a.stuck=0}
- const flee=(p,line)=>{const a=begin(p,'flee',{far:5+share(p.a.i,4)*4,sx:p.px,sz:p.pz});if(a&&line)say(p,line);return a}
+ const flee=(p,line)=>{const a=begin(p,'flee',{far:5+share(p.a.i,4)*4,sx:p.px,sz:p.pz});if(line)say(p,line);return a}
  const acts={
   // Stops, right hand to the forehead, a few words, and on.
   greet(p,a,dt){stand(a,a.t<.35?'idle':a.t<1.7?'salam':'talk',dt);if(a.t>(a.long||3.4)||gap(p)>5)home(a)},
@@ -120,6 +123,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   // it happened.
   flee(p,a,dt){
    const d=hypot(a.x-me.x,a.z-me.z)
+   // Struck at: arms up and head down first, and then away.
+   if(a.t<(a.shock||0)){stand(a,'cower',dt);return}
    if(a.still||p.stray&&a.short){if(a.rest===undefined&&d<4&&a.t<3&&!a.still&&!(a.stuck>.25)){const k=1/max(.1,d);walk(p,a,a.x+(a.x-me.x)*k*4,a.z+(a.z-me.z)*k*4,3.2,dt);if(a.v)return}a.rest??=a.t;stand(a,d<3.2?'cower':'idle',dt);if(a.t-a.rest>(d<3?5:2.6))home(a);return}
    if(!a.goal||a.stuck>.5&&(a.tries=(a.tries||0)+1)<7){a.goal=refuge(p,a);a.stuck=0}
    const l=hypot(a.goal[0]-a.x,a.goal[1]-a.z)
@@ -165,6 +170,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    stand(a,'scold',dt);if(a.t>18||d>30){a.k='idle';a.t=0}else if(!a.end){a.end=true;say(p,pick(LINES.scolds))}
   },
   idle(p,a,dt){a.v=0;a.clip='idle';if(gap(p)<5)face(a,dt)},
+  // A seller stays with his goods: he staggers, ducks behind his arms, then has his say.
+  ouch(p,a,dt){a.v=0;const d=gap(p),low=p.a.seller.clip==='ground';a.clip=low?(a.t<2.2?'cower':'ground'):a.t<.6?'reel':a.t<2.2?'cower':'scold';if(!low)face(a,dt);if(a.t>(d<4?6.5:4))p.act=null},
   // On to where his own day has him by now. Its hours went on while he was away,
   // so that is further along his way, not the spot he ran from.
   back(p,a,dt,X,Z){
@@ -249,7 +256,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   const hit=ahead(1.35);if(!hit)return false
   const {p,x,z}=hit,line=pick(LINES.afraid),back={dx:x,dz:z}
   p.hurt=(p.hurt||0)+1
-  if(p.a.seller){ph.law?.other('blow',1.2);say(p,pick(LINES.scolds));alarm(6,p);return true}
+  if(p.a.seller){ph.law?.other('blow',1.2);say(p,pick(LINES.scolds));p.act={...blank(p),k:'ouch',still:true,push:0};alarm(6,p);return true}
   if(p.nature==='fighter'){
    if(p.o.y===p.o.y){say(p,pick(LINES.lost));return true}
    const out_=p.hurt>=3;if(out_)p.hurt=0
@@ -261,7 +268,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    alarm(8,p);return true
   }
   // Someone smaller: a push only makes him step back; a blow goes past him.
-  if(name==='shove')begin(p,'reel',{...back,push:.8,next:()=>flee(p,line)});else flee(p,line)
+  if(name==='shove')begin(p,'reel',{...back,push:.8,next:()=>flee(p,line)});else{const a=flee(p,line);if(a)a.shock=.45}
   alarm(9,p);return name==='shove'
  }
  // He stands in somebody's way.
