@@ -19,7 +19,7 @@ const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils
 const SWING=1.75
 const spawn=[-32,2.15,100]
 export const vehicle=new URLSearchParams(location.search).get('transport')
-export const cartMode=review&&['roadster','rickshaw','van','handcart'].includes(vehicle)
+export const cartMode=review&&['roadster','rickshaw','van','handcart','cng','commuter','naked','sport'].includes(vehicle)
 const savedVillage=cartMode&&new URLSearchParams(location.search).has('villageSave')&&!new URLSearchParams(location.search).has('ghat')
 export const key=second?'amar.henley.2':cartMode&&!savedVillage?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']

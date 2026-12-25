@@ -37,7 +37,7 @@ export function samples(s){
   n.start();return true
  }
  // Call with the strength wanted now. Silent loops are taken down.
- function bed(name,gain,rate=1,at){
+ function bed(name,gain,rate=1,at,soft=.25){
   let b=beds[name]
   if(!b){
    if(gain<.004)return
@@ -49,7 +49,7 @@ export function samples(s){
    n.start(0,.075+Math.random()*turn[name]*.9)
    b=beds[name]={n,g,side,quiet:0}
   }
-  b.g.gain.setTargetAtTime(gain,ctx.currentTime,.25);b.n.playbackRate.setTargetAtTime(rate,ctx.currentTime,.12)
+  b.g.gain.setTargetAtTime(gain,ctx.currentTime,soft);b.n.playbackRate.setTargetAtTime(rate,ctx.currentTime,Math.min(.12,soft))
   // From the side it lies on.
   if(b.side&&at&&ear){const x=at.x-ear[12],z=at.z-ear[14];b.side.pan.setTargetAtTime(.7*(x*ear[0]+z*ear[2])/(Math.hypot(x,z)+2.5),ctx.currentTime,.1)}
   if(gain>=.004)b.quiet=0;else b.quiet||=ctx.currentTime

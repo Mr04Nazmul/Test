@@ -1,9 +1,8 @@
 import {say} from './touch.js'
-import kitURL from './patrol.glb?url'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {running} from '../transport/running'
-import {station,vehicle} from './precinct'
+import {driving} from '../transport/motor/drive.js'
+import {load,vehicle} from '../transport/motor/pickup.js'
+import {station} from './precinct'
 import {cabin,WIDE} from '../transport/cabin.js'
 import {swing} from '../transport/swing.js'
 const V=T.Vector3
@@ -12,10 +11,9 @@ export async function police(scene,s,c,ph,man){
  let open=false,angle=0
  const seat=cabin(s,ph,man)
  setGate(0)
- const kit=(await new GLTFLoader().loadAsync(kitURL)).scene
- kit.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.side=T.DoubleSide}})
+ const kit=await load()
  const cars=[[102,91,0],[107,92,0]].map(([x,z,yaw],i)=>{
-   const car=running(world,'patrol',[x,2.17,z],yaw,ph.surface)
+   const car=driving(world,'pickup',[x,2.17,z],yaw,ph.surface)
    const model=vehicle(scene,i===1,kit)
    for(const d of model.doors){d.car=null;d.open=0}
    const a={...model,car,door:false,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0}
@@ -39,7 +37,7 @@ export async function police(scene,s,c,ph,man){
  const idle=()=>!s.riding&&!s.boating&&!s.pushing&&!s.action&&!s.seat&&!s.swim
  const round=swing()
  // Near the car: beside it, or within a step or two of either end.
- const apart=a=>{const q=a.g.worldToLocal(s.p.clone());return Math.hypot(Math.max(0,Math.abs(q.x)-.93),Math.max(0,Math.abs(q.z)-2.42),q.y)}
+ const apart=a=>{const q=a.g.worldToLocal(s.p.clone());return Math.hypot(Math.max(0,Math.abs(q.x)-.95),Math.max(0,-3.02-q.z,q.z-2.5),q.y)}
  const closest=()=>cars.filter(a=>apart(a)<1.7).sort((a,b)=>apart(a)-apart(b))[0]
  const driven=()=>seat.driving?seat.car:null
  const gate=button('ফটক',()=>{
@@ -65,9 +63,27 @@ export async function police(scene,s,c,ph,man){
   if(!a||!idle()||Math.abs(a.car.speed)>.35)return
   if(!seat.enter(a))return c.tell('দরজা খোলার জায়গা নেই')
  })
+ // On its side or its roof, those about heave it back on its wheels.
+ const top=new V()
+ function right(a,dt){
+  const b=a.car.body;top.set(0,1,0).applyQuaternion(b.rotation())
+  a.over=top.y<.5&&Math.abs(a.car.speed)<1.5?(a.over||0)+dt:top.y>.96?0:a.over||0
+  if(a.over<2.5)return
+  const n=top.clone().cross(new V(0,1,0));if(n.lengthSq()<1e-3)n.set(0,0,1).applyQuaternion(b.rotation())
+  b.setAngvel(n.normalize().multiplyScalar(Math.min(1.6,Math.acos(Math.max(-1,Math.min(1,top.y)))*3)),true)
+  const v=b.linvel();b.setLinvel({x:v.x*.9,y:top.y<.8?Math.max(v.y,.5):v.y,z:v.z*.9},true)
+  if(top.y>.93)a.over=0
+ }
  const siren=button('সাইরেন',()=>{const a=driven();if(a)a.siren=!a.siren})
  const lamp=button('আলো',()=>{const a=driven();if(a)a.head=!a.head})
  const turn=button('সংকেত',()=>{const a=driven();if(a)a.blink=a.blink===0?-1:a.blink===-1?1:0})
+ // The hand brake holds the rear wheels alone: on earth the tail comes round.
+ let hand=false,horn=false
+ const press=(text,set)=>{const b=button(text,null);b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}set(true)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>set(false);return b}
+ const handKey=press('হ্যান্ডব্রেক',a=>hand=a),hornKey=press('হর্ন',a=>horn=a)
+ addEventListener('blur',()=>hand=horn=false)
+ addEventListener('keydown',e=>{if(!driven())return;if(e.code==='Space')hand=true;if(e.code==='KeyN')horn=true})
+ addEventListener('keyup',e=>{if(e.code==='Space')hand=false;if(e.code==='KeyN')horn=false})
  function tick(dt,input){
   seat.restore()
   const drive=driven()
@@ -79,8 +95,13 @@ export async function police(scene,s,c,ph,man){
    if(enabled!==car.body.isEnabled())car.body.setEnabled(enabled)
    if(!enabled)continue
    const throttle=active&&seat.ready&&a.opening<.1?input.y:0
-   const stop=Math.abs(throttle)<.05||throttle*car.speed<-.1
-   car.step(dt,{power:stop?0:throttle,turn:active&&seat.ready?-input.x:0,brake:stop?1:0})
+   car.running=active&&seat.ready
+   // Against the way it rolls the pedal is the brake; let go, it rolls out on the engine.
+   const against=throttle*car.speed<-.3,idle=Math.abs(throttle)<.05
+   car.step(dt,{power:against||idle?0:throttle,turn:active&&seat.ready?-input.x:0,
+    brake:!active||!seat.ready||a.opening>.1?1:against?Math.min(1,Math.abs(throttle)+.1):idle&&Math.abs(car.speed)<1.2?.5:0,
+    hand:active&&hand?1:0,wet:!!s.wetGround})
+   right(a,dt)
   }
   if(!drive){seat.walk(dt,input);if(!seat.driving)return false}
   ph.advanceRide()
@@ -106,7 +127,7 @@ export async function police(scene,s,c,ph,man){
    }
    for(const l of a.beams)l.intensity=a.head?32:0
    a.lights.head.emissiveIntensity=a.head?3:0
-   a.lights.brake.emissiveIntensity=a===drive&&c.input.y<=0?2:0
+   a.lights.brake.emissiveIntensity=a===drive&&(car.braking>.08||hand)?3:a.head?.6:0
    for(const side of [-1,1]){
     a.lights['blink'+side].emissiveIntensity=a.blink===side&&Math.sin(s.t*7)>0?3:0
     a.lights['bar'+side].emissiveIntensity=a.siren&&Math.sin(s.t*19)*side>0?5:0
@@ -120,8 +141,9 @@ export async function police(scene,s,c,ph,man){
   say(enter,{going:'বাতিল',in:'উঠছেন…',over:'সরছেন…',leaving:'নামছেন…'}[seat.state]||(drive?'নামুন':'চালান'))
   gate.hidden=!idle()||gateDistance()>4
   say(gate,open?'ফটক বন্ধ':'ফটক খুলুন')
-  siren.hidden=turn.hidden=lamp.hidden=!drive||!seat.ready
-  say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h':'')
+  siren.hidden=turn.hidden=lamp.hidden=handKey.hidden=hornKey.hidden=!drive||!seat.ready
+  if(drive)s.horn=horn
+  say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h · '+(drive.car.gear<0?'R':Math.abs(drive.car.speed)<.3&&drive.car.gas<.05?'N':drive.car.gear):'')
   status.hidden=!status.textContent||!seat.ready
  }
  return {tick,paint,cars,seat,get driving(){return seat.driving}}

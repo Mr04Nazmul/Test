@@ -77,7 +77,7 @@ const groups={
   const fish=[...document.querySelectorAll('button')].find(b=>/মাছ ধরুন|ছিপ তুলুন/.test(b.textContent))
   for(const f of ph.boats.fleet)for(const w of [-1,1])for(let d=1.6;d<9&&!s.cast;d+=.5){const q=f.point(w*d,0,-1);s.p.set(q.x,2.2,q.z);ph.place();s.swim=false;go(25);if(fish?.style.display==='flex'&&!s.swim&&s.ground){fish.click();go(3)}}
   if(s.cast){go(70);look('rod');fish.click();go(20)}
-  reset();const t=ph.transport.all.find(u=>u.id==='roadster');s.p.copy(t.target());ph.place();go(20);ph.transport.toggle();go(150);go(30,.6);look('lead');ph.transport.toggle();go(60)
+  reset();const t=ph.transport.all.find(u=>u.id==='roadster');for(let i=0;i<2;i++){s.p.copy(t.target());ph.place();go(20)}ph.transport.toggle();go(150);go(30,.6);look('lead');ph.transport.toggle();go(60)
   const u=ph.transport.all.find(u=>u.id==='roadster');u.model.updateMatrixWorld(true);s.p.copy(u.model.localToWorld(new V(.7,.05,-.2)));ph.place();go(20);ph.transport.ride.toggle();go(220);go(30,.6);look('cycle');ph.transport.ride.toggle();go(160)
   const b=ph.boats.fleet[0],put=()=>{s.p.copy(b.point(-2,0,-.5));s.p.y=1;ph.place()};put();go(3);put();go(40);ph.boats.toggle();for(let i=0;i<900&&ph.boats.mode!=='pilot';i++)go(1);go(30,1);look('oars');ph.boats.toggle();for(let i=0;i<900&&ph.boats.mode!=='free';i++)go(1)
   const a=ph.police.cars[0],seat=ph.police.seat;s.p.copy(a.car.body.translation()).add(new V(-1.6,0,-.7));ph.place();go(40);press('চালান');for(let i=0;i<900&&seat.state!=='in';i++)go(1)
