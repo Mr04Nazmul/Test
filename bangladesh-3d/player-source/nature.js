@@ -1,10 +1,9 @@
 import {airUniforms,airCode,airStalk} from './wind.js'
 import {mire} from './mire.js'
-import alignments from "./alignments.json" with {type:"json"}
+import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
 import {press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
-import plan from './parcels.json' with {type:'json'}
 import layout from './layout.json' with {type:'json'}
 const {sin,cos,abs,hypot,max,min}=Math
 // Compact support keeps road elevations and parcels fixed.
@@ -17,18 +16,26 @@ export function rise(x,z){
  }
  return h*(1+.051*sin(x*.18+z*.06)+.033*cos(z*.21))
 }
-const ridges=[[-42,-444,65,73,15],[18,-483,61,80,18],[26,-407,61,50,8],[-229,-493,48,30,5],[469,-434,40,76,9]]
+// The tea hills of the north, the same numbers as in outskirts.py.
+export const hills=[[-50,-770,75,88,17],[115,-790,58,96,15],[-262,-775,74,100,20],[110,-946,64,42,10],[-255,-935,68,50,13]]
+const ridges=[[-42,-444,65,73,15],[18,-483,61,80,18],[26,-407,61,50,8],[-229,-493,48,30,5],[469,-434,40,76,9],...hills]
 const segments=[]
-for(const {points,width} of [...layout.roads.map(r=>({...r,points:alignments[r.id]||r.points})),...layout.bridges,...layout.buildings.map(s=>({points:s.access,width:2})),...plan.sites.map(s=>({points:s.access,width:2}))]){
+for(const {points,width} of [...roads.map(r=>({...r,points:line(r)})),...bridges,...layout.buildings.map(s=>({points:s.access,width:2})),...plots.map(s=>({points:s.access,width:2}))]){
  for(let i=1;i<points.length;i++){
   const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
   segments.push({x,z,dx,dz,r:width*.5,len:dx*dx+dz*dz||1})
  }
 }
-const lots=[...plan.sites,...layout.buildings.map(s=>({...s,w:s.width,d:s.depth,a:s.rotation*Math.PI/180}))].map(s=>({...s,c:cos(s.a),v:sin(s.a)}))
+const lots=[...plots,...layout.buildings.map(s=>({...s,w:s.width,d:s.depth,a:s.rotation*Math.PI/180}))].map(s=>({...s,c:cos(s.a),v:sin(s.a)}))
+// By squares, so that a question about one place does not go through the whole land.
+const SQUARE=32,squares=[new Map(),new Map()]
+const file=(map,o,x0,z0,x1,z1)=>{for(let i=Math.floor(x0/SQUARE);i<=Math.floor(x1/SQUARE);i++)for(let j=Math.floor(z0/SQUARE);j<=Math.floor(z1/SQUARE);j++){const k=i*4096+j;(map.get(k)||map.set(k,[]).get(k)).push(o)}}
+for(const t of segments)file(squares[0],t,min(t.x,t.x+t.dx)-12,min(t.z,t.z+t.dz)-12,max(t.x,t.x+t.dx)+12,max(t.z,t.z+t.dz)+12)
+for(const t of lots){const r=8+hypot(t.w,t.d)/2;file(squares[1],t,t.x-r,t.z-r,t.x+r,t.z+r)}
 export function clearance(x,z){
- const near=segments.filter(t=>abs(t.x+t.dx*.5-x)<abs(t.dx)*.5+12&&abs(t.z+t.dz*.5-z)<abs(t.dz)*.5+12)
- const sites=lots.filter(t=>hypot(t.x-x,t.z-z)<8+hypot(t.w,t.d)/2)
+ const here=Math.floor(x/SQUARE)*4096+Math.floor(z/SQUARE)
+ const near=(squares[0].get(here)||[]).filter(t=>abs(t.x+t.dx*.5-x)<abs(t.dx)*.5+12&&abs(t.z+t.dz*.5-z)<abs(t.dz)*.5+12)
+ const sites=(squares[1].get(here)||[]).filter(t=>hypot(t.x-x,t.z-z)<8+hypot(t.w,t.d)/2)
  return (u,v)=>{
   if(u>226.45&&u<234&&v>86.42&&v<88.9 || u>226.48&&u<229.1&&v>=88.9&&v<100)return false
   for(const t of sites){
@@ -64,6 +71,8 @@ function tuft(kind){
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(index);g.computeVertexNormals()
  return g
 }
+// On the outer hills the tea stands close and nothing else grows under it.
+export const tea=(x,z)=>z<-650&&hills.some(([a,b,w,d])=>((x-a)/w)**2+((z-b)/d)**2<.9)
 export const botanical=[]
 const shapes=[0,1,2].map(tuft),tiles=new Map(),tmp=new T.Object3D(),color=new T.Color()
 const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
@@ -90,7 +99,7 @@ export function meadow(scene,cam,q,time,height,bank){
  const altitude=Math.max(0,y-height(x,z)-2)
  if(altitude<range+4)for(let i=Math.floor((x-range-4)/8);i<=Math.floor((x+range+4)/8);i++)for(let j=Math.floor((z-range-4)/8);j<=Math.floor((z+range+4)/8);j++){
   const X=i*8+4,Z=j*8+4,dist=hypot(X-x,Z-z,altitude)
-  if(dist>range+4||abs(X)>500||abs(Z)>500)continue
+  if(dist>range+4||abs(X)>LIMIT||abs(Z)>LIMIT)continue
   const key=[i,j,q].join('/')
   wanted.add(key)
   if(tiles.has(key)){densityAt(tiles.get(key),dist);continue}
@@ -99,9 +108,9 @@ export function meadow(scene,cam,q,time,height,bank){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   for(let k=0;k<[310,545,870,1100,1330][q];k++){
    const u=X-4+rand()*8,v=Z-4+rand()*8,h=height(u,v)
-   if(abs(u)>499.65||abs(v)>499.65||h<-.055||!free(u,v))continue
+   if(abs(u)>LIMIT-.35||abs(v)>LIMIT-.35||h<-.055||!free(u,v))continue
    if(abs(u-102)<7.7 && v>77.8 && v<96.6)continue
-   if(layout.fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d))continue
+   if(fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>3&&tea(u,v))continue
    const d=bank(u,v),density=.84+.21*sin(.94*u+sin(v))+.19*cos(v*1.47+u*.4)
    if(rand()>density||d<.3&&rand()<.83)continue
    if(u>83&&u<134&&v>-223&&v<-213.4&&rand()<.93)continue

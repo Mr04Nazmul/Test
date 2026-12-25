@@ -4,7 +4,7 @@ import {createMomentum} from './body/momentum.js'
 import {rise} from '../nature.js'
 import {profile as cfg} from './profile'
 import {homes,swing} from '../structures.js'
-import layout from '../layout.json'
+import {roads,LIMIT} from '../land.js'
 import R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
 import vegetation from '../grove.js'
@@ -51,15 +51,18 @@ export async function physics(scene,p){
  for(const h of homes)moving.push(...h.floors)
  for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
  const roadType=new Map()
- const roadMaterials=new Map(layout.roads.map(r=>[r.id,'road']))
+ const roadMaterials=new Map(roads.map(r=>[r.id,'road']))
  const material=new Map()
  const solid=(d,type)=>{let c=world.createCollider(d.setCollisionGroups(0x0008ffff));material.set(c.handle,type);return c}
  const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
+ // The end of the land stops wheels and boats as well.
+ for(const k of [-1,1]){solid(R.ColliderDesc.cuboid(1,40,LIMIT+2).setTranslation(k*(LIMIT-1),0,0),'concrete');solid(R.ColliderDesc.cuboid(LIMIT+2,40,1).setTranslation(0,0,k*(LIMIT-1)),'concrete')}
  let prior=''
  function region(force=false){
   const id=key(p.x,p.z)
   if(!force&&prior===id)return
   prior=id
+  scene.userData.nearSolids?.(p.x,p.z,({pos,size,q,type})=>add(pos,size,q,type))
   const keys=new Set()
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
    let k=id+i*10000+j;keys.add(k)
@@ -230,7 +233,7 @@ export async function physics(scene,p){
   }
   onFoot=!!intent
   const {d}=result
-  p.add(d);p.x=T.MathUtils.clamp(p.x,-499.6,499.6);p.z=T.MathUtils.clamp(p.z,-499.6,499.6)
+  p.add(d);p.x=T.MathUtils.clamp(p.x,.4-LIMIT,LIMIT-.4);p.z=T.MathUtils.clamp(p.z,.4-LIMIT,LIMIT-.4)
   body.setNextKinematicTranslation(new V(p.x,p.y+h/2,p.z))
   simulation.beforeStep?.(dt)
   runtime.fixedUpdate(dt)

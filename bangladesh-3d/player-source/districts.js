@@ -5,6 +5,7 @@ let cloth,packed
 const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7,true)
 import * as T from "three";
 import plan from "./parcels.json";
+import { sites, outer } from "./land.js";
 import { measured } from "./film.js";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
 const { sin, cos, PI } = Math,
@@ -26,6 +27,7 @@ const civic = {
   stand: "রিকশা স্ট্যান্ড",
   masjid: "পাড়া জামে মসজিদ",
 };
+const LAZY = [];
 const cube = measured(new T.BoxGeometry()),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 10),
   ball = new T.SphereGeometry(0.5, 10, 7),
@@ -72,7 +74,7 @@ function put(
     // The slim collision rails represent full visible bamboo and picket runs.
     const fence=m===plank&&((w===5.64&&d===.05)||(w===.055&&d===16))
     if(fence){size.y=w===5.64?1.25:1.19;pos.y=2+size.y/2}
-    solid.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
+    solid?.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
   }
   if (!g) return; // Collision-only legacy footprint for the Blender shell.
   const key = m.id + "-" + g.id;
@@ -266,8 +268,15 @@ function shop(s, i) {
     box(dark, white, -2.5, 5.81, 4.44, 0.41, 0.09, 0.32);
   }
 }
+// The name of a village by the road, on two posts under a little roof.
+function board(s) {
+  for (const a of [-1, 1]) block(plank, timber, a * 2.1, 1.35, 0, 0.17, 2.7, 0.17);
+  sign(s.label, 0, 2.05, 0.06, 4.4, 0.92);
+  roof(0, 0, 2.66, 5, 0.9, red);
+}
 function facility(s) {
   const k = s.kind;
+  if (k === "board") return board(s);
   if (k === "bus" || k === "stand") {
     for (let a of [-1, 1]) block(iron, jade, a * 5, 1.57, -2, 0.2, 3.24, 0.2);
     box(sheet, jade, 0, 3.23, -2, 11, 0.12, 4, 0.12);
@@ -324,7 +333,7 @@ function facility(s) {
       block(lime, jade, a * (1.54 + i * 2.76), 2, 3.81, 0.32, 4, 0.32);
   }
   block(lime, jade, 0, 4.06, -2, 15.52, 0.31, 12.63);
-  sign(civic[k], 0, 3.62, 4.19, 5.6, 1.09);
+  sign(s.label || civic[k], 0, 3.62, 4.19, 5.6, 1.09);
   if (prayer) {
     put(dome, iron, 0x3f957c, 0, 4.2, -2, 7.4, 6.14, 7.4);
     post(iron, 0xe9b554, 0, 7.55, -2, 0.13, 1.4);
@@ -916,7 +925,7 @@ function verge(s) {
 }
 function utilities() {
   const poles = [];
-  for (const s of plan.sites.filter((s) => s.kind === "shop")) {
+  for (const s of sites.filter((s) => s.kind === "shop")) {
     const i = Number(s.id.split("-")[1]);
     if (i % 3) continue;
     const x = s.x - 3.3 * cos(s.a) + 4.44 * sin(s.a),
@@ -962,12 +971,11 @@ export function districts(scene, materials) {
   landing();
   let i = 0,
     j = 0;
-  for (const s of plan.sites) {
+  const site = (s, i, j) => {
     current = {
       ranges: [new Map(), new Map()],
       sphere: new T.Sphere(new V(s.x, 4, s.z), Math.hypot(s.w, s.d) / 2 + 3),
     };
-    cells.push(current);
     range = 0;
     basis.makeRotationY(s.a).setPosition(s.x, 2, s.z);
     if (s.kind === "home") {
@@ -975,12 +983,12 @@ export function districts(scene, materials) {
       range = 0;
       garden(s);
       verge(s);
-    } else if (s.kind === "shop") shop(s, i++);
-    else if (s.kind === "farm") farm(s, j++);
+    } else if (s.kind === "shop") shop(s, i);
+    else if (s.kind === "farm") farm(s, j);
     else facility(s);
     const len = Math.hypot(s.access[1][0] - s.x, s.access[1][1] - s.z);
     if (s.kind === "home") doorstep(s, len);
-    block(
+    if (s.kind !== "board") block(
       packed,
       0xd6d1c0,
       0,
@@ -990,7 +998,28 @@ export function districts(scene, materials) {
       0.133,
       len - s.d * 0.25,
     );
+    return current;
+  };
+  for (const s of plan.sites) cells.push(site(s, s.kind === "shop" ? i++ : i, s.kind === "farm" ? j++ : j));
+  // Yards out in the country are set up when he comes near and cleared away
+  // again far behind him. Only what he can bump into is kept.
+  for (const s of outer.sites) {
+    const n = Number(s.id.split("-")[1]), cell = { lazy: true, ranges: null, solids: null,
+      sphere: new T.Sphere(new V(s.x, 4, s.z), Math.hypot(s.w, s.d) / 2 + 3),
+      build() {
+        const keep = solid, first = !cell.solids;
+        solid = first ? (cell.solids = []) : null;
+        cell.ranges = site(s, n, n).ranges;
+        solid = keep;
+      } };
+    cells.push(cell); LAZY.push(cell);
   }
+  scene.userData.nearSolids = (x, z, add) => {
+    for (const c of LAZY) if (!c.handed && Math.hypot(c.sphere.center.x - x, c.sphere.center.z - z) < 84 + c.sphere.radius) {
+      if (!c.solids) c.build();
+      c.handed = true; c.solids.forEach(add); c.solids.length = 0;
+    }
+  };
   utilities();
   pondPalms(materials);
   const group = new T.Group();
@@ -1007,18 +1036,31 @@ export function districts(scene, materials) {
       batches.set(b.m.id+'-'+g.id,b.far)
     }
   }
+  yards = group;
   for (const b of batches.values()) {
     const extra=b.g===cube ? [kit.Shutter,kit.Galvanized].reduce((sum,g)=>sum+(batches.get(b.m.id+"-"+g?.id)?.n||0),0):0
-    const o = (b.o = new T.InstancedMesh(b.g, b.m, b.n+extra));
-    o.userData.preserve=!!b.m.userData.preserve || b.m===cloth.m;
-    o.frustumCulled = false;
-    o.castShadow = b.g !== plane;
-    o.receiveShadow = true;
-    o.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    o.setColorAt(0, new T.Color());
-    o.instanceColor.setUsage(T.DynamicDrawUsage);
-    o.count = 0;
-    group.add(o);
+    raise(b, b.n+extra);
+  }
+}
+let yards;
+function raise(b, n) {
+  const o = (b.o = new T.InstancedMesh(b.g, b.m, n));
+  o.userData.preserve=!!b.m.userData.preserve || b.m===cloth.m;
+  o.frustumCulled = false;
+  o.castShadow = b.g !== plane;
+  o.receiveShadow = true;
+  o.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  o.setColorAt(0, new T.Color());
+  o.instanceColor.setUsage(T.DynamicDrawUsage);
+  o.count = 0;
+  yards.add(o);
+  return o;
+}
+// Twice the room, with what is in it.
+function widen(o) {
+  for (const k of ["instanceMatrix", "instanceColor"]) {
+    const old = o[k], a = new T.InstancedBufferAttribute(new Float32Array(Math.max(64, old.count * 2) * old.itemSize), old.itemSize);
+    a.array.set(old.array); a.setUsage(T.DynamicDrawUsage); o[k] = a;
   }
 }
 export function streamDistricts(cam, q) {
@@ -1027,9 +1069,18 @@ export function streamDistricts(cam, q) {
     basis.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
   );
   const radius = Math.max((q ? 135 : 86) + 48 * q, cam.position.y * 3);
-  for (const b of batches.values()) b.o.count = 0;
+  for (const b of batches.values()) if (b.o) b.o.count = 0;
+  let room = 2; // how many yards may be set up in one frame
   for (const cell of cells) {
     const d = cell.sphere.distanceToPoint(cam.position);
+    if (cell.lazy) {
+      if (cell.ranges && d > radius + 160) cell.ranges = null;
+      if (!cell.ranges) {
+        if (cam.position.y > 90 || d > Math.min(radius, 230) || (d > 60 && room < 1)) continue;
+        cell.build(); room--;
+        for (const b of batches.values()) if (!b.o) raise(b, b.n);
+      }
+    }
     if (d > radius || (d > 40 && !frustum.intersectsSphere(cell.sphere)))
       continue;
     const near=d < 34 + q * 9
@@ -1039,6 +1090,7 @@ export function streamDistricts(cam, q) {
         const proxy=!near && (b.g===kit.Shutter||b.g===kit.Galvanized)
         const o = b.far && !near ? b.far.o : b.g===palm && near && kit.Areca ? batches.get(b.m.id+"-"+kit.Areca.id).o : proxy ? batches.get(b.m.id+"-"+cube.id).o : b.o;
         for (const [m, c] of items) {
+          if (o.count >= o.instanceMatrix.count) widen(o);
           o.setMatrixAt(o.count, proxy && b.g===kit.Galvanized ? basis.copy(m).scale(tinBounds) : m);
           o.setColorAt(o.count++, c);
         }
@@ -1046,6 +1098,7 @@ export function streamDistricts(cam, q) {
     }
   }
   for (const { o } of batches.values()) {
+    if (!o) continue;
     o.visible = o.count > 0;
     if (!o.visible) continue;
     for (const attr of [o.instanceMatrix, o.instanceColor]) {

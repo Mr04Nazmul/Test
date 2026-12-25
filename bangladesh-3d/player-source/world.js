@@ -2,11 +2,13 @@ import {airUniforms,airCode,airFrond} from './wind.js'
 import trees from "./grove.js"
 import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
-import {rise,meadow} from './nature.js'
+import {rise,meadow,tea} from './nature.js'
 import {districts,streamDistricts} from './districts.js'
 import {measured} from "./film.js";import {mireCode} from './mire.js';import {grain as cloudy} from './real.js';import {civic} from "./civic.js";import {vendors} from "./vendors.js";import {manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
+import {ponds,LIMIT,OLD} from './land.js'
+import {teaGarden,streamTea} from './tea.js'
 import {addNetwork} from './network.js'
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 const compressed = [];
@@ -165,7 +167,7 @@ export const river=z=>266+41*sin((z-244)*.008)+22*sin(z*.016)+.19*max(0,z-180)
 const width=z=>18+3*cos(.026*z)+1.5*sin(z*.064)
 export function bank(x,z){
  let d=abs(x-river(z))-width(z)
- for(let [cx,cz,w,h] of layout.ponds){
+ for(let [cx,cz,w,h] of ponds){
   let u=(x-cx)/w,v=(z-cz)/h
   if(abs(u)>2||abs(v)>2)continue
   const a=Math.atan2(v,u)
@@ -207,7 +209,7 @@ grass.onBeforeCompile = (s) => {
       )
       .replace(
         "#include <color_fragment>",
-        "diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*.001+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.8,.78,.51),.32*soilPatch);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));"+`
+        `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.8,.78,.51),.32*soilPatch);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
   float bare=smoothstep(.47,.63,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.38+.35*ao+.22*vColor.r+.30*gateGround(land.xz))*dryLand;
@@ -251,6 +253,35 @@ let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05); if(edge)dirt=
   o.receiveShadow = true;
   scene.add(o);
 }
+// The land outside: coarser where it is flat, as fine as the old by the water.
+// Every piece has a hem hanging down, so no gap shows between two finenesses.
+// The outermost ring only carries the view on; he cannot walk on to it.
+function outskirts(){
+ let state=9241
+ const r=()=>(state=state*16807%2147483647)/2147483647
+ for(let x=50-LIMIT-100;x<LIMIT+100;x+=100)for(let z=50-LIMIT-100;z<LIMIT+100;z+=100){
+  if(abs(x)<OLD&&abs(z)<OLD)continue
+  const rim=abs(x)>LIMIT||abs(z)>LIMIT
+  let wet=false,high=false
+  for(let i=-50;i<=50;i+=10)for(let j=-50;j<=50;j+=10){if(bank(x+i,z+j)<9)wet=true;if(rise(x+i,z+j)>0)high=true}
+  const n=rim?(wet?25:12):wet?80:high?40:25,m=n+1,pos=[],uv=[],rgb=[],nor=[],idx=[],e=.6
+  const vertex=(i,j,drop)=>{
+   const X=x-50+100*i/n,Z=z-50+100*j/n,h=height(X,Z),d=bank(X,Z),[edge,t]=field(X,Z)
+   let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05);if(edge)dirt=max(dirt,.39)
+   pos.push(X,h-drop,Z);uv.push(X/5,Z/5);rgb.push(dirt,t,(tea(X,Z)?.62:edge?.67:1)*(.89+.15*r())*min(1,max(.26,h)))
+   const a=height(X-e,Z)-height(X+e,Z),b=height(X,Z-e)-height(X,Z+e),l=Math.hypot(a,2*e,b);nor.push(a/l,2*e/l,b/l)
+  }
+  for(let j=0;j<m;j++)for(let i=0;i<m;i++)vertex(i,j,0)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*m+i;idx.push(k,k+m,k+1,k+1,k+m,k+m+1)}
+  const hem=[];for(let i=0;i<n;i++)hem.push([i,0]);for(let j=0;j<n;j++)hem.push([n,j]);for(let i=n;i>0;i--)hem.push([i,n]);for(let j=n;j>0;j--)hem.push([0,j])
+  const base=m*m;for(const [i,j] of hem)vertex(i,j,.35)
+  hem.forEach(([i,j],k)=>{const next=(k+1)%hem.length,[u,v]=hem[next],a=j*m+i,b=v*m+u;idx.push(a,b,base+k,b,base+next,base+k)})
+  const g=new T.BufferGeometry()
+  for(const [name,data,size] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(name,new T.Float32BufferAttribute(data,size))
+  g.setIndex(idx)
+  const o=new T.Mesh(g,grass);o.name=rim?'horizon':'ground';o.receiveShadow=true;scene.add(o)
+ }
+}
 export const [clay, weave, poles, rust, stain, mud] = [
   "clay_plaster",
   "bamboo_wall",
@@ -286,6 +317,7 @@ import {gardens,gardenVisibility} from './landscape.js'
 const fixed=[]
 export function build(){
  for(let x=-450;x<=450;x+=100)for(let z=-450;z<=450;z+=100)terrain(x,z,100,80)
+ outskirts()
  addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush})
 }
 export function expand(){
@@ -301,16 +333,16 @@ export function expand(){
   const trim=o.isInstancedMesh && span<.8 && o.geometry.attributes.position.count>100
   fixed.push({o,b,trim})
  }
- banks(scene,height,bank,river,time);gardens(ctx,kit)
- settle(scene);districts(scene,{ponds:layout.ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
+ banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time)
+ settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  flush()
 }
-export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
+export function stream(cam,q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
  for(const tile of fixed){
   const {o,b,trim}=tile
   const distance=pos.distanceTo(b.center)-b.radius
-  const continuous=o.name==="ground" || o.name==="road"
+  const continuous=o.name==="ground" || o.name==="road" || o.name==="horizon"
   o.visible=distance<(continuous?Math.max(300,range):o.userData.detail?32:trim?65+16*q:range)
   // Keep collision arrays on CPU. Release GPU buffers outside a hysteresis band.
   if(o.name==='ground'){

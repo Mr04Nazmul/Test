@@ -1,5 +1,5 @@
 import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
-import layout from "./layout.json";
+import { ponds, LIMIT } from "./land.js";
 import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -89,11 +89,11 @@ sky.frustumCulled = false;
 sky.renderOrder = -10;
 scene.add(sky);
 // Retain only tiles touching water. The overlapping land hides the clip margin.
-const lakeMesh=new T.PlaneGeometry(1000,1000,125,125), wet=[], regions=[]
-for(let j=0;j<125;j++)for(let i=0;i<125;i++){
- const x=-496+i*8,z=-496+j*8
+const SPAN=2*LIMIT+200,CELLS=SPAN/8,lakeMesh=new T.PlaneGeometry(SPAN,SPAN,CELLS,CELLS), wet=[], regions=[]
+for(let j=0;j<CELLS;j++)for(let i=0;i<CELLS;i++){
+ const x=4-SPAN/2+i*8,z=4-SPAN/2+j*8
  if(bank(x,z)>13)continue
- const a=(125*j+i)*6
+ const a=(CELLS*j+i)*6
  wet.push(...lakeMesh.index.array.subarray(a,a+6))
  regions.push(new T.Sphere(new V(x,0,z),5.7))
 }
@@ -192,13 +192,7 @@ vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005)+roll*vec2(.010,.024)*(.4+.6*clo
 vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
 float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
 float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
-{vec2 uv=(wp.xz-vec2(-2.0,-126.0))/vec2(41.0,54.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-2.0))-length(uv))*41.0);}
-{vec2 uv=(wp.xz-vec2(86.0,-81.0))/vec2(32.0,29.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(86.0))-length(uv))*29.0);}
-{vec2 uv=(wp.xz-vec2(139.0,251.0))/vec2(49.0,40.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(139.0))-length(uv))*40.0);}
-{vec2 uv=(wp.xz-vec2(-368.0,185.0))/vec2(40.0,26.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-368.0))-length(uv))*26.0);}
-{vec2 uv=(wp.xz-vec2(-250.0,-140.0))/vec2(31.0,36.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-250.0))-length(uv))*31.0);}
-{vec2 uv=(wp.xz-vec2(431.0,-155.0))/vec2(25.0,30.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(431.0))-length(uv))*25.0);}
-{vec2 uv=(wp.xz-vec2(-47.0,355.0))/vec2(27.0,35.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-47.0))-length(uv))*27.0);}
+${ponds.map(([x,z,w,h])=>`{vec2 uv=(wp.xz-vec2(${x.toFixed(1)},${z.toFixed(1)}))/vec2(${w.toFixed(1)},${h.toFixed(1)});if(dot(uv,uv)<2.6){float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(${x.toFixed(1)}))-length(uv))*${Math.min(w,h).toFixed(1)});}}`).join(' ')}
 float depth=max(.005,.46*margin-.07*sin(wp.x*1.25-wp.z*.96));
 vec3 ray=refract(-d,normal,.7504);
 float path=min(6.,depth/max(.16,-ray.y));

@@ -12,6 +12,7 @@ import {createFighter,createFlinch} from './body/fight.js'
 import {prepare,velocity} from './crowd'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
+import {outer} from '../land.js'
 import R from '@dimforge/rapier3d-compat'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -67,6 +68,8 @@ export function villagers(scene,ph,s,tell,sound){
     const [appearance,displayName,occupation]=driveResidents[id]||[null,name,role]
     return {id,name:displayName,role:occupation,h,x,z,bx,bz,i,appearance,retry:0,progress:0}
   })
+  // Somebody in every village out in the country.
+  outer.folk.forEach(({look,...a},k)=>residents.push({...a,i:k%6,appearance:look,retry:0,progress:0}))
   function officer(id,x,z,bx,bz,face){
     const a={id,name:'পুলিশ',role:id==='station'?'বাজার ফাঁড়ি':'টহল',h:1.674,x,z,bx,bz,
       i:11+face,retry:0,police:true,face}

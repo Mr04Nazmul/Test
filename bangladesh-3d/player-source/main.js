@@ -79,10 +79,11 @@ const cameras = {
   Walk: [[203, 4, 100], [260, 4, 100], Footprints],
   Map: [[0, 590, 0.001], [0, 0, 0], Map],
   Cinema: [[227, 12, 127], [253, 0, 100], Clapperboard],
-  World: [[0, 1460, 0.001], [0, 0, 0], Globe],
+  World: [[0, 2920, 0.001], [0, 0, 0], Globe],
 };
 import layout from "./layout.json";
 import extension from "./parcels.json";
+import { outer } from "./land.js";
 const places = Object.fromEntries(
   layout.zones.map(([n, x, z]) => [
     n,
@@ -215,6 +216,7 @@ Object.assign(places,{
   "রিকশা স্ট্যান্ড":plotView("stand",0,[4,3,9],[0,1,0]),
   "ঘাট":[[219,6,82],[231,1,88]]
 })
+for(const [name,x,z] of outer.zones)places[name]=[[x,46,z+43],[x,1,z]]
 const quality = ["Low", "Medium", "High", "Ultra", "Cinematic Maximum"],
   icons = [Sunset, Sun, Sunrise, CloudFog, CloudRain, Moon, CloudRain, Sun];
 let q = eco ? 0 : hd ? 2 : matchMedia('(pointer:coarse)').matches || innerWidth < 700 ? 1 : 2,
@@ -392,7 +394,7 @@ function select(name, instant = false) {
   speed = 0;
   let [p, target] = places[name] || cameras[name],
     dest = new V(...p);
-  if (name === "World") dest.y = cam.aspect < 1 ? 1160 / cam.aspect : 1460;
+  if (name === "World") dest.y = cam.aspect < 1 ? 2320 / cam.aspect : 2920;
   if (places[name]) {
     mode = "Free";
   }
