@@ -38,8 +38,12 @@ export function temper(s,ph,residents,cam){
  function say(a,line,time=2.8){
   if(!line||!a.model)return false
   const b=boxes.find(b=>b.a===a)||boxes.find(b=>!b.a)||boxes.reduce((x,y)=>x.until<y.until?x:y)
+  // Heard from his mouth: the words stay up as long as he speaks.
+  time=max(time,.3+voiced(a,line))
   b.a=a;b.until=clock+time;b.el.textContent=line;b.w=0;words.push([a.id,line]);if(words.length>40)words.shift();return true
  }
+ const VOICE={1:'m1',2:'w',3:'m2',4:'w',5:'m2',6:'m1'}
+ const voiced=(a,line)=>s.voice?.say(a.id,a.police?'pl':VOICE[a.appearance]||'m1',line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
  function draw(){
   const taken=[]
   for(const b of boxes){
@@ -190,5 +194,5 @@ export function temper(s,ph,residents,cam){
    else{a.wantsCall=true;flee(a,Math.random()<.6?pick(SAY.afraid):null)}
   }
  }
- return {SAY,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock}}
+ return {SAY,voiced,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock}}
 }

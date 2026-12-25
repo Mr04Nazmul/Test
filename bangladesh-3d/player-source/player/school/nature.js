@@ -61,8 +61,10 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  function say(p,line,time=2.7){
   if(!line||p.dist>16)return false
   let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
+  time=max(time,.3+(s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0))
   b.p=p;b.until=now()+time;b.el.textContent=line;b.w=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
  }
+ const kindOf=p=>p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
  function words(){
   const taken=[]
   for(const b of boxes)if(b.p){

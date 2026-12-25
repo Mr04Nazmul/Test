@@ -143,7 +143,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   step=min(.12,step+dt);const human=me.on?{x:me.x-SCHOOL.x,z:me.z-SCHOOL.z,vx:me.vx,vz:me.vz,y:me.y-2.05}:null
   while(step>=1/60){
    step-=1/60
-   if(match){match.over=t>w.ball.to-13;match.step(1/60,human);for(const e of match.events){if(e==='goal'){out.cheer=clockTime+3;if(hypot(me.x-SCHOOL.x,me.z-SCHOOL.z-44)<45){const [a,b]=match.score;tell(any(CALLS.goal)+' '+bangla(a)+'–'+bangla(b))}}if(e==='kick'||e==='shot'||e==='post')out.kick=e}}
+   if(match){match.over=t>w.ball.to-13;match.step(1/60,human);for(const e of match.events){if(e==='goal'){out.cheer=clockTime+3;if(hypot(me.x-SCHOOL.x,me.z-SCHOOL.z-44)<45){const [a,b]=match.score;const cry=any(CALLS.goal);s.voice?.say('goal','b',cry,()=>({x:SCHOOL.x,y:3,z:SCHOOL.z+44}));tell(cry+' '+bangla(a)+'–'+bangla(b))}}if(e==='kick'||e==='shot'||e==='post')out.kick=e}}
    if(tag){tag.over=t>w.chase.to-9;tag.step(1/60,human)}
   }
   if(match){const b=match.ball,x=SCHOOL.x+b.x,z=SCHOOL.z+b.z;out.ball.visible=true;const y=level(x,z)+b.y;out.ball.position.set(x,y,z)
@@ -329,7 +329,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(t<last-1){dawn=last>DAY-3&&t<3;out.day++;today=tomorrow?.day===out.day?tomorrow:school(roll,out.day);tomorrow=null;out.today=today;roster2()}
   else if(t>DAY-140&&!tomorrow)tomorrow=school(roll,out.day+1)
   const jump=(abs(t-last)>5||t<last)&&!dawn;
-  if(!jump)for(const k of ['bell','tiffin','back','close'])if(last<TIME[k]&&t>=TIME[k]){out.bell=k;if(hypot(s.p.x-SCHOOL.x,s.p.z-SCHOOL.z-30)<95)tell(CALLS[k])}
+  if(!jump)for(const k of ['bell','tiffin','back','close'])if(last<TIME[k]&&t>=TIME[k]){out.bell=k;if(hypot(s.p.x-SCHOOL.x,s.p.z-SCHOOL.z-30)<95){tell(CALLS[k]);if(k==='close')for(const [who,x] of [['b',-9],['g',11]])s.voice?.say('close-'+who,who,CALLS.close,()=>({x:me.x+(SCHOOL.x+x-me.x)*.5,y:me.y+2,z:me.z+(SCHOOL.z+4-me.z)*.5}))}}
   last=t
   if(was.x===was.x&&dt>0){me.vx=T.MathUtils.clamp((s.p.x-was.x)/dt,-9,9);me.vz=T.MathUtils.clamp((s.p.z-was.z)/dt,-9,9)}was.copy(s.p);me.x=s.p.x;me.z=s.p.z;me.y=s.p.y;me.on=!s.boating&&!s.swim;me.wheels=!!(s.riding||ph.police?.driving);me.wide=me.wheels?.8:.3;me.speed=hypot(me.vx,me.vz)
   const eye=cam.position

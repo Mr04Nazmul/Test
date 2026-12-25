@@ -1,3 +1,4 @@
+import {voices} from './voice'
 import {beam} from '../transport/headlight.js'
 import {onRoad} from './school/plan.js'
 import {ways} from './ways.js'
@@ -79,6 +80,7 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
+ s.voice=voices(s,c.a.world)
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -237,6 +239,7 @@ export async function start({scene,cam,canvas,bank}){
   veiling=!s.first&&!manual&&d>1.2
   for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt)
+  s.voice.tick(dt)
   ui.paint()
  }
  addEventListener('pagehide',c.save)

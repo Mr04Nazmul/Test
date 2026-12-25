@@ -36,6 +36,24 @@ export function samples(s){
   last.connect(master);live.add(n);n.onended=()=>{live.delete(n);last.disconnect()}
   n.start();return true
  }
+ // Somebody speaking: he walks about meanwhile, and what is not here yet may come
+ // a moment late, but not when the moment has passed. Gives what ends it.
+ const words={}
+ function fetch_(name){
+  return words[name]??=fetch('./voice/'+name+'.mp3').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).catch(e=>{delete words[name];console.warn('voice',name,e);return null})
+ }
+ function speak(name,{at,gain=1,rate=1,done}){
+  let n,p,g,over=false;const asked=performance.now(),end=()=>{if(over)return;over=true;done?.();if(n){try{g.gain.setTargetAtTime(0,ctx.currentTime,.03);n.stop(ctx.currentTime+.12)}catch{}}}
+  fetch_(name).then(b=>{
+   if(over)return;if(!b||ctx.state!=='running'||!s.volume||performance.now()-asked>1100){end();return}
+   n=ctx.createBufferSource();g=ctx.createGain();p=ctx.createPanner();n.buffer=b;n.playbackRate.value=rate;g.gain.value=gain
+   p.panningModel='equalpower';p.distanceModel='inverse';p.refDistance=3.2;p.rolloffFactor=1.25;put(p,at())
+   n.connect(g).connect(p).connect(master);n.onended=()=>{p.disconnect();if(!over){over=true;done?.()}};end.p=p;n.start()
+  })
+  return end
+ }
+ const put=(p,q)=>{if(p.positionX){p.positionX.value=q.x;p.positionY.value=q.y;p.positionZ.value=q.z}else p.setPosition(q.x,q.y,q.z)}
+ const follow=(end,q)=>{if(end?.p)put(end.p,q)}
  // Call with the strength wanted now. Silent loops are taken down.
  function bed(name,gain,rate=1,at,soft=.25){
   let b=beds[name]
@@ -66,5 +84,5 @@ export function samples(s){
    l.upX.value=e[4];l.upY.value=e[5];l.upZ.value=e[6]
   }else{l.setPosition(e[12],e[13],e[14]);l.setOrientation(-e[8],-e[9],-e[10],e[4],e[5],e[6])}
  }
- return {start,once,bed,hear,get ready(){return ctx?.state==='running'},get out(){return master},get playing(){return Object.keys(beds)}}
+ return {start,once,speak,follow,fetch:n=>{ctx&&fetch_(n)},bed,hear,get ready(){return ctx?.state==='running'},get out(){return master},get playing(){return Object.keys(beds)}}
 }
