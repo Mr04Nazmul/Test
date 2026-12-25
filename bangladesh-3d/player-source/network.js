@@ -1,6 +1,8 @@
 import {roadSections} from "./delta.js"
 import * as T from 'three'
 import layout from './layout.json'
+import {roads,bridges,outer} from './land.js'
+import {lane} from './lane.js'
 import {rain,grain} from './real.js'
 import {mireCode} from './mire.js'
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
@@ -63,10 +65,10 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
    if(i>1)put(kerb,mats[material],0xffffff,x,height-.076,z,width/2,1,width/2)
   }
  }
- for(let [i,r] of layout.roads.entries())if(!roadSections(scene,r,mats[r.material]))path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
+ for(let [i,r] of roads.entries())if(i>=layout.roads.length)lane(scene,r,mats[r.material],i);else if(!roadSections(scene,r,mats[r.material]))path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
  // Merge non-interactive path surfacing by spatial cell at export time.
  for(let b of layout.buildings)path(b.access,b.type==='home'?1.75:2.5,'earth',b.id,2.072)
- for(let b of layout.bridges){
+ for(let b of bridges){
    let [[a,z],[end]]=b.points,w=b.width,len=end-a
    box(wall,0xcac1a5,(a+end)/2,1.84,z,len,.54,w+.68)
    const count=Math.ceil(len/2.6)

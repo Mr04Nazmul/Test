@@ -5,8 +5,9 @@
 // to the road in a plain line.
 import fs from 'node:fs'
 import {chromium} from 'playwright'
-const read=f=>JSON.parse(fs.readFileSync(new URL(f,import.meta.url)))
-const layout=read('../../layout.json'),parcels=read('../../parcels.json')
+import {sites,roads,outer,line} from '../../land.js'
+import layout from '../../layout.json' with {type:'json'}
+const far=new Set(outer.sites),near=(x,z)=>roads.filter(r=>line(r).some(([a,b])=>Math.hypot(a-x,b-z)<45)).map(r=>({width:r.width,points:line(r)}))
 const H=Math.PI/2,want=[]
 const add=(id,place,x,z,yaw,reach=1.5,out=null)=>want.push({id,place,tries:[[x,z,yaw]],reach,out})
 // The queue of autos across from the rickshaws, nose to tail, and two at the corner of the bazaar.
@@ -23,11 +24,14 @@ let n=0
 const frame=b=>{const [[gx,gz],[rx,rz]]=b.access,l=Math.hypot(rx-gx,rz-gz),i=[(rx-gx)/l,(rz-gz)/l];return {gx,gz,rx,rz,l,i,s:[i[1],-i[0]],a:Math.atan2(i[0],i[1])}}
 // `out` metres from the gate towards the road, `side` along it.
 const from=(b,out,side,turn)=>{const f=frame(b);return [f.gx+f.i[0]*out+f.s[0]*side,f.gz+f.i[1]*out+f.s[1]*side,f.a+turn]}
-let home=0
-for(const b of [...layout.buildings,...parcels.sites]){
+let home=0,shop=0
+for(const b of [...layout.buildings,...sites]){
  if(!b.access)continue
  const kind=b.kind||b.type,put=(id,tries,reach=.9)=>want.push({id,place:b.id,tries:tries.map(t=>from(b,...t)),reach,out:[b.access[0],b.access[1]]})
- if(lane.has(b.id))put(kinds[n++%4],[[.55,2.7,H],[.55,-2.7,H]],.45)
+ // The villages further out: an auto or two at each stand, a motorcycle at some shops.
+ if(far.has(b)&&kind==='stand')for(const k of [9.5,14.4])put('cng',[[.9,k,H],[.9,-k,H]],1.5)
+ else if(far.has(b)&&kind==='shop'){if(shop++%6===2)put(kinds[(shop/6|0)%4],[[.6,2.7,H],[.6,-2.7,H],[-.6,2.9,0],[-.6,-2.9,0]],.6)}
+ else if(lane.has(b.id))put(kinds[n++%4],[[.55,2.7,H],[.55,-2.7,H]],.45)
  else if(['mosque','masjid','council','clinic','hall','secondary','primary'].includes(kind)){
   const t=(k)=>[[-2.4,k,0],[-2.4,-k,0],[1,k+1,.2],[1,-k-1,.2]]
   put('commuter',t(3.2));put(kind==='council'||kind==='secondary'?'naked':'commuter',t(4.9))
@@ -42,7 +46,7 @@ for(const b of [...layout.buildings,...parcels.sites]){
 const url=process.argv[2]||'http://127.0.0.1:3000/',browser=await chromium.launch({...(process.env.CHROME?{executablePath:process.env.CHROME}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']}),page=await browser.newPage({viewport:{width:320,height:200}})
 page.on('pageerror',e=>console.log(e.message))
 await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1&eco&capture&logic');await page.waitForFunction('window.test?.game',null,{timeout:90000})
-const found=await page.evaluate(async({want,roads})=>{
+const found=await page.evaluate(async({want})=>{let roads=[]
  const {game}=test,{s,ph,c}=game,V=s.p.constructor,T=ph.transport,Q=T.model.quaternion.constructor,R=ph.R,up=new V(0,1,0)
  const go=n=>{for(let i=0;i<n;i++){c.input.x=c.input.y=0;game.update(1/60,true)}}
  const keep=T.list.filter(o=>o.first&&!/commuter|naked|sport|cng/.test(o.id)).map(o=>({x:o.p.x,z:o.p.z,yaw:Math.PI/2,w:.75,f:1.1,b:1.9}))
@@ -59,7 +63,8 @@ const found=await page.evaluate(async({want,roads})=>{
   const f=(k,d)=>{const [a,b]=pt(x,z,yaw,k,d);return ph.footing(new V(a,2.15,b))}
   const g=[f(0,0),f(0,m.f-.3),f(0,-m.b+.3),f(-m.w-.45,0),f(-m.side-.02,m.at),f(m.w+.1,-m.b+.4),f(-m.w-.1,-m.b+.4)]
   if(id==='cng')g.push(f(m.side,m.at))
-  else g.push(f(0,.66),f(0,-.66),f(-.82,0),f(.5,-.66),f(-.5,-.66)) // where parking.js will look
+  // Where parking.js will look before it puts one there, and a hand's breadth round it.
+  else for(const [k,d] of [[0,.66],[0,-.66],[-.82,0],[0,0],[.5,-.66],[-.5,-.66]])for(const [u,v] of [[0,0],[.06,0],[-.06,0],[0,.06],[0,-.06]])g.push(f(k+u,d+v))
   if(g.some(q=>!q))return 'floor'
   const y=g.map(q=>q.y);if(Math.max(...y)-Math.min(...y)>.11||Math.min(...y)<1.84||Math.max(...y)>2.38)return 'slope'
   const q=new Q().setFromAxisAngle(up,yaw),[bx,bz]=pt(x,z,yaw,0,(m.f-m.b)/2)
@@ -72,14 +77,14 @@ const found=await page.evaluate(async({want,roads})=>{
  }
  for(const w of want){
   const [x0,z0]=w.tries[0];s.p.set(x0+5,2.6,z0+5);ph.place();go(30)
-  let hit=null;const why={}
+  roads=w.roads;let hit=null;const why={}
   const shifts=[];for(let a=-w.reach;a<=w.reach+.01;a+=.3)for(let b=-w.reach;b<=w.reach+.01;b+=.3)shifts.push([a,b]);shifts.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))
   for(const [x,z,yaw] of w.tries){for(const [a,b] of shifts){const r=check(w.id,x+a,z+b,yaw,w.out);if(typeof r==='number'){hit={x:x+a,z:z+b,yaw,y:r};break}why[r]=(why[r]||0)+1}if(hit)break}
   if(!hit){missed[w.place+' '+w.id]=why;continue}
   taken.push({...hit,...size(w.id)});result.push([w.id,w.place,+hit.x.toFixed(2),+hit.z.toFixed(2),+hit.yaw.toFixed(3)])
  }
  return {result,missed}
-},{want,roads:layout.roads})
+},{want:want.map(w=>({...w,roads:near(w.tries[0][0],w.tries[0][1])}))})
 await browser.close()
 fs.writeFileSync(new URL('spots.json',import.meta.url),'[\n'+found.result.map(r=>' '+JSON.stringify(r)).join(',\n')+'\n]\n')
 console.log(found.result.length,'of',want.length,'placed');console.log(JSON.stringify(found.missed))

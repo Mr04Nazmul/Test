@@ -8,6 +8,7 @@ import {
   Gamepad2,
 } from "lucide";
 import "./overview.css";
+import { LIMIT } from "../land.js";
 
 export function overview(cam, s, ui) {
   const icon = (i) => createElement(i, { width: 20, height: 20 }).outerHTML;
@@ -36,7 +37,7 @@ export function overview(cam, s, ui) {
   const { clamp } = MathUtils;
   let yaw = 0,
     pitch = 1.19,
-    radius = 1900,
+    radius = 3800,
     auto = false;
   function spin(v) {
     auto = v;
@@ -46,7 +47,7 @@ export function overview(cam, s, ui) {
     center.set(0, 0, 0);
     yaw = 0;
     pitch = 1.19;
-    radius = 1480 / Math.min(1, innerWidth / innerHeight);
+    radius = 2.96 * LIMIT / Math.min(1, innerWidth / innerHeight);
     spin(false);
   }
   function toggle(active) {
@@ -75,7 +76,7 @@ export function overview(cam, s, ui) {
     radius = clamp(
       radius * f,
       32,
-      Math.max(2100, 2000 / Math.min(1, cam.aspect)),
+      Math.max(4.2 * LIMIT, 4 * LIMIT / Math.min(1, cam.aspect)),
     );
   }
   $("nearer").onclick = () => zoom(0.65);
@@ -84,13 +85,13 @@ export function overview(cam, s, ui) {
     const k = radius / innerHeight;
     center.x = clamp(
       center.x - k * (dx * Math.cos(yaw) + dy * Math.sin(yaw)),
-      -495,
-      495,
+      5 - LIMIT,
+      LIMIT - 5,
     );
     center.z = clamp(
       center.z - k * (dy * Math.cos(yaw) - dx * Math.sin(yaw)),
-      -495,
-      495,
+      5 - LIMIT,
+      LIMIT - 5,
     );
   }
   panel.oncontextmenu = (e) => e.preventDefault();

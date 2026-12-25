@@ -1,5 +1,5 @@
 import layout from '../layout.json' with {type:'json'}
-import parcels from '../parcels.json' with {type:'json'}
+import {sites,bridges,ponds,fields} from '../land.js'
 // Where each sound of a place comes from. Heard in full within `full` metres and
 // not at all beyond `none`. `every`: a single sound, about that many seconds apart.
 const {sin,cos,PI}=Math
@@ -23,7 +23,7 @@ export function places(stalls){
   if(b.type==='clinic')add('clinic',b.x,b.z,11,24,.6,{steady:true})
   if(b.type==='council')add('office',b.x,b.z,12,27,.55)
  }
- for(const b of parcels.sites){
+ for(const b of sites){
   if(b.kind==='home'){
    homes.push(b)
    add('pump',...out(b,b.a,-5.67,4.3),3,15,.52,{open:true});add('kitchen',...out(b,b.a,0,-4.93),3.5,14,.7)
@@ -35,13 +35,13 @@ export function places(stalls){
   if(b.kind==='stand'||b.kind==='bus')add('stand',b.x,b.z,7,26,.45,{open:true})
  }
  add('station',102,88,8,28,.45,{every:14,night:true})
- for(const {points:[a,b]} of layout.bridges)add('bridge',(a[0]+b[0])/2,(a[1]+b[1])/2,20,38,.5,{steady:true,night:true})
- for(const [x,z,w,h] of layout.ponds)add('pond',x,z,(w+h)/2+3,(w+h)/2+18,.6,{every:9,night:true})
+ for(const {points:[a,b]} of bridges)add('bridge',(a[0]+b[0])/2,(a[1]+b[1])/2,20,38,.5,{steady:true,night:true})
+ for(const [x,z,w,h] of ponds)add('pond',x,z,(w+h)/2+3,(w+h)/2+18,.6,{every:9,night:true})
  // Fields and orchards are wide: the point of them nearest to him, moved along.
  const wide=(name,[x0,z0,x1,z1],none,gain)=>{
   const q={name,full:1,none,gain,steady:true,night:true,box:[x0,z0,x1,z1],x:0,z:0};spots.push(q)
  }
- for(const b of layout.fields)wide('paddy',b,30,.5)
+ for(const b of fields)wide('paddy',b,30,.5)
  for(const b of layout.orchards)wide('orchard',b,26,.6)
  return {homes,spots}
 }

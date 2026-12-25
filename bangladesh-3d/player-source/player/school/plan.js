@@ -8,6 +8,7 @@ import alignments from '../../alignments.json' with {type:'json'}
 const {sin,cos,hypot,abs,min,max,floor,ceil,round,atan2,PI}=Math
 
 import {DAY,T,clock} from './clock.js'
+import {outer} from '../../land.js'
 export {DAY,T,clock}
 
 const random=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -34,11 +35,19 @@ export const GOAL={x:15,z:44,wide:3,high:2.45},PITCH={x:15,z0:35,z1:53}
 
 // ---- roads -----------------------------------------------------------------
 const roads=layout.roads.map(r=>({...r,points:alignments[r.id]||r.points}))
-const nodes=[],lookup=new Map(),links=[]
-const node=(x,z)=>{const k=round(x*5)+','+round(z*5);if(!lookup.has(k)){lookup.set(k,nodes.length);nodes.push([x,z]);links.push([])}return lookup.get(k)}
-const spans=roads.flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width,road:r.id,cuts:[0,1]})))
+// Corners and the stretches between them.
+function net(){
+ const nodes=[],lookup=new Map(),links=[]
+ const node=(x,z)=>{const k=round(x*5)+','+round(z*5);if(!lookup.has(k)){lookup.set(k,nodes.length);nodes.push([x,z]);links.push([])}return lookup.get(k)}
+ const join=(a,b,w)=>{if(a===b)return;const l=hypot(nodes[a][0]-nodes[b][0],nodes[a][1]-nodes[b][1]);links[a].push([b,l,w]);links[b].push([a,l,w])}
+ return {nodes,links,node,join}
+}
+const pieces=roads=>roads.flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width,road:r.id,cuts:[0,1]})))
 const foot=(s,x,z)=>{const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],t=max(0,min(1,((x-s.a[0])*dx+(z-s.a[1])*dz)/(dx*dx+dz*dz||1)));return {t,x:s.a[0]+dx*t,z:s.a[1]+dz*t,d:hypot(x-s.a[0]-dx*t,z-s.a[1]-dz*t)}}
-for(const s of spans)for(const o of spans){
+function cross(spans){
+ for(const s of spans){s.x0=min(s.a[0],s.b[0])-6;s.x1=max(s.a[0],s.b[0])+6;s.z0=min(s.a[1],s.b[1])-6;s.z1=max(s.a[1],s.b[1])+6}
+ const list=[...spans].sort((a,b)=>a.x0-b.x0),wide=max(...spans.map(s=>s.x1-s.x0)),near=s=>{let i=0,j=list.length;while(i<j){const m=i+j>>1;list[m].x0<s.x0-wide?i=m+1:j=m}const out=[];for(;i<list.length&&list[i].x0<s.x1;i++){const o=list[i];if(o.x1>s.x0&&o.z0<s.z1&&o.z1>s.z0)out.push(o)}return out}
+ for(const s of spans)for(const o of near(s)){
  if(o===s||o.road===s.road)continue
  // Roads cross, or one ends on the other.
  for(const p of [o.a,o.b]){const f=foot(s,...p);if(f.d<o.w/2+.6)s.cuts.push(f.t),(o.joins??=[]).push([p,[f.x,f.z]])}
@@ -46,8 +55,13 @@ for(const s of spans)for(const o of spans){
  if(abs(c)<1e-6)continue
  const t=((o.a[0]-x1)*ez-(o.a[1]-z1)*ex)/c,u=((o.a[0]-x1)*dz-(o.a[1]-z1)*dx)/c
  if(t>=0&&t<=1&&u>=0&&u<=1)s.cuts.push(t)
-}
-const join=(a,b,w)=>{if(a===b)return;const l=hypot(nodes[a][0]-nodes[b][0],nodes[a][1]-nodes[b][1]);links[a].push([b,l,w]);links[b].push([a,l,w])}
+}return spans}
+function knit(spans,{node,join}){for(const s of spans){
+ const list=[...new Set(s.cuts.map(t=>+t.toFixed(6)))].sort((a,b)=>a-b).map(t=>node(s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t))
+ for(let i=1;i<list.length;i++)join(list[i-1],list[i],s.w)
+ for(const [p,q] of s.joins||[])join(node(...p),node(...q),s.w)
+}}
+const town=net(),{nodes,links,node}=town,spans=cross(pieces(roads))
 // A door leads to the nearest point of the road it was laid out to.
 function hook([x,z]){let best=null;for(const s of spans){const f=foot(s,x,z);if(!best||f.d<best.d-.01)best={...f,s}}best.s.cuts.push(best.t);return [best.x,best.z]}
 
@@ -58,11 +72,7 @@ export const sites=[
 ]
 for(const b of sites){b.door=spot(b,0,b.front);b.gate=b.access[0];b.road=hook(b.access[1])}
 const gate=at(0,SCHOOL.gate),mouth=hook(at(0,83))
-for(const s of spans){
- const list=[...new Set(s.cuts.map(t=>+t.toFixed(6)))].sort((a,b)=>a-b).map(t=>node(s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t))
- for(let i=1;i<list.length;i++)join(list[i-1],list[i],s.w)
- for(const [p,q] of s.joins||[])join(node(...p),node(...q),s.w)
-}
+knit(spans,town)
 const root=node(...mouth),far=nodes.map(()=>Infinity),via=[]
 {far[root]=0;const open=new Set([root]);while(open.size){let i=-1;for(const j of open)if(i<0||far[j]<far[i])i=j;open.delete(i);for(const [j,l,w] of links[i])if(far[i]+l<far[j]-1e-9){far[j]=far[i]+l;via[j]=[i,w];open.add(j)}}}
 for(const b of sites){b.node=node(...b.road);b.far=far[b.node]+hypot(b.gate[0]-b.road[0],b.gate[1]-b.road[1])}
@@ -70,16 +80,23 @@ for(const b of sites){b.node=node(...b.road);b.far=far[b.node]+hypot(b.gate[0]-b
 function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
 
 // The way by road from one place to another, for the police: road corners from
-// the point of the road nearest to `from` to the one nearest to `to`.
-// How far from the middle of the nearest road, less half its width.
-export function offRoad(x,z){let d=1e9;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=min(d,hypot(x-a[0]-dx*t,z-a[1]-dz*t)-w/2)}});return d}
-// Well on a road: squares of half a metre, marked once.
-let marked=null
-export function onRoad(x,z){
- if(!marked){marked=new Set();links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],r=max(.5,w/2-.4),n=Math.ceil(len*2);for(let k=0;k<=n;k++){const X=a[0]+(b[0]-a[0])*k/n,Z=a[1]+(b[1]-a[1])*k/n;for(let u=-r;u<=r;u+=.5)for(let v=-r;v<=r;v+=.5)if(u*u+v*v<=r*r)marked.add((Math.round((X+u)*2)+4096)*8192+Math.round((Z+v)*2)+4096)}}})}
- return marked.has((Math.round(x*2)+4096)*8192+Math.round(z*2)+4096)
+// the point of the road nearest to `from` to the one nearest to `to`. They know
+// the roads of the whole land, which nobody at the school has to.
+let land,lanes
+function all(){
+ if(!land){knit(cross(pieces([...roads,...outer.roads])),land=net())
+  // Each stretch by squares of 16 m, so that a question about one place is quick.
+  lanes=new Map();land.links.forEach((l,i)=>{for(const [j,,w] of l)if(j>i){const a=land.nodes[i],b=land.nodes[j],s=[a[0],a[1],b[0]-a[0],b[1]-a[1],w],r=max(.5,w/2)
+   for(let u=Math.floor((min(a[0],b[0])-r)/16);u<=Math.floor((max(a[0],b[0])+r)/16);u++)for(let v=Math.floor((min(a[1],b[1])-r)/16);v<=Math.floor((max(a[1],b[1])+r)/16);v++){const k=u*4096+v;(lanes.get(k)||lanes.set(k,[]).get(k)).push(s)}}})}
+ return land
 }
+const beside=(s,x,z)=>{const t=max(0,min(1,((x-s[0])*s[2]+(z-s[1])*s[3])/(s[2]*s[2]+s[3]*s[3]||1)));return hypot(x-s[0]-s[2]*t,z-s[1]-s[3]*t)}
+// How far from the middle of the nearest road, less half its width.
+export function offRoad(x,z){const {nodes,links}=all();let d=1e9;links.forEach((l,i)=>{for(const [j,,w] of l)if(j>i){const a=nodes[i],b=nodes[j];d=min(d,beside([a[0],a[1],b[0]-a[0],b[1]-a[1]],x,z)-w/2)}});return d}
+// Well on a road.
+export function onRoad(x,z){all();return (lanes.get(Math.floor(x/16)*4096+Math.floor(z/16))||[]).some(s=>beside(s,x,z)<=max(.5,s[4]/2-.4))}
 export function byRoad(from,to){
+ const {nodes,links}=all()
  const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
  const a=near(from),b=near(to);if(!a||!b)return null
  if(a.i===b.i&&a.j===b.j)return [[...a.p,a.w],[...b.p,b.w]]

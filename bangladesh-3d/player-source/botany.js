@@ -2,6 +2,7 @@ import {airUniforms,airCode,airStalk} from './wind.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import grove from './grove.js'
+import {LIMIT} from './land.js'
 import {botanical} from './nature.js'
 import {press,presses,trodden,aside,wader} from './real.js'
 const loader=new GLTFLoader()
@@ -40,9 +41,9 @@ export function plants(clock){
 }
 // Soft canopy occlusion in map coordinates, independent of sun shadow resolution.
 export function canopy(){
- const n=1536, data=new Uint8Array(n*n)
+ const n=3072,size=2*LIMIT, data=new Uint8Array(n*n)
  for(const t of grove){
-  const x=(t.x/1000+.5)*n,z=(t.z/1000+.5)*n,r=Math.min(9,t.radius||4)*n/1000
+  const x=(t.x/size+.5)*n,z=(t.z/size+.5)*n,r=Math.min(9,t.radius||4)*n/size
   for(let i=Math.max(0,Math.floor(x-r));i<Math.min(n,x+r);i++)
    for(let j=Math.max(0,Math.floor(z-r));j<Math.min(n,z+r);j++){
     const d=Math.hypot(i-x,j-z)/r

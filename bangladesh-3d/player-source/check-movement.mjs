@@ -210,13 +210,19 @@ const groups={
   const {s,ph,h,go,out,V}=K,tr=ph.transport,skin=drawnSkin(),Q=ph.transport.model.quaternion.constructor
   const heel=(a)=>{const b=tr.cart.body,p=b.translation(),q=b.rotation(),z=new Q().setFromAxisAngle(new V(0,0,1),a);b.setTranslation({x:p.x,y:p.y+.3,z:p.z},true);b.setRotation(new Q(q.x,q.y,q.z,q.w).multiply(z),true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true)}
   const tilt=()=>new V(0,1,0).applyQuaternion(tr.cart.body.rotation()).y
+  const home=()=>{const b=tr.cart.body;b.setTranslation(began.p,true);b.setRotation(began.q,true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true);s.p.copy(began.at);ph.place();go(60)}
+  let began
   const once=(name,side)=>{
-   heel(side*1.5);go(110);const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null // was: where his hips were, once the lift has him
+   // Set on its edge it now and then rolls on, back on its wheels or on its roof:
+   // then again from where it stood, until it lies still on its side.
+   const b=tr.cart.body,p={...b.translation()},q={...b.rotation()}
+   for(const k of [1.5,1.56,1.65,1.52]){b.setTranslation(p,true);b.setRotation(q,true);heel(side*k);go(110);for(let i=0;i<20&&Object.values(b.linvel()).some(v=>Math.abs(v)>.1);i++)go(10);if(Math.abs(tilt())<.6)break}
+   const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null // was: where his hips were, once the lift has him
    while(tr.ride.metrics.state!=='ride'&&n++<1500){go(1);const st=tr.ride.metrics.state;if(st==='lift'){r.lifted++;if(n%6===0)r.torn=Math.max(r.torn,skin().torn)}
     const v=s.p.clone();if(was&&st==='lift')r.hips=Math.max(r.hips,v.distanceTo(was));was=st==='lift'&&r.lifted>1?v:null}
    r.state=tr.ride.metrics.state;r.up=tilt();go(30)
    for(let i=0;i<500&&tr.ride.metrics.state!=='walk';i++){if(i===0)tr.ride.toggle();go(1)}go(30)}
-  go(40);once('left',1);once('right',-1)
+  go(40);began={p:{...tr.cart.body.translation()},q:{...tr.cart.body.rotation()},at:s.p.clone()};once('left',1);home();once('right',-1)
   const van=tr.list.find(o=>o.id==='van'&&o.p.distanceTo(s.p)<60)||tr.list.find(o=>o.id==='van')
   s.p.copy(van.p).add(new V(1.3,0,0).applyQuaternion(van.q));s.p.y=van.p.y+.2;ph.place();go(60);out.van={id:tr.cart===van.live?.cart};once('van',1)
   tr.ride.toggle();for(let i=0;i<900&&tr.ride.metrics.state!=='ride';i++)go(1)

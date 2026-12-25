@@ -12,6 +12,7 @@ import {profile as cfg} from './profile'
 import {review,runWeight} from './capture'
 import * as T from 'three'
 import layout from '../layout.json'
+import {LIMIT} from '../land.js'
 import {sound} from './audio'
 import {homes,swing} from '../structures.js'
 const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils.clamp
@@ -27,7 +28,7 @@ export function state(){
  let data={}
  try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
  if(!data||typeof data!=='object'||(cartMode&&!savedVillage))data={}
- if(data.pos&&(!Array.isArray(data.pos)||data.pos.length!==3||!data.pos.every(Number.isFinite)||Math.abs(data.pos[0])>499.6||Math.abs(data.pos[2])>499.6||data.pos[1]<-4||data.pos[1]>40))delete data.pos
+ if(data.pos&&(!Array.isArray(data.pos)||data.pos.length!==3||!data.pos.every(Number.isFinite)||Math.abs(data.pos[0])>LIMIT-.4||Math.abs(data.pos[2])>LIMIT-.4||data.pos[1]<-4||data.pos[1]>90))delete data.pos
  const p=new V(...(data.pos||spawn))
  if(cartMode&&!data.pos&&vehicle!=="handcart")p.z=97.11
  if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)

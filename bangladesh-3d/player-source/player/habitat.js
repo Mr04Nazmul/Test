@@ -1,11 +1,12 @@
 import layout from "../layout.json" with { type: "json" };
 import parcels from "../parcels.json" with { type: "json" };
+import { sites, roads, bridges, outer } from "../land.js";
 const { cos, sin, hypot, abs, min, max } = Math;
 const occupied = [
   ...layout.buildings,
-  ...parcels.sites.filter((a) => a.kind !== "farm"),
+  ...sites.filter((a) => a.kind !== "farm"),
 ].map((b) => [b.x, b.z, hypot(b.width || b.w, b.depth || b.d) * 0.5]);
-const routes = [...layout.roads, ...layout.bridges].flatMap((a) =>
+const routes = [...roads, ...bridges].flatMap((a) =>
   a.points
     .slice(1)
     .map(([x, z], i) => [
@@ -40,6 +41,11 @@ export const pasture = [
   [-453.5, -328, "cattle"],
   [-453.5, -382, "goats"],
 ];
+// One bed of a field far from any house, for the cattle out there.
+for (const [k, [a, b, c, d]] of outer.fields.entries()) {
+  const u = a + 5.5 + 11 * Math.floor((c - a) / 22), v = b + 9 + 18 * Math.floor((d - b) / 36);
+  if (settlementDistance(u, v) > 66 && roadDistance(u, v) > 14) pasture.push([u, v, k % 2 ? "goats" : "cattle"]);
+}
 export const farms = parcels.sites
   .filter((b) => b.kind === "farm" && settlementDistance(b.x, b.z) > 93)
   .map((b) => [b.x + 21 * cos(b.a), b.z - 21 * sin(b.a), "yard"]);

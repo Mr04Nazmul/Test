@@ -1,12 +1,12 @@
 import * as T from "three";
 import layout from "../layout.json";
-import parcels from "../parcels.json";
+import { sites, roads as lanes } from "../land.js";
 import { lying } from "./lift.js";
 import spots from "./motor/spots.json";
 import { isMotor, make } from "./motor/drive.js";
 const V = T.Vector3,
   up = new V(0, 1, 0);
-const roads = new Map(layout.roads.map((r) => [r.id, r.width]));
+const roads = new Map(lanes.map((r) => [r.id, r.width]));
 export function parking(primary) {
   const list = [];
   function add(id, place, x, z, yaw, first = false) {
@@ -34,9 +34,9 @@ export function parking(primary) {
   // Face along the road with the mounting side away from the building.
   let home = 0,
     shop = 0;
-  for (const b of [...layout.buildings, ...parcels.sites]) {
+  for (const b of [...layout.buildings, ...sites]) {
     const kind = b.kind || b.type;
-    if (kind === "graves" || !b.access) continue;
+    if (kind === "graves" || kind === "board" || !b.access) continue;
     let id = "roadster";
     if (kind === "home") {
       if (home++ % 2) continue;

@@ -3,7 +3,7 @@ import { form, join } from "./waterfowl";
 import { height, bank } from "../world";
 import { weather } from "../sky";
 import { pasture, farms } from "./habitat";
-import layout from "../layout.json";
+import { ponds } from "../land.js";
 const { sin, cos, hypot, PI } = Math;
 function bug(bee) {
   const insect = new T.Group();
@@ -103,7 +103,7 @@ export function micro(scene, s, night) {
     insects.push(g);
   }
   const edges = [];
-  for (let [x, z, w, d] of layout.ponds)
+  for (let [x, z, w, d] of ponds)
     for (let j = 0; j < 36; j++) {
       const u = x + w * cos(j * 2.4),
         v = z + d * sin(j * 2.4);

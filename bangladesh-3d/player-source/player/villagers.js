@@ -16,6 +16,8 @@ import {uniform} from './uniform.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
+import {outer} from '../land.js'
+import {pickers} from '../teahouse.js'
 import R from '@dimforge/rapier3d-compat'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -72,6 +74,10 @@ export function villagers(scene,ph,s,tell,sound,cam){
     const [appearance,displayName,occupation]=driveResidents[id]||[null,name,role]
     return {id,name:displayName,role:occupation,h,x,z,bx,bz,i,appearance,retry:0,progress:0}
   })
+  // Somebody in every village out in the country.
+  outer.folk.forEach(({look,...a},k)=>residents.push({...a,i:k%6,appearance:look,retry:0,progress:0}))
+  // The women who pluck the tea.
+  residents.push(...pickers(s))
   // A policeman: `more` has his name and rank, and what tells him what to do.
   function officer(id,x,z,more){
     const a={id,name:'পুলিশ',role:'রূপনগর থানা',h:1.71,x,z,bx:x,bz:z,appearance:6,
