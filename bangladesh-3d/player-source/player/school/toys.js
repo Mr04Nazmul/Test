@@ -52,14 +52,17 @@ const SHAPES={
  tv(){const wood='#5a3620',leg='#6b4a2c',t=[[new T.BoxGeometry(.66,.47,.40).translate(0,.835,0),wood],[new T.BoxGeometry(.62,.43,.02).translate(0,.835,.20),'#2a211b'],[new T.CylinderGeometry(.022,.022,.03,14).rotateX(PI/2).translate(.245,.95,.215),'#c9c2ae'],[new T.CylinderGeometry(.022,.022,.03,14).rotateX(PI/2).translate(.245,.875,.215),'#c9c2ae'],[new T.CylinderGeometry(.13,.17,.14,14).rotateX(PI/2).translate(0,.835,-.25),'#1c1816'],[new T.BoxGeometry(1.0,.04,.56).translate(0,.57,0),leg]]
   for(const x of [-1,1]){for(const z of [-1,1])t.push([new T.BoxGeometry(.05,.55,.05).translate(x*.44,.275,z*.23),leg]);t.push([new T.BoxGeometry(.04,.05,.46).translate(x*.44,.20,0),leg]);t.push([new T.CylinderGeometry(.013,.013,.02,8).translate(x*.27,.59,.17),'#222222'])}
   for(let i=0;i<5;i++)t.push([new T.BoxGeometry(.055,.006,.004).translate(.245,.72+.022*i,.212),'#8f8672'])
-  t.push([new T.CylinderGeometry(.020,.032,5.4,8).translate(.95,2.7,-.35),'#a48a4e']);for(let i=0;i<7;i++)t.push([new T.CylinderGeometry(.034,.034,.018,8).translate(.95,.4+i*.75,-.35),'#7e6838'])
-  t.push([new T.CylinderGeometry(.008,.008,1.3,6).rotateX(PI/2).translate(.95,5.25,-.35),'#b9bdbf']);for(let i=0;i<6;i++)t.push([new T.CylinderGeometry(.005,.005,.85-.09*i,5).rotateZ(PI/2).translate(.95,5.25,-.92+.22*i),'#c6cacb'])
+  return join(t)},
+ // The aerial on its bamboo, beside the house.
+ mast(){const t=[]
+  t.push([new T.CylinderGeometry(.020,.032,5.4,8).translate(0,2.7,0),'#a48a4e']);for(let i=0;i<7;i++)t.push([new T.CylinderGeometry(.034,.034,.018,8).translate(0,.4+i*.75,0),'#7e6838'])
+  t.push([new T.CylinderGeometry(.008,.008,1.3,6).rotateX(PI/2).translate(0,5.25,0),'#b9bdbf']);for(let i=0;i<6;i++)t.push([new T.CylinderGeometry(.005,.005,.85-.09*i,5).rotateZ(PI/2).translate(0,5.25,-.57+.22*i),'#c6cacb'])
   return join(t)},
  drop(){return join([[new T.IcosahedronGeometry(.017,1),'#e4f3f4']])},
  slate(){const f='#9c6b38',t=[[new T.BoxGeometry(.30,.010,.20),'#1d2023']];for(const s of [-1,1])t.push([new T.BoxGeometry(.33,.018,.022).translate(0,0,s*.108),f],[new T.BoxGeometry(.022,.018,.238).translate(s*.158,0,0),f]);return join(t)},
  chalk(){return join([[new T.CylinderGeometry(.0055,.0065,.055,8).rotateZ(.9),'#ffffff']])},
 }
-const COUNT={top:12,marble:60,ring:8,hoop:14,stick:14,line:40,khol:4,stalk:4,kite:5,ribbon:45,spool:5,boat:26,mango:60,stone:5,jar:8,lamp:8,globe:8,tv:2,drop:90,slate:6,chalk:6}
+const COUNT={top:12,marble:60,ring:8,hoop:14,stick:14,line:40,khol:4,stalk:4,kite:5,ribbon:45,spool:5,boat:26,mango:60,stone:5,jar:8,lamp:8,globe:8,tv:3,mast:4,drop:90,slate:6,chalk:6}
 const GLOSS={marble:[.08,.0],drop:[.05,0],top:[.32,0],jar:[.12,0],mango:[.42,0],tv:[.5,0],lamp:[.35,.2]}
 export function toys(draw){
  const parts={},ready=()=>{
@@ -105,7 +108,7 @@ export function toys(draw){
   // The nail stays on the ground when the top leans.
   b.put(m.compose(p,q,z),col)
   if(kind==='lamp')parts.globe.put(m)
-  if(kind==='tv'){film(now);m.multiply(new M().makeTranslation(-.075,.835,.213));parts.screen.put(m)}
+  if(kind==='tv'&&!o.off){film(now);m.multiply(new M().makeTranslation(-.075,.835,.213));parts.screen.put(m)}
  }
  let now=0
  return {get ready(){return made},make:ready,put,parts,

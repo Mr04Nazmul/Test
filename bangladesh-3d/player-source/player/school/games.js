@@ -191,7 +191,7 @@ export function things(set,t,ground,put,hand,size=()=>1){
   case 'fire':{for(let k=0;k<46;k++){const a=hash(k,1)*2*PI,r=.6+6.4*hash(k,2),w=t*(.10+.12*hash(k,5)),x=set.at[0]+r*sin(a+w*.6)+.8*sin(w*3+k),z=set.at[1]+r*cos(a+w*.6)+.8*cos(w*2.3+k*2),y=g(x,z)+.45+1.7*hash(k,3)+.35*sin(w*5+k);const b=max(0,sin(t*(.9+.8*hash(k,6))+k*2.4));put('glow',x,max(.3,y),z,{s:.05+.10*b*b,c:'#d9ff5a'})}
    for(let i=0;i<n;i++)if(i%2){const p=hand(i,0);if(p){put('jar',p.x,p.y+.02,p.z,{});for(let k=0;k<5;k++){const b=max(0,sin(t*(1.1+.3*k)+k*2+i));put('glow',p.x+.025*sin(t*1.3+k*1.3),p.y+.05+.03*sin(t*1.7+k*2),p.z+.025*cos(t*1.1+k),{s:.03+.05*b,c:'#d9ff5a'})}}}
    break}
-  case 'tv':{const p=spot(set,0,1.75),y=g(...p);put('tv',p[0],y,p[1],{yaw:set.a+PI});const l=spot(set,1.25,.55);put('lamp',l[0],g(...l),l[1],{yaw:set.a});put('glow',l[0],g(...l)+.15,l[1],{s:.36+.02*sin(t*9),c:'#ff9a3c'});const s=spot(set,0,1.35);put('glow',s[0],y+.86,s[1],{s:1.5+.1*sin(t*7)*sin(t*3.1),c:'#141d2b'});break}
+  case 'tv':{const [x,z,y,yaw]=set.tv,[u,v,h]=set.lamp;put('tv',x,y,z,{yaw});put('lamp',u,h,v,{yaw});put('glow',u,h+.15,v,{s:.36+.02*sin(t*9),c:'#ff9a3c'});put('glow',x+.4*sin(yaw),y+.86,z+.4*cos(yaw),{s:1.5+.1*sin(t*7)*sin(t*3.1),c:'#141d2b'});break}
  }
 }
 function kite(set,t,g){

@@ -22,7 +22,7 @@ import {toys} from './toys.js'
 import {outfit} from './clothes.js'
 import {nature,temper} from './nature.js'
 import {traffic} from './traffic.js'
-import {enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
+import {televisions,enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),FOLDER='./characters/school/'
 const SWING=1.75,ADULT=1.67/1.9
@@ -278,6 +278,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  const ground=(x,z)=>level(x,z),handIn=(set,i,side)=>{const p=out.of(set.kids[i]);return p.leg?.set===set&&!p.act?handOf(p,side):null}
  function playthings(){
   play.begin(cam,clockTime)
+  for(const v of televisions){const d=hypot(v.at[0]-cam.position.x,v.at[1]-cam.position.z);if(d>150)continue;const [x,z,y,yaw]=v.tv;play.put('mast',v.mast[0],v.mast[2],v.mast[1],{yaw})
+   if(d<62&&!today.sets.some(q=>q.p===v&&t>=q.from-9&&t<=q.to+4))play.put('tv',x,y,z,{yaw,off:true})}
   for(const set of today.sets){
    if(t<set.from-9||t>set.to+4)continue;const d=hypot(set.at[0]-me.x,set.at[1]-me.z);if(d>limits.far+40)continue
    play.show(set,t,ground,handIn,i=>out.of(set.kids[i]).k)

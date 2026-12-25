@@ -10,6 +10,7 @@ const {sin,cos,hypot,abs,min,max,floor,ceil,round,atan2,PI,sqrt}=Math
 import {DAY,T,clock} from './clock.js'
 import {outer} from '../../land.js'
 import grounds from '../../playgrounds.json' with {type:'json'}
+import owners from '../../televisions.json' with {type:'json'}
 import {KINDS,FIT,slots} from './games.js'
 export {DAY,T,clock}
 
@@ -85,6 +86,9 @@ const ways_=new Map(),toward=p=>ways_.get(p)||ways_.set(p,reach(p.node,330)).get
 // Road corners from a node to a playground.
 function path_(from,p){const {via,root}=toward(p),out=[];let i=from,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
 for(const b of sites){b.node=node(...b.road);b.far=far[b.node]+hypot(b.gate[0]-b.road[0],b.gate[1]-b.road[1])}
+// The few houses with a television. It stands on the veranda, beside the door;
+// those who watch sit in the yard before it.
+export const televisions=owners.map((id,i)=>{const b=sites.find(b=>b.id===id),s=(x,z)=>spot(b,x,b.front+z);return {kind:'tv',i,id,node:b.node,road:b.road,gate:b.gate,at:s(1.6,2.9),face:b.a+PI,tv:[...s(1.75,.62),2.31,b.a],lamp:[...s(2.85,1.2),2.31],mast:[...s(4.02,-.4),2]}})
 // From a home's stretch of road to the school: [x, z, road width] corners.
 function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...nodes[i],w]);while(i!==root){const [j,k]=via[i];out.push([...nodes[j],k]);i=j}return out}
 
@@ -473,9 +477,9 @@ export function school(roll,day){
   // Too few for a game: they go where others are.
   for(const c of [...crew.values()].sort((a,b)=>a.kids.length-b.kids.length))if(c.kids.length&&c.kids.length<KINDS[c.kind].min){c.shut=true;const l=c.kids;c.kids=[];for(const a of l)pick(a,c)}
   for(const c of crew.values())if(c.kids.length<KINDS[c.kind].min)c.kids=[]
-  const lit=new Set(playgrounds.filter(p=>p.kind==='open'&&p.i%3===day%3)),dim=new Set(playgrounds.filter(p=>p.kind==='boats'||p.kind==='swim')),night=new Map()
+  const lit=new Set(televisions),dim=new Set(playgrounds.filter(p=>p.kind==='boats'||p.kind==='swim')),night=new Map()
   const direct=p=>p.kind==='pond'||p.edge?atan2(p.edge[0]-p.at[0],p.edge[1]-p.at[1]):atan2(p.road[0]-p.at[0],p.road[1]-p.at[1])
-  const put=(set,p)=>{const {spots:_,...rest}=set;Object.assign(set,rest,{p,at:p.at,edge:p.edge,r:p.r||3.2,tall:p.tall,seed:floor(r()*97),a:direct(p)+(set.kind==='iching'?PI/2:set.kind==='tv'?PI:0),n:set.kids.length,out:1});set.spots=slots(set);
+  const put=(set,p)=>{const {spots:_,...rest}=set;Object.assign(set,rest,{p,at:p.at,edge:p.edge,r:p.r||3.2,tall:p.tall,tv:p.tv,lamp:p.lamp,seed:floor(r()*97),a:p.face??direct(p)+(set.kind==='iching'?PI/2:0),n:set.kids.length,out:1});set.spots=slots(set);
    // Round the trees on it, or between them.
    if(p.kind==='wide'&&(set.kind==='hoop'||set.kind==='khol')){let best=-1,way;for(let R=set.r-.8;R>=3.4&&best<1.3;R-=.35)for(let k=0;k<9&&best<1.3;k++){const o=k?min(1.6,set.r-.8-R+.5):0,c=[p.at[0]+o*sin(k*PI/4),p.at[1]+o*cos(k*PI/4)];let d=9;for(let j=0;j<40;j++)d=min(d,trunk(c[0]+R*sin(j*PI/20),c[1]+R*cos(j*PI/20)));if(d>best){best=d;way=[c,R]}}
     set.at=way[0];set.rx=set.rz=way[1];delete set.track;set.spots=slots(set)}
@@ -488,8 +492,8 @@ export function school(roll,day){
    const stay=(t,clip,o)=>{const f=legs.at(-1).t1;if(t>f+.01)legs.push(leg('stay',f,t,clip,{...o,...tail}))}
    return {legs,tail,I,B,indoor,side,move,stay,trim:q=>q.length>2?q.slice(1,-1):q}}
   // From home to a place on a playground, back again, and from one to another.
-  const goto_=(a,from,p,s,mode)=>{const k=tools(a),road=k.trim(lane(path_(from??k.B.node,p),k.side,2)),head=from===undefined?[...k.I.way,[...k.B.gate]]:[[k.legs.at(-1).p[0],k.legs.at(-1).p[1]],[...nodes[from]]];if(from===undefined)head.unshift(k.indoor);k.move(curve([...head,...road,[...p.road],...(p.edge?[[p.at[0],p.at[1]]]:[]),[s[0],s[1]]],.4),mode)}
-  const homeward=(a,p,mode)=>{const k=tools(a),s=k.legs.at(-1).p,road=k.trim(lane(turned(path_(k.B.node,p)),k.side,2));return curve([[s[0],s[1]],...(p.edge?[[p.at[0],p.at[1]]]:[]),[...p.road],...road,[...k.B.gate],...back(k.I.way),k.indoor],.4)}
+  const goto_=(a,from,p,s,mode)=>{const k=tools(a),road=k.trim(lane(path_(from??k.B.node,p),k.side,2)),head=from===undefined?[...k.I.way,[...k.B.gate]]:[[k.legs.at(-1).p[0],k.legs.at(-1).p[1]],[...nodes[from]]];if(from===undefined)head.unshift(k.indoor);k.move(curve([...head,...road,[...p.road],...(p.gate?[[...p.gate]]:[]),...(p.edge?[[p.at[0],p.at[1]]]:[]),[s[0],s[1]]],.4),mode)}
+  const homeward=(a,p,mode)=>{const k=tools(a),s=k.legs.at(-1).p,road=k.trim(lane(turned(path_(k.B.node,p)),k.side,2));return curve([[s[0],s[1]],...(p.edge?[[p.at[0],p.at[1]]]:[]),...(p.gate?[[...p.gate]]:[]),[...p.road],...road,[...k.B.gate],...back(k.I.way),k.indoor],.4)}
   for(const c of crew.values()){if(!c.kids.length)continue;const set=put({kind:c.kind,kids:c.kids},c.p),end=T.dusk+(r()-.5)*36
    // Whoever comes last is not waited for longer than this.
    c.kids.forEach((a,i)=>{const s=set.spots[i];goto_(a,undefined,c.p,s,r()<.6||near.get(a).find(q=>q.p===c.p).d>90?'run':'walk')})

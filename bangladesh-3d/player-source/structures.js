@@ -1,3 +1,4 @@
+import owners from './televisions.json';
 // Houses and shops modelled in Blender (village_kit.py). Every unit is a set of
 // meshes, one per material, drawn as instances and streamed round the camera.
 import * as T from "three";
@@ -107,6 +108,7 @@ export function settle(scene) {
     const tint = { tin: kind === "HomeSemi" ? color(0xffffff) : pick(sheetTone), limewash: pick(wallTone, b.n % 6), joinery: pick(doorTone, b.n % 5) };
     put(kind, kind + "Far", m, 1, tint); solids(kind, m, out);
     const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
+    if (owners.includes(b.id)) { info.Television ??= { solids: [[1.75, 0.86, 0.62, 1, 1.1, 0.56, 0, "wood"], [4.02, 2.7, -0.4, 0.08, 5.4, 0.08, 0, "wood"]], marks: {} }; solids("Television", m, out); }
     const glow = put(null, "Glow", m, 1); glow.window = true;
     const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
     for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {

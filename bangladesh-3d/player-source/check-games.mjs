@@ -2,7 +2,7 @@
 // anybody ever flung about, do the things stay where they belong, and are they
 // all in bed at night? Run: node check-games.mjs
 import fs from 'node:fs'
-import {plant,enrol,school,T,DAY,playgrounds,find,sites} from './player/school/plan.js'
+import {plant,enrol,school,T,DAY,playgrounds,televisions,find,sites} from './player/school/plan.js'
 import {roster} from './player/school/roster.js'
 import {pose,things,round_,KINDS} from './player/school/games.js'
 const trees=(()=>{const list=[],plan=JSON.parse(fs.readFileSync('parcels.json'));for(const t of JSON.parse(fs.readFileSync('planting.json'))){const m=plan.moved[t.id];list.push(m?{...t,x:m[0],z:m[1]}:t)}return list.concat(plan.trees)})();plant(trees)
@@ -18,6 +18,7 @@ for(const day of [0,1,2,3,4,5,6,7,8,9,10,11,12]){
  ok(out.every(q=>q.kids.every(a=>s.plan.get(a).filter(l=>l.set).every(l=>l.home||!l.set.out))),'in their own clothes')
  let near=9,which='';for(const q of out)for(let t=q.from;t<q.to&&t<q.from+40;t+=.25)for(let i=0;i<q.n;i++){if(q.edge)break;pose(q,i,t,()=>2,{},1);const o=pose(q,i,t,()=>2,{}),d=Math.min(...trees.filter(k=>Math.abs(k.x-q.at[0])<9&&Math.abs(k.z-q.at[1])<9).map(k=>Math.hypot(k.x-o.x,k.z-o.z)));if(d<near){near=d;which=q.kind+' '+q.at}}
  ok(near>.45,'clear of the trees by',near.toFixed(2),'m',which)
+ ok(out.filter(q=>q.kind==='tv').every(q=>televisions.includes(q.p)&&q.spots.every(s=>Math.hypot(s[0]-q.tv[0],s[1]-q.tv[1])<4.2)),'television only at a house that has one,',out.filter(q=>q.kind==='tv').length,'of',televisions.length,'on tonight')
  ok(inn.every(q=>q.kids.every(a=>!s.plan.get(a).find(l=>l.set===q).home)),'in uniform at school')
  ok([...s.plan].filter(([a])=>a.seat).every(([,L])=>L.at(-1).bed&&L.at(-1).t0<DAY-5),'all in bed by',Math.max(...[...s.plan].filter(([a])=>a.seat).map(([,L])=>L.at(-1).t0)).toFixed(0),'of',DAY)
  // Nobody moves faster than a child can, or stands in another.
