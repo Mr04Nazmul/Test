@@ -16,7 +16,7 @@ const groups={
   put(...b(3));step(2);S.lanes.stop(k);step(40);const held=k.stop;put(...b(0));step(20);const got=c.life.tasks.list.map(l=>l.id).includes('take')&&S.lanes.take(k);step(330);const on=s.riding,a=s.p.clone();go(0,1);step(180);go(0,0)
   return {held,got,on,rode:s.p.distanceTo(a),puller:S.strays.length,foot:k.rider.onfoot,ok:held&&got&&on&&S.strays.length===1&&s.p.distanceTo(a)>3}},
  crash:()=>{const T=G.ph.transport,runs=[];for(const [i,turn] of [[0,1.571],[1,1.571],[2,3.1416]]){at(200+i);step(2);const k=S.ricks.filter(k=>k.leg.k==='move'&&!k.gone&&!k.taken&&k.o.v>1&&k.leg.t1-S.second>14)[i],yaw=k.yaw+turn,f=[Math.sin(yaw),Math.cos(yaw)]
-   put(k.px-f[0]*5.5+1.1*f[1],k.pz-f[1]*5.5-1.1*f[0],k.py+.1);step(1);T.deliver('rickshaw',{x:k.px-f[0]*5.5,y:k.py+.04,z:k.pz-f[1]*5.5},yaw);let n=0;while(!(s.riding&&T.ride.metrics.state==='ride')&&n++<400){k.halt=1e9;step()}
+   put(k.px-f[0]*(i===1?4.6:5.5)+1.1*f[1],k.pz-f[1]*(i===1?4.6:5.5)-1.1*f[0],k.py+.1);step(1);T.deliver('rickshaw',{x:k.px-f[0]*(i===1?4.6:5.5),y:k.py+.04,z:k.pz-f[1]*(i===1?4.6:5.5)},yaw);let n=0;while(!(s.riding&&T.ride.metrics.state==='ride')&&n++<400){k.halt=1e9;step()}
    const cart=T.cart.body;for(let j=0;j<3;j++){cart.setLinvel({x:f[0]*5,y:0,z:f[1]*5},true);step()}go(0,1);n=0;while(!k.knock&&n++<90)step();go(0,0);const a=cart.translation(),b=[k.px,k.pz],force=k.knock?.force||0;let rise=0;k.halt=0
    step(75,()=>{rise=Math.max(rise,cart.translation().y-k.py)});const e=cart.translation();runs.push({force,mine:Math.hypot(e.x-a.x,e.z-a.z),his:Math.hypot(k.px-b[0],k.pz-b[1]),rise,riding:s.riding});if(s.riding){T.ride.toggle();step(200)}s.fall=0;step(60)}
   return {runs,ok:runs.every(r=>r.force>.5&&r.mine<5&&r.his>.2&&r.rise<.4&&r.riding)}},

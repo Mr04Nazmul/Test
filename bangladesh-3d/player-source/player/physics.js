@@ -55,8 +55,9 @@ export async function physics(scene,p){
  const material=new Map()
  const solid=(d,type)=>{let c=world.createCollider(d.setCollisionGroups(0x0008ffff));material.set(c.handle,type);return c}
  const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
- // The end of the land stops wheels and boats as well.
- for(const k of [-1,1]){solid(R.ColliderDesc.cuboid(1,40,LIMIT+2).setTranslation(k*(LIMIT-1),0,0),'concrete');solid(R.ColliderDesc.cuboid(LIMIT+2,40,1).setTranslation(0,0,k*(LIMIT-1)),'concrete')}
+ // The end of the land stops wheels and boats; whoever is on foot is held back without a bump.
+ const EDGE=LIMIT-2.4,end=(x,z,X,Z)=>solid(R.ColliderDesc.cuboid(x,40,z).setTranslation(X,0,Z),'concrete').setCollisionGroups(0x0008fffb)
+ for(const k of [-1,1]){end(1,LIMIT+2,k*(LIMIT-1),0);end(LIMIT+2,1,0,k*(LIMIT-1))}
  let prior=''
  function region(force=false){
   const id=key(p.x,p.z)
@@ -233,7 +234,7 @@ export async function physics(scene,p){
   }
   onFoot=!!intent
   const {d}=result
-  p.add(d);p.x=T.MathUtils.clamp(p.x,.4-LIMIT,LIMIT-.4);p.z=T.MathUtils.clamp(p.z,.4-LIMIT,LIMIT-.4)
+  p.add(d);p.x=T.MathUtils.clamp(p.x,-EDGE,EDGE);p.z=T.MathUtils.clamp(p.z,-EDGE,EDGE)
   body.setNextKinematicTranslation(new V(p.x,p.y+h/2,p.z))
   simulation.beforeStep?.(dt)
   runtime.fixedUpdate(dt)
