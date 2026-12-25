@@ -115,7 +115,10 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    return
   }
   if(p.veer)p.veer=abs(p.veer)<.004?0:T.MathUtils.damp(p.veer,0,5,dt)
-  const patient=p.held<(wheels?6:2.2);let stop=p.halt>clockTime||p.bumped,want=0,held=false
+  // Two on cycles in one place would each wait for the other for ever, and all
+  // the rest behind them: after a while one simply rides on.
+  if(wheels&&p.held>9&&!(p.wait>.2)){p.loose=clockTime+3+p.a.i%4;p.held=0}
+  const loose=wheels&&p.loose>clockTime,patient=p.held<(wheels?6:2.2);let stop=p.halt>clockTime||p.bumped,want=0,held=false
   if(near&&g.k==='move'&&o.v>.05){
    const X=o.x+fz*p.side,Z=o.z-fx*p.side,look=wheels?1.6+o.v*.75:1.5
    const see=(x,z,r,same,him)=>{
@@ -138,8 +141,9 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
     // One lies on the road and its people stand by it: wait until it is up.
     if(wheels&&q.over&&along>.5){const dx=q.px-X,dz=q.pz-Z,f=dx*fx+dz*fz;if(abs(dx*fz-dz*fx)<2.2&&f>.9&&f<5){stop=true;continue}}
     // On wheels one behind the other, never two in one place.
+    if(loose&&q.leg.clip==='ride')continue
     if(wheels&&q.leg.clip==='ride'&&along>.5&&q.leg.k==='move'){const big=p.rider||q.rider, dx=q.px-X,dz=q.pz-Z,f=dx*fx+dz*fz;if(abs(dx*fz-dz*fx)<(big?1:.42)&&f<(big?3.2:1.9)&&(f>.4||f>-.4&&q.a.i<p.a.i)){stop=true;continue}}
-    see(q.px,q.pz,q.half*(wheels&&q.stop?1.25:.8),wheels&&along>.5&&(q.stop||q.halt>clockTime||q.over)&&(q.leg.clip==='ride')?'queue':along>.3&&q.leg.k==='move'&&q.o.v>.05&&(q.o.v<=o.v+.01||q.a.i<p.a.i)&&!wheels?true:false,false)
+    see(q.px,q.pz,q.half*(wheels&&q.stop?1.25:.8),wheels&&along>.5&&(q.stop||q.halt>clockTime||q.over)&&(q.leg.clip==='ride')&&((q.px-X)*fx+(q.pz-Z)*fz>.4||q.a.i<p.a.i)?'queue':along>.3&&q.leg.k==='move'&&q.o.v>.05&&(q.o.v<=o.v+.01||q.a.i<p.a.i)&&!wheels?true:false,false)
    }
    const other=want;want=0;if(me.on&&abs(me.y-(tight?o.y:p.ground??me.y))<1.2)see(me.x,me.z,me.wide,true,true)
    if(!want)want=other // he comes first
@@ -153,7 +157,10 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(me.on&&abs(me.y-(p.ground??me.y))<1.2)apart(me.x,me.z,me.wide+.36,14)
    const cx=floor(p.px/2),cz=floor(p.pz/2);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of grid.get((cx+i)*8192+cz+j)||[])if(q!==p&&!q.rider&&abs((q.ground??0)-(p.ground??0))<1){apart(q.px,q.pz,.42,5);if(q.a.i<p.a.i&&hypot(q.px-p.px,q.pz-p.pz)<.3&&fx*sin(q.yaw)+fz*cos(q.yaw)>.5)p.lag+=dt*.5}
   }
-  const aim=stop?p.side:near&&want?p.side+want:0;p.aside=T.MathUtils.damp(p.aside,aim,want?7:2.4,dt);p.side=T.MathUtils.damp(p.side,p.aside,9,dt)
+  // Each has his own line to walk on, all to the left, so that those who come
+  // and those who go do not walk through each other.
+  const line=near&&g.k==='move'&&!wheels&&g.path?.length>3?max(0,min(1,o.d/1.3,(g.path.length-o.d)/1.3))*(tight?.05+.21*(p.a.i*.618%1):.08+.5*(p.a.i*.618%1)):0
+  const aim=stop?p.side:near&&want?p.side+want:line;p.aside=T.MathUtils.damp(p.aside,aim,want?7:2.4,dt);p.side=T.MathUtils.damp(p.side,p.aside,9,dt)
  }
  // ---- the games ------------------------------------------------------------
  function games(dt){

@@ -208,6 +208,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(c)tell(c.jumuah?'আজ শুক্রবার — জুমার আযান হচ্ছে':({fajr:'ফজরের',dhuhr:'যোহরের',asr:'আসরের',maghrib:'মাগরিবের',isha:'এশার'})[c.id]+' আযান হচ্ছে')
   out.cost.ms=T.MathUtils.lerp(out.cost.ms||0,performance.now()-from,.05)
  }
+ // Which way they pray here, and a door that opens for one who comes home.
+ out.qibla=(x,z)=>{const m=MOSQUES.reduce((a,b)=>hypot(a.x-x,a.z-z)<hypot(b.x-x,b.z-z)?a:b);return m.a+PI};out.open=f=>school.opening?.(f)
  Object.assign(out,{update:dt=>{if(!update.off)update(dt)},MOSQUES,PRAYERS,kept,draw,me})
  out.plan1=(l,d)=>finish(village(l,l.places,d))
  const live={t:()=>t,today:()=>weekday(dayOf(school.day,t)),call:()=>call,reading:()=>reading,busy:()=>!!working};for(const [k,get] of Object.entries(live))Object.defineProperty(out,k,{get})

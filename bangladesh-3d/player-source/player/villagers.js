@@ -1,3 +1,4 @@
+import {routine} from './routine.js'
 import {impact} from './impact.js'
 import {loadCaptures,createRig,poseBlend} from './body/captures.js'
 import {createLiving} from './body/living.js'
@@ -67,7 +68,7 @@ function release(model,shared=false) {
   for(const r of resources)r.dispose()
 }
 
-export function villagers(scene,ph,s,tell,sound,cam){
+export function villagers(scene,ph,s,tell,sound,cam,now){
   const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
   const world=ph.world
   const residents=routes.map(([id,name,role,h,x,z,bx,bz],i)=>{
@@ -100,8 +101,9 @@ export function villagers(scene,ph,s,tell,sound,cam){
     residents.splice(residents.indexOf(a),1)
   }
   let loading=0,clock=0
-  function distance(a){const p=a.model&&(a.away||a.duty)?a.body.translation():a;return Math.hypot(s.p.x-p.x,s.p.z-p.z)}
+  function distance(a){const p=a.model&&(a.away||a.duty||a.goal)?a.body.translation():a;return Math.hypot(s.p.x-p.x,s.p.z-p.z)}
   function clear(a){
+    a.devout=a.goal=a.path=null;a.prayed=false
     a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
@@ -221,11 +223,12 @@ export function villagers(scene,ph,s,tell,sound,cam){
       if(a.aboard&&!a.solid)body.setEnabled(false)
       scene.add(model)
   }
+  const life=now&&routine({residents,s,ph,cam,now,clear})
   function update(dt){
-    clock+=dt
+    clock+=dt;life?.update(dt)
     for(const a of [...residents])if(a.model&&!a.far&&distance(a)>27){clear(a);if(a.keeper){residents.splice(residents.indexOf(a),1);a.gone?.(a)}}
     if(loading<2){
-      const next=residents.filter(a=>!a.model&&!a.loading&&clock>=a.retry&&!a.keeper&&(a.far||distance(a)<20))
+      const next=residents.filter(a=>!a.model&&!a.loading&&!a.inside&&clock>=a.retry&&!a.keeper&&(a.far||distance(a)<20))
         .sort((a,b)=>distance(a)-distance(b))[0]
       if(next)load(next)
     }
@@ -237,8 +240,8 @@ export function villagers(scene,ph,s,tell,sound,cam){
       const p=a.body.translation()
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       if(a.shift){a.shift.multiplyScalar(Math.exp(-dt*5));a.model.position.add(a.shift);if(a.shift.lengthSq()<1e-5)a.shift=null}
-      a.pose(a,s,dt)
-      a.model.updateMatrixWorld(true);mind.gesture(a,dt);a.after?.(a,dt)
+      a.devout?.undo();a.pose(a,s,dt)
+      a.model.updateMatrixWorld(true);if(!a.devout?.w)mind.gesture(a,dt);a.after?.(a,dt);if(a.devout?.busy){a.devout.update(dt);a.model.updateMatrixWorld(true)}
       a.flesh?.update(dt)
     }
     for(const a of [...residents])if(a.leaving)a.home(a)
@@ -274,7 +277,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       const cart=s.riding&&range<3.2&&ph.transport?.cart?.body
       if(cart&&struck(a,p,cart))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
-      if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper){
+      if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper&&!a.devout?.busy){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
@@ -282,7 +285,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
           const hello=a.police||s.fight>0||mind.mishap?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
         }
       }
-      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)
+      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
       a.pace=mood?.pace;if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)

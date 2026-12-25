@@ -3,13 +3,13 @@
 import * as T from 'three'
 import {homes,bright,dark} from '../structures.js'
 import {rests} from '../teahouse.js'
-import {setHour,hour} from '../sky'
+import {setHour,hour,second} from '../sky'
 import {keepers} from './keepers.js'
 import {fumes} from './fumes.js'
 const V=T.Vector3,CREDIT=300,WAGE=300,CIG=10
 const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])
 export function errands(scene,s,c,ph,man,stalls,near){
- const shop=keepers(scene,ph,s,c.tell,c.a,()=>man.rge?.bones.Head),smoke=fumes(scene),floors=homes.flatMap(h=>h.floors)
+ const shop=keepers(scene,ph,s,c.tell,c.a,()=>man.rge?.bones.Head,second),smoke=fumes(scene),floors=homes.flatMap(h=>h.floors)
  s.lights??={};s.due??=0;s.cigs??=0
  for(const f of floors)if(f.id in s.lights)f.lamp.on=s.lights[f.id]
  const dim=document.createElement('div');dim.id='sleep';document.body.append(dim)
@@ -25,6 +25,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
  function ask(b,kind,args,price,done){
   if(shut())return 'আগে হাত খালি করুন।'
   const a=shop.at(b.store);if(b.store.out)return 'দোকানে কেউ নেই।';if(!a)return 'দোকানদার আসছেন, একটু দাঁড়ান।'
+  if(a.devout?.busy)return a.steps.length?'দোকানদার নামাজ পড়ছেন, একটু দাঁড়ান।':'দোকানদার উঠছেন, একটু দাঁড়ান।'
   if(a.order)return 'আগের কাজটা শেষ হোক ভাই।'
   const cash=s.money>=price,no=pay(price);if(no)return no
   ph.chatter?.own('buy',.1,.7);shop.order(b.store,kind,args,done,()=>{if(cash)s.money+=price;else s.due-=price;c.save()})

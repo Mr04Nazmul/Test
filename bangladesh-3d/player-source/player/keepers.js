@@ -11,12 +11,14 @@ import {standingArms} from './arms.js'
 import {product} from './goods'
 import {speakingFace} from './lips.js'
 import {stores} from '../structures.js'
+import {devotion} from './devotion.js'
+import {PRAYERS} from './village/plan.js'
 const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
 const DOWN=new V(0,-1,0),figures=['03','05','06'],TALL=1.67,MOST=2,HOME=[-.6,-1.05],post=b=>b.type===9?[1.15,-1.15]:HOME
 // In front of the counter there is a way between the two benches.
 const GATE=[1.2,-1],DOOR=[1.2,.36],GAP=[.05,.42],YARD=[.05,1.8]
 export const calls=['আসেন ভাই, কী লাগবে?','বসেন ভাই, চা দেই?','তাজা সবজি আছে ভাই','নদীর তাজা মাছ, দেখেন','মিষ্টি আম আছে ভাই','কোন চাল নিবেন ভাই?','আসেন, কাপড় দেখেন','মাপ দিবেন ভাই?','কী ওষুধ লাগবে?','বসেন ভাই, চুল কাটবেন?','বসেন ভাই, গরম ভাত আছে','টাটকা মিষ্টি আছে ভাই','চাকায় হাওয়া লাগবে?','রিচার্জ লাগবে ভাই?','কী জিনিস লাগবে?','খাতা কলম লাগবে?','ভালো বীজ আছে ভাই','বসেন, ফুচকা দেই?']
-export function keepers(scene,ph,s,tell,sound,skull=()=>null){
+export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
  const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder),files=new Map(),staff=new Map()
  const {world,R}=ph;let captures=null,loading=false,look=0,clock=0,retry=0
  const local=(b,p)=>p.clone().applyMatrix4(b.inverse),there=(b,x,y,z)=>new V(x,y,z).applyMatrix4(b.matrix)
@@ -36,7 +38,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    const idle=mixer.clipAction(standingArms(model,b.serial)).play(),walk=mixer.clipAction(stride);walk.play().setEffectiveWeight(0);idle.time=b.serial*.7
    const hull=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());world.createCollider(R.ColliderDesc.capsule(.55,.24),hull)
    const a={b,id:b.id,appearance:+id,h:TALL,lip:speakingFace(model,+id),figure:id,model,rig,mixer,idle,walk,pace,hull,acting:createActivities(rig,model,model),x:post(b)[0],z:post(b)[1],yaw:0,speed:0,floor:.16,steps:[],rest:4+Math.random()*8,said:-99,mix:0}
-   staff.set(b.id,a);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
+   staff.set(b.id,a);mixer.update(0);scene.add(model);place(a);hull.setTranslation(hull.nextTranslation(),true)
   }catch(e){if(!b.out){retry=clock+15;console.warn('No shopkeeper',b.id,e)}}
   loading=false
  }
@@ -68,6 +70,18 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
   if(a.order)settle(a,false)
   a.b.kettle&&(a.b.kettle.hidden=false)
   a.mixer.stopAllAction();a.model.removeFromParent();world.removeRigidBody(a.hull);staff.delete(a.b.id)
+ }
+ // Five times a day he prays, in the narrow way behind his own counter, and at
+ // night he sits down there until somebody comes.
+ const lately=new Map(),due=()=>{const t=now();return PRAYERS.find(p=>{const at=p.jamaat%1740;return t>at+4&&t<at+45})}
+ function devout(a,d){
+  const lib=ph.village?.lib?.[a.figure];if(!lib||a.b.type===9)return
+  a.devout??=devotion(lib,a.rig.bones);if(!a.devout)return
+  const p=due(),t=now(),quiet=!a.order&&!a.acting.id&&!a.steps.length
+  if(p&&quiet&&lately.get(a.b.id)!==p.id){lately.set(a.b.id,p.id);a.steps=[...(a.devout.w?[a=>{a.devout.rise();return !a.devout.w}]:[]),go(.25,-1.16),face(-PI/2),run(a=>{a.devout.pray(2,true)}),a=>{a.want=0;return !a.devout.busy},...home(a.b)];return}
+  if(!p)lately.delete(a.b.id)
+  const night=t>1610||t<66
+  if(night&&quiet&&d>4.6)a.devout.sit('mat');else if(a.devout.w&&!a.steps.length)a.devout.rise()
  }
  function place(a){
   const p=there(a.b,a.x,0,a.z)
@@ -170,7 +184,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
   }
  }
  function order(b,kind,args,done,back){
-  const a=staff.get(b.id);if(!a||a.order)return false
+  const a=staff.get(b.id);if(!a||a.order||a.devout?.w>.2)return false
   a.acting.cancel();a.order={done,back,kind};a.steps=[...jobs[kind](...args),...home(b)];return true
  }
  function update(dt){
@@ -183,9 +197,9 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
   }
   for(const a of [...staff.values()]){
    const p=local(a.b,s.p),d=hypot(p.x-a.x,p.z-a.z)
-   a.want=0
+   a.want=0;devout(a,d)
    if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
-   else{
+   else if(!a.devout?.w){
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
     if(d<3.4&&clock-a.said>45&&!s.message&&!s.riding){a.said=clock;ph.temper.say(a,calls[a.b.type])}
     if(a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
@@ -194,9 +208,9 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null){
    a.walk.setEffectiveWeight(a.mix);a.idle.setEffectiveWeight(1-a.mix);a.walk.timeScale=max(.3,a.speed/a.pace)
    place(a)
    // The mixer leaves alone what the clip holds still: undo what the hands and head did.
-   if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
+   a.devout?.undo();if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
    a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
-   a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*min(1,dt*22);if(!a.order)ph.temper.gesture(a,dt);a.model.updateMatrixWorld(true);a.acting.seat()
+   a.model.updateMatrixWorld(true);a.acting.update(dt,1);a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*min(1,dt*22);if(!a.order)ph.temper.gesture(a,dt);a.devout?.update(dt);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
  return {update,order,staff,stores,evict,at:b=>staff.get(b.id),jobs}

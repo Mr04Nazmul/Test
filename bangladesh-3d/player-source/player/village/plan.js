@@ -101,7 +101,9 @@ export function between(A,B,keep){
  return polyline(out)
 }
 // Into the row: along the free aisle behind, then forward to his place.
-export const seatIn=(m,s)=>({key:'mosque',p:s.p,out:[m.slot(s.x,m.aisle).slice(0,3),...flip(m.enter)],row:s.j})
+// Straight back from his place to the aisle, but round a pillar that stands there.
+const lane=(m,x,z)=>{if(!m.big||z>2.2||abs(abs(x)-3.7)>.62)return [m.slot(x,m.aisle)];const c=x<0?-1:1,w=c*(abs(x)<3.7?2.95:4.45);return [m.slot(w,z+.45),m.slot(w,m.aisle)]}
+export const seatIn=(m,s)=>({key:'mosque',p:s.p,out:[...lane(m,s.x,s.z).map(p=>p.slice(0,3)),...flip(m.enter)],row:s.j})
 // ---- one day ----------------------------------------------------------------------
 // `places`: {ponds:[{stands,waters}], baths:Map(home→place)}, found by the game.
 // Legs like those of the school: stay at p, or move along a path; `dress` is
