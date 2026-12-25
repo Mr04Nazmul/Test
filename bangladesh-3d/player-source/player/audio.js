@@ -6,9 +6,20 @@ export function sound(s){
  let ctx,analyser,source,buf
  const audio=new Audio()
  let url
- const resume=()=>{if(!window.AudioContext)return;if(!ctx){ctx=new AudioContext();world.start(ctx)}if(ctx.state!=='running')ctx.resume().catch(()=>{})}
+ // An iPhone counts this as mere ringing and mutes it with the switch at its side,
+ // unless it is told that it is a thing to be listened to, like a film.
+ let hush
+ const aloud=()=>{
+  try{if(navigator.audioSession){navigator.audioSession.type='playback';return}}catch{}
+  // Older ones take the hint from a playing element, be it silent.
+  if(!/iP(hone|ad|od)/.test(navigator.userAgent))return
+  if(!hush){const n=8000,b=new DataView(new ArrayBuffer(44+n)),t=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));t(0,'RIFF');b.setUint32(4,36+n,true);t(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,8000,true);b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);t(36,'data');b.setUint32(40,n,true);for(let i=0;i<n;i++)b.setUint8(44+i,128)
+   hush=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));hush.loop=true}
+  if(hush.paused)hush.play().catch(()=>{})
+ }
+ const resume=()=>{if(!window.AudioContext)return;aloud();if(!ctx){ctx=new AudioContext();world.start(ctx)}if(ctx.state!=='running')ctx.resume().catch(()=>{})}
  // Nothing plays on in a pocket or behind another page.
- document.addEventListener('visibilitychange',()=>{if(document.hidden)ctx?.suspend();else if(ctx)resume()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){ctx?.suspend();hush?.pause()}else if(ctx)resume()})
  let foot=0
  const vary=(n,k=.07)=>n*(1-k+2*k*Math.random())
  function recorded(id){

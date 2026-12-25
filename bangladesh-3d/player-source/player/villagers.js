@@ -5,6 +5,7 @@ import {createActivities} from './body/activities.js'
 import {createMeeting} from './body/meeting.js'
 import {residentMotion} from './resident-motion.js'
 import {softBody} from './body/flesh.js'
+import {speakingFace} from './lips.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
 import {createBrawl} from './brawl.js'
@@ -205,6 +206,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       a.rig=rig;a.acting=acting;a.meet=false
       if(rig)a.flesh=softBody(model)
       if(paint)paint()
+      a.lip=a.appearance?speakingFace(model,a.appearance):null
       a.pose=residentMotion(model,world)
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
@@ -228,6 +230,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
+      if(a.lip)a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*Math.min(1,dt*22)
       if(a.fall){a.fall.pose();a.flesh?.update(dt);continue}
       // On a seat, of a car or behind a desk, and on the way there or back.
       if(a.aboard){a.aboard(a,dt);a.flesh?.update(dt);continue}
@@ -235,7 +238,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       if(a.shift){a.shift.multiplyScalar(Math.exp(-dt*5));a.model.position.add(a.shift);if(a.shift.lengthSq()<1e-5)a.shift=null}
       a.pose(a,s,dt)
-      a.model.updateMatrixWorld(true);mind.gesture(a);a.after?.(a,dt)
+      a.model.updateMatrixWorld(true);mind.gesture(a,dt);a.after?.(a,dt)
       a.flesh?.update(dt)
     }
     for(const a of [...residents])if(a.leaving)a.home(a)
@@ -276,7 +279,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          tell(a.name+' · '+a.role+(a.police||s.fight>0?'':' — '+greeting(a)))
+          const hello=a.police||s.fight>0?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
         }
       }
       const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)
@@ -290,6 +293,7 @@ export function villagers(scene,ph,s,tell,sound,cam){
       const move=mood?mood.go&&(mood.face||mood.yaw!==undefined||Math.abs(turn)<.9):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
+      {const w=!a.police&&ph.danger.inside(p.x,p.y-a.h/2,p.z,.28);if(w){const l=Math.hypot(w.x,w.z),k=Math.min(1,5*dt/l);delta.x+=w.x*k;delta.z+=w.z*k}}
       a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
       const d=a.control.computedMovement()
       if(a.control.computedGrounded())a.vy=0

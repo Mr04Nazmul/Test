@@ -50,7 +50,9 @@ export function patrol(a,ph,{ground,ahead}){
    if(abs(d)<.5||turns.n>7){turns=null}
    else{
     turns.side??=d>0?1:-1;turns.left-=abs(v*tan(steer)/BASE)*dt
-    drive(turns.side*turns.k*LOCK,abs(steer-turns.side*turns.k*LOCK)>.25&&abs(v)>.4?0:2.3*turns.k,dt)
+    // Not over anybody who is still in the way of its nose or its tail.
+    const shut=ahead(at,v,0,turns.k,4.2)&&(turns.wait=(turns.wait||0)+dt)<7
+    if(shut)drive(steer,0,dt);else drive(turns.side*turns.k*LOCK,abs(steer-turns.side*turns.k*LOCK)>.25&&abs(v)>.4?0:2.3*turns.k,dt)
     if(turns.left<0){turns.k*=-1;turns.n++;turns.left=1.0}
    }
   }else if(line){
@@ -65,9 +67,9 @@ export function patrol(a,ph,{ground,ahead}){
    let want=min(limit,sqrt(2*2.4*max(0,left-.1))+.25,bend>.12?max(2.6,limit*(1-bend*.85)):limit)
    if(block){
     wait+=dt;const gapTo=block.d-(block.stop?2.1:1.2)
-    if(!room||block.stop)want=min(want,gapTo<=.2?0:sqrt(2*4*gapTo));else want=min(want,6.5)
+    if(!room||block.stop)want=min(want,gapTo<=.2?0:sqrt(2*4*gapTo));else want=min(want,6.5,sqrt(2*4*max(0,gapTo))+max(0,off-1)*3)
     // Those who do not get out of the way are passed at a crawl.
-    if(!block.stop&&wait>3)want=max(want,1.7)
+    if(!block.stop&&(gapTo>.2?wait>3:wait>9))want=max(want,gapTo>.2?1.7:.8)
    }else wait=max(0,wait-dt*2)
    api.blocked=wait
    drive(atan2(2*BASE*sin(ang),max(1.5,hypot(tx-at.x,tz-at.z))),want,dt)

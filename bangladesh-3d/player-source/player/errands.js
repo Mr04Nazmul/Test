@@ -27,7 +27,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
   const a=shop.at(b.store);if(b.store.out)return 'দোকানে কেউ নেই।';if(!a)return 'দোকানদার আসছেন, একটু দাঁড়ান।'
   if(a.order)return 'আগের কাজটা শেষ হোক ভাই।'
   const cash=s.money>=price,no=pay(price);if(no)return no
-  shop.order(b.store,kind,args,done,()=>{if(cash)s.money+=price;else s.due-=price;c.save()})
+  ph.chatter?.own('buy',.1,.7);shop.order(b.store,kind,args,done,()=>{if(cash)s.money+=price;else s.due-=price;c.save()})
   c.a.play('pickup');c.save();return null
  }
  const mend=()=>{s.health=Math.min(100,s.health+30);s.injury=Math.max(0,s.injury-45);s.limp=0;c.tell('ব্যান্ডেজ করা হলো')}

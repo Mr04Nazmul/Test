@@ -47,6 +47,9 @@
       #boot{position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:#1c1024 center/cover;pointer-events:none;transition:opacity .45s}
       #boot .stage{position:absolute;inset:0}
       #boot .poster{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
+      /* An iPhone may leave a bare strip above the page, in the colour of #boot: the sky fades into it. */
+      #boot .sky{position:absolute;inset:0 0 auto;height:62%;display:none;background:linear-gradient(#1c1024,#1c1024e0 14%,#1c102499 38%,#1c102440 68%,#1c102400)}
+      html.short #boot .sky{display:block}
       #boot .title{position:absolute;left:50%;top:2.2%;height:18%;max-width:80%;object-fit:contain;transform:translateX(-50%)}
       #boot .bar{position:absolute;left:28%;right:27%;top:83.5%;height:max(6px,1.1%);border-radius:9px;background:#1a0c06b8;box-shadow:0 0 0 1px #ffe2a859,0 2px 10px #0009;overflow:hidden}
       #boot .bar i{position:absolute;inset:0;border-radius:9px;background:linear-gradient(#fff3cf,#f3c667 45%,#c98a35);transform:translateX(-100%);transition:transform .6s ease-out}
@@ -64,11 +67,24 @@
         if(!q.has('play')||q.has('capture'))return
         const boot=document.createElement('div');boot.id='boot'
         boot.style.backgroundImage='url(data:image/webp;base64,UklGRuIAAABXRUJQVlA4INYAAAAwBgCdASogABIAPu1krFAppSQisBgIATAdiWIAnTLfZwIACVXy30xan1X9q3QXVMnt6lWW450xW1QAAP7pQZgOCkwfxbI1Mx4yMAZIj9ABQNKHKysRzimcmmxnqiq/l53jeVkg9rTnrS+KpdSKSibWCfFsAcSCcbgS9m4Vg5Da0aAxuL7WLxzwSvN6VrZNGwEtX0q4dFD+w2gxpaqRXzaf9YQ2UDQIY1O6AggasycglRpZ2BbbJbhcjmuVDZYDAsRc71wJtHEJEDV9tpcrWrlokKYO8AAA)'
-        boot.innerHTML='<div class="stage"><img class="poster" alt=""><img class="title" alt="Legends of Bengal: Rupnagar"><div class="bar" role="progressbar" aria-label="Loading"><i></i></div></div>'
+        boot.innerHTML='<div class="stage"><img class="poster" alt=""><div class="sky"></div><img class="title" alt="Legends of Bengal: Rupnagar"><div class="bar" role="progressbar" aria-label="Loading"><i></i></div></div>'
         const [poster,title]=boot.querySelectorAll('img'),fill=boot.querySelector('i')
         poster.fetchPriority='high';poster.src='./loading/poster.webp';title.src='./loading/title.webp'
         // Beside body, so that the opening does not hide it with the game's buttons.
         root.append(boot);root.classList.add('booting')
+        // Opened from the home screen with the phone on its side, iOS can lay the page out
+        // too low and too short until something makes it measure again (WebKit 336512).
+        // Asking anew for the whole screen may do that; until it is right the sky hides it.
+        if(navigator.standalone||matchMedia('(display-mode:standalone)').matches){
+          const view=document.querySelector('meta[name=viewport]'),whole=view.content;let tries=0
+          const short=()=>{const g=innerWidth>innerHeight?Math.min(screen.width,screen.height)-innerHeight:0,on=g>24&&g<130;root.classList.toggle('short',on);return on}
+          const again=()=>{
+            if(!short()||tries>=5)return
+            tries++;view.content=whole.replace('viewport-fit=cover','viewport-fit=auto')
+            setTimeout(()=>{view.content=whole;setTimeout(short,400)},80);setTimeout(again,1500*tries)
+          }
+          addEventListener('resize',short);short();setTimeout(again,250)
+        }
         // The bar only moves forward. A long transition keeps it going while the
         // game is busy, since the browser runs it apart from the page's own work.
         let at=0,watch,done=false
@@ -150,7 +166,7 @@
       })()
     </script>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-D6Uy-EZc.js"></script>
+    <script type="module" crossorigin src="./assets/index-KZto1dDi.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BR37x908.css">
   </head>
   <body>

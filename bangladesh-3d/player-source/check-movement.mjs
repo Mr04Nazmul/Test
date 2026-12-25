@@ -211,7 +211,11 @@ const groups={
   const heel=(a)=>{const b=tr.cart.body,p=b.translation(),q=b.rotation(),z=new Q().setFromAxisAngle(new V(0,0,1),a);b.setTranslation({x:p.x,y:p.y+.3,z:p.z},true);b.setRotation(new Q(q.x,q.y,q.z,q.w).multiply(z),true);b.setLinvel({x:0,y:0,z:0},true);b.setAngvel({x:0,y:0,z:0},true)}
   const tilt=()=>new V(0,1,0).applyQuaternion(tr.cart.body.rotation()).y
   const once=(name,side)=>{
-   heel(side*1.5);go(110);const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null
+   // Set on its edge it now and then rolls on, back on its wheels or on its roof:
+   // then again from where it stood, until it lies still on its side.
+   const b=tr.cart.body,p={...b.translation()},q={...b.rotation()}
+   for(const k of [1.5,1.56,1.65,1.52]){b.setTranslation(p,true);b.setRotation(q,true);heel(side*k);go(110);for(let i=0;i<20&&Object.values(b.linvel()).some(v=>Math.abs(v)>.1);i++)go(10);if(Math.abs(tilt())<.6)break}
+   const r=out['upset '+name]={lay:tilt(),torn:0,lifted:0,hips:0};tr.ride.toggle();let n=0,was=null
    while(tr.ride.metrics.state!=='ride'&&n++<1500){go(1);const st=tr.ride.metrics.state;if(st==='lift'){r.lifted++;if(n%6===0)r.torn=Math.max(r.torn,skin().torn)}
     const v=s.p.clone();if(was&&st==='lift')r.hips=Math.max(r.hips,v.distanceTo(was));was=v}
    r.state=tr.ride.metrics.state;r.up=tilt();go(30)

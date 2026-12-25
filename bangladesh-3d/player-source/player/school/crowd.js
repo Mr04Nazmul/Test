@@ -1,6 +1,7 @@
 // Draws many figures at once: one draw for each kind of mesh, all of them posed
 // on the graphics card from the pictures made in poses.js.
 import * as T from 'three'
+import {DROP,INSIDE} from '../lips.js'
 const HEAD=`attribute vec4 skinIndex,skinWeight,beat;uniform highp sampler2D bones;
 mat4 poseAt(float f){int y=int(f+.5);vec4 a=vec4(0.),b=vec4(0.),c=vec4(0.);for(int i=0;i<4;i++){float w=skinWeight[i];if(w>0.){int x=int(skinIndex[i]+.5)*3;a+=w*texelFetch(bones,ivec2(x,y),0);b+=w*texelFetch(bones,ivec2(x+1,y),0);c+=w*texelFetch(bones,ivec2(x+2,y),0);}}return transpose(mat4(a,b,c,vec4(0.,0.,0.,1.)));}
 `
@@ -14,18 +15,20 @@ const PAINT={
 }
 export function crowd(scene,shadows){
  const group=new T.Group();group.name='School crowd';scene.add(group);const all=[]
- function batch(geometry,map,lib,limit,paint,{shadow=true,low='.22',high='.36',rough=.85}={}){
-  const g=new T.BufferGeometry();for(const [k,a] of Object.entries(geometry.attributes))if(/position|normal|^uv$|skin/.test(k))g.setAttribute(k,a);g.setIndex(geometry.index)
+ function batch(geometry,map,lib,limit,paint,{shadow=true,low='.22',high='.36',rough=.85,drop}={}){
+  const talks=!!(drop&&geometry.attributes.lip)
+  const g=new T.BufferGeometry();for(const [k,a] of Object.entries(geometry.attributes))if(/position|normal|^uv$|skin|^lip$/.test(k))g.setAttribute(k,a);g.setIndex(geometry.index)
   const beat=new T.InstancedBufferAttribute(new Float32Array(limit*4),4),one=new T.InstancedBufferAttribute(new Float32Array(limit*3),3),two=new T.InstancedBufferAttribute(new Float32Array(limit*3),3)
   for(const a of [beat,one,two])a.setUsage(T.DynamicDrawUsage);g.setAttribute('beat',beat);g.setAttribute('one',one);g.setAttribute('two',two)
   const m=new T.MeshStandardMaterial({map,roughness:rough,metalness:0,side:paint==="skin"?T.FrontSide:T.DoubleSide});m.userData.preserve=true
   m.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s);s.vertexShader='attribute vec3 one,two;varying vec3 vOne,vTwo;\n'+s.vertexShader.replace('vec3 transformed=','vOne=one;vTwo=two;vec3 transformed=')
-   s.fragmentShader='varying vec3 vOne,vTwo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+PAINT[paint].replace('LOW',low).replace('HIGH',high))}
-  m.customProgramCacheKey=()=>'school-'+paint+low
+   s.fragmentShader='varying vec3 vOne,vTwo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+PAINT[paint].replace('LOW',low).replace('HIGH',high))
+   if(talks){s.uniforms.lipDown={value:drop};s.vertexShader='attribute vec3 lip;varying vec4 vLip;uniform vec3 lipDown;\n'+s.vertexShader.replace('(stance*vec4(position,1.))','(stance*vec4(position-lipDown*beat.w*'+DROP+',1.))').replace('vOne=one;','vOne=one;vLip=vec4(lip,beat.w);');s.fragmentShader='varying vec4 vLip;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+INSIDE)}}
+  m.customProgramCacheKey=()=>'school-'+paint+low+talks
   const o=new T.InstancedMesh(g,m,limit);o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;o.visible=false;o.frustumCulled=false;o.userData.preserve=true;o.receiveShadow=true;o.castShadow=shadow&&shadows
   if(o.castShadow){const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});d.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s,true)};d.customProgramCacheKey=()=>'school-depth';o.customDepthMaterial=d}
   group.add(o);const b={o,beat,one,two,limit,n:0,tris:g.index.count/3
-   ,put(matrix,f,a,c){if(b.n>=limit)return;const i=b.n++;matrix.toArray(o.instanceMatrix.array,i*16);beat.array[i*4]=f.a;beat.array[i*4+1]=f.b;beat.array[i*4+2]=f.w;a.toArray(one.array,i*3);c.toArray(two.array,i*3)}}
+   ,put(matrix,f,a,c){if(b.n>=limit)return;const i=b.n++;matrix.toArray(o.instanceMatrix.array,i*16);beat.array[i*4]=f.a;beat.array[i*4+1]=f.b;beat.array[i*4+2]=f.w;beat.array[i*4+3]=f.lip||0;a.toArray(one.array,i*3);c.toArray(two.array,i*3)}}
   all.push(b);return b
  }
  // Things without bones: cycles, books, wheels.

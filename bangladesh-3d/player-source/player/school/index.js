@@ -1,3 +1,4 @@
+import {skinnedLips} from '../lips.js'
 // The school in the village: 150 students, 13 teachers and the rickshaw pullers,
 // living through the day that plan.js lays out. Everybody has a place at every
 // moment; only those near enough are drawn, and only the nearest have a body
@@ -49,13 +50,13 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT});await pause()}
   draw=crowd(scene,tier>0);parts={}
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
-  const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
+  const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
   for(const k of ['boy','girl']){
    parts[k]=pair(base[k],k,lib[k],'skin',80)
    for(const b of ['pack','satchel','sling']){const m=mesh(base[k],b+'2');m.geometry.computeBoundingBox();parts[k+b]=draw.batch(m.geometry,m.material.map,lib[k],60,'dye',{shadow:false});parts[k+b].box=m.geometry.boundingBox}
-   for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j})})}
+   for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index,id),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j,drop:new T.Vector3(0,1,0)})})}
   }
-  grown.forEach((n,i)=>{parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?60:12)})
+  grown.forEach((n,i)=>{lib[n].id=n;parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?60:12)})
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18}),thing=(name,n,sh)=>draw.things(mesh(cyc,name).geometry,paint,n,sh)
   parts.frame=[thing('roadster_frame0',14),thing('roadster_frame1',80,false)];parts.fork=[thing('roadster_fork0',14),thing('roadster_fork1',80,false)];parts.crank=[thing('crank0',26),thing('crank1',130,false)]
   parts.rick=[thing('rickshaw_frame0',8),thing('rickshaw_frame1',50)];parts.plate=draw.things(boards(),paintMany(),50,false);parts.rfork=[thing('rickshaw_fork0',8),thing('rickshaw_fork1',50,false)];parts.wheel=[thing('wheel_src0',44),draw.things(simpleWheel(),paint,320,false)]
@@ -93,6 +94,11 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  function heed(p,dt,near){
   const o=p.o,g=p.leg,wheels=g.clip==='ride',fx=sin(o.yaw),fz=cos(o.yaw),tight=o.y===o.y
   // Held up for long, one says sorry and squeezes past.
+  // Something big comes: over to the edge of the road, and wait there.
+  if(p.yield&&p.yield.until>clockTime){
+   const y=p.yield,lim=T.MathUtils.clamp(y.side,-3.4,3.4);if(!y.cross){p.side=p.aside=p.side+T.MathUtils.clamp(lim-p.side,-2.9*dt,2.9*dt);p.stop=abs(lim-p.side)<.5;p.lag+=dt*(p.stop?1:.45)}
+   return
+  }
   const patient=p.held<(wheels?6:2.2);let stop=p.halt>clockTime||p.bumped,want=0,held=false
   if(near&&g.k==='move'&&o.v>.05){
    const X=o.x+fz*p.side,Z=o.z-fx*p.side,look=wheels?1.6+o.v*.75:1.5
@@ -143,7 +149,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   step=min(.12,step+dt);const human=me.on?{x:me.x-SCHOOL.x,z:me.z-SCHOOL.z,vx:me.vx,vz:me.vz,y:me.y-2.05}:null
   while(step>=1/60){
    step-=1/60
-   if(match){match.over=t>w.ball.to-13;match.step(1/60,human);for(const e of match.events){if(e==='goal'){out.cheer=clockTime+3;if(hypot(me.x-SCHOOL.x,me.z-SCHOOL.z-44)<45){const [a,b]=match.score;tell(any(CALLS.goal)+' '+bangla(a)+'–'+bangla(b))}}if(e==='kick'||e==='shot'||e==='post')out.kick=e}}
+   if(match){match.over=t>w.ball.to-13;match.step(1/60,human);for(const e of match.events){if(e==='goal'){out.cheer=clockTime+3;if(hypot(me.x-SCHOOL.x,me.z-SCHOOL.z-44)<45){const [a,b]=match.score;const cry=any(CALLS.goal);s.voice?.say('goal','b',cry,()=>({x:SCHOOL.x,y:3,z:SCHOOL.z+44}));tell(cry+' '+bangla(a)+'–'+bangla(b))}}if(e==='kick'||e==='shot'||e==='post')out.kick=e}}
    if(tag){tag.over=t>w.chase.to-9;tag.step(1/60,human)}
   }
   if(match){const b=match.ball,x=SCHOOL.x+b.x,z=SCHOOL.z+b.z;out.ball.visible=true;const y=level(x,z)+b.y;out.ball.position.set(x,y,z)
@@ -211,6 +217,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(!act&&(p.easeX||p.easeZ)&&g.k==='stay'){c='walk';v=1.1}
   if(c==='watch'&&out.cheer>clockTime+(p.a.i%5)*.15)c='cheer'
   if(c==='wait'||c==='roll')c='seat'
+  const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk'
   if(!L[c])c='idle'
   if(c!==p.clip){p.old={...frame(L[p.clip],p.phase,{})};p.clip=c;p.fade=0;if(c==='walk'||c==='run')p.phase=p.a.i*.17%1;else if(c==='jab'||c==='push')p.phase=0}
   p.fade=min(1,p.fade+dt/(c==='kick'||c==='jab'||c==='push'||c==='reel'?.1:.32))
@@ -229,7 +236,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   // In the distance a change of pose is one short glide between two frames.
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
-  place(p);const l=p.dist<(tier?26:15)?0:1
+  f.lip=p.lip||0;place(p);const l=p.dist<(tier?26:15)?0:1
   if(p.a.teacher||p.a.seller||p.kind==='05'){parts[p.kind][l].put(m,f,p.cloth,one);return}
   parts[p.kind][l].put(m,f,p.tone.skin,black);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
   if(g.carry&&p.dist<70){
@@ -279,7 +286,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   }
   const c=g.c,ride=p.leg.cycle==='with'||p.leg.k==='aboard'&&p.a.kind==='girl';g.used=clockTime;c.model.visible=true;c.detail(p.dist<3.2&&tier>0?0:1);c.carry(!!p.leg.carry&&!(ride&&p.a.carry==='books'))
   if(p.leg.k==='aboard'&&p.a.carry==='books')c.carry(true)
-  place(p);c.model.position.copy(pos);c.model.quaternion.copy(q);const b=p.a.build
+  c.lip.value=p.lip||0;place(p);c.model.position.copy(pos);c.model.quaternion.copy(q);const b=p.a.build
   frame(p.lib.clips[p.clip],p.phase,f1);strike(p.lib,c.joints,c.bones.Hips,f1,p.old,p.fade*p.fade*(3-2*p.fade))
   // All eyes on him.
   p.look=T.MathUtils.damp(p.look||0,p.gaze?T.MathUtils.clamp(diff(atan2(me.x-p.px,me.z-p.pz),p.yaw),-1.05,1.05):0,5,.033)
@@ -329,7 +336,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(t<last-1){dawn=last>DAY-3&&t<3;out.day++;today=tomorrow?.day===out.day?tomorrow:school(roll,out.day);tomorrow=null;out.today=today;roster2()}
   else if(t>DAY-140&&!tomorrow)tomorrow=school(roll,out.day+1)
   const jump=(abs(t-last)>5||t<last)&&!dawn;
-  if(!jump)for(const k of ['bell','tiffin','back','close'])if(last<TIME[k]&&t>=TIME[k]){out.bell=k;if(hypot(s.p.x-SCHOOL.x,s.p.z-SCHOOL.z-30)<95)tell(CALLS[k])}
+  if(!jump)for(const k of ['bell','tiffin','back','close'])if(last<TIME[k]&&t>=TIME[k]){out.bell=k;if(hypot(s.p.x-SCHOOL.x,s.p.z-SCHOOL.z-30)<95){tell(CALLS[k]);if(k==='close')for(const [who,x] of [['b',-9],['g',11]])s.voice?.say('close-'+who,who,CALLS.close,()=>({x:me.x+(SCHOOL.x+x-me.x)*.5,y:me.y+2,z:me.z+(SCHOOL.z+4-me.z)*.5}))}}
   last=t
   if(was.x===was.x&&dt>0){me.vx=T.MathUtils.clamp((s.p.x-was.x)/dt,-9,9);me.vz=T.MathUtils.clamp((s.p.z-was.z)/dt,-9,9)}was.copy(s.p);me.x=s.p.x;me.z=s.p.z;me.y=s.p.y;me.on=!s.boating&&!s.swim;me.wheels=!!(s.riding||ph.police?.driving);me.wide=me.wheels?.8:.3;me.speed=hypot(me.vx,me.vz)
   const eye=cam.position
@@ -345,7 +352,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)
    if(p.stop)locate(g,t-p.lag,o,null)
    // The step aside itself takes time, also round corners.
-   {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,2.2*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
+   {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,(p.yield?.until>clockTime?3.2:2.2)*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
    let x=o.x+p.offX,z=o.z+p.offZ,yaw=o.yaw
    const acted=!!p.actor;p.actor=g.k==='game'?(g.game==='ball'?match?.men[g.n]:tag?.kids[g.n]):null
    if(p.actor){const a=p.actor;x=SCHOOL.x+a.x;z=SCHOOL.z+a.z;yaw=a.yaw}
@@ -371,6 +378,14 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(p.onfoot&&(g.k==='aboard'||g.climb)){const k=p.rick;yaw=k.o.yaw;x=k.o.x-2.6*sin(yaw)+.6*cos(yaw);z=k.o.z-2.6*cos(yaw)-.6*sin(yaw)}
    // Off the seat before it goes over, and up again when it stands on its wheels.
    const off=g.k==='aboard'?lanes.off(p):0;if(off){const e=lanes.beside(p.rick);x+=(e[0]-x)*off;z+=(e[1]-z)*off;yaw=atan2(p.rick.px-x,p.rick.pz-z)}
+   // Nobody ever stands inside a car.
+   if(g.k!=='aboard'&&!g.climb&&p.dist<110&&!jump&&!g.seat&&!g.bed){
+    const w=ph.danger.inside(x+(p.evX||0),p.ground??o.y??me.y,z+(p.evZ||0),p.half>.4?.6:.3)
+    if(w&&p.act){p.act.x+=w.x;p.act.z+=w.z;x+=w.x;z+=w.z}
+    else if(w){const l=hypot(w.x,w.z),k=min(1,5*dt/l);p.evX=(p.evX||0)+w.x*k;p.evZ=(p.evZ||0)+w.z*k}
+    else if(p.evX||p.evZ){const l=hypot(p.evX,p.evZ),k=max(0,l-1.1*dt)/l,q=ph.danger.inside(x+p.evX*k,p.ground??me.y,z+p.evZ*k,p.half>.4?.66:.36);if(!q){p.evX*=k;p.evZ*=k}}
+    if(!p.act&&(p.evX||p.evZ)){x+=p.evX;z+=p.evZ}
+   }else p.evX=p.evZ=0
    p.dist=hypot(x-eye.x,z-eye.z,((o.y===o.y?o.y:2.1)+1-eye.y));p.px=x;p.pz=z
    p.gaze=0;if(p.near&&!p.act&&d0<4.5&&me.on&&abs(me.y-(p.ground??me.y))<1.2&&!g.bed&&!s.sleep){const w=diff(atan2(me.x-x,me.z-z),yaw);if(abs(w)<2.1)p.gaze=T.MathUtils.clamp(w,-1.05,1.05);if(g.k==='stay'&&!g.seat&&!p.actor&&!p.a.teacher&&d0<3.4)yaw+=p.gaze*.7}
    p.yaw=p.yaw===null||g.k==='aboard'||p.dist>60?yaw:p.yaw+diff(yaw,p.yaw)*(1-Math.exp(-dt*(p.hull?40:g.clip==='ride'?14:10)))
