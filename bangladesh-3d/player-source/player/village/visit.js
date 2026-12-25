@@ -5,10 +5,10 @@
 import * as T from 'three'
 import {frame,strike,library} from '../school/poses.js'
 import {folkPoses} from './poses.js'
-import {sandals} from '../body/feet.js'
-import {MOSQUES,SERMON,turn,dayOf,rakats,lasts} from './plan.js'
+import {sandals,ownFeet} from '../body/feet.js'
+import {MOSQUES,SERMON,turn,dayOf,rakats,lasts,shelf} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b)),ease=(x,a=0,b=1)=>{const k=min(1,max(0,(x-a)/(b-a)));return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k
-const PRAY=['qiyam','itidal','takbir','to-ruku','ruku','rise','to-sujud','sujud','to-jalsa','from-jalsa','up','up-jalsa','jalsa','tasleem','dua-sit','mat','mat-lap','shoes']
+const PRAY=['qiyam','itidal','takbir','to-ruku','ruku','rise','to-sujud','sujud','to-jalsa','from-jalsa','up','up-jalsa','jalsa','tasleem','dua-sit','mat','mat-lap','shoes','rack']
 const U=1.134,BACK=-.34,SHOES=5.6
 // Where a sandal is while he takes it off: [aside, up, ahead, turned].
 const sandal=(k,f)=>{const w=ease(f,.60,.78);return [k*mix(.098,.062,w)*U,.05*sin(PI*w),mix(.045,.17,w)*U,k*mix(.16,.02,w)]}
@@ -16,9 +16,12 @@ const shoes=({u,hipY,wave})=>({shoes:[56,SHOES,(h,f)=>{
  const L=ease(f,.05,.19),R=ease(f,.21,.35),q=ease(f,.38,.54)*(1-ease(f,.84,.98)),ahead=[mix(0,BACK,L)*u,mix(0,BACK,R)*u],z=(ahead[0]+ahead[1])/2
  const sway=-.055*sin(PI*ease(f,.02,.21))+.05*sin(PI*ease(f,.19,.37))
  h.hips(sway*u,mix(hipY,.43*u,q),z-.17*u*q);h.pelvis(.42*q);h.bend(.05+.62*q,.07+.86*q,.09+1.02*q,.26+.72*q,.40+.60*q)
- for(const s of [0,1]){const k=s?-1:1,a=s?R:L;h.step(s,[k*.085*u,h.sole+.10*u*sin(PI*a)-(a>.5?.016:0)+.03*u*q*(s?1:.2),ahead[s]],[mix(.12,.30,q),.2,1],.12*sin(PI*a)+.30*q*(s?1:.25),.16)
+ for(const s of [0,1]){const k=s?-1:1,a=s?R:L;h.step(s,[k*.085*u,h.sole+.10*u*sin(PI*a)+.03*u*q*(s?1:.2),ahead[s]],[mix(.12,.30,q),.2,1],.12*sin(PI*a)+.30*q*(s?1:.25),.16)
   const [x,y,zz]=sandal(k,f),w=ease(f,.48,.58)*(1-ease(f,.80,.90)),hang=[k*.205*u,mix(hipY-.13*u,.42*u,q),z+mix(.04,.10,q)*u],to=[x+k*.055*u,y+.095*u,zz-.055*u];h.lay(s,hang.map((v,i)=>mix(v,to[i],w)),[.8,-.3,-.8],[mix(.05,-.15,w),mix(-1,-.75,w),mix(.15,.75,w)],[mix(1,.6,w),mix(0,.6,w),.1],.4)}
-},1]})
+},1],
+ // On to the shelf with them, or off it, with the left hand.
+ rack:[28,2.8,(h,f)=>{const k=ease(f,.06,.42)*(1-ease(f,.56,.96));h.hips(0,hipY-.012*u*k,-.05*u*k);h.pelvis(.20*k);h.bend(.04+.22*k,.05+.32*k,.07+.38*k,.12+.42*k,.16+.50*k);for(const s of [0,1])h.step(s,[(s?-1:1)*.085*u,h.sole,0],[.12,.1,1],0,.16)
+  const S=[.205,hipY/u-.13,.05],to=[.075,.80,.44];h.hold(0,S.map((v,i)=>mix(v,to[i],k)*u),[mix(.8,1,k),mix(-.3,-.8,k),mix(-.8,-.5,k)]);h.hold(1,[-.205*u,hipY-(.13-.02*k)*u,(.05-.02*k)*u],[.8,-.3,-.8])},1]})
 export function visits({scene,ph,s,cam,man,village,school,now,tell}){
  const human=man.rge,out={stage:null};if(!human?.poses)return {tick(){},film(){return false}}
  let lib=null,pair=null,joints,hips,play=null,here=null,rest=0,wish=0,w=0,clip='idle',phase=0,once=false,old=null,fade=1,pace=.5,clock=0,shot=null,wants=false,went=false
@@ -31,7 +34,7 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
  // ---- his poses ------------------------------------------------------------------------------
  function dress(){
   lib=human.poses((source,pack,o)=>library(source,pack,o),{adult:true,measure:U,pick:['idle',...PRAY],extra:h=>({...folkPoses(h),...shoes(h)})})
-  joints=human.rig.joints;hips=human.bones.Hips;pair=sandals(human.bareFeet.mesh);scene.add(...pair)
+  joints=human.rig.joints;hips=human.bones.Hips;pair=sandals(human.bareFeet.mesh);scene.add(...pair);human.bareFeet.own=ownFeet(human.bareFeet.mesh)
  }
  function pose(c,o={}){if(c===clip&&!o.again)return;old=w>.02?{...frame(lib.clips[clip],phase,{})}:null;clip=c;phase=o.from||0;fade=0;pace=o.pace||.5}
  ph.visitPose=(h,dt)=>{
@@ -73,15 +76,33 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
   }
   if(yaw!==undefined)yield*face(yaw);else halt()
  }
- const path=(m,x,to)=>{const H=m.floor,q=zone(m),k=.12*Math.sign(x);return (m.big?[[k,10.9],[k,8.6],[k,5.9]]:[[k,5.3],[k,3.7]]).map(([x,z])=>at(m,x,z,H)).concat([at(m,to.x,min(m.aisle,to.z+3),H),new V(to.p[0],H,to.p[1])])}
+ // From the foot of the steps to before the shelves, and from there to his place.
+ const place=(m,x)=>shelf(m,x>0?1:0)
+ const toRack=(m,x)=>{const k=.12*Math.sign(x);return (m.big?[[k,10.9],[k,8.6],[k*4,7.55]]:[[k,5.3],[k,3.7],[k*3,3.2]]).map(([x,z])=>at(m,x,z,m.floor)).concat([at(m,place(m,x).x,m.racks.stand-(m.big?.16:0),m.floor)])}
+ const path=(m,x,to)=>{const H=m.floor,k=Math.sign(x);return (m.big?[[k*.7,7.0],[k*.12,5.9]]:[[3.0*k,2.7]]).map(([x,z])=>at(m,x,z,H)).concat([at(m,to.x,min(m.aisle,to.z+3),H),new V(to.p[0],H,to.p[1])])}
  // ---- the sandals ------------------------------------------------------------------------------
  const stay=new V();let stayYaw=0
  function lay(f){for(const [i,o] of pair.entries()){const [x,y,z,a]=sandal(i?-1:1,f),c=cos(stayYaw),n=sin(stayYaw);o.position.set(stay.x+x*c+z*n,stay.y+y+.002,stay.z-x*n+z*c);o.rotation.y=stayYaw+a}}
- function off(l,r){human.bareFeet.bare.value.set(l?1:0,r?1:0);if(pair){pair[0].visible=!!l;pair[1].visible=!!r}}
+ function off(l,r){human.bareFeet.set(l,r);if(pair){pair[0].visible=!!l;pair[1].visible=!!r}}
+ // In his left hand, sole against sole, or on the shelf: `held` goes from 0, where
+ // they lie, to 1, in the hand; `rest0` is where that is.
+ let held=0,lying='ground';const hq=new Q(),gq=new Q(),hp=new V(),gp=new V(),e0=new T.Euler(0,0,0,'YXZ')
+ function shelved(m,x){const e=place(m,x);for(const [i,o] of pair.entries()){const c=cos(e.yaw),n=sin(e.yaw),a=(i?-1:1)*.062;o.position.set(e.p[0]+a*c,e.p[2]+.002,e.p[1]-a*n);o.rotation.set(0,e.yaw,0)}}
+ function carry(){
+  if(!pair||held<=0||!pair[0].visible||!here)return
+  if(lying==='ground')lay(min(phase,.80));else shelved(here,sideOf)
+  human.model.updateMatrixWorld(true);const b=human.bones,a=b.LeftHand.getWorldPosition(hp),f=(b.LeftHandMiddle1||b.LeftHandIndex1||b.LeftHand).getWorldPosition(gp);a.lerp(f,1.05);const yaw=human.model.rotation.y
+  for(const [i,o] of pair.entries()){const s=i?-1:1;hq.setFromEuler(e0.set(.42,s*.03,-s*PI/2)).premultiply(q1.setFromAxisAngle(Y,yaw));gp.set(a.x+cos(yaw)*s*-.004,a.y-.050,a.z-sin(yaw)*s*-.004);const k=ease(held);o.position.lerp(gp,k);o.quaternion.slerp(hq,k)}
+ }
+ function*shelve(m,x,down){
+  cut('rack',m);yield*face(m.a+PI);pose('rack',{pace:.4});wish=1;phase=0;held=down?1:0;lying='shelf';if(!down)shelved(m,x)
+  for(let f=0;f<1;){f=min(1,f+(yield)/2.8);phase=f;held=down?1-ease(f,.36,.50):ease(f,.44,.56);if(!held)shelved(m,x)}
+  wish=0;yield*wait(.5)
+ }
  function*undress(m,x){
   const q=zone(m),yaw=m.a+PI,p=at(m,x,q.door,s.p.y);cut('door',m);yield*walk([p],yaw,1.15);yield*wait(.35)
   stay.copy(s.p);stayYaw=s.angle;pose('shoes',{pace:.4});wish=1;phase=0;cut('shoes',m)
-  for(let f=0;f<1;){f=min(1,f+(yield)/SHOES);phase=f;lay(f);off(f>.10,f>.26)}
+  lying='ground';for(let f=0;f<1;){f=min(1,f+(yield)/SHOES);phase=f;held=ease(f,.78,.88);if(!held)lay(f);off(f>.10,f>.26)}
   // He stands a step further back now.
   step(BACK*U);wish=0;yield*wait(.6)
  }
@@ -90,14 +111,16 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
   const b=BACK*U,p=new V(stay.x+sin(stayYaw)*b,stay.y,stay.z+cos(stayYaw)*b);cut('shoes',m);yield*walk([p],stayYaw,1);yield*wait(.25)
   // Exactly behind them, and the same movement the other way round.
   s.p.x=p.x;s.p.z=p.z;ph.place();const from=stay.clone();s.p.x=from.x;s.p.z=from.z;s.p.y=from.y;ph.place();w=wish=1;clip='shoes';phase=1;old=null;fade=1
-  for(let f=1;f>0;){f=max(0,f-(yield)/SHOES);phase=f;lay(f);off(f>.10,f>.26)}
-  off(0,0);wish=0;yield*wait(.6)
+  lying='ground';for(let f=1;f>0;){f=max(0,f-(yield)/SHOES);phase=f;held=ease(f,.78,.88);if(!held)lay(f);off(f>.10,f>.26)}
+  held=0;off(0,0);wish=0;yield*wait(.6)
  }
  // ---- the pictures -------------------------------------------------------------------------------
  // Each is given in the mosque's own measures or round him; it drifts a little.
  const SHOTS={
   door:m=>({eye:[-sideOf*2.1,-2.3,1.25],look:[0,0,.95],turn:'m',fov:44,slow:.05}),
   shoes:m=>({eye:[-sideOf*1.55,-1.75,.62],look:[0,-.12,.36],turn:'m',fov:42,slow:.05}),
+  rack:m=>({eye:[-sideOf*1.62,1.12,1.55],look:[0,-.22,.70],turn:'m',fov:52,slow:.04}),
+  gallery:m=>({fix:m.big?[-sideOf*3.2,7.45,1.5]:[-sideOf*2.6,3.15,1.5],look:[0,0,1.0],fov:52}),
   follow:m=>({eye:[-sideOf*.8,2.9,1.7],look:[0,-.6,1.15],turn:'m',fov:50}),
   enter:m=>({fix:m.big?[sideOf*3.0,1.2,1.75]:[sideOf*2.2,-1.6,1.7],look:[0,0,1.1],fov:46}),
   // Round one who sits or prays: ahead of him is towards the front wall.
@@ -115,7 +138,7 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
  const roll=(list,every)=>{if(since>every||!list.includes(shot?.name)){order=(order+1)%list.length;if(list[order]===shot?.name)order=(order+1)%list.length;cut(list[order])}}
  out.film=dt=>{
   if(!s.visit||!shot)return false
-  since+=dt;const m=shot.m,c=cos(m.a),n=sin(m.a),round=([x,z,y],k=1)=>p1.set(s.p.x+(x*c+z*n)*k,s.p.y+y,s.p.z+(-x*n+z*c)*k).clone()
+  carry();since+=dt;const m=shot.m,c=cos(m.a),n=sin(m.a),round=([x,z,y],k=1)=>p1.set(s.p.x+(x*c+z*n)*k,s.p.y+y,s.p.z+(-x*n+z*c)*k).clone()
   const tall=SEATED.includes(shot.name)?max(0,hipsAt()-.42):0,wider=1+.55*tall,L=round([shot.look[0],shot.look[1],shot.look[2]+.95*tall]);if(shot.fresh)look.copy(L);else look.lerp(L,1-Math.exp(-dt*5))
   const E=shot.fix?at(m,shot.fix[0],shot.fix[1],m.floor+shot.fix[2]-0):round([shot.eye[0],shot.eye[1],shot.eye[2]+.75*tall],(1-min(.22,(shot.slow||0)*since))*wider)
   // Nothing solid between them.
@@ -144,11 +167,11 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
  }
  function*visit(m,ready){
   const [x0]=inside(m,s.p),q=zone(m);sideOf=x0<0?-1:1;const x=sideOf*q.side;s.visit=true;here=m;wants=false;leave.hidden=true;s.first=false;s.strafe=false;s.use=s.using?'stop':null;document.body.classList.add('film');halt()
-  if(ready){stay.copy(at(m,x,q.door,2));const f=ph.floor(stay.clone().setY(3.4),.5,3);if(f)stay.y=f.y;stayYaw=m.a+PI;lay(1);off(1,1)}
+  if(ready){stay.copy(at(m,x,q.door,2));const f=ph.floor(stay.clone().setY(3.4),.5,3);if(f)stay.y=f.y;stayYaw=m.a+PI;held=0;lying='shelf';shelved(m,x);off(1,1)}
   else yield*undress(m,x)
   let c=next(m),soon=()=>{c=next(m);return !!c&&t()>c.jamaat-26},mine=seat(m,soon())
-  cut('follow',m);const p=path(m,x,mine)
-  if(ready)yield*walk([p.at(-1)],m.a+PI);else{yield*walk(p.slice(0,m.big?2:1));cut('enter',m);yield*walk(p.slice(m.big?2:1),m.a+PI)}
+  const p=path(m,x,mine)
+  if(ready)yield*walk([p.at(-1)],m.a+PI);else{cut('follow',m);yield*walk(toRack(m,x));yield*shelve(m,x,true);cut('gallery',m);yield*walk(p.slice(0,m.big?2:1));cut('enter',m);yield*walk(p.slice(m.big?2:1),m.a+PI)}
   let prayed=false
   for(;;){
    // Time to pray: in the row, and up.
@@ -160,12 +183,12 @@ export function visits({scene,ph,s,cam,man,village,school,now,tell}){
     yield*pray(m,c);prayed=true;break
    }
    if(w<.5)yield*settle(m,mine,m.a+PI)
-   const talks=speaker(m),yaw=m.a+PI+(talks?T.MathUtils.clamp(near(atan2(talks.px-s.p.x,talks.pz-s.p.z),m.a+PI),-.7,.7):0);if(clip!=='mat')pose('mat',{pace:.9});if(s.meet)s.meet.face=yaw;if(leave.hidden&&since>2.5)leave.hidden=false
+   const talks=speaker(m),yaw=m.a+PI+(talks?T.MathUtils.clamp(near(atan2(talks.px-s.p.x,talks.pz-s.p.z),m.a+PI),-.35,.35):0);if(clip!=='jalsa')pose('jalsa',{pace:.9});if(s.meet)s.meet.face=yaw;if(leave.hidden&&since>2.5)leave.hidden=false
    phase+=(yield)/6;roll(SIT,10);if(wants)break
   }
   leave.hidden=true;caption('');yield*rise();wish=0;cut('leave',m);yield*wait(.6)
-  const back=path(m,x,mine).reverse();yield*walk(back.slice(1,m.big?3:2));cut('porch',m)
-  yield*walk([...back.slice(m.big?3:2),at(m,x*1.35,q.door-.25,s.p.y),at(m,x*1.35,q.door+.75,s.p.y),at(m,x,q.door+.9,s.p.y)])
+  const back=path(m,x,mine).reverse();yield*walk(back.slice(1,m.big?3:2));cut('gallery',m);yield*walk([...back.slice(m.big?3:2),at(m,place(m,x).x,m.racks.stand-(m.big?.16:0),m.floor)]);yield*shelve(m,x,false);cut('porch',m)
+  yield*walk([...toRack(m,x).reverse().slice(1),at(m,x*1.35,q.door-.25,s.p.y),at(m,x*1.35,q.door+.75,s.p.y),at(m,x,q.door+.9,s.p.y)])
   yield*wear(m)
   // Away from the door, and he is his own master again.
   yield*walk([at(m,x,q.door+1.7,s.p.y)],m.a);end(m)

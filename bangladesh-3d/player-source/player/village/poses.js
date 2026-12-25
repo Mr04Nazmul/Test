@@ -2,6 +2,25 @@
 // the washing before it, fishing with the rod and with the cast net, bathing.
 // Set by hand like the others in school/poses.js, in measures of the figure.
 const {sin,cos,PI,max,min}=Math
+// The work round the house and in the garden, for the women and the men.
+export const chores=({u,hipY,stand,wave})=>{
+ const mix=(a,b,k)=>a+(b-a)*k,S=s=>s?-1:1,part=(f,a,b)=>{const x=min(1,max(0,(f-a)/(b-a)));return x*x*(3-2*x)}
+ const low=(h,bend)=>{h.hips(0,.235*u,-.12*u);h.pelvis(.32);for(const s of [0,1])h.step(s,[S(s)*.12*u,h.sole,(.05-.05*s)*u],[.40,1,.9],0,.32);h.body(bend)}
+ return {
+  // Bent over the short broom of coconut ribs, one hand on the back.
+  sweep:[18,1.5,(h,f)=>{const w=wave(f),l=.5+.5*wave(f,2,.25);h.hips(.012*w,hipY-.03*u,-.10*u);h.pelvis(.62,.05*w);h.bend(.80,.92,1.0,.92,.80);stand(h);h.hold(1,[(-.05+.17*w)*u,(.47+.03*l)*u,.40*u],[1,-.4,-.6]);h.hold(0,[.10*u,.93*u,-.14*u],[1,.3,-.9])}],
+  // On a bench 45 cm high, the hands on the thighs; the second one tells something.
+  bench:[14,5.2,(h,f)=>{const w=wave(f);h.hips(0,.445+.080*u,.02*u);h.body(.16+.01*w,.04*w);h.head(.02,.24*wave(f,1,.2));for(const s of [0,1])h.step(s,[S(s)*.125*u,h.sole,(.36+.04*s)*u],[.12,.6,1],0,.22);for(const s of [0,1])h.hold(s,[S(s)*.125*u,.445+.145*u,.27*u],[1,-.3,-.7])}],
+  'bench-talk':[18,3.8,(h,f)=>{const a=.5+.5*wave(f,2),w=wave(f);h.hips(0,.445+.080*u,.02*u);h.body(.20,.10*w);h.head(-.02+.05*wave(f,3),.30*wave(f,1,.2));for(const s of [0,1])h.step(s,[S(s)*.125*u,h.sole,(.40-.05*s)*u],[.12,.6,1],0,.22);h.hold(0,[.125*u,.445+.145*u,.27*u],[1,-.3,-.7]);h.hold(1,[(-.16+.05*w)*u,.445+(.23+.15*a)*u,(.31+.05*a)*u],[1,-.7,-.4])}],
+  // Before the fire: stirring with one hand, the other on the knee.
+  cook:[18,2.6,(h,f)=>{const a=wave(f),b=wave(f,1,.25);low(h,.60+.02*b);h.head(.18,.05*a);h.hold(1,[(-.01+.035*a)*u,.52*u,(.43+.03*b)*u],[1,-.4,-.3]);h.hold(0,[.17*u,.50*u,.17*u],[1,-.2,-.3])}],
+  dishes:[16,1.2,(h,f)=>{const a=wave(f),b=wave(f,1,.25);low(h,.60+.02*a);h.head(.34);h.hold(1,[(-.02+.05*a)*u,(.24+.01*b)*u,(.40+.04*b)*u],[1,-.4,-.3]);h.hold(0,[.10*u,.21*u,.40*u],[1,-.4,-.3])}],
+  // The hoe goes up slowly and comes down fast.
+  hoe:[24,1.9,(h,f)=>{const a=f<.55?part(f,0,.50):1-part(f,.55,.72),d=part(f,.60,.74)*(1-part(f,.84,1));h.hips(0,hipY-(.03+.03*(1-a))*u,(-.07*(1-a)+.01*a)*u);h.pelvis(mix(.42,.04,a));h.bend(mix(.62,.02,a),mix(.74,.0,a),mix(.82,-.02,a),mix(.70,.02,a),mix(.62,.10,a));for(const s of [0,1])h.step(s,[S(s)*.105*u,h.sole,(s?-.10:.10)*u],[.14,.15,1],0,.2)
+   h.hold(1,[-.04*u,mix(.62,1.18,a)*u,mix(.36,.24,a)*u],[1,-.5,-.4]);h.hold(0,[.05*u,mix(.50,1.30,a)*u,mix(.56,.36,a)*u-.02*d*u],[1,-.5,-.3])}],
+  weed:[18,2.8,(h,f)=>{const a=part(f,.10,.30)*(1-part(f,.55,.80)),w=wave(f,3)*a;low(h,.55+.14*a);h.head(.34,.10*wave(f));h.hold(1,[(-.07+.02*w)*u,mix(.34,.10,a)*u,mix(.30,.46,a)*u],[1,-.3,-.3]);h.hold(0,[.12*u,mix(.36,.16,a)*u,mix(.26,.40,a)*u],[1,-.3,-.3])}],
+ }
+}
 export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
  const S=s=>s?-1:1,part=(f,a,b)=>{const x=min(1,max(0,(f-a)/(b-a)));return x*x*(3-2*x)}
  // Everything on the prayer mat is one chain of movements: the feet stay where
@@ -48,7 +67,7 @@ export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
   jalsa:[8,5,(h,f)=>down(h,0,.006*wave(f))],
   // The greeting that ends it, over the right shoulder and over the left.
   tasleem:[20,7,(h,f)=>{const t=-part(f,.04,.16)*(1-part(f,.36,.52))+part(f,.44,.60)*(1-part(f,.84,.98));knees(h,1.13);h.body(.06,.08*t);h.head(.14,1.02*t);both(h,LAPS)}],
-  'dua-sit':[10,5,(h,f)=>{heels(h);h.body(.10+.012*wave(f));h.head(.30);both(h,[[.062,.66,.40],[1,-.8,-.2],[-.12,.55,.8],[.15,-.8,.55]])}],
+  'dua-sit':[10,5,(h,f)=>{heels(h);h.body(.10+.012*wave(f));h.head(.30);both(h,[[.058,.525,.285],[1,-1.1,-.35],[-.12,.62,.75],[.12,-.72,.62]])}],
   // Listening on the floor: legs crossed, arms round a knee, leaning forward.
   mat:[10,6,(h,f)=>{h.hips(0,.11*u,0);h.body(.16+.012*wave(f));h.head(-.08+.03*wave(f,1,.3),.10*wave(f));for(const s of [0,1])h.step(s,[S(s)*.10*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);both(h,[[.150,.245,.235],[1,-.3,-.6],[-.35,-.25,1],[.1,1,.2]])}],
   'mat-knee':[10,7,(h,f)=>{h.hips(0,.11*u,0);h.body(.20+.012*wave(f),-.06);h.head(-.12+.02*wave(f,1,.3),.12*wave(f));h.step(0,[.12*u,.075*u,.23*u],[1,.45,.3],.25,.9);h.step(1,[-.10*u,h.sole,.27*u],[-.12,1,.35],0,.1);h.lay(0,[-.02*u,.36*u,.37*u],[1,-.5,-.3],[-1,-.1,.25],[.1,.2,1]);h.lay(1,[-.135*u,.38*u,.33*u],[1,-.3,-.4],[-.8,-.2,.6],[.3,.3,1])}],
@@ -60,6 +79,8 @@ export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
   azan:[8,5,(h,f)=>{h.hips(0,hipY,0);h.body(-.04+.02*wave(f));h.head(-.14+.03*wave(f,1,.2));stand(h);for(const s of [0,1])h.hold(s,[S(s)*.115*u,1.335*u,.035*u],[1,-.35,-.05])}],
   // At the pulpit: one hand on the staff, the other goes with the words.
   khutba:[18,6,(h,f)=>{const a=.5+.5*wave(f,2);h.hips(.008*wave(f),hipY,0);h.body(.03,.05*wave(f));h.head(.02+.04*wave(f,3),.45*wave(f,1,.2));stand(h);h.hold(1,[-.235*u,.98*u,.20*u],[1,-.8,-.4]);h.arm(0,[.22,-1,.16+.12*a],[-.10+.22*a,.05+.55*a,1])}],
+  // The sandals in the left hand, put on the shelf or taken from it.
+  shelf:[14,1.5,(h,f)=>{const k=part(f,.05,.45)*(1-part(f,.60,.98));h.hips(0,hipY-.015*u*k,-.04*u*k);h.pelvis(.16*k);h.body(.06+.26*k);h.head(.20*k);stand(h);h.arm(1,[.10,-1,.03],[.06,-1,.16]);h.hold(0,[mix(.215,.10,k)*u,mix(.70,.72,k)*u,mix(.06,.47,k)*u],[1,-.7,-.5])},1],
   // The washing before prayer: hands, face, arms.
   wudu:[18,4.8,(h,f)=>{const face=part(f,.34,.46)*(1-part(f,.60,.72)),r=.035*wave(f,4);squat(h,.62-.12*face);h.head(.45-.10*face);h.hold(0,[(.05-.01*face)*u,(.34+.42*face)*u+r*u*face,(.30-.02*face)*u],[1,-.4,-.3]);h.hold(1,[(-.045+.01*face)*u,(.36+.40*face)*u-r*u,(.31-.03*face)*u+r*u*(1-face)],[1,-.4,-.3])}],
   // Squatting on the bank with the rod in both hands.

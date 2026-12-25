@@ -14,7 +14,7 @@ import {roster} from './roster.js'
 import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
 import {crowd} from './crowd.js'
-import {folkPoses} from '../village/poses.js'
+import {folkPoses,chores} from '../village/poses.js'
 import {boards,paintMany,BOARDS} from '../../transport/plates.js'
 import {football,chase,BALL} from './play.js'
 import {SELLERS,OPEN} from './sellers.js'
@@ -55,7 +55,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   plant(trees);const list=roster(150);roll=enrol(list,info);out.roll=roll
   const pause=()=>new Promise(r=>setTimeout(r,0));lib={}
   lib.boy=library(clone(base.boy.scene),pack,{cycle:.8});await pause();lib.girl=library(clone(base.girl.scene),pack,{girl:true,cycle:.8});await pause()
-  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?folkPoses:null});await pause()}
+  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?h=>({...folkPoses(h),...chores(h)}):chores});await pause()}
   draw=crowd(scene,tier>0);parts={};play=toys(draw);out.toys=play
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
   const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})

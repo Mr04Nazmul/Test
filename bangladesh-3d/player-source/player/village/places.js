@@ -3,9 +3,10 @@
 // talks by the road. `yield`s while it looks; the way itself comes from ways.js.
 import {ponds} from '../../land.js'
 import {byRoad} from '../school/plan.js'
+import {homes as houses,stores} from '../../structures.js'
 const {sin,cos,hypot,atan2,PI,min,abs}=Math
 export function*survey(par,{ways,bank,river,level}){
- const {m,homes}=par,out={ponds:[],baths:new Map(),stoops:new Map(),talks:[],booths:[]}
+ const {m,homes}=par,out={ponds:[],baths:new Map(),stoops:new Map(),yards:new Map(),gardens:[],tea:[],talks:[],booths:[]}
  const free=(x,z,y=level(x,z),r=.3)=>[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>ways.level(Math.round((x+a)*2),Math.round((z+b)*2),y,.35)>=0)
  function*route(from,to,most=70){const j=ways.ask({x:from[0],y:level(from[0],from[1]),z:from[1]},{x:to[0],y:level(to[0],to[1]),z:to[1]},{most});let n=0;while(!j.done){if(++n>900){j.dead=true;return null}yield 'wait'}return j.way?.whole?j.way.points.map(p=>[p.x,p.z]):null}
  if(!homes.length)return out
@@ -35,6 +36,15 @@ export function*survey(par,{ways,bank,river,level}){
   const seen=(x,z)=>{const p=at(x,z);return free(p[0],p[1])&&ways.line(from[0],from[1],level(...from),p[0],p[1])!==null}
   const [man,woman]=[-1,1].map(s=>{for(const x of [2.3,2.9,1.7,3.6])for(const z of [2.2,3,1.6,3.8])if(seen(s*x,b.front+z))return {key:b.id,yard:true,p:[...at(s*x,b.front+z),NaN,b.a+(s>0?-.7:.7)],out:[from]};return null})
   if(man&&woman)out.stoops.set(b.id,{man,woman})
+  // Where she cooks and washes up, where she sweeps, and a bed of vegetables.
+  if(!out.yards.has(b.id)){
+   const room=(x,z,r)=>{const p=at(x,z);return seen(x,z)&&free(p[0],p[1],level(...p),r)},turned=(x,z,a)=>[...at(x,z),NaN,b.a+a],dry=(x,z)=>abs(z-4.44)>.8||x<1.5||x>7.9,kept=[man,woman].filter(Boolean).map(q=>q.p),clear=(x,z,d)=>kept.every(q=>hypot(q[0]-at(x,z)[0],q[1]-at(x,z)[1])>d),y={}
+   const work=(name,d)=>{for(const s of [1,-1])for(const x of [3.6,4.3,5,2.9])for(const z of [1.5,2.3,3.1,3.9,5.4,6.2]){const X=s*x,Z=b.front+z,f=X+s*d;if(y[name]||!dry(X,Z)||!dry(f,Z)||!room(X,Z,.35)||!room(f,Z,.45)||!clear(X,Z,1.2)||!clear(f,Z,1.0))continue;y[name]={key:b.id,yard:true,p:turned(X,Z,s*PI/2),out:[from],thing:[...at(f,Z),b.a-s*PI/2]};kept.push(at(X,Z),at(f,Z));return}}
+   work('cook',.55);work('dishes',.52)
+   y.sweep=[[-1.6,1.5],[-.5,2.3],[.7,1.6],[1.7,2.5],[.6,3.4],[-.9,3.6]].filter(([x,z])=>room(x,b.front+z,.3)).map(([x,z],i)=>({key:b.id,yard:true,p:turned(x,b.front+z,(i%2?.6:-.6)),out:[from]}));out.yards.set(b.id,y)
+   if(out.gardens.length<6)search:for(const s of [1,-1])for(const x of [4.6,5.6,6.6,7.6])for(const z of [6.5,5,8,3.5,-1]){const X=s*x,Z=b.front+z;let good=clear(X,Z,2.6);for(let i=-1;i<=1&&good;i++)for(let j=-2;j<=2&&good;j++)good=free(...at(X+i*1.25,Z+j*.9),level(...at(X,Z)),.25);if(!good||!seen(X-s*1.6,Z))continue
+    out.gardens.push({home:b.id,x:at(X,Z)[0],z:at(X,Z)[1],a:b.a,work:[-1,1].map(k=>({key:b.id,yard:true,p:turned(X-s*1.42,Z+k*.95,s*PI/2),out:[at(X-s*1.6,Z),from]}))});break search}
+  }
   if(!par.people.some(a=>a.role==='woman'&&a.home===b)||out.baths.has(b.id))continue
   // A curtain of cloth on four poles by the tubewell, where there is room for it.
   const well=b.near&&b.front>2?[5.63,4.58]:[-5.67,4.3];let best=null
@@ -43,6 +53,18 @@ export function*survey(par,{ways,bank,river,level}){
   const face=b.a+(best.x>0?-PI/2:PI/2),door=[best.X+1.55*sin(face),best.Z+1.55*cos(face)],way=free(...door)&&(yield*route(from,door,24));if(!way)continue
   const booth={x:best.X,z:best.Z,a:face,home:b.id,tone:(b.n||0)%5};out.booths.push(booth)
   out.baths.set(b.id,{booth,at:{key:b.id,yard:true,p:[best.X,best.Z,NaN,face+PI],out:[door,...way.reverse(),from]}})
+ }
+ // ---- the benches of the shops and tea stalls near by, for the evening ------------
+ for(const b of stores.map(b=>({b,d:hypot(b.matrix.elements[12]-mid[0],b.matrix.elements[14]-mid[1])-(b.type===1?45:0)})).sort((p,q)=>p.d-q.d).map(e=>e.b)){
+  if(out.tea.length>=9)break;const e=b.matrix.elements;if(hypot(e[12]-m.x,e[14]-m.z)>170||!b.benches.length)continue;yield
+  const at=(x,z)=>[e[0]*x+e[8]*z+e[12],e[2]*x+e[10]*z+e[14]],w=byRoad(at(0,5),at(0,5.1))?.[0],front=at(0,3.4);if(!w||hypot(w[0]-front[0],w[1]-front[1])>16)continue
+  for(const q of b.benches.slice(0,4)){const step=[q.x+.62*sin(q.a),q.z+.62*cos(q.a)];if(!free(step[0],step[1],level(...step),.15))continue;const way=yield*route(step,[w[0],w[1]],26);if(!way)continue;out.tea.push({key:b.id,p:[q.x,q.z,q.y-.445,q.a],out:[step,...way.slice(1)],shop:b.id})}
+ }
+ // The bench on the veranda, where the neighbours look in.
+ for(const b of homes){
+  const h=houses.find(h=>h.id===b.id);if(!h)continue;yield;const from=[b.x+(b.front+1.4)*sin(b.a),b.z+(b.front+1.4)*cos(b.a)]
+  for(const q of h.benches.slice(0,2)){const step=[q.x+.62*sin(q.a),q.z+.62*cos(q.a)],y=ways.level(Math.round(step[0]*2),Math.round(step[1]*2),q.y-.45,.35);if(!(y>=0))continue
+   for(const k of [-.36,.36])out.tea.push({key:b.id,yard:true,p:[q.x+k*cos(q.a),q.z-k*sin(q.a),q.y-.445,q.a],out:[step,from],shop:b.id,veranda:true})}
  }
  // ---- where one meets, by the roads between the houses and the mosque -------------
  let g=0;for(const b of homes.slice(0,9)){

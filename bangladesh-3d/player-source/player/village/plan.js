@@ -56,10 +56,21 @@ function plan(b){
   ,foot:big?p(2.16,-3.72,H):p(1.9,-5.9,H),reader:big?p(2.16,-4.87,3.105,0):p(1.9,-6.9,H,0)
   ,around:(big?[[1.75,-2.75],[2.65,-2.7],[1,-2.35],[3.15,-1.95],[1.55,-1.8],[2.35,-1.7],[.75,-1.35]]:[[1.45,-5.15],[2.35,-5.15],[.7,-5.5],[3.1,-5.5],[1.05,-4.35],[1.9,-4.2],[2.75,-4.35]]).map(([x,z])=>p(x,z,H,atan2((big?2.16:1.9)-x,(big?-5.4:-6.9)-z)))
   ,horns:big?[p(11.1,6,2+14.9)]:[p(-7.14,3,2+9.1),p(7.14,3,2+9.1)]
+  // Where sandals are left: on wooden shelves on the veranda, right and left.
+  ,racks:big?{x:6.64,z:6.55,first:.188,rise:.29,rows:4,cols:8,stand:7.22}:{x:5.35,z:2.36,first:.13,rise:.29,rows:3,cols:6,stand:3.02}
   ,wash:big?[-2,-1,0,1,2].map(k=>({p:p(-13.15,3+k*1.23,2.32,-PI/2),out:[p(-11.4,3+k*1.23),p(-10.9,10.5),p(-3,14.5)]})):[0,1,2].map(k=>({p:p(-8.75,-3.4+k*1.7,NaN,-PI/2),out:[p(-8.6,-2+k*1.7),p(-8.75,5.6),p(-4,8.2)]}))
   ,yard:big?[p(4.6,13.4,NaN,-.6),p(5.8,14.3,NaN,-2.2),p(-4.8,12.4,NaN,.6),p(-3.9,13.5,NaN,-2.6)]:[p(3.4,6.4,NaN,-.6),p(4.5,7.2,NaN,-2.2),p(-3.6,6.4,NaN,.6),p(-2.7,7.4,NaN,-2.6)]
   ,road:b.road,walk:spot(b,0,big?18.6:10)}
 }
+// The n-th place for a pair of sandals: the middle shelves fill first. The very
+// first one, on either side, is kept for him who plays.
+export function shelf(m,n){
+ const q=m.racks,s=n%2?1:-1,i=n>>1,c=i%q.cols,r=[2,1,3,0].filter(j=>j<q.rows)[(i/q.cols|0)%q.rows],x=s*(q.x-(q.cols-1)*.145+c*.29)
+ return {n,x,side:s,p:m.slot(x,q.z).slice(0,2).concat(m.floor+q.first+q.rise*r),at:m.slot(x,q.stand),yaw:m.a+PI}
+}
+export const shelves=m=>m.racks.rows*m.racks.cols*2
+// From the road to the door by way of the shelves.
+const porch=(m,n)=>{const s=shelf(m,2*(2+(n>>1)%(m.racks.cols-2))+n%2),k=s.side,a=m.enter;return m.big?[a[0],a[1],a[2],m.slot(.5*k,7.65),s.at,m.slot(.7*k,7.0),a[3],a[4]]:[a[0],a[1],a[2],m.slot(.4*k,3.2),s.at,m.slot(3.0*k,2.7),m.slot(2.6*k,m.aisle)]}
 const masjids=outer.sites.filter(s=>s.kind==='masjid')
 export const MOSQUES=[{...MAIN,id:'main',main:true},{x:-295.3,z:247.6,a:-3.006,id:'west'},{x:387.1,z:-111,a:2.842,id:'east'},...masjids.map((s,i)=>({x:s.x,z:s.z,a:s.a,id:'m'+i,label:s.label}))].map(plan)
 // ---- one neighbourhood ----------------------------------------------------------
@@ -81,7 +92,7 @@ export function*parish(m,seed=1){
   const student=i%5===3,look=student?['b1','b2','b3','b4'][floor(r()*4)]:['05','06','03','05','06'][i%5]
   add({role:i<daily?'man':'friday',look,student,home:homes[i%homes.length],coat:COATS[floor(r()*COATS.length)],shirt:SHIRTS[floor(r()*SHIRTS.length)],lungi:!student&&r()<.6,name:FIRST[floor(r()*FIRST.length)]+(student?'':' মিয়া')})
  }
- for(let i=0;i<min(6,homes.length);i++)add({role:'woman',look:i%2?'04':'02',home:homes[(i*3+1)%homes.length],shade:r()})
+ for(let i=0;i<min(9,homes.length);i++)add({role:'woman',look:i%2?'04':'02',home:homes[(i*3+1)%homes.length],shade:r()})
  const key=floor(r()*1e6)
  // Boys who live at the mosque and learn the Quran there.
  for(let i=0;i<(m.big?4:2);i++)add({role:'talib',n:i,student:true,look:['b2','b4','b1','b3'][i],home:null,coat:['#ffffff','#eef2f4','#f4f0e2','#e6eee8'][i],shirt:SHIRTS[i%SHIRTS.length],name:FIRST[(i*3+1)%FIRST.length]})
@@ -103,7 +114,7 @@ export function between(A,B,keep){
 // Into the row: along the free aisle behind, then forward to his place.
 // Straight back from his place to the aisle, but round a pillar that stands there.
 const lane=(m,x,z)=>{if(!m.big||z>2.2||abs(abs(x)-3.7)>.62)return [m.slot(x,m.aisle)];const c=x<0?-1:1,w=c*(abs(x)<3.7?2.95:4.45);return [m.slot(w,z+.45),m.slot(w,m.aisle)]}
-export const seatIn=(m,s)=>({key:'mosque',p:s.p,out:[...lane(m,s.x,s.z).map(p=>p.slice(0,3)),...flip(m.enter)],row:s.j})
+export const seatIn=(m,s)=>({key:'mosque',p:s.p,out:[...lane(m,s.x,s.z).map(p=>p.slice(0,3)),...flip(porch(m,m.slots.indexOf(s)))],row:s.j})
 // ---- one day ----------------------------------------------------------------------
 // `places`: {ponds:[{stands,waters}], baths:Map(home→place)}, found by the game.
 // Legs like those of the school: stay at p, or move along a path; `dress` is
@@ -176,9 +187,18 @@ export function*village(par,places,day,known=new Map(),again=0){
    plan.set(a,legs);continue
   }
   if(a.role==='woman'){
-   const bath=places.baths?.get(a.home.id),when=a.own<.55?DAY+135+a.own*330:START+20+a.own*60
-   if(bath&&r()<.85){walk(bath.at,when);here={...bath.at,hid:true};stay(t+48+r()*24,'idle',{bathing:bath});here=bath.at;walk(home)}
-   for(const u of shuffle([640,880,1080],r).slice(0,2).sort((x,y)=>x-y))if(places.stoops?.get(a.home.id)&&t<u-30){const y=places.stoops.get(a.home.id);walk({...y.woman,clip:'ground'},u);stay(t+70+r()*60,r()<.5?'ground':'chat',{sociable:true});walk(home)}
+   // Cooking in the forenoon and again late in the afternoon, the dishes after
+   // the meals, the yard swept early and before evening; in between her bath
+   // and an hour with the neighbour.
+   const bath=places.baths?.get(a.home.id),yard=places.yards?.get(a.home.id)||{},stoop=places.stoops?.get(a.home.id),o=a.own
+   const jobs=[[a.own<.55?DAY+135+o*330:START+20+o*60,'bath'],[START+4+o*26,'cook',86],[566+o*20,'dishes',44],[800+o*24,'dishes',46],[1004+o*30,'cook',80],[1112+o*14,'sweep'],[DAY+90+o*20,'sweep'],[DAY+152+o*24,'cook',70],...shuffle([640,880,DAY+262],r).slice(0,2).map(u=>[u,'sit'])].sort((x,y)=>x[0]-y[0])
+   for(const [u,job,d] of jobs){
+    if(t>u+45||u>BREAK-90)continue
+    if(job==='bath'){if(bath&&r()<.85){walk(bath.at,u);here={...bath.at,hid:true};stay(t+48+r()*24,'idle',{bathing:bath});here=bath.at;walk(home)}}
+    else if(job==='sit'){if(stoop){walk({...stoop.woman,clip:'ground'},u);stay(t+70+r()*60,r()<.5?'ground':'chat',{sociable:true});walk(home)}}
+    else if(job==='sweep'){const l=yard.sweep||[];if(l.length>2){walk({...l[0],tool:'broom'},u);for(const q of l){if(q!==l[0])walk({...q,out:[],tool:'broom'});stay(t+8+r()*4,'sweep',{tool:'broom'})}here={...here,out:l[0].out};walk(home)}}
+    else if(yard[job]){walk(yard[job],u);stay(t+d*(.8+.4*r()),job,{work:job});walk(home)}
+   }
    stay(BREAK,'idle');plan.set(a,legs);continue
   }
   const work=j=>{
@@ -191,13 +211,17 @@ export function*village(par,places,day,known=new Map(),again=0){
    walk(home)
   }
   // Some sit down before the one who reads from the Quran.
-  const circle=(from,to)=>a.pious>.2&&!a.student&&a.role==='man'&&!a.jobs?.some(j=>j.from<to&&j.from+j.length>from-40)&&m.around.slice(m.big?5:3).find(p=>book({p},from,to)),aside=p=>({key:'mosque',p,out:[[...m.slot(q0(p)[0],m.aisle).slice(0,3)],...flip(m.enter)]}),sits=()=>['mat','mat-lap','mat-knee'][floor(r()*3)]
+  const circle=(from,to)=>a.pious>.2&&!a.student&&a.role==='man'&&!a.jobs?.some(j=>j.from<to&&j.from+j.length>from-40)&&m.around.slice(m.big?5:3).find(p=>book({p},from,to)),aside=p=>({key:'mosque',p,out:[[...m.slot(q0(p)[0],m.aisle).slice(0,3)],...flip(porch(m,40+m.around.indexOf(p)))]}),sits=()=>['mat','mat-lap','mat-knee'][floor(r()*3)]
   const busy=until=>{const j=a.jobs?.[0];return j&&j.from<until?j:null}
   // Free time between prayers is filled with what he has chosen for the day.
   const fill=until=>{
    const room=()=>until-t
    const errand=(place,length,clip,o,cloth='day')=>{change(cloth);const d=reach(here,place),back=reach(place,home)+12;if(room()<d+back+30||!book(place,t+d-6,min(t+d+length,until-back)+6))return false;walk(place);const stop=min(t+length,until-back);const f=typeof clip==='function'?clip:()=>stay(stop,clip,o);f(stop);return true}
    if(a.role==='friday'||a.student&&(t<830||t>DAY+80))return
+   // In the garden with hoe and hand while it is light; late in the
+   // afternoon and at night the benches of the tea stall.
+   if(!a.student&&room()>95&&(t<700||t>826&&t<1100||t>DAY+96)&&r()<.62){const g=places.gardens||[],l=g.filter(q=>hypot(q.x-a.home.gate[0],q.z-a.home.gate[1])<120);if(l.length){const q=l[floor(r()*l.length)].work[floor(r()*2)];errand({...q,tool:'hoe'},80+r()*80,stop=>{for(let k=0;t<stop-1;k++)stay(min(stop,t+(k%2?17:23)),k%2?'weed':'hoe',{tool:'hoe',work:'garden'})})}}
+   if(!a.student&&room()>70&&(t<700||t>1000&&t<1110||t>1290&&t<1730)&&r()<.7){const l=(places.tea||[]).filter(q=>hypot(q.p[0]-a.home.gate[0],q.p[1]-a.home.gate[1])<170);for(let k=0;k<3&&l.length;k++)if(errand(l[floor(r()*l.length)],60+r()*90,r()<.5?'bench':'bench-talk',{sociable:true,bench:true}))break}
    // A word with the neighbours by the road or before the mosque.
    for(let n=0;n<2&&room()>110;n++){const p=company(t);if(!p||r()<.25)break;if(!errand(p,50+r()*110,r()<.5?'talk':'chat',{sociable:true},dress))break}
    const y=places.stoops?.get(a.home.id);if(y&&room()>70&&r()<.55){if(here!==home)walk(home);const s=min(until-14,t+60+r()*90);walk(y.man);stay(s,'ground',{sociable:true})}
@@ -215,15 +239,15 @@ export function*village(par,places,day,known=new Map(),again=0){
    if(!stays){fill(leave-10);change('white');if(here!==home)walk(home);stay(leave,'idle')}
    if(here.key==='mosque'&&!stays)walk(home)
    if(stays){here={...here,out:here.out.slice(0,1)};walk({...seat,out:seat.out.slice(0,1)},c.azan+30);here=seat}
-   else if(wash&&book(wash,t,t+45)){const at={key:'mosque',p:wash.p,out:[...wash.out,m.enter[0]]};walk(at);stay(t+11,'wudu',{wash:true});const p=polyline([at.p,...wash.out,...m.enter.slice(1),seat.out[0],seat.p].map(p=>[p[0],p[1],p[2]??NaN])),e=p.length/a.pace;legs.push({k:'move',t0:t,t1:t+e,clip:'walk',path:p,ramp:.35,dress});t+=e;here=seat}
+   else if(wash&&book(wash,t,t+45)){const at={key:'mosque',p:wash.p,out:[...wash.out,m.enter[0]]};walk(at);stay(t+11,'wudu',{wash:true});const p=polyline([at.p,...wash.out,...porch(m,m.slots.findIndex(q=>q.p===seat.p)).slice(1),seat.out[0],seat.p].map(p=>[p[0],p[1],p[2]??NaN])),e=p.length/a.pace;legs.push({k:'move',t0:t,t1:t+e,clip:'walk',path:p,ramp:.35,dress});t+=e;here=seat}
    else walk(seat)
-   if(c.jumuah&&t<SERMON.to-2)stay(SERMON.to-1,['mat','mat-knee','mat-lap','mat','jalsa'][floor(a.shade*4.99)],{listens:true,p:[...seat.p.slice(0,3),seat.p[3]+clampTurn(seat.p,m.pulpit)+(r()-.5)*.3]})
+   if(c.jumuah&&t<SERMON.to-2)stay(SERMON.to-1,['jalsa','jalsa','mat-lap','jalsa','mat'][floor(a.shade*4.99)],{listens:true,p:[...seat.p.slice(0,3),seat.p[3]+clampTurn(seat.p,m.pulpit)+(r()-.5)*.3]})
    stay(max(t,c.jamaat-9),'jalsa')
    // Whoever comes late joins the row in what it is doing.
    const late=t;if(late<=c.jamaat+.1){stay(c.jamaat,'qiyam');pray(c)}else row(c,late)
    here=seat;const last=m.rows.length-1
    stay(t+(last-seat.row)*3.2+abs(m.slots.find(s=>s.p===seat.p)?.x||0)*.7+r()*2,'dua-sit')
-   here.wait=c.id==='maghrib'&&a.own<.6&&calls[3].seats.has(a)||m.big&&c.id==='dhuhr'&&a.own<.5&&calls[1].seats.has(a);if(here.wait){here.clip='mat';here={...here,out:here.out};continue}
+   here.wait=c.id==='maghrib'&&a.own<.6&&calls[3].seats.has(a)||m.big&&c.id==='dhuhr'&&a.own<.5&&calls[1].seats.has(a);if(here.wait){here.clip='jalsa';here={...here,out:here.out};continue}
    if(c.id==='fajr'){const stop=min(DAY+215+r()*100,BREAK-reach(seat,home)-50),q=stop>t+60&&circle(t,stop+4);if(q){here={...here,out:[]};walk({...aside(q),out:[]});here=aside(q);stay(stop,sits(),{listens:'quran'})}}
    // Outside they greet each other before going home.
    if(r()<.4&&c.id!=='fajr'&&c.id!=='isha'){const y=m.yard[a.i%4],to={key:'mosque',p:y,out:[m.enter[0]]},p=polyline([seat.p,...seat.out,y].map(p=>[p[0],p[1],p[2]??NaN])),e=p.length/a.pace;if(!legs.some(()=>false)&&claimYard(a.i%4,t+e)){legs.push({k:'move',t0:t,t1:t+e,clip:'walk',path:p,ramp:.35,dress});t+=e;here=to;stay(t+24+r()*40,'chat',{sociable:true})}}
