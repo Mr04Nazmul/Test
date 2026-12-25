@@ -4,6 +4,7 @@
 // near leg back and over the seat, down, the stand kicked up. Standing still
 // one foot is on the ground. An auto is stepped into from either side.
 // Marks as in ../mount.js: [seconds, away from the vehicle, up, forward].
+import { beam } from "../headlight.js";
 import * as T from "three";
 import { key, say } from "../../player/touch.js";
 import { lay } from "../../player/body/grip.js";
@@ -12,7 +13,7 @@ import { createFigure } from "../figure.js";
 import { lifting, lying } from "../lift.js";
 const V = T.Vector3, Q = T.Quaternion, up = new V(0, 1, 0), rad = Math.PI / 180, { smoothstep, clamp, lerp, damp } = T.MathUtils;
 const RIDER = 72;
-let figure, beam;
+let figure;
 
 function astride({ start, floor, seat, peg, lean }) {
   const g = (u, z) => floor(u, z) + 0.1, { inner, outer } = start, [, sy, sz] = seat;
@@ -53,10 +54,6 @@ function aboard({ start, floor, seat }) {
 
 export async function motoring(s, ph, man, cart, model, id, local, near, panel, sides, scene) {
   figure ??= createFigure(man);
-  if (!beam) {
-    beam = new T.SpotLight(0xfff0d2, 0, 32, 0.46, 0.6);
-    scene.add(beam, beam.target);
-  }
   const auto = id === "cng", part = (n) => model.getObjectByName(n);
   const place = (o) => { model.updateMatrixWorld(true); return model.worldToLocal(o.getWorldPosition(new V())); };
   const seat = place(part("Seat")).toArray(), grips = { L: part("GripL"), R: part("GripR") }, fork = part("Fork"), lamp = part("Lamp");

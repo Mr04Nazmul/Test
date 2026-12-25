@@ -60,7 +60,7 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
         }
         return {face:true,go:false,dx:0,dz:0,free:false}
       }
-      a.guard=M.damp(a.guard||0,a.sore>0?.75:0,5,dt);if(a.guard<.01)a.guard=0
+      a.guard=M.damp(a.guard||0,a.sore>0&&!a.flinch?.busy?.75:0,5,dt);if(a.guard<.01)a.guard=0
       return a.sore>0?{face:true,go:false,dx:0,dz:0,free:false}:null
     }
   }

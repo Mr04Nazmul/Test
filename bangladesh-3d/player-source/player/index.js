@@ -1,3 +1,6 @@
+import {beam} from '../transport/headlight.js'
+import {onRoad} from './school/plan.js'
+import {ways} from './ways.js'
 import {press,tread,springBack,wader} from '../real.js'
 import {brush} from '../rural.js'
 import {life} from './life'
@@ -22,7 +25,8 @@ function props(scene,man,s,c){
   const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o
  }
  const box=(p,m,x,y,z,w,h,d)=>make(p,new T.BoxGeometry(w,h,d),m,x,y,z)
- const crate=new T.Group();scene.add(crate)
+ scene.add(beam,beam.target)
+const crate=new T.Group();scene.add(crate)
  for(let i=0;i<5;i++)box(crate,wood,0,-.166+i*.083,0,.46,.078,.46)
  for(let x of [-.174,.174])box(crate,dark,x,0,0,.052,.429,.47)
  const litter=new T.Group();scene.add(litter);litter.position.set(-28.9,2.149,99)
@@ -86,6 +90,11 @@ export async function start({scene,cam,canvas,bank}){
  const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
  school.load().catch(e=>console.warn('No school today',e))
+ // The map for all who have to find their way. What the station and other places
+ // put up by themselves is on it too, but for doors and gates, which move.
+ {const land=(x,z)=>Math.max(height(x,z),roadLevel(x,z)),more=[]
+  ph.world.forEachCollider(c=>{const p=c.translation(),h=c.halfExtents?.();if(h&&!c.parent()&&!ph.surface(c)&&!(Math.abs(p.z-96)<1.6&&Math.abs(p.x-102)<2.7&&h.y>.5)&&!(Math.abs(p.z-83.6)<.3&&Math.abs(p.x-105.9)<.6))more.push({pos:p,size:{x:h.x*2,y:h.y*2,z:h.z*2},q:c.rotation()})})
+  ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0)}
  ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
@@ -94,6 +103,13 @@ export async function start({scene,cam,canvas,bank}){
  const BACK=3.6
  const seen={how:'',at:new V(),off:new V()}
  let d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
+ let veiling=false;const look_=new V()
+ const veils=(x,y,z)=>{
+  if(!veiling)return false;const c=cam.position;if(c.y<y-.2||c.y>y+2.3)return false
+  look_.copy(s.p).sub(c);const l=Math.hypot(look_.x,look_.z)||1,ux=look_.x/l,uz=look_.z/l,dx=x-c.x,dz=z-c.z,f=dx*ux+dz*uz
+  return f>-.35&&f<Math.min(1.25,l-.7)&&Math.abs(dx*uz-dz*ux)<.42+.2*Math.max(0,f)
+ }
+ s.veils=veils
  function update(dt,manual=false){
   if(orbit(dt)){school.update(dt);return}
   if(!manual)ui.read(dt)
@@ -216,6 +232,10 @@ export async function start({scene,cam,canvas,bank}){
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
   cam.near=near;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
+  // Whoever stands right before the camera, between it and him, is not drawn:
+  // a back that fills the picture is no use to anybody.
+  veiling=!s.first&&!manual&&d>1.2
+  for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt)
   ui.paint()
  }

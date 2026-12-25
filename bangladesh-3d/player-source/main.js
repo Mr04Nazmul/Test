@@ -1,6 +1,6 @@
 import {second,asset} from './cast.js'
 import './film.js'
-import {economy} from './efficiency.js'
+import {economy,tiny} from './efficiency.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
 const eco=params.has('eco')
@@ -69,6 +69,8 @@ canvas.addEventListener('webglcontextlost',e=>{
 })
 renderer.toneMapping = T.CustomToneMapping;
 renderer.shadowMap.enabled = true;
+// Asking the driver for its shader log makes it wait for every single one.
+renderer.debug.checkShaderErrors = capture;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 let cam = new T.PerspectiveCamera(53, innerWidth / innerHeight, 0.08, 14000);
 cam.rotation.order = "YXZ";
@@ -542,7 +544,10 @@ let game,opening;const playing=new URLSearchParams(location.search).has("play");
 const phonePortrait=matchMedia("(pointer:coarse) and (orientation:portrait) and (max-width: 900px)")
 let last = 0,
   frames = 0,
-  sample = 0;
+  sample = 0,
+  // How hard the machine finds it: 0 easy, 1 fewer distant things and shadows less often.
+  load = 0,
+  strain = 0;
 let pendingResize = false;
 let lastDisplay=0,displayFrames=0
 document.addEventListener('visibilitychange',()=>{lastDisplay=displayFrames=0})
@@ -570,9 +575,10 @@ function draw(ms) {
     move(time.value);
     animate(time.value, cam);
     sunlight(cam, q);
-    stream(cam, q);
+    stream(cam, Math.max(0,q-load));
+    if(playing)tiny(scene,cam,innerHeight,time.value);
     if(eco&&!hd)economy(scene)
-    takeTurns(renderer, q);
+    takeTurns(renderer, q, load);
     if (survey) renderPlan(renderer, scene);
     else renderer.render(scene, cam);
   }
@@ -588,9 +594,12 @@ function draw(ms) {
     if (!capture) {
       let r = T.MathUtils.clamp(
         ratio + (fps < 30 ? -0.1 : fps > 54 ? 0.05 : 0),
-        transport?(hd?1:.75):.55,
+        transport?(hd?1:load?.66:.75):.55,
         1,
       );
+      strain = T.MathUtils.clamp(strain + (fps < 28 ? 1 : fps > 50 ? -.34 : 0), 0, 4);
+      if (strain >= 2 && !load) load = 1;
+      else if (load && strain <= 0) load = 0;
       if (r !== ratio) {
         ratio = r;
         pendingResize = true;
@@ -616,6 +625,9 @@ T.DefaultLoadingManager.onLoad = async () => {
   if(playing){
     try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
     catch(e){console.error(e);window.startupError();return}
+    // All shaders now, side by side, while the cover is up: not one by one in the
+    // middle of the game whenever something new comes into sight.
+    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([renderer.compileAsync(scene,cam),new Promise(r=>setTimeout(r,9000))])}catch(e){console.warn(e)}
     // The village first, then the game. Test pages go straight in.
     if(params.has('opening')||!capture&&!params.has('noopening')){
       try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}

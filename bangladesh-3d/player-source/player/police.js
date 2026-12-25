@@ -1,3 +1,4 @@
+import {carBeam} from '../transport/headlight.js'
 import {say} from './touch.js'
 import * as T from 'three'
 import {driving} from '../transport/motor/drive.js'
@@ -132,7 +133,6 @@ export async function police(scene,s,c,ph,man){
    }
    // The door in the tail, and the steps that fold down when it opens.
    a.tailOpen=T.MathUtils.damp(a.tailOpen,a.tailWant,5,dt);a.tail.rotation.y=-a.tailOpen*1.95;a.steps.rotation.x=(1-a.tailOpen)*2.05;a.steps.visible=a.tailOpen>.02
-   for(const l of a.beams)l.intensity=a.head?32:0
    a.lights.head.emissiveIntensity=a.head?3:0
    a.lights.brake.emissiveIntensity=a===drive&&(car.braking>.08||hand)?3:a.ai&&a.ai.speed<.4?2:a.head?.6:0
    for(const side of [-1,1]){
@@ -140,6 +140,7 @@ export async function police(scene,s,c,ph,man){
     a.lights['bar'+side].emissiveIntensity=a.siren&&Math.sin(s.t*19)*side>0?5:0
    }
   }
+  carBeam(cars,s.p)
   if(drive)drive.g.updateMatrixWorld(true)
   seat.paint(dt,c.input)
   const a=drive||closest()

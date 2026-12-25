@@ -84,13 +84,8 @@ export function vehicle(scene, covered, kit) {
   });
   if (covered) g.add(canvas());
   const get = (n) => model.getObjectByName(n);
-  const beams = [-0.66, 0.66].map((x) => {
-    const l = new T.SpotLight(0xffefcb, 0, 30, 0.43, 0.55);
-    l.position.set(x, 0.99, 2.42); l.target.position.set(x, 0.2, 11); g.add(l, l.target);
-    return l;
-  });
   return {
-    g, beams, rim: get("Rim"), tail: get("Tail"), steps: get("Steps"),
+    g, rim: get("Rim"), tail: get("Tail"), steps: get("Steps"),
     doors: [1, -1].map((side) => ({ door: get(side > 0 ? "DoorL" : "DoorR"), side })),
     wheels: [["FrontL", 1, 1], ["FrontR", 1, -1], ["RearL", -1, 1], ["RearR", -1, -1]].map(([n, z, side]) => ({ wheel: get(n), z, side })),
     lights: { head: own.LampHead, brake: own.LampBrake, blink1: own.LampBlinkL, "blink-1": own.LampBlinkR, bar1: own.LampBarL, "bar-1": own.LampBarR },

@@ -20,7 +20,7 @@ export function wound(a,world,dir,name){
     return
   }
   a.flinch?.hit(dir,move)
-  a.knock={x:dir.x*move.push,z:dir.z*move.push,time:0,span:.42+.1*move.push}
+  a.knock={x:dir.x*move.push*1.5,z:dir.z*move.push*1.5,time:0,span:.5+.1*move.push}
 }
 
 // The chest of someone on the ground; nothing once they are getting up.

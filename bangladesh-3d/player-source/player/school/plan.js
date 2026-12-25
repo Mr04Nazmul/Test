@@ -71,6 +71,14 @@ function streets(b){const out=[];let i=b.node,w=via[i]?.[1]||3;out.push([...node
 
 // The way by road from one place to another, for the police: road corners from
 // the point of the road nearest to `from` to the one nearest to `to`.
+// How far from the middle of the nearest road, less half its width.
+export function offRoad(x,z){let d=1e9;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=min(d,hypot(x-a[0]-dx*t,z-a[1]-dz*t)-w/2)}});return d}
+// Well on a road: squares of half a metre, marked once.
+let marked=null
+export function onRoad(x,z){
+ if(!marked){marked=new Set();links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],r=max(.5,w/2-.4),n=Math.ceil(len*2);for(let k=0;k<=n;k++){const X=a[0]+(b[0]-a[0])*k/n,Z=a[1]+(b[1]-a[1])*k/n;for(let u=-r;u<=r;u+=.5)for(let v=-r;v<=r;v+=.5)if(u*u+v*v<=r*r)marked.add((Math.round((X+u)*2)+4096)*8192+Math.round((Z+v)*2)+4096)}}})}
+ return marked.has((Math.round(x*2)+4096)*8192+Math.round(z*2)+4096)
+}
 export function byRoad(from,to){
  const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
  const a=near(from),b=near(to);if(!a||!b)return null

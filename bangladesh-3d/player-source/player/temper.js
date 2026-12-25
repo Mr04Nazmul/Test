@@ -54,7 +54,7 @@ export function temper(s,ph,residents,cam){
   }
  }
  const foot=(a,p)=>({x:p.x,y:p.y-a.h/2,z:p.z})
- const go=(a,p,x,z,dt,pace,stop)=>{const q=walk.toward(a.nav??={},foot(a,p),x,z,dt,{self:a.body,collider:a.collider,stop});return q&&{face:false,go:true,dx:q.x,dz:q.z,free:true,pace:min(pace,.7+q.l*1.8)}}
+ const go=(a,p,x,z,dt,pace,stop,y)=>{const q=walk.toward(a.nav??={},foot(a,p),x,z,dt,{self:a.body,collider:a.collider,stop,y});return q&&(q.waiting?{face:true,go:false,dx:0,dz:0,free:false}:{face:false,go:true,dx:q.x,dz:q.z,free:true,pace:min(pace,.7+q.l*1.8)})}
  const stay=(face=true)=>({face,go:false,dx:0,dz:0,free:false})
  // ---- fear -------------------------------------------------------------------
  function flee(a,line=pick(SAY.afraid)){
