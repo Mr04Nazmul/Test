@@ -3,6 +3,7 @@ import {carBeam} from '../transport/headlight.js'
 import {say} from './touch.js'
 import * as T from 'three'
 import {glide} from './between.js'
+import {whole} from '../transport/whole.js'
 import {driving} from '../transport/motor/drive.js'
 import {load,vehicle} from '../transport/motor/pickup.js'
 import {station} from './precinct'
@@ -22,6 +23,7 @@ export async function police(scene,s,c,ph,man){
    for(const d of model.doors){d.car=null;d.open=0}
    const a={...model,car,door:false,ai:null,want:{},tailWant:0,tailOpen:0,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0}
    for(const d of a.doors)d.car=a
+   whole(a.g,()=>!a.ai&&a!==driven()&&a.opening<.02&&a.tailOpen<.02&&!a.siren&&!a.head)
    return a
  })
  const dist=(x,z)=>Math.hypot(s.p.x-x,s.p.z-z)

@@ -1,4 +1,5 @@
-import {clearView} from './sight.js'
+import {clearView,HAZE} from './sight.js'
+import {shadowOf} from './efficiency.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import trees from "./grove.js"
 import {banks,showBanks} from './riparian.js'
@@ -354,33 +355,51 @@ export function expand(){
 }
 const still=()=>{}
 const sized=new T.Matrix4()
-function rough(g,n){
- const m=n+1,idx=[],o=new T.BufferGeometry(),s=4
+function rough(g,n,s=4){
+ const m=n+1,idx=[],o=new T.BufferGeometry()
  for(const k of Object.keys(g.attributes))o.setAttribute(k,g.attributes[k])
- for(let j=0;j<n;j+=s)for(let i=0;i<n;i+=s){const k=j*m+i,d=s*m;idx.push(k,k+d,k+s,k+s,k+d,k+d+s)}
+ for(let j=0;j<n;j+=s)for(let i=0;i<n;i+=s){
+  const k=j*m+i,d=s*m,l=!i,r=i+s===n,t=!j,b=j+s===n
+  if(!l&&!r&&!t&&!b){idx.push(k,k+d,k+s,k+s,k+d,k+d+s);continue}
+  // At its rim every row stays, or a gap would show against the next piece.
+  const round=[];for(let q=0;q<s;q+=l?1:s)round.push(k+q*m);for(let q=0;q<s;q+=b?1:s)round.push(k+d+q);for(let q=0;q<s;q+=r?1:s)round.push(k+d+s-q*m);for(let q=0;q<s;q+=t?1:s)round.push(k+s-q)
+  const from=round.indexOf(l?(t?k+d+s:k+s):r?(b?k:k+d):t?k+d:k);for(let q=1;q<round.length-1;q++)idx.push(round[from],round[(from+q)%round.length],round[(from+q+1)%round.length])
+ }
  // With the hem as it is.
  const rest=g.index.array;for(let i=n*n*6;i<rest.length;i++)idx.push(rest[i])
  o.setIndex(idx);o.boundingSphere=g.boundingSphere;return o
 }
-export function stream(cam,q,grade=q){showBanks(cam.position,q);meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamHouse(cam,q);manageMarket(cam,q);streamStructures(cam,q,scene);gardenVisibility(cam,q)
+// What depends on where he is, not on where he looks, is asked by turns: one
+// matter in each frame. After a jump all of it at once.
+const here=new T.Vector3(1e9,0,0);let turn=0,graded=-1
+export function stream(cam,q,grade=q){
+ const all=here.distanceToSquared(cam.position)>16||graded!==q;turn=(turn+1)%5
+ if(all||!turn){here.copy(cam.position);graded=q}
+ meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamStructures(cam,q,scene)
+ if(all||turn===1){showBanks(cam.position,q);streamHouse(cam,q);manageMarket(cam,q)}
+ if(all||turn===2)gardenVisibility(cam,q)
+ if(!all&&turn!==3)return
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
  for(const tile of fixed){
   const {o,b,trim}=tile
   const distance=pos.distanceTo(b.center)-b.radius
   const continuous=o.name==="ground" || o.name==="road" || o.name==="horizon"
-  o.visible=distance<(continuous?Math.max(300,range):o.userData.detail?32:trim?65+16*q:range)
+  o.visible=distance<(o.name==='road'?Math.max(HAZE[q],range):continuous?Math.max(300,range):o.userData.detail?32:trim?65+16*q:range)
   // From high above, only what would still be seen as more than a speck.
+  if(o.visible)shadowOf(o,distance,q)
   if(pos.y>350&&!continuous&&o.isInstancedMesh&&(tile.size*420<distance||tile.fine>300))o.visible=false
   // Fine ground far away is drawn with a quarter of its rows. What he walks on
   // is another matter: that is the full one, whatever is drawn.
   if(tile.side&&o.visible){
-   const want=distance>(o.geometry===tile.full?380:340)?tile.rough??=rough(tile.full,tile.side):tile.full
-   if(want!==o.geometry){o.geometry.dispose();o.geometry=want}
+   const was=o.geometry===tile.full?0:o.geometry===tile.half?1:2,least=[[60,150],[60,150],[90,220],[160,300],[220,380]][q]
+   const level=distance>least[1]-(was>1?12:0)?2:distance>least[0]-(was>0?12:0)?1:0
+   const want=level===2?tile.rough??=rough(tile.full,tile.side):level?tile.half??=rough(tile.full,tile.side,2):tile.full
+   if(want!==o.geometry)o.geometry=want // the corners are the same, only the weave changes
   }
   // Keep collision arrays on CPU. Release GPU buffers outside a hysteresis band.
   if(o.name==='ground'){
    if(o.visible)tile.resident=true
-   else if(tile.resident&&distance>range+40){o.geometry.dispose();tile.resident=false}
+   else if(tile.resident&&distance>range+140){for(const g of [tile.full,tile.half,tile.rough])g?.dispose();tile.resident=false}
   }
  }
 }

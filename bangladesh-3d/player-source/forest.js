@@ -1,6 +1,6 @@
 import {canopyModels} from "./delta.js"
 import {rise} from './nature.js'
-import {lift} from './sight.js'
+import {lift,glance,HAZE,sun} from './sight.js'
 import * as T from "three";
 import stock from "./grove.js";
 const groups = [], temp = new T.Object3D(), color = new T.Color();
@@ -20,29 +20,25 @@ function squares(g){
   }
   const all=[...map.values()];known.set(g.trees,all);return all
 }
-const mvp = new T.Matrix4(),
-  frustum = new T.Frustum();
+const mvp = new T.Matrix4(), look = glance(), frustum = look.frustum, shade = new T.Sphere();
 export function streamForest(cam, q) {
-  cam.updateMatrixWorld();
-  frustum.setFromProjectionMatrix(
-    mvp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-  );
+  if (!look.ask(cam, q)) return;
   const { x, y, z } = cam.position;
   const high = [7, 12, 18, 23, 28][q],
-    mid = 34 + q*10, far = Math.max(250 + q * 41, y * 3.5), up = (y - 5) * (y - 5);
+    mid = 34 + q*10, far = Math.max(HAZE[q], y * 3.5), thin = q < 2 ? 78 : 130, fade = y < 60 ? far - 26 : 1e9, up = (y - 5) * (y - 5);
   for (const group of groups) {
     const { trees, parts, level, detail } = group, blocks = (group.blocks ??= squares(group));
     // Beyond this nothing of the group is drawn.
-    const most = detail ? (level === 0 ? high * 1.24 : mid) : level === 0 ? high : level === 1 ? mid : far;
+    const most = detail ? (level === 0 ? high * 1.24 : mid) : level === 0 ? high : level === 1 ? mid : level === 2 && y < 450 ? thin : far, least = level === 3 ? thin : 0;
     // From high above every crown is a speck: fewer of them, each wider, and no trunks.
     const step = y > 450 ? Math.max(1, Math.round(trees.length / 420)) : 1, wide = Math.sqrt(step);
-    if (step > 1 && level === 2) { for (const { batch } of parts) batch.visible = false; continue; }
+    if (step > 1 && level === 2 || y >= 450 && level === 3) { for (const { batch } of parts) batch.visible = false; continue; }
     // A tree stands still: where it is drawn is worked out once.
     const kept = group.kept ??= stand(group);
     let n = 0, close = 0, count = 0;
     // Those near him first, as only they throw a shadow anybody sees.
     for (let turn = 0; turn < 2; turn++) {
-      for (const block of blocks) if (Math.hypot(x - block.x, z - block.z) < (turn ? most : Math.min(most, SHADE)) + CELL * .71) for (const i of block.trees) {
+      for (const block of blocks) if (Math.hypot(x - block.x, z - block.z) < (turn ? most : Math.min(most, SHADE)) + CELL * .71 && Math.hypot(x - block.x, z - block.z) > least - CELL * .71) for (const i of block.trees) {
         const t = trees[i], dx = x - t.x, dz = z - t.z, d = Math.sqrt(dx * dx + dz * dz + up);
         if (d > far || (d < SHADE) !== !turn) continue;
         if (step > 1 && count++ % step) continue;
@@ -51,8 +47,15 @@ export function streamForest(cam, q) {
           const near = T.MathUtils.smoothstep(d, high*.76, high*1.24);
           weight = level===0 ? 1-near : near*(1-T.MathUtils.smoothstep(d,mid*.74,mid));
           if (!weight) continue;
-        } else if (level>=0 && (d < high ? 0 : d < mid ? 1 : 2) !== level) continue;
-        if (y < 500 && d > 14 && (detail||d>85) && !frustum.intersectsSphere(kept.spheres[i])) continue;
+        } else if (level>=0 && (d < high ? 0 : d < mid ? 1 : d < thin || y >= 450 ? 2 : 3) !== level) continue;
+        else if (level < 0 && group.reach !== (d < thin || y >= 450 ? 2 : 3)) continue;
+        if (level < 0 && d > fade) weight = Math.max(.02, (far - d) / 26);
+        // One he does not see is drawn only if its shadow may fall where he looks.
+        if (y < 500 && d > 14 && !frustum.intersectsSphere(kept.spheres[i])) {
+          if (detail || d > SHADE) continue;
+          shade.copy(kept.spheres[i]); shade.center.addScaledVector(sun.value, -shade.center.y / Math.max(.25, sun.value.y));
+          if (!frustum.intersectsSphere(shade)) continue;
+        }
         for (let k = 0; k < parts.length; k++) {
           const { batch } = parts[k], from = kept.at[k], to = batch.instanceMatrix.array, o = n * 16, p = i * 16;
           for (let j = 0; j < 16; j++) to[o + j] = from[p + j];

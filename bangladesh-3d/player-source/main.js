@@ -2,7 +2,8 @@ import "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
-import {economy,tiny} from './efficiency.js'
+import {economy,tiny,asSeen,onlyNear,bringBack,mine,walkOnlyShown} from './efficiency.js'
+import {HAZE} from './sight.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
 const eco=params.has('eco')
@@ -595,11 +596,15 @@ function draw(ms) {
     animate(time.value, cam);
     sunlight(cam, q);
     stream(cam, Math.max(0,q-load), q);
-    if(playing){tiny(scene,cam,innerHeight,time.value);wholes(cam,q>1?30:load?11:16)}
+    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,q>1?30:load?11:16)}
     if(eco&&!hd)economy(scene)
     takeTurns(renderer, q, load);
     if (survey) renderPlan(renderer, scene);
-    else renderer.render(scene, cam);
+    else {
+      if (playing) onlyNear(cam, HAZE[Math.max(0, q - load)]);
+      renderer.render(scene, cam);
+      bringBack();
+    }
   }
   $("#loading")?.remove();
   $("#needle").style.transform = "rotate(" + cam.rotation.y + "rad)";
@@ -642,7 +647,7 @@ T.DefaultLoadingManager.onLoad = async () => {
   life();
   expand();
   if(playing){
-    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
+    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank});mine(game.man.root);walkOnlyShown(scene)}
     catch(e){console.error(e);window.startupError();return}
     // All shaders now, side by side, while the cover is up: not one by one in the
     // middle of the game whenever something new comes into sight.

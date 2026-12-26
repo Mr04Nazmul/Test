@@ -36,7 +36,8 @@ export function crown(id,source,level){
  const near=(p,a)=>new V(p.x+R(-a,a),p.y+R(-a,a)*.8,p.z+R(-a,a))
  const some=(a,b,f)=>{for(let i=a;i<b;i++){const p=twigs[i%n];if(p.y>2.5)f(p)}} // no stray sprigs down the stem
  seed=seed%2147483646+1
- if(level===2)some(0,150,p=>card(near(p,.45),R(1.45,1.95),true))
+ if(level===3)some(0,52,p=>card(near(p,.35),R(2.5,3.1),true))
+ else if(level===2)some(0,150,p=>card(near(p,.45),R(1.45,1.95),true))
  else{some(0,230,p=>card(near(p,.55),R(1.15,1.6),true));if(!level)some(0,1300,p=>card(near(p,.8),R(.5,.75),false))}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(index);g.computeBoundingBox();return g
 }

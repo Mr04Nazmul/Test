@@ -6,7 +6,8 @@ const list = [], a = new T.Vector3(), m = new T.Matrix4(), c = new T.Color();
 const shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const plain = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15, side: T.DoubleSide });
 for (const o of [shade, plain]) o.userData.preserve = true;
-export const whole = (scene) => { list.push({ scene, wait: 90 }); return scene; };
+// `calm`: whether nothing on it moves or shines just now that one would miss.
+export const whole = (scene, calm) => { list.push({ scene, calm, wait: 90 }); return scene; };
 const coat = (e) => { let n = 0; for (const o of e.own) if (o.material.color) n = (n * 31 + o.material.color.getHex()) | 0; return n; };
 function build(e) {
   const { scene } = e, parts = [], own = [];
@@ -42,7 +43,10 @@ function build(e) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("normal", new T.BufferAttribute(q, 3)); g.setAttribute("color", new T.BufferAttribute(t, 3)); g.setIndex(new T.BufferAttribute(ix, 1));
   const o = e.one = new T.Mesh(g, shade);
-  o.name = "whole"; o.castShadow = true; o.receiveShadow = true; o.userData.preserve = true; o.raycast = () => {};
+  o.name = "whole"; o.castShadow = true; o.receiveShadow = true; o.userData.preserve = o.userData.shadow = true; o.raycast = () => {};
+  // Near by it is there for its shadow alone: in the picture itself nothing is worked out for it.
+  o.onBeforeRender = () => { if (o.material === shade) o.geometry.setDrawRange(0, 0); };
+  o.onAfterRender = () => { o.geometry.setDrawRange(0, Infinity); };
   e.own = own; for (const x of own) x.castShadow = false;
   e.coat = coat(e); scene.add(o); return true;
 }
@@ -54,14 +58,14 @@ export function wholes(cam, reach) {
     if (!shown || !r.isScene) continue;
     const d = a.setFromMatrixPosition(e.scene.matrixWorld).distanceTo(cam.position);
     if (!e.one) { if (built || e.none || d > 90) continue; built = true; if (!build(e)) { e.none = true; continue; } }
-    const far = d > reach + (e.far ? -1 : 1);
+    const far = d > reach + (e.far ? -1 : 1) && (!e.calm || e.calm());
     if (far === !!e.far) continue;
     // The machine may stand for another one now, with another coat of paint.
     if (far && coat(e) !== e.coat) {
       if (built) continue;
       e.one.removeFromParent(); e.one.geometry.dispose(); e.one = null; built = true; build(e);
     }
-    e.far = far; e.one.material = far ? plain : shade;
+    e.far = far; e.one.material = far ? plain : shade; e.one.userData.shadow = !far;
     for (const o of e.own) { o.userData.whole = far; o.layers.mask = far ? 0 : 1; }
   }
 }

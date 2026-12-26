@@ -2,6 +2,7 @@ import owners from './televisions.json';
 // Houses and shops modelled in Blender (village_kit.py). Every unit is a set of
 // meshes, one per material, drawn as instances and streamed round the camera.
 import * as T from "three";
+import { glance } from "./sight.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
@@ -163,6 +164,7 @@ export function settle(scene) {
 const turn = new T.Matrix4();
 /** Swing the two leaves of a door to an angle, 0 shut. */
 export function swing(floor, angle) {
+  if (Math.abs(angle - floor.angle) > 1e-4) look.soon();
   floor.angle = angle;
   for (const p of floor.leaves) {
     p.matrix.copy(floor.matrix).multiply(turn.makeRotationY(p.side * angle).setPosition(...p.hinge));
@@ -197,13 +199,13 @@ function signs(scene) {
   const o = new T.Mesh(g, new T.MeshLambertMaterial({ map })); o.name = "Shop signs"; o.userData.preserve = true; o.frustumCulled = false;
   const holder = new T.Group(); holder.name = "Shop signs"; holder.add(o); scene.add(holder);
 }
-const view = new T.Matrix4(), frustum = new T.Frustum(), pool3 = [];
+const look = glance(7), frustum = look.frustum, pool3 = [];
 export const bright = (l, night) => (l.on ?? (night && l.dim !== true));
 let night = false;
 export const nightfall = (v) => { night = v; };
 export const dark = () => night;
 export function streamStructures(cam, q, scene) {
-  cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  if (!look.ask(cam, q)) return;
   for (const p of pools.values()) p.count = 0;
   const eye = cam.position, near = 27 + 7 * q, reach = Math.max(150 + 55 * q, eye.y * 3.2);
   const add = (name, matrix, tint) => {

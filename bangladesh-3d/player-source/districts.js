@@ -1,4 +1,4 @@
-import {clearView} from './sight.js'
+import {clearView,glance} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
 import {kit,worn,gamcha,yard} from './rural.js'
@@ -42,8 +42,7 @@ const cube = measured(new T.BoxGeometry()),
 const tinBounds=new V(6.08,.044,2.74);
 const up = new V(0, 1, 0),
   temp = new T.Object3D(),
-  basis = new T.Matrix4(),
-  frustum = new T.Frustum();
+  basis = new T.Matrix4();
 const batches = new Map(),
   cells = [],
   signs = new Map();
@@ -1074,11 +1073,9 @@ function widen(o) {
     a.array.set(old.array); a.setUsage(T.DynamicDrawUsage); o[k] = a;
   }
 }
+const look = glance(9);
 export function streamDistricts(cam, q) {
-  cam.updateMatrixWorld();
-  frustum.setFromProjectionMatrix(
-    basis.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-  );
+  if (!look.ask(cam, q)) return;
   const radius = Math.max((q ? 135 : 86) + 48 * q, cam.position.y * 3);
   // Something new may have come with a yard that was only built to be bumped into.
   for (const b of batches.values()) if (b.o) b.o.count = 0; else if (yards) raise(b, b.n);
@@ -1089,11 +1086,11 @@ export function streamDistricts(cam, q) {
       if (cell.ranges && d > radius + 160) cell.ranges = null;
       if (!cell.ranges) {
         if (cam.position.y > 90 || d > Math.min(radius, 230) || (d > 60 && room < 1)) continue;
-        cell.build(); room--;
+        cell.build(); room--; look.soon();
         for (const b of batches.values()) if (!b.o) raise(b, b.n);
       }
     }
-    if (d > radius || (d > 40 && !frustum.intersectsSphere(cell.sphere)))
+    if (d > radius || (d > 40 && !look.frustum.intersectsSphere(cell.sphere)))
       continue;
     const near=d < 34 + q * 9
     for (let l = 0; l < (near ? 2 : 1); l++) {

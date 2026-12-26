@@ -1,3 +1,4 @@
+import {SimplifyModifier} from 'three/addons/modifiers/SimplifyModifier.js'
 import { grey, shared } from "./lean.js";
 import {clearView} from './sight.js'
 import {airUniforms,airCode,airTree} from './wind.js'
@@ -87,6 +88,15 @@ export function roadSections(scene, r, mat) {
   return true;
 }
 
+// Trunk and boughs of a tree eighty metres off: a third of their faces.
+function sparse(g,level){
+  if(level<3)return g
+  try{const plain=new T.BufferGeometry(),n=g.attributes.position.count
+    for(const [k,size] of [['position',3],['normal',3],['uv',2],['color',3]]){const a=g.attributes[k];if(!a)continue;const out=new Float32Array(n*size);for(let i=0;i<n;i++)for(let j=0;j<size;j++)out[i*size+j]=a.getComponent(i,j);plain.setAttribute(k,new T.BufferAttribute(out,size))}
+    plain.setIndex(g.index&&[...g.index.array])
+    const o=new SimplifyModifier().modify(plain,Math.floor(n*.62));if(o.attributes.color&&o.attributes.normal&&o.attributes.uv)return o}catch(e){console.warn(e)}
+  return g
+}
 export function canopyModels(scene, time, stock, groups) {
   const texture = (id, color = true) => {
     const t = shared(new T.TextureLoader().load("./" + id), id);
@@ -107,7 +117,7 @@ export function canopyModels(scene, time, stock, groups) {
   swayed(wood,0);wood.userData.wind=true
   const stem=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});stem.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airTree(0))};stem.customProgramCacheKey=()=>'stemshadow'
   const painted=texture("leaves.webp"),foliage=leafage(painted,.05),veil=leafShadow(painted)
-  const sources=loader.loadAsync("./crowns.glb"),woods=[["grove2.glb",[0]],["crowns.glb",[1,2]]]
+  const sources=loader.loadAsync("./crowns.glb"),woods=[["grove2.glb",[0]],["crowns.glb",[1,2,3]]]
   for(const [url,levels] of woods)
   Promise.all([sources,url==="crowns.glb"?sources:loader.loadAsync("./"+url)]).then(([{scene:crowns},{scene:root}]) => {
     const selected = new Map();
@@ -127,10 +137,10 @@ export function canopyModels(scene, time, stock, groups) {
       selected.get(key).push(t);
     });
     for(const level of levels) for (const [id, trees] of selected) {
-      const prefix=level?'L'+level:'';
+      const prefix=level?'L'+Math.min(2,level):'';
       const parts = [];
       for (const kind of ["Wood", "Leaf"]) {
-        const geom = kind === "Wood" ? root.getObjectByName(prefix+id + kind).geometry : crown(id,crowns.getObjectByName("L1"+id+"Leaf").geometry,level);
+        const geom = kind === "Wood" ? sparse(root.getObjectByName(prefix+id + kind).geometry,level) : crown(id,crowns.getObjectByName("L1"+id+"Leaf").geometry,level);
         const m = kind === "Wood" ? wood : foliage;
         const batch = new T.InstancedMesh(geom, m, trees.length);
         batch.name = "stand/Delta " + id + kind;
@@ -148,8 +158,8 @@ export function canopyModels(scene, time, stock, groups) {
         parts.push({ batch, source: new T.Matrix4() });
       }
       const metrics={height:HEIGHT[id],min:[0,0,0]}
-      if(level===2){
-        groups.push({trees,parts:[parts.pop()],level:-1,metrics:metrics})
+      if(level>=2){
+        groups.push({trees,parts:[parts.pop()],level:-1,reach:level,metrics:metrics})
       }
       if(level<2){
         const detail=parts.pop()

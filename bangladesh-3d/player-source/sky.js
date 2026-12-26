@@ -3,6 +3,8 @@ import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
 import { ponds, LIMIT } from "./land.js";
 import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
+import { sun as sunAt } from "./sight.js";
+import { withoutSpecks } from "./efficiency.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { homes, nightfall } from "./structures.js";
@@ -121,7 +123,7 @@ Object.assign(water.material.uniforms, uniforms, {
 // Only where he stands in the water does it let his legs show through.
 water.material.transparent = true;
 water.material.depthWrite = true;
-let reflectionInterval=0,lastReflection=-2,shadowTurn=false
+let grade=2,reflectionInterval=0,lastReflection=-2,shadowTurn=false
 // On phones the shadows and the mirror of the water take turns, so that no
 // frame has to draw the village three times.
 let round=0
@@ -147,7 +149,7 @@ water.onBeforeRender = function (...args) {
     !underRoof(p) &&
     !(p.x < -21 && p.x > -27 && p.z < 92 && p.z > 86 && p.y < 5)
   )
-    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView?bank(p.x,p.z)>60?8:bank(p.x,p.z)>18?.5:0:0)){reflect.apply(this,args);lastReflection=time.value}
+    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView?bank(p.x,p.z)>60?8:bank(p.x,p.z)>18?.5:0:0)){const see=()=>reflect.apply(this,args);if(grade<2)withoutSpecks(scene,see);else see();lastReflection=time.value}
 };
 water.material.vertexShader = `uniform mat4 textureMatrix; varying vec4 proj; varying vec3 wp;
 void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
@@ -307,7 +309,8 @@ export function sunlight(cam, q) {
   );
   cam.updateMatrixWorld()
   visibleWater.setFromProjectionMatrix(waterMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-  reflectionInterval=[.09,.06,0,0,0][q]
+  grade=q
+  reflectionInterval=[.14,.1,0,0,0][q]
   const reach=Math.max([176,270,355,440,520][q],v.y*4)
   water.visible=regions.some(t=>v.distanceToSquared(t.center)<reach*reach&&visibleWater.intersectsSphere(t))
   let rt = water.getRenderTarget(),
@@ -323,6 +326,7 @@ export function sunlight(cam, q) {
   sun.position
     .copy(sun.target.position)
     .addScaledVector(uniforms.sunDir.value, 148);
+  sunAt.value.copy(uniforms.sunDir.value);
   sun.position.y += 23 + Math.min(110, v.y * 0.4);
   // The picture of the shadows moves on by whole points only: their edges do not
   // crawl while he walks.

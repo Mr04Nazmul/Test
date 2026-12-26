@@ -1,3 +1,4 @@
+import { shadowOf } from './efficiency.js'
 import {clearView,lift} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import { press, presses, aside, wader } from "./real.js";
@@ -487,5 +488,6 @@ export function gardenVisibility(cam, q) {
     // A bed of earth or young rice three hundred metres off is less than a line.
     if (q < 2) far = Math.min(far, Math.max(p.y * 9, (o.userData.tall ??= tall(o)) * 85 + 60));
     o.visible = p.distanceToSquared(b.center) < (b.radius + far) ** 2;
+    if (o.visible) shadowOf(o, p.distanceTo(b.center) - b.radius, q);
   }
 }
