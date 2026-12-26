@@ -114,6 +114,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const SQUAT=/^(cook|dishes|weed)$/
  const hurried=(v,u)=>!!v?.calls?.some(c=>u>c.azan&&u<c.jamaat&&c.jamaat-u<70)
  function heed(p,g,dt,u,v){
+  if(p.astray){p.heed=null;return null}
   if(p.heed){const h=p.heed,d=hypot(p.px-me.x,p.pz-me.z);h.t+=dt;if(h.t>h.long||d>4.6||!me.on||s.visit||g.pray||g.bed||p.hid){p.heed=null;p.heeds=clockTime+(g.k==='move'?40:9)}return p.heed}
   if(!me.on||!p.near||p.hid||p.px===undefined||s.visit||s.sleep||s.fall||s.custody||s.fight>0||g.pray||g.bed||g.recite||g.listens||g.sermon||g.wet||g.bathing||g.room||!(clockTime>(p.heeds||0)&&clockTime>(p.scared||0)))return null
   const d=hypot(p.px-me.x,p.pz-me.z);if(d>(g.k==='move'?2.5:3.3)||me.speed>4.5||abs(me.y-(p.ground??me.y))>1.1||s.riding||ph.police?.driving)return null
@@ -130,11 +131,24 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  // His own salam is returned by whoever stands nearest.
  out.salute=()=>{let best=null,d=4.2;for(const p of out.people){if(p.hid||p.px===undefined||p.leg?.pray||p.leg?.bed||abs(me.y-(p.ground??me.y))>1.1)continue;const l=hypot(p.px-me.x,p.pz-me.z);if(l<d){d=l;best=p}}
   if(!best)return false;best.known=true;best.heed={t:-.9,long:4.4,salam:!best.leg?.room};speak(best,'ওয়ালাইকুম আসসালাম!');return true}
+ // Run over: he cries out, holds his knee, and somebody near is shocked.
+ const HURT={hit:['উফ! লাগছে!','ও বাবা গো!'],sit:['আহ্‌! এইডা কী করলেন!','উফ! লাগছে!']},SHOCK=['আরে আরে! লাগছে নাকি ভাই?','ইশ! খুব ব্যথা পাইছেন?','আস্তে উঠেন ভাই, আস্তে!']
+ const kidly=p=>!!p.a.student
+ function fallen(p,dt,o){
+  p.lag+=dt;p.hid=false;p.near=true
+  const up=ph.runover.drive(p,dt,k=>{speak(p,kidly(p)?'ও মাগো!':any(HURT[k]))
+   if(k==='sit'){let n=0;for(const q of out.people)if(q!==p&&!q.down&&!q.hid&&!q.leg?.pray&&!q.leg?.bed&&!q.leg?.room&&q.px!==undefined&&hypot(q.px-p.px,q.pz-p.pz)<9&&n++<1&&!kidly(q))pending={p:q,line:any(SHOCK),at:clockTime+1.6}}})
+  p.dist=hypot(p.px-cam.position.x,p.pz-cam.position.z,p.py+1-cam.position.y);if(up){p.astray=[p.px-o.x,p.pz-o.z];p.side=0;p.evX=p.evZ=0}
+  const L=(p.lib=lib(p,p.leg)).clips,c=p.clip_;p.lip=0;if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
+  if(c!==p.clip){p.old={...frame(L[p.clip]||L.idle,p.phase,{})};p.fade=0;p.pace=c==='flail'?.12:c==='limp'?.3:1;p.clip=c;p.phase=0}
+  p.fade=min(1,p.fade+dt/(p.pace||.4));p.phase+=dt/L[c].dur;p.sand=p.sand==='rack'?'rack':'foot'
+ }
  function move(p,dt,jump,u,v){
   if(p.shelve>0)p.lag+=dt
   const legs=p.daily?p.daily(v):v.plan.get(p.src);if(p.legs!==legs){p.legs=legs;p.hint=0;p.lag=0}
   const T1=max(START,u-p.lag),i=p.hint=find(legs,T1,p.hint),g=legs[i],o=p.o;if(p.leg!==g)p.aim=undefined;p.leg=g;locate(g,T1,o,null)
   if(jump){p.yaw=null;p.lag=p.side=p.aside=0;p.fade=1;p.old=null}
+  if(p.down){if(jump||g.hid&&p.dist>40)ph.runover.free(p);else{fallen(p,dt,o);return}}
   p.hid=!!g.hid;p.near=hypot(o.x-me.x,o.z-me.z)<18
   // On his way he goes round whoever stands there, or waits a moment.
   let stop=false,want=0;const fx=sin(o.yaw),fz=cos(o.yaw)
@@ -148,8 +162,15 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(stop)p.lag+=dt;else if(p.lag>0)p.lag=p.dist>80?0:max(0,p.lag-dt*.35)
   tune(p,stop?p.side:want?p.side+want:0,dt)
   let x=o.x+fz*p.side,z=o.z-fx*p.side,yaw=o.yaw
-  if(me.on&&!s.visit&&p.near&&!p.hid&&!g.bed&&!(g.bench&&g.k!=='move')&&abs(me.y-(p.ground??me.y))<.9){const R0=me.wide>.5?.95:.52,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0){const n=d>.02?[dx/d,dz/d]:[1,0];x=me.x+n[0]*R0;z=me.z+n[1]*R0}}
+  if(me.on&&!s.visit&&!(me.wide>.5&&me.speed>2.1)&&p.near&&!p.hid&&!g.bed&&!(g.bench&&g.k!=='move')&&abs(me.y-(p.ground??me.y))<.9){const R0=me.wide>.5?.95:.52,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0){const n=d>.02?[dx/d,dz/d]:[1,0];x=me.x+n[0]*R0;z=me.z+n[1]*R0}}
   if(p.near&&!p.hid&&!g.pray&&!g.room){const w=ph.danger.inside(x+(p.evX||0),p.ground??me.y,z+(p.evZ||0),.3);if(w){p.evX=(p.evX||0)+w.x*.2;p.evZ=(p.evZ||0)+w.z*.2}else if(p.evX||p.evZ){p.evX*=.97;p.evZ*=.97;if(hypot(p.evX,p.evZ)<.02)p.evX=p.evZ=0}x+=p.evX||0;z+=p.evZ||0}
+  // Back on his feet he walks to where he had been going.
+  let back=false;if(p.astray){const [ax,az]=p.astray,l=hypot(ax,az),k=max(0,l-.95*dt)/(l||1);if(jump||k<=0||l>30)p.astray=null;else{p.astray=[ax*k,az*k];x+=ax*k;z+=az*k;yaw=atan2(-ax,-az);back=true;p.lag+=dt}}
+  // Before the wheels, unless he is quick enough: he who sees it coming jumps aside.
+  if(p.near&&!p.hid&&!g.pray&&!g.room&&!g.bed&&!jump&&p.px!==undefined){
+   const c=ph.runover.hit(x,p.ground??me.y,z);if(c&&ph.runover.strike(p,c)){if(c.mine||c.own)ph.temper?.alarm(null);return}
+   const w=g.k==='move'&&p.a.i%3!==1&&ph.danger.threat(x,p.ground??me.y,z,p.jumps||0,.5);if(w&&w.car.v<8&&sin(yaw)*w.car.ux+cos(yaw)*w.car.uz<.3){p.jumps=w.k;p.evX=(p.evX||0)+w.x*2.3*dt;p.evZ=(p.evZ||0)+w.z*2.3*dt}else if(!w)p.jumps=0
+  }
   const e=cam.position,d0=hypot(x-me.x,z-me.z)
   if(g.k==='stay'&&['talk','chat','idle'].includes(g.clip)&&d0<2.6&&!g.pray&&me.on)yaw+=T.MathUtils.clamp(diff(atan2(me.x-x,me.z-z),yaw),-1.1,1.1)*.8
   if(p.heed){const a=diff(atan2(me.x-x,me.z-z),yaw);yaw+=SQUAT.test(g.clip)?T.MathUtils.clamp(a,-.9,.9):g.k==='move'||/sweep|hoe|talk|chat|idle/.test(g.clip)?a:0}
@@ -162,7 +183,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   // His own door opens before him.
   if(g.k==='move'&&p.dist<40&&p.src.home){const h=p.src.home,f=(p.house??=homes.find(o=>o.id===h.id)||{}).floors?.[0];if(f?.door&&hypot(x-f.door.x,z-f.door.z)<1.7)school.opening(f)}
   // Poses: a new one is taken up in a third of a second, sitting down in longer.
-  let c=g.clip,sp=o.v;if(g.k==='move'&&(stop||sp<.12))c='idle';if(p.shelve>0){c='shelf';sp=0}
+  let c=g.clip,sp=o.v;if(g.k==='move'&&(stop||sp<.12))c='idle';if(back){c='walk';sp=.95}if(p.shelve>0){c='shelf';sp=0}
   // Him who comes up he looks at: at work he lets the hands rest, seated on the
   // heels he turns his head.
   const h=p.heed;if(h&&g.k!=='bed'){
@@ -203,11 +224,11 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function paint(p){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
-  f.lip=p.lip||0;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
+  f.lip=p.lip||0;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
   if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y,low:p.low,beard:p.beard})
   else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)
-  if(p.dist>75)return
+  if(p.dist>75||p.down)return
   if(p.sand==='hand'&&p.dist<45){hand(p,f,'Left',h1);h1.y-=.035;tools.sandals.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw).multiply(HELD),size.set(.42,1,1)),HIDE[p.a.i%5])}
   // What stands or lies before one who sits at home.
   const lay=g.room||p.lodger?ON_FLOOR[p.clip]:null
@@ -269,7 +290,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const hulls=[],solid=d=>d.setCollisionGroups(0x0010ffff).setSolverGroups(0x00100000),taken=ph.taken
  ph.taken=(x,y,z,v)=>!!taken?.(x,y,z,v)||!v&&hulls.some(h=>h.of&&abs(h.of.ground-y)<.9&&hypot(h.of.px-x,h.of.pz-z)<.42)
  function bodies(){
-  const list=[];if(!s.visit)for(const p of out.people)if(!p.hid&&!p.leg?.bed&&!p.leg?.room&&p.dist<16&&abs(me.y-p.ground)<1.2){const d=hypot(p.px-me.x,p.pz-me.z);if(d<6&&!(p.thin>clockTime))list.push([d,p])}
+  const list=[];if(!s.visit&&!(me.wide>.5&&me.speed>1))for(const p of out.people)if(!p.hid&&!p.down&&!p.leg?.bed&&!p.leg?.room&&p.dist<16&&abs(me.y-p.ground)<1.2){const d=hypot(p.px-me.x,p.pz-me.z);if(d<6&&!(p.thin>clockTime))list.push([d,p])}
   list.sort((a,b)=>a[0]-b[0]);const k=min(16,list.length)
   for(let i=0;i<k;i++){const p=list[i][1],h=hulls[i]??=(()=>{const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-60,0));world.createCollider(solid(R.ColliderDesc.capsule(.52,.2)),body);return {body}})(),to={x:p.px,y:p.ground+.76,z:p.pz},b=h.body,w=b.translation()
    if(!b.isEnabled())b.setEnabled(true);if(h.of!==p||hypot(w.x-to.x,w.z-to.z)>.5||abs(w.y-to.y)>.3)b.setTranslation(to,true);h.of=p;b.setNextKinematicTranslation(to)}

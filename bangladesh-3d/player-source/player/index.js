@@ -1,5 +1,6 @@
 import {melee} from './melee.js'
 import {danger} from './danger'
+import {runover} from './runover'
 import {voices} from './voice'
 import {chatter} from './chatter'
 import {beam} from '../transport/headlight.js'
@@ -85,7 +86,7 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
- s.voice=voices(s,c.a.world);ph.danger=danger(s,ph)
+ s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -253,7 +254,7 @@ export async function start({scene,cam,canvas,bank}){
    // As far as the ground at the lower edge of the picture stays whole.
    const half=T.MathUtils.degToRad(cam.fov/2),down=aim+lift+half
    const whole=l=>down<.05?9:.94*(focus.y-s.p.y+l*Math.sin(aim+lift))/Math.sin(down)*Math.cos(half)
-   while(goal>1.9&&Math.min(goal-gap+.1,goal-.42)>whole(goal))goal-=.05
+   while(goal>Math.max(1.05,Math.min(1.9,gap+.1))&&Math.min(goal-gap+.1,goal-.42)>whole(goal))goal-=.05
   }
   // Locked in, the camera is locked in with him: it stays inside the walls.
   const cell=!s.first&&s.jail&&s.p.x>104.9&&s.p.x<108.9&&s.p.z>79.1&&s.p.z<83.7
@@ -272,6 +273,12 @@ export async function start({scene,cam,canvas,bank}){
   if(s.jar){const t=s.t-s.jar.at,k=s.jar.k*.03*Math.exp(-t*11);if(t<0||t>.5)s.jar=null;else{cam.position.y+=k*Math.sin(t*62);cam.position.x+=k*.7*Math.sin(t*51+1);cam.position.z+=k*.7*Math.cos(t*57)}}
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
+  // Never so far out that the ground before the lens goes with the wall.
+  if(near>.3){
+   cam.updateMatrixWorld();const e=cam.matrixWorld.elements,half=T.MathUtils.degToRad(cam.fov/2),down=Math.asin(T.MathUtils.clamp(e[9],-1,1))+half
+   if(down>.05){let h=9;for(const f of [.05,near,near+.6]){const g=ph.floor(new V(cam.position.x-e[8]*f,cam.position.y-.36,cam.position.z-e[10]*f),.3,3);if(g)h=Math.min(h,cam.position.y-g.y)}
+    if(h<9)near=Math.max(.05,Math.min(near,.9*h/Math.sin(down)*Math.cos(half)))}
+  }
   cam.near=near;cam.fov=T.MathUtils.damp(cam.fov<40||cam.fov>75?47:cam.fov,cam.aspect<1?67:cell?64:47,cell||cam.aspect>=1?5:99,dt);cam.updateProjectionMatrix()
   // Whoever stands right before the camera, between it and him, is not drawn:
   // a back that fills the picture is no use to anybody.

@@ -53,12 +53,28 @@ export function danger(s,ph){
  // Where one would be inside of it: the shortest way out to the side.
  function inside(x,y,z,r=.3){
   for(const c of list){
-   if(c.mine||abs(y-c.y)>1.5)continue
+   if(c.mine||c.live&&c.v>2.1||abs(y-c.y)>1.5)continue
    const dx=x-c.x,dz=z-c.z,f=dx*c.ux+dz*c.uz,l=dx*c.uz-dz*c.ux,a=c.half+r-abs(l),b=c.len+r-abs(f);if(a<=0||b<=0)continue
    if(b<a&&b<.5){const n=f<0?-1:1;return {x:c.ux*n*b,z:c.uz*n*b}}
    const n=l<0?-1:1;return {x:c.uz*n*a,z:-c.ux*n*a}
   }
   return null
  }
- return {list,tick,threat,near,inside}
+ // The one that drives into him who stands here, if it is fast enough to throw
+ // him down: he is before the wheels, and it is still coming.
+ function hit(x,y,z){
+  for(const c of list){
+   if(!c.live||c.turning||c.v<2.1||abs(y-c.y)>1.5)continue
+   const dx=x-c.x,dz=z-c.z,f=dx*c.ux+dz*c.uz,l=abs(dx*c.uz-dz*c.ux);if(l<c.half+.2&&f>c.len-1.1&&f<c.len+.28+c.v*.035)return c
+  }
+  return null
+ }
+ // He himself on foot, before a car that somebody else drives.
+ function run(){
+  if(s.riding||ph.police?.driving||s.fall||s.boating||s.swim||s.visit||s.custody||s.sleep)return
+  const c=list.find(c=>c.police&&c.live)&&hit(s.p.x,s.p.y,s.p.z);if(!c||!c.police)return
+  const v=Math.min(c.v,9);s.rest=null;s.fall=1.62;s.ground=false;s.speed=0;s.tumble={kind:'hit',x:c.ux*v*.85,z:c.uz*v*.85,force:v}
+  s.injury=Math.min(100,(s.injury||0)+v*1.8);s.health=Math.max(1,s.health-v*1.8);s.peace=6;s.crashed=Math.max(2,v);s.limp=Math.min(1,v*.13);s.hobble=Math.max(s.hobble||0,6+v*1.7)
+ }
+ return {list,tick:dt=>{tick(dt);run()},threat,near,inside,hit}
 }

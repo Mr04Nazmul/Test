@@ -15,6 +15,7 @@ import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
 import {crowd} from './crowd.js'
 import {folkPoses,chores} from '../village/poses.js'
+import {falls} from '../runover.js'
 import {boards,paintMany,BOARDS} from '../../transport/plates.js'
 import {football,chase,BALL} from './play.js'
 import {SELLERS,OPEN} from './sellers.js'
@@ -54,8 +55,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   base=Object.fromEntries(kids.map((k,i)=>[k,files[i]]));tones=shade
   plant(trees);const list=roster(150);roll=enrol(list,info);out.roll=roll
   const pause=()=>new Promise(r=>setTimeout(r,0));lib={}
-  lib.boy=library(clone(base.boy.scene),pack,{cycle:.8});await pause();lib.girl=library(clone(base.girl.scene),pack,{girl:true,cycle:.8});await pause()
-  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?h=>({...folkPoses(h),...chores(h)}):chores});await pause()}
+  lib.boy=library(clone(base.boy.scene),pack,{cycle:.8,extra:falls});await pause();lib.girl=library(clone(base.girl.scene),pack,{girl:true,cycle:.8,extra:falls});await pause()
+  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?h=>({...folkPoses(h),...chores(h),...falls(h)}):h=>({...chores(h),...falls(h)})});await pause()}
   draw=crowd(scene,tier>0);parts={};play=toys(draw);out.toys=play
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
   const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
@@ -181,6 +182,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  const spin=new Q(),axis=new V(),turnQ=new Q()
  // ---- bodies one can bump into ----------------------------------------------
+ const HURT={hit:['উফ! লাগছে!','ও বাবা গো!'],sit:['আহ্‌! এইডা কী করলেন!','উফ! লাগছে!']}
  // As tall as they are, so that nobody can be climbed on. They are where the
  // people are: put there, not flung there.
  const hulls=[],GROUP=0x0010ffff;let stuck=0
@@ -204,7 +206,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  function bodies(){
   const list=[];if(!(me.wheels&&me.speed>1))for(const p of [...out.people,...out.sellers,...out.strays]){
-   if(p.a.seller&&!p.here||!(p.dist<14)||p.leg?.k==='aboard'&&lanes.off(p)<.9||p.leg?.climb||p.leg?.bed||p.wet||p.thin>clockTime||me.y-p.ground>1.25||p.ground-me.y>.7)continue
+   if(p.down||p.a.seller&&!p.here||!(p.dist<14)||p.leg?.k==='aboard'&&lanes.off(p)<.9||p.leg?.climb||p.leg?.bed||p.wet||p.thin>clockTime||me.y-p.ground>1.25||p.ground-me.y>.7)continue
    const d=hypot(p.px-me.x,p.pz-me.z);if(d<8)list.push([d,p])
   }
   list.sort((a,b)=>a[0]-b[0]);const n=min(24,list.length)
@@ -234,7 +236,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  const QUICK=new Set(['toss','jump','dive','hurl','flick','sink','pick','hoop','pull','shove'])
  function cadence(p,dt){
   const g=p.leg,L=p.lib.clips;let c=g.clip,v=p.stop?0:p.o.v;const act=p.act
-  if(act){c=act.clip;v=act.v}else if(p.onfoot&&(g.k==='aboard'||g.climb)){c=v>.1?'walk':'idle';v=min(v,1.55)}
+  if(p.down){c=p.clip_;v=0}else   if(act){c=act.clip;v=act.v}else if(p.onfoot&&(g.k==='aboard'||g.climb)){c=v>.1?'walk':'idle';v=min(v,1.55)}
   else if(lanes.off(p)>.02){c=p.rick.over.t<3?'cower':'idle';v=0}
   else  if(g.set){const f=p.actor;c=f?f.clip:'idle';v=f?f.speed:0;if(f&&f.phase!==undefined)p.phase=f.phase}
   else if(g.k==='game'){const f=p.actor;if(f){v=f.speed;c=f.kick>.02?'kick':f.joy>0?'cheer':v>1.75?'run':v>.25?'walk':'idle';if(c==='kick')p.phase=1-f.kick/.55}else{c='idle';v=0}}
@@ -253,7 +255,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  const far=(p)=>{pos.set(p.px,p.py+.8,p.pz);ball.center.copy(pos);return p.dist<limits.far&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz))&&(p.dist<4||frustum.intersectsSphere(ball))}
  let place=p=>{ // figure to world
-  const g=p.leg,sit=p.sat;let y=p.py;q.setFromAxisAngle(Y,p.yaw)
+  const g=p.leg,sit=p.sat;let y=p.py;if(p.down){q.copy(p.down.q);pos.copy(p.down.pos);const b=p.a.build||1;size.set(p.k*b,p.k,p.k*b);return m.compose(pos,q,size)}
+  q.setFromAxisAngle(Y,p.yaw)
   if(g.bed&&!p.easeX&&!p.easeZ){pos.set(p.px+sin(p.yaw)*.62,y+.1,p.pz+cos(p.yaw)*.62);q.multiply(lying);y=pos.y}else pos.set(p.px,y-p.lib.seat*p.k*sit,p.pz)
   const b=p.a.build||1;size.set(p.k*b,p.k,p.k*b);return m.compose(pos,q,size)
  }
@@ -320,8 +323,11 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(kind==='cycle'){parts.frame[l].put(m);set(parts.fork[l],FORK);set(parts.wheel[l],REAR,roll)}else{parts.rick[l].put(m);if(plate!==undefined)parts.plate.put(m,cover.setRGB(plate/16,0,0));set(parts.rfork[l],FORK);for(const w of SIDE)set(parts.wheel[l],w,roll)}
   set(parts.wheel[l],FORK,roll);set(parts.crank[l],CRANK,crank)
  }
+ const LAID=new M(),rot2=new M(),rot3=new M(),spin3=new V()
  function cycleOf(p){
   const c=p.leg.cycle;if(!c)return;const scale=.8*p.k;let x,y,z,yaw
+  // His cycle lies where he was knocked off it.
+  if(c==='with'&&p.down&&p.down.k!=='stand'){const o=p.down.at0;if(hypot(o.x-cam.position.x,o.z-cam.position.z)>limits.far*.8)return;machine('cycle',o.x,o.y+.12,o.z,o.yaw,scale,p.roll,0,.9,undefined,LAID.makeTranslation(o.x,o.y+.12,o.z).multiply(rot2.makeRotationAxis(spin3.set(sin(o.yaw),0,cos(o.yaw)),1.42)).multiply(rot3.makeTranslation(-o.x,-o.y-.12,-o.z)));return}
   if(c==='with'){x=p.px;z=p.pz;yaw=p.yaw}
   else if(c.length===2){const f=p.o.f,u=f*f*(3-2*f),[a,b]=c,w=diff(b[3],a[3]);x=a[0]+(b[0]-a[0])*u;z=a[1]+(b[1]-a[1])*u;yaw=a[3]+w*u}
   else [x,z,,yaw]=c
@@ -400,6 +406,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const p of [...out.ricks,...out.people]){
    if(p.rider){const l=max(p.lag,p.rider.lag);p.lag=l;p.rider.lag=l}
    if(p.act&&(!['flee','shelter','back'].includes(p.act.k)||!p.act.still&&p.o.y===p.o.y))p.lag+=dt;else if(p.act)p.lag=max(0,p.lag-dt);else if(p.onfoot&&p.leg?.k==='aboard')p.lag+=dt*(1-min(1,1.5/max(.1,p.rick.o.v||0)))
+   if(p.down){if(jump)ph.runover.free(p);else{p.lag+=dt;const e=ph.runover.drive(p,dt,k=>{const l=p.a.teacher||p.stray||p.a.seller?mind.pick(HURT[k]):k==='hit'?'ও মাগো!':'';if(l)mind.say(p,l,2.4)});p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);p.near=true;if(e){p.easeX=p.px-p.o.x;p.easeZ=p.pz-p.o.z;p.offX=p.offZ=p.side=p.shy=0}if(p.dist<limits.far)cadence(p,dt);continue}}
    if(jump){p.act=null;p.easeX=p.easeZ=0;p.lag=0;p.yaw=null;p.fade=1;p.old=null}
    const g=where(p,dt),o=p.o,d0=hypot(o.x-me.x,o.z-me.z);p.near=d0<18
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)
@@ -415,8 +422,9 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(p.easeX||p.easeZ){const l=hypot(p.easeX,p.easeZ),k=max(0,l-1.1*dt)/l;yaw=k&&g.k==='stay'?atan2(-p.easeX,-p.easeZ):yaw;p.easeX*=k;p.easeZ*=k;if(!k)p.easeX=p.easeZ=0;x+=p.easeX;z+=p.easeZ}
    // Busy with him; and never one inside the other.
    if(p.act){const a=mind.drive(p,dt,x,z);x=a.x;z=a.z;yaw=a.yaw}
+   else if(!jump&&p.dist<60&&!p.rider&&g.k!=='aboard'&&!g.climb&&!g.bed&&!p.wet&&!p.onfoot&&p.px!==undefined){const c=ph.runover.hit(p.px,p.ground??me.y,p.pz);if(c&&ph.runover.strike(p,c)){p.down.at0={x:p.px,y:p.ground??me.y,z:p.pz,yaw:p.yaw||0};p.act=null;if(c.mine||c.own){out.crash=clockTime;mind.alarm(7,p)}continue}}
    if(p.rider){const w=lanes.carry(p,dt,x,z,yaw);if(w)[x,z,yaw]=w}
-   else if(p.near&&me.on&&!g.seat&&g.k!=='aboard'&&!g.climb&&!g.bed&&!p.wet&&p.sat<.05&&abs(me.y-(p.ground??me.y))<.7){
+   else if(p.near&&me.on&&!(me.wheels&&me.speed>2.1)&&!g.seat&&g.k!=='aboard'&&!g.climb&&!g.bed&&!p.wet&&p.sat<.05&&abs(me.y-(p.ground??me.y))<.7){
     const cyc=wheeled(p),u=cyc?T.MathUtils.clamp((me.x-x)*sin(yaw)+(me.z-z)*cos(yaw),-.72,.80):0
     if(cyc){
      // The nearest point of the machine to him, and out to the side from there.

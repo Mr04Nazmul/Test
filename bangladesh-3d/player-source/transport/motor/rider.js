@@ -79,7 +79,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   const readout = panel.querySelector("output"), stop = make("ride-brake", "ব্রেক"), horn = make("ride-bell", "হর্ন" + key("N")), lampKey = make("ride-lamp", "আলো" + key("L"));
   panel.firstElementChild.after(button);
   panel.append(stop, horn, lampKey);
-  let state = "walk", t = 0, clip = null, brake = false, held = false, down = 0, blocked = false, on = false, blink = 0, applied = false, breath = 0, lift, roll = 0, crash = 0;
+  let state = "walk", t = 0, clip = null, brake = false, held = false, down = 0, blocked = false, on = false, blink = 0, applied = false, breath = 0, lift, roll = 0, crash = 0, over = 0;
   const lifter = lifting(s, ph, man, cart, model, 1.05), eyes = new V();
   const forward = () => new V(0, 0, 1).applyQuaternion(cart.body.rotation());
   const yawOf = () => { const f = forward(); return Math.atan2(f.x, f.z); };
@@ -190,11 +190,21 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     crash = Math.max(0, crash - dt);
     if (state === "ride" || state === "braking") {
       const most = auto ? 9 : ph.yields?.(cart.body.translation()) ? 4.6 : 3.2;
-      if (fast > 3.6 && jolt > most) return thrown(before.clampLength(0, 13)), true;
+      if (!auto && fast > 3.6 && jolt > most) return thrown(before.clampLength(0, 13)), true;
       if (jolt > 1.2 && !crash) { crash = 0.8; shaken(s, jolt); }
-      if (lying(cart.body) || (!auto && cart.lost)) {
-        const over = up.clone().applyQuaternion(cart.body.rotation()).setY(0).normalize();
-        thrown(new V().copy(cart.body.linvel()).setY(0).clampLength(0, 11).addScaledVector(over, 1.4), 0.12);
+      // The auto has a roof and sides: whatever it hits, he stays at the wheel.
+      // On its side he hangs on till it lies still, and climbs out.
+      if (auto && lying(cart.body)) {
+        over = new V().copy(cart.body.linvel()).length() < 0.35 ? over + dt : 0;
+        if (over > 0.9) {
+          const stand = anywhere();
+          over = 0;
+          if (stand) { s.p.copy(stand); clear(); s.hobble = Math.max(s.hobble || 0, 5); ph.temper?.wreck?.(3); return true; }
+        }
+      } else over = 0;
+      if (!auto && (lying(cart.body) || cart.lost)) {
+        const aside = up.clone().applyQuaternion(cart.body.rotation()).setY(0).normalize();
+        thrown(new V().copy(cart.body.linvel()).setY(0).clampLength(0, 11).addScaledVector(aside, 1.4), 0.12);
         return true;
       }
     }
