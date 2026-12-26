@@ -1,4 +1,4 @@
-// What people say is heard as well as read. Every line was recorded with the
+// What people say is heard and never written over their heads. Every line was recorded with the
 // feeling it is said in, once for each kind of voice; here it comes from the
 // mouth of whoever says it and moves along with him.
 import book from './voices.json'
@@ -12,12 +12,11 @@ export function voices(s,world){
  const file=(c,line)=>{for(const k of [c,...LIKE[c]||[]]){const v=book[k]?.[line];if(v)return [k+v[0],v[1],v[2]]}return null}
  // Gives how long it takes, or 0 if nothing is to be heard. `at()` is where he is now.
  const lips=new Map()
- // The mouth moves with the words, also where they are only read.
+ // The mouth moves with the words.
  const mouth=who=>{const l=lips.get(who);if(!l)return 0;if(clock>l.to){lips.delete(who);return 0}
   const v=speaking.get(who);if(v?.stop?.open)return v.stop.open();if(v&&!v.dumb&&clock-l.from<1)return 0
   const t=(clock-l.from)*9.5+l.k;return max(0,sin(t)*.55+sin(t*1.73)*.35+.12)}
  function say(who,c,line,at,rate=1){
-  lips.set(who,{from:clock,to:clock+min(4.5,.5+String(line).length*.072),k:seed(who)*7})
   const f=file(c,line);if(!f||!world.ready)return 0
   const p=at();const d=hypot(p.x-s.p.x,p.y-s.p.y,p.z-s.p.z);if(!(d<30))return 0
   // Not a choir: the same words once in a while, and no more than five at a time.
@@ -25,7 +24,7 @@ export function voices(s,world){
   const own=speaking.get(who)
   if(!own&&speaking.size>=5){let far=null;for(const [k,v] of speaking)if(!far||v.d>far[1].d)far=[k,v];if(far[1].d<=d)return 0;far[1].stop();speaking.delete(far[0])}
   own?.stop();recent.set(c+line,clock)
-  const r=rate*(.965+.07*seed(who)),v={line,at,d,dumb:false,stop:null,until:clock+f[1]/r+1.2};speaking.set(who,v);lips.get(who).to=clock+f[1]/r+1
+  const r=rate*(.965+.07*seed(who)),v={line,at,d,dumb:false,stop:null,until:clock+f[1]/r+1.2};speaking.set(who,v);lips.set(who,{from:clock,to:clock+f[1]/r+1,k:seed(who)*7})
   v.stop=world.speak(f[0],{at,gain:f[2],rate:r,done(){if(speaking.get(who)===v)speaking.delete(who)}})
   return f[1]/r
  }

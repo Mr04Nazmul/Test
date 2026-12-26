@@ -1,5 +1,5 @@
-import {inView} from './bubble.js'
-import {fits} from './sense.js'
+import {fits,now as air} from './sense.js'
+import {mood,moodIn,line as spirit} from './moods.js'
 // What goes on in the people of the village: gladness, fear, anger, and what
 // they remember of him. One who is afraid runs to some other place, hides there,
 // calls the police if it was bad enough, and goes on with his day from there.
@@ -38,9 +38,9 @@ export function temper(s,ph,residents,cam){
  let clock=0,spoke=0
  // How he moves, on foot or on whatever wheels.
  const was=new V().copy(s.p),pace={x:0,z:0,v:0}
- // ---- words over their heads -------------------------------------------------
- const boxes=Array.from({length:5},()=>{const el=document.createElement('div');el.className='said';el.style.cssText='position:fixed;left:0;top:0;z-index:20;max-width:210px;padding:4px 10px;border-radius:13px;background:#fffdf4ee;color:#1d2a22;font:600 13px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 1px 5px #0006;will-change:transform;display:none';document.body.append(el);return {el,a:null,until:0}})
- const words=[],at=new V()
+ // ---- words: heard, never written over a head ----------------------------------
+ const boxes=Array.from({length:5},()=>({a:null,until:0}))
+ const words=[]
  function say(a,line,time=2.8){
   // Where people pray nobody talks, he least of all.
   if(!line||!a.model||s.visit||!fits(line))return false
@@ -48,25 +48,13 @@ export function temper(s,ph,residents,cam){
   if(s.fight>0&&!a.police&&boxes.filter(b=>b.a&&b.a!==a&&clock<b.until).length>=2)return false
   if(HARSH.has(line)&&lady(a))line=pick(SAY.afraid)
   const b=boxes.find(b=>b.a===a)||boxes.find(b=>!b.a)||boxes.reduce((x,y)=>x.until<y.until?x:y)
-  // Heard from his mouth: the words stay up as long as he speaks.
-  time=max(time,.3+voiced(a,line))
-  b.a=a;b.until=clock+time;b.el.textContent=line;b.w=b.tall=0;words.push([a.id,line]);if(words.length>40)words.shift();return true
+  // Heard from his mouth, as long as he speaks.
+  time=max(time,.3+voiced(a,line));a.tone=moodIn(line);a.toned=clock+time
+  b.a=a;b.until=clock+time;words.push([a.id,line]);if(words.length>40)words.shift();return true
  }
  const VOICE={1:'m1',2:'w',3:'m2',4:'w',5:'m2',6:'m1'}
  const voiced=(a,line)=>s.voice?.say(a.id,a.voice||(a.police?'pl':VOICE[a.appearance]||'m1'),line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
- function draw(){
-  const taken=[]
-  for(const b of boxes){
-   if(!b.a)continue
-   if(clock>b.until||!b.a.model||s.visit){b.a=null;b.el.style.display='none';continue}
-   const head=b.a.rig?.bones.Head;if(head)head.getWorldPosition(at);else at.copy(b.a.model.position).setY(b.a.model.position.y+b.a.h-.1)
-   if(at.distanceTo(s.p)>24){b.el.style.display='none';continue}
-   at.y+=.34;at.project(cam);const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue
-   const w=b.w||=b.el.offsetWidth,[x,y0]=inView((at.x+1)/2*innerWidth,(1-at.y)/2*innerHeight,w,b.tall||=b.el.offsetHeight);let y=y0
-   for(let i=0;i<4;i++){const q=taken.find(q=>abs(q[0]-x)<(q[2]+w)/2+4&&abs(q[1]-y)<30);if(!q)break;y=q[1]-31}
-   taken.push([x,y,w]);b.el.style.transform='translate(-50%,-100%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
-  }
- }
+ function hush(){for(const b of boxes)if(b.a&&(clock>b.until||!b.a.model||s.visit))b.a=null}
  const foot=(a,p)=>({x:p.x,y:p.y-a.h/2,z:p.z})
  const go=(a,p,x,z,dt,pace,stop,y)=>{const q=walk.toward(a.nav??={},foot(a,p),x,z,dt,{self:a.body,collider:a.collider,stop,y});return q&&(q.waiting?{face:true,go:false,dx:0,dz:0,free:false}:{face:false,go:true,dx:q.x,dz:q.z,free:true,pace:min(pace,.7+q.l*1.8)})}
  const stay=(face=true)=>({face,go:false,dx:0,dz:0,free:false})
@@ -131,11 +119,29 @@ export function temper(s,ph,residents,cam){
   if(range>1.7&&range<9&&!q.stays){const m=go(a,p,s.p.x,s.p.z,dt,2.2,1.45);if(m)return m}
   return stay()
  }
+ // Pushed about: first he is told off, and the second time he gets it hot.
+ function pushed(a){
+  if(a.police||a.away||a.quarrel||a.fall||a.angry>0||s.fight>0)return
+  a.nudges=clock-(a.nudged??-99)<70?(a.nudges||0)+1:1;a.nudged=clock;a.joy=max(0,(a.joy||.4)-.2)
+  const l=spirit(a.id,lady(a),a.nudges>1?'curse':'scold',a.brave);a.wave=0;if(say(a,l,3)){spoke=clock;a.talk={who:s,until:a.toned+2.2};ph.chatter?.met(a,l)}
+ }
+ const HEATED=new Set(['cross','scold','curse'])
+ const heated=a=>clock<(a.toned||0)&&HEATED.has(a.tone)
  // The arm that goes with it: pointing and wagging at him.
  function gesture(a){
   // Who speaks lets a hand speak along, and nods.
   const talks=s.voice?.talking(a.id)&&!a.acting?.id&&!a.strike&&!a.angry&&!(a.wave>0)&&!(a.vx*a.vx+a.vz*a.vz>1)&&!a.custody&&!a.duty?.busy?1:0;a.chat=(a.chat||0)+(talks-(a.chat||0))*.09
-  if(a.chat>.03&&a.rig&&!a.point&&!(a.scare>.03)&&!a.police){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),t=clock*3.1+(a.i||0),v=.5+.5*sin(t)
+  const tone=clock<(a.toned||0)?a.tone:null,heavy=a.mood==='moved'&&!a.police&&!a.away&&!a.quarrel&&!a.meet&&!(a.angry>0)&&!a.acting?.id?1:0;a.bowed=(a.bowed||0)+(heavy-(a.bowed||0))*.04
+  if(a.bowed>.02&&a.rig){const b=a.rig.bones;b.Head.rotateX(.20*a.bowed);b.Spine1?.rotateX(.07*a.bowed)}
+  if(a.chat>.03&&a.rig&&!a.point&&!(a.scare>.03)&&(tone==='moved'||tone==='fond')){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q)
+   // A hand on the heart.
+   b.Head.rotateX((tone==='moved'?.27:.05)*a.chat);b.Head.rotateZ(.09*a.chat*sin(clock*1.1));a.model.updateMatrixWorld(true)
+   reach(b.RightArm,b.RightForeArm,b.RightHand,pos(b.Spine1||b.Spine).add(l(-.03,-.01+.012*sin(clock*2),.20)),l(-1,-.7,.1),a.chat*.95)
+  }else if(a.chat>.03&&a.rig&&!a.point&&!(a.scare>.03)&&tone==='funny'){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),j=.5+.5*sin(clock*15),k=a.chat
+   // Shaking with laughter, a hand on the belly.
+   b.Spine.rotateX((.10+.05*j)*k);b.Head.rotateX((-.20+.06*j)*k);b.Head.rotateZ(.10*sin(clock*2.2)*k);a.model.updateMatrixWorld(true)
+   reach(b.RightArm,b.RightForeArm,b.RightHand,pos(b.Spine1||b.Spine).add(l(-.03,-.10+.015*j,.19)),l(-1,-.6,0),k*.95)
+  }else if(a.chat>.03&&a.rig&&!a.point&&!(a.scare>.03)&&!a.police){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),t=clock*3.1+(a.i||0),v=.5+.5*sin(t)
    reach(b.RightArm,b.RightForeArm,b.RightHand,pos(b.RightArm).add(l(.02-.10*v,-.30+.12*sin(t*1.7),.30+.05*v)),l(-.7,-1,-.2),a.chat*.92)
    b.Head.rotateX(.045*sin(t*2.3)*a.chat);b.Head.rotateZ(.035*sin(t*.9)*a.chat)}
   // Startled: both hands up before the chest.
@@ -168,7 +174,8 @@ export function temper(s,ph,residents,cam){
   return stay()
  }
  function tick(a,p,range,dt){
-  if(a.point&&!a.quarrel)a.point=max(0,a.point-dt*4)
+  if(heated(a)&&!a.away&&!a.fall)a.point=min(.95,(a.point||0)+dt*3);else if(a.point&&!a.quarrel)a.point=max(0,a.point-dt*4)
+  if(!a.police&&!(a.minded>clock)){a.minded=clock+1+Math.random();a.mood=mood(a.seed_??=[...a.id].reduce((h,c)=>(h*31+c.charCodeAt(0))%997,7),air.t,s.school?.day||0,{joy:a.trust?a.joy:.4,sore:clock-(a.nudged??-99)<50})}
   // Something with wheels comes straight at him: he runs out of its way, and
   // stands there with his hands up until it is past.
   if(!a.police&&!a.meet){
@@ -215,8 +222,9 @@ export function temper(s,ph,residents,cam){
    if(range<9&&clock-spoke>9&&Math.random()<dt*.4){spoke=clock;say(a,pick(SAY.shy))}
    return null
   }
-  if(range<9&&range>1.5&&clock-spoke>12&&(a.joy>.5||a.trust)&&Math.random()<dt*.12){
-   spoke=clock;say(a,pick(SAY.happy));if(!a.acting?.id&&range<6)a.living?.play('Wave')
+  if(range<6.5&&range>1.2&&clock-spoke>13&&clock-(a.aired??-99)>40&&!s.riding&&!s.custody&&!(s.fight>0)&&!a.keeper&&!a.acting?.id&&!s.voice?.talking('me')&&Math.random()<dt*.16){
+   const merry=a.mood==='funny'&&Math.random()<.3,l=merry?pick(SAY.happy):spirit(a.id,lady(a),a.mood||'grave',a.brave)
+   spoke=a.aired=clock;if(say(a,l,3)){a.talk={who:s,until:a.toned+2.6};if(range<5)ph.chatter?.met(a,l)}
   }
   return null
  }
@@ -240,5 +248,5 @@ export function temper(s,ph,residents,cam){
    else{a.wantsCall=true;flee(a,Math.random()<.6?pick(SAY.afraid):null)}
   }
  }
- return {SAY,voiced,wreck,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,lady,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock},get mishap(){return !!mishap&&clock<mishap.until}}
+ return {SAY,pushed,voiced,wreck,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,lady,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}hush()},get clock(){return clock},get mishap(){return !!mishap&&clock<mishap.until}}
 }

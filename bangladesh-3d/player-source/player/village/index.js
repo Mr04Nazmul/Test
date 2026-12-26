@@ -15,6 +15,7 @@ import {survey} from './places.js'
 import {azan} from './azan.js'
 import {room as inner,dayAt} from './household.js'
 import talk from '../talk.json'
+import {mood,line as spirit} from '../moods.js'
 import {tilawat} from './tilawat.js'
 import {trample} from '../../riparian.js'
 import {wear} from '../../nature.js'
@@ -137,7 +138,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(g.k==='move'&&p.dist<40&&p.src.home){const h=p.src.home,f=(p.house??=homes.find(o=>o.id===h.id)||{}).floors?.[0];if(f?.door&&hypot(x-f.door.x,z-f.door.z)<1.7)school.opening(f)}
   // Poses: a new one is taken up in a third of a second, sitting down in longer.
   let c=g.clip,sp=o.v;if(g.k==='move'&&(stop||sp<.12))c='idle';if(p.shelve>0){c='shelf';sp=0}
-  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(talk&&c==='idle')c='talk'
+  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(talk&&(c==='idle'||p.airs&&(c==='talk'||c==='chat')))c=out.lib[p.day||'03']?.clips[p.airs]?p.airs:'talk'
   const L=(p.lib=lib(p,g)).clips;if(!L[c])c='idle'
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(c!==p.clip||g.cut&&p.cut!==g){const low=!g.pray&&/sujud|jalsa|mat|ground|dua|wudu|angle|cook|dishes|weed|bench|meal|quilt|basket|linen|book|lie/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:g.pray?.22:.4}p.clip=c;p.phase=g.cut||c==='shelf'?0:p.a.phase;p.cut=g}
@@ -242,10 +243,13 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    if(!b.isEnabled())b.setEnabled(true);if(h.of!==p||hypot(w.x-to.x,w.z-to.z)>.5||abs(w.y-to.y)>.3)b.setTranslation(to,true);h.of=p;b.setNextKinematicTranslation(to)}
   for(let i=k;i<hulls.length;i++)if(hulls[i].of){hulls[i].of=null;hulls[i].body.setTranslation({x:i*2,y:-60,z:-9},false);hulls[i].body.setEnabled(false)}
   // One who only stands there makes room when somebody wants to get past.
-  const q=list[0]?.[1];if(q&&list[0][0]<.64&&s.meddle&&me.speed<.25){q.press=(q.press||0)+.017;if(q.press>1){q.press=0;q.thin=clockTime+1.6}}else if(q)q.press=0
+  const q=list[0]?.[1];if(q&&list[0][0]<.64&&s.meddle&&me.speed<.25){q.press=(q.press||0)+.017;if(q.press>1){q.press=0;q.thin=clockTime+1.6;q.pushes=clockTime-(q.pushedAt??-99)<70?(q.pushes||0)+1:1;q.pushedAt=clockTime;if(!q.leg?.pray&&!q.a.student)told(q,q.pushes>1?'curse':'scold')}}else if(q)q.press=0
  }
  // ---- words and sounds -------------------------------------------------------------------------
  let spoke=0,splashed=0,pending=null,pairs=0
+ // In the mood he is in; and he who is spoken to answers.
+ const temperOf=p=>mood(p.a.i,t,p.day0||0,{sore:clockTime-(p.pushedAt??-99)<50})
+ function told(p,m=temperOf(p)){const l=spirit(p.a.id,p.a.role==='woman',m,!!p.a.student);if(school.mind.say(p,l,3)){p.said=spoke=clockTime;ph.chatter?.met({id:p},l)}}
  // On his way to a prayer that is still to come, or home from one.
  const bound=(p,g)=>{const m=p.par.m,w=g.path,n=w.n-1;return !!m&&hypot(w.x[n]-m.x,w.z[n]-m.z)<17}
  function words(){
@@ -257,12 +261,12 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    if(g.sermon&&d<16){best=p;line=any(LINES.sermon);p.said=clockTime-31;break}
    if(d>4.5||best||s.visit)continue
    // At home: the guest is greeted, if there is nobody asleep.
-   if(g.room){if(!g.bed&&d<3.6&&abs(me.y-p.ground)<.9&&g.k==='stay'&&!(p.clock0>clockTime)){best=p;p.clock0=clockTime+150;line=any(p.a.role==='woman'?LINES.hostess:p.a.student?['ভাইয়া, কেমন আছেন?']:LINES.host)}continue}
+   if(g.room){if(!g.bed&&d<3.6&&abs(me.y-p.ground)<.9&&g.k==='stay'&&!(p.clock0>clockTime)){best=p;p.clock0=clockTime+(p.hosted?70:28);if(p.hosted&&!p.a.student){told(p);return}p.hosted=true;line=any(p.a.role==='woman'?LINES.hostess:p.a.student?['ভাইয়া, কেমন আছেন?']:LINES.host)}continue}
    if(g.work){best=p;line=any(LINES[g.work])}else if(g.clip==='angle'){best=p;line=any(LINES.fish)}else if(g.tool==='net'&&g.k==='stay'){best=p;line=any(LINES.net)}else if(g.wet){best=p;line=any(LINES.bath)}
    else if(g.k==='move'&&g.dress==='white'&&!g.tool){const v=p.par.days?.get(p.day0),u=turn(t),c=v?.calls.find(c=>u>c.azan&&u<c.jamaat);if(bound(p,g)){if(c){best=p;line=c.jamaat-u<45?LINES.late[0]:any(c.jumuah?LINES.friday:LINES.going)}}else if(v?.calls.some(c=>u>c.end&&u<c.end+150)){best=p;line=any(LINES.after)}}
    else if(g.sociable&&!p.a.student){const mate=out.people.find(q=>q!==p&&!q.hid&&q.leg?.sociable&&!q.a.student&&hypot(q.px-p.px,q.pz-p.pz)<2.6);best=p
-    if(mate){const [q,a]=talk.V[pairs++%talk.V.length];line=q;mate.said=clockTime;pending={p:mate,line:a,at:clockTime+max(2.2,q.length*.1)}}else line=any(p.a.role==='woman'?LINES.hostess:LINES.salam)}}
-  if(best){const was=best.said;best.said=clockTime;spoke=clockTime;school.mind.say(best,line,3)}
+    if(mate){const [q,a]=talk.V[pairs++%talk.V.length];line=q;mate.said=clockTime;pending={p:mate,line:a,at:clockTime+max(2.2,q.length*.1)}}else if(Math.random()<.7){told(p);return}else line=any(p.a.role==='woman'?LINES.hostess:LINES.salam)}}
+  if(best){best.said=clockTime;spoke=clockTime;if(school.mind.say(best,line,3)&&hypot(best.px-me.x,best.pz-me.z)<4.6)ph.chatter?.met({id:best},line)}
  }
  out.splash=(x,z,gain=.5)=>call?.world.once('splash',{at:{x,y:0,z},gain,rate:.9+.2*Math.random(),near:5})
  function water(dt){splashed-=dt;if(splashed>0)return;splashed=.9+Math.random()*1.2;const p=out.people.filter(p=>p.dist<26&&(p.leg.wet||p.leg.bathing));if(p.length){const a=any(p);out.splash(a.px,a.pz,a.leg.bathing?.35:.28)}}

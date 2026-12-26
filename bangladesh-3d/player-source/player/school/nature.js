@@ -1,5 +1,5 @@
-import {inView} from '../bubble.js'
 import {fits} from '../sense.js'
+import {moodIn,POSE} from '../moods.js'
 // What kind of person each of them is, and what they do about him: one says
 // salaam, one wants to show his marks, one is afraid, one plays a trick, a
 // teacher tells him off, and three of the big boys look for a quarrel. Whoever
@@ -56,32 +56,29 @@ export function temper(people,ricks,sellers){
 }
 export function nature({out,me,s,ph,cam,level,now,sound}){
  const {world,R}=ph,WALL=0x00100008
- // ---- words over their heads ------------------------------------------------
- const boxes=Array.from({length:4},()=>{const el=document.createElement('div');el.className='said';el.style.cssText='position:fixed;left:0;top:0;z-index:20;max-width:200px;padding:4px 10px;border-radius:13px;background:#fffdf4ee;color:#1d2a22;font:600 13px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 1px 5px #0006;will-change:transform;display:none';document.body.append(el);return {el,p:null,until:0}})
- const at=new T.Vector3()
+ // ---- words: heard, never written over a head ---------------------------------
+ const boxes=Array.from({length:4},()=>({p:null,until:0}))
  out.words=[]
+ // Grown people do not cry out like the children: the same feeling in their own words.
+ const GROWN={afraid:'afraid',lost:'afraid',again:'again',calm:'calm',happy:'happy',dodge:'dodge'},child=new Map()
+ for(const k in GROWN)for(const l of LINES[k])child.set(l,GROWN[k])
+ const grown=(p,line)=>{
+  if(p.a.student||!(p.par||adult(p)))return line
+  const k=child.get(line)||p.par&&LINES.scolds.includes(line)&&'quarrel',l=k&&ph.temper?.SAY[k];if(!l)return line
+  const woman=p.a.role==='woman'||lady(p);return woman&&k==='quarrel'?pick(ph.temper.SAY.afraid):woman?pick(l.filter(x=>!/মিয়া|মাস্তান|থানায়/.test(x)))||line:pick(l)
+ }
  function say(p,line,time=2.7){
+  line=grown(p,line)
   if(!line||p.dist>16||p.leg?.bed||s.visit&&!p.leg?.sermon||!fits(line))return false
   let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
   time=max(time,.3+(s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0))
-  b.p=p;b.until=now()+time;b.el.textContent=line;b.w=b.tall=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
+  p.airs=p.par?POSE[moodIn(line)]||null:null;b.p=p;b.until=now()+time;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
  }
  // Girls and the women who teach do not quarrel with him: they are afraid.
  const lady=p=>p.a.kind==='girl'||!!p.a.teacher&&['02','04'].includes(p.a.look)
  const cry=p=>p.a.teacher?'বাঁচান! বাঁচান!':pick(LINES.afraid)
  const kindOf=p=>p.par?p.a.role==='woman'?'w':p.a.student?'b':p.a.i%2?'m1':'m2':p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
- function words(){
-  const taken=[]
-  for(const b of boxes)if(b.p){
-   const p=b.p;if(now()>b.until||p.dist>18||s.visit&&!p.leg?.sermon){b.p=null;b.el.style.display='none';continue}
-   at.set(p.px,p.py+1.86*p.k*(p.a.teacher||p.stray||p.a.seller||p.rider?1.09:1)-.35*(p.sat||0)-(p.low_||0),p.pz).project(cam)
-   const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue
-   // Two who speak at once: one above the other.
-   const w=b.w||=b.el.offsetWidth,[x,y0]=inView((at.x+1)/2*innerWidth,(1-at.y)/2*innerHeight,w,b.tall||=b.el.offsetHeight);let y=y0
-   for(let i=0;i<4;i++){const q=taken.find(q=>abs(q[0]-x)<(q[2]+w)/2+4&&abs(q[1]-y)<30);if(!q)break;y=q[1]-31}
-   taken.push([x,y,w]);b.el.style.transform='translate(-50%,-100%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'
-  }
- }
+ function words(){for(const b of boxes)if(b.p&&(now()>b.until||b.p.dist>18||s.visit&&!b.p.leg?.sermon))b.p=null}
  // ---- on his own feet, away from the plan -----------------------------------
  const ray=new R.Ray({x:0,y:0,z:0},{x:0,y:0,z:0})
  const adult=p=>!!(p.a.teacher||p.a.seller||p.stray||p.rider),same=p=>me.on&&abs(me.y-(p.ground??p.py??me.y))<1.1
@@ -323,6 +320,6 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   }
   if(best&&now()-last>(best.a.teacher?4:1.7)&&meet(best))last=now()
  }
- const clear=()=>{for(const p of out.people)p.act=null;for(const b of boxes){b.p=null;b.el.style.display='none'}}
+ const clear=()=>{for(const p of out.people)p.act=null;for(const b of boxes)b.p=null}
  return {say,drive,tick,blocked,alarm,blow,rob,ahead,hail,halt,free,begin,flee,clear,adult,LINES,pick}
 }

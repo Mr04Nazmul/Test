@@ -15,6 +15,7 @@ import {createBrawl} from './brawl.js'
 import {createFighter,createFlinch} from './body/fight.js'
 import {prepare,velocity} from './crowd'
 import {temper} from './temper.js'
+import {STEP,line as spirit} from './moods.js'
 import {uniform} from './uniform.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {standingArms,relaxedWalk} from './arms.js'
@@ -57,7 +58,7 @@ const words={
   '04-Amina':['ভালো আছো? বাসার সবাই ভালো?','রোদে ঘুইরো না বাবা'],
   '05-Nahid':['কী দেখেন? চিনেন আমারে?','আরে ভাই! মজা করলাম, কেমন আছেন?'],
   '06-Kabir':['পড়াশোনা চলছে তো?','সময়ের মূল্য দিও']}
-const greeting=a=>{const l=words[a.id]||['কেমন আছেন?'];return a.beaten?'আমার কাছে আইবেন না!':l[a.met=((a.met??-1)+1)%l.length]}
+const greeting=a=>{if(!a.beaten&&a.met!==undefined&&a.mood&&(a.mood==='cross'||a.mood==='scold'||Math.random()<.65))return spirit(a.id,a.appearance===2||a.appearance===4,a.mood,a.brave);const l=words[a.id]||['কেমন আছেন?'];return a.beaten?'আমার কাছে আইবেন না!':l[a.met=((a.met??-1)+1)%l.length]}
 
 // `shared`: the pictures on it are those of others too.
 function release(model,shared=false) {
@@ -298,7 +299,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
         }
       }
       const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
-      a.pace=mood?.pace;if(mood)a.pause=0
+      a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
       const greet=mood?mood.face:a.meet||!free&&((near&&!a.patrol)||a.wave>0)
@@ -314,7 +315,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       // Who stands there stands there: walked into, he is not slid away like a
       // chair. Pressed for a while, he makes room, a policeman later than others.
       a.pressed=range<.72&&s.meddle&&!s.riding?(a.pressed||0)+dt:Math.max(0,(a.pressed||0)-dt*2)
-      if(a.pressed>(a.police?3.2:1.3)){a.pressed=0;a.yields=1.6}
+      if(a.pressed>(a.police?3.2:1.3)){a.pressed=0;a.yields=1.6;mind.pushed(a)}
       a.yields=Math.max(0,(a.yields||0)-dt)
       const firm=!move&&!mood?.push&&!a.yields&&!s.riding&&!ph.police?.driving&&ph.capsule?.handle
       a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,firm===false||firm===undefined?undefined:c=>c.handle!==firm)

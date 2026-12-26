@@ -4,6 +4,8 @@ import book from './talk.json'
 import {calls} from './keepers'
 import {now as air,fits,reply} from './sense.js'
 import {hour,weather} from '../sky.js'
+import {secondOf} from './school/clock.js'
+import {line as spirit} from './moods.js'
 const {hypot,max,random,floor}=Math
 // What is said to him when nobody else is there, and what he has an answer to.
 const TOHIM=['কী ভাই, ভালো? চা খাইবেন?','শরীরটা কেমন এখন?','ভালো আছো? বাসার সবাই ভালো?']
@@ -42,7 +44,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
   x.a.talked=clock+13+random()*8
   if(x.shop){const line=random()<.35?calls[x.a.b.type]:fresh(book.KEEP);mind().say(x.a,line);return length(line)}
   // Alone with him near: a word to him, and he answers.
-  if(x.d<6&&!s.riding&&!s.custody&&random()<.6){const q=fresh(TOHIM);mind().say(x.a,q);x.a.talk={who:s,until:mind().clock+length(q)+2};answer(q,spoken(x.a.id,q)+.4,.8);return length(q)+2}
+  if(x.d<6&&!s.riding&&!s.custody&&random()<.6){const q=x.a.mood&&(x.a.mood==='cross'||x.a.mood==='scold'||random()<.6)?spirit(x.a.id,mind().lady(x.a),x.a.mood,x.a.brave):fresh(TOHIM);mind().say(x.a,q);x.a.talk={who:s,until:mind().clock+length(q)+2};answer(q,spoken(x.a.id,q)+.4,.8);return length(q)+2}
   const line=fresh(book.SOLO);mind().say(x.a,line);return length(line)
  }
  function yard(){
@@ -85,7 +87,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  const kinds=[village,yard,police]
  return {met(a,line){answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
   tick(dt){
-   clock+=dt;{const h=hour();air.dark=h>.25&&h<.71;air.rain=weather==='Rain'}
+   clock+=dt;{const h=hour();air.dark=h>.25&&h<.71;air.rain=weather==='Rain';air.t=secondOf(h)}
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return
