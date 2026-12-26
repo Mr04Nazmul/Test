@@ -15,14 +15,14 @@ const table=['Left','Right'].flatMap(s=>[
 ]).concat([['Belly','Spine','Spine1',.35,1.1,1,.0085],['Chest','Spine2','Neck',.15,.8,1,.0045]])
 const index=Object.fromEntries(table.map(([n],i)=>[n,i])),clamp=M.clamp
 
-function weigh(mesh,names){
+function weigh(mesh,names,sleeves=true){
   const g=mesh.geometry
   if(g.attributes.flesh)return
   const n=g.attributes.position.count,out=new Float32Array(n*3),p=new V()
   const {position,skinIndex,skinWeight}=g.attributes
   const bind=Object.fromEntries(names.map((name,i)=>[name,new V().setFromMatrixPosition(new Matrix4().copy(mesh.skeleton.boneInverses[i]).invert())]))
-  const list=table.map(([,bone,tip,mid,spread,face,size])=>{
-    const a=bind[bone],b=bind[tip];if(!a||!b)return null
+  const list=table.map(([part,bone,tip,mid,spread,face,size])=>{
+    const a=bind[bone],b=bind[tip];if(!a||!b||!sleeves&&part.endsWith('Sleeve'))return null
     const d=b.clone().sub(a),l=d.length()
     // Around an arm the front is where the elbow folds to, in a T-pose.
     return {id:names.indexOf(bone),a,d:d.normalize(),l,mid,spread,face,size,up:Math.abs(d.x)>.7}
@@ -77,8 +77,8 @@ export function createFlesh(model){
   return {
     level,
     // Patch one material's shader.
-    shader(mesh){
-      weigh(mesh,mesh.skeleton.bones.map(b=>b.name.replace(/^mixamorig[:_]?/,'')))
+    shader(mesh,sleeves){
+      weigh(mesh,mesh.skeleton.bones.map(b=>b.name.replace(/^mixamorig[:_]?/,'')),sleeves)
       return shader=>{
         shader.uniforms.flesh_level={value:level}
         shader.vertexShader=`attribute vec3 flesh;uniform float flesh_level[${table.length}];\n`+shader.vertexShader
@@ -119,11 +119,12 @@ export function createFlesh(model){
 }
 
 // Villagers keep their own materials.
-export function softBody(model){
+// `whole`: sewn in one piece, so that the sleeves can fall in too.
+export function softBody(model,whole=false){
   const flesh=createFlesh(model)
   model.traverse(mesh=>{
     if(!mesh.isSkinnedMesh||Array.isArray(mesh.material))return
-    const volume=bodyVolume(mesh),muscle=flesh.shader(mesh),bones=mesh.skeleton.bones.length
+    const volume=bodyVolume(mesh),muscle=flesh.shader(mesh,whole),bones=mesh.skeleton.bones.length
     mesh.material=mesh.material.clone()
     mesh.material.customProgramCacheKey=()=>'soft'+bones
     mesh.material.onBeforeCompile=shader=>{muscle(shader);volume(shader)}

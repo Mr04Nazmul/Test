@@ -3,7 +3,7 @@ import * as T from "three";
 import { shops, product } from "./goods";
 import { weather } from "../sky";
 import { river } from "../world";
-import layout from "../layout.json";
+import { ponds } from "../land.js";
 const { sin, cos } = Math;
 export function waterLife(scene, s, bank, night, c, man) {
   const fish = [],
@@ -72,7 +72,7 @@ export function waterLife(scene, s, bank, night, c, man) {
       }
       glow.instanceMatrix.needsUpdate = true;
     }
-    const [cx, cz, w, h] = [...layout.ponds, [river(z), z, 15, 30]].sort(
+    const [cx, cz, w, h] = [...ponds, [river(z), z, 15, 30]].sort(
       (a, b) =>
         Math.hypot(a[0] - x, a[1] - z) -
         a[2] -

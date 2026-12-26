@@ -4,7 +4,7 @@ import {createMomentum} from './body/momentum.js'
 import {rise} from '../nature.js'
 import {profile as cfg} from './profile'
 import {homes,swing} from '../structures.js'
-import layout from '../layout.json'
+import {roads,LIMIT} from '../land.js'
 import R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
 import vegetation from '../grove.js'
@@ -15,7 +15,8 @@ export async function physics(scene,p){
  world.timestep=dt
  const index=new Map(),moving=[],tiles=[],active=new Map()
  const key=(x,z)=>Math.floor(x/12)*10000+Math.floor(z/12)
- function add(pos,size,q=new T.Quaternion(),type='concrete'){
+ const still=new T.Quaternion(),trunk=new V(.38,2.7,.38)
+ function add(pos,size,q=still,type='concrete'){
   let k=key(pos.x,pos.z)
   if(!index.has(k))index.set(k,[])
   index.get(k).push({pos,size,q,type})
@@ -36,7 +37,7 @@ export async function physics(scene,p){
   }
   if(o.name==='ground' ||o.name==='road'){
    const g=o.geometry;g.computeBoundingBox()
-   tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':o.userData.siteID==='trunk'?'concrete':'soil'})
+   tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':'road'})
   }
   if(o.isInstancedMesh&&['BoxGeometry','CylinderGeometry'].includes(o.geometry.type)){
    for(let i=0;i<o.count;i++){
@@ -49,17 +50,22 @@ export async function physics(scene,p){
   }
  }
  for(const h of homes)moving.push(...h.floors)
- for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),new V(.38,2.7,.38),undefined,'wood')
+ for(let t of vegetation)add(new V(t.x,3.35+rise(t.x,t.z),t.z),trunk,undefined,'wood')
  const roadType=new Map()
- const roadMaterials=new Map(layout.roads.map(r=>[r.id,r.material]))
+ const roadMaterials=new Map(roads.map(r=>[r.id,'road']))
  const material=new Map()
  const solid=(d,type)=>{let c=world.createCollider(d.setCollisionGroups(0x0008ffff));material.set(c.handle,type);return c}
  const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
+ // The end of the land stops wheels and boats; whoever is on foot is held back without a bump.
+ const EDGE=LIMIT-2.4,end=(x,z,X,Z)=>solid(R.ColliderDesc.cuboid(x,40,z).setTranslation(X,0,Z),'concrete').setCollisionGroups(0x0008fffb)
+ for(const k of [-1,1]){end(1,LIMIT+2,k*(LIMIT-1),0);end(LIMIT+2,1,0,k*(LIMIT-1))}
  let prior=''
+ let known=null
  function region(force=false){
   const id=key(p.x,p.z)
   if(!force&&prior===id)return
   prior=id
+  const fresh=[];scene.userData.nearSolids?.(p.x,p.z,({pos,size,q,type})=>{add(pos,size,q,type);fresh.push({pos,size,q})});known?.ways?.add(fresh)
   const keys=new Set()
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
    let k=id+i*10000+j;keys.add(k)
@@ -109,7 +115,8 @@ export async function physics(scene,p){
  let mounted=null,riderHull=null
  // Neither the upper-body springs nor a falling body block the camera.
  // Nor the shape of someone who has fallen, left where they last stood.
- const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0}
+ // Nor the students of the school, who come and go in dozens (group 16).
+ const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0&&g!==16}
  function footing(pos,vehicle){
   const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
   const hit=world.castRayAndGetNormal(ray,.75,true,undefined,undefined,capsule,vehicle,excludePuppet)
@@ -117,7 +124,7 @@ export async function physics(scene,p){
   const y=pos.y+.42-hit.timeOfImpact+.028
   const dest=new V(pos.x,y+cfg.height/2,pos.z)
   const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
-  return block?null:new V(pos.x,y,pos.z)
+  return block||simulation.taken?.(pos.x,y,pos.z,vehicle)?null:new V(pos.x,y,pos.z)
  }
  // The way on foot over a few metres, round furniture: corners to walk to, the
  // last of them `to`. Null if there is none.
@@ -229,16 +236,17 @@ export async function physics(scene,p){
   }
   onFoot=!!intent
   const {d}=result
-  p.add(d);p.x=T.MathUtils.clamp(p.x,-499.6,499.6);p.z=T.MathUtils.clamp(p.z,-499.6,499.6)
+  p.add(d);p.x=T.MathUtils.clamp(p.x,-EDGE,EDGE);p.z=T.MathUtils.clamp(p.z,-EDGE,EDGE)
   body.setNextKinematicTranslation(new V(p.x,p.y+h/2,p.z))
   simulation.beforeStep?.(dt)
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
+ const simulation={R,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
   return b
  }}
+ known=simulation
  return simulation
 }

@@ -1,3 +1,4 @@
+import {release} from '../transport/accident.js'
 import {strikePose,aimAt} from './contact.js'
 import {createFighter,createFlinch} from './body/fight.js'
 import {createBearing} from './body/bearing.js'
@@ -12,6 +13,7 @@ import {createRig,loadCaptures} from './body/captures.js'
 import {createAnatomy} from './body/anatomy.js'
 import {loadLocomotion} from './body/locomotion.js'
 import {loadJoints,fitJoints} from './body/joints.js'
+import {feet} from './body/feet.js'
 
 export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   const hd=new URLSearchParams(location.search).has('hd')
@@ -29,13 +31,17 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   human.model.traverse(m=>{
     if(m.isMesh){m.frustumCulled=false;m.castShadow=m.receiveShadow=true}
   })
+  // Himself once more, for poses set by hand (the prayer), and his bare feet.
+  human.bareFeet=feet(human.model)
+  human.poses=(make,options)=>{const g=clone(template);g.position.y+=.85;return make(g,captures,options)}
   const cloth=shirt(skin),figure=createRig(skin,captures),folds=createAnatomy(figure)
   const interact=attachDrivePlayer(root,bones,skin,animations,solve,ph.runtime.world)
   const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015},rig:human.rig,stand:.85,
     setYaw:y=>{human.model.rotation.y=y},
     recovered(){
       human.handover.start(.4)
-      if(s.limp>.12)human.living.play('dust')
+      if(s.hobble>4){human.living.play('sore');s.ouch=true}
+      else if(s.limp>.12)human.living.play('dust')
     }}
   // Start a fall from the pose of the riding figure.
   function adopt(){
@@ -52,6 +58,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     human.group.position.add(hips[0].getWorldPosition(new Vector3()).sub(hips[1].getWorldPosition(new Vector3())))
     human.group.updateMatrixWorld(true)
   }
+  let loose=null
   let enabled=true,entry=null,carried=null
   const lying=human.model.position.clone()
   ph.fallen=()=>player.fall // The falling body, for the checks.
@@ -62,6 +69,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     human.model.position.copy(lying)
     const fall=player.fall
     fall.tick(dt)
+    // The vehicle he came off is solid for him again once he is clear of it.
+    if(loose?.(dt,c=>fall.parts.some(p=>p.body.handle===c.parent()?.handle),!player.fall||!fall.parts.length||!!fall.rising))loose=null
     player.fall?.pose()
     // Getting up is his own doing again, starting at the speed the body has.
     if(fall.rising){human.finish(dt,1,false,1,fall.rising);fall.settle()}
@@ -104,9 +113,11 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       player.collider=ph.capsule
       if(s.tumble?.kind==='thrown')adopt()
       const t=s.tumble||{x:Math.sin(s.angle)*(.6+s.speed),z:Math.cos(s.angle)*(.6+s.speed),y:-1.2,kind:'drop'}
-      const go=new Vector3(t.x,t.y??-.3,t.z).clampLength(.8,6.5)
-      player.daze=Math.min(1.6,(t.force||0)*.14)
-      player.vigor=1.55-.3*(s.fatigue||0)/100-.24*Math.min(1,(s.injury||0)/100)
+      const go=new Vector3(t.x,t.y??-.3,t.z).clampLength(.8,t.from?8:6.5)
+      // After an accident he lies there until he has got his breath back.
+      player.daze=t.from?Math.min(3.4,.3+(t.force||0)*.27):Math.min(1.6,(t.force||0)*.14)
+      player.vigor=1.55-.3*(s.fatigue||0)/100-.24*Math.min(1,(s.injury||0)/100)-(t.from?.42*Math.min(1,(t.force||0)/9):0)
+      if(t.from)loose=release(ph.world,t.from)
       impact(player,ph.world,go,t.kind)
       if(player.fall)return
       human.enable(true)
@@ -126,7 +137,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     }
     if(!enabled)return
     const c=human.condition
-    c.limp=Math.max(s.limp||0,MathUtils.smoothstep(s.injury||0,38,80))
+    // Only an accident shows in his walk, and it wears off.
+    c.limp=.8*MathUtils.smoothstep(s.hobble||0,0,11)
     // Tiredness shows in the breath and at rest. It does not change his walk:
     // a saved game with no energy left would otherwise limp along for ever.
     c.weary=0
@@ -174,6 +186,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     // What the hands have hold of outside himself: the rod, another hand.
     keepHold(human.bones,human.acting.hands,bearing.rod>.97?bearing.grips:human.acting.grips,steady,dt)
     human.acting.seat();bearing.seat(dt)
+    ph.custodyPose?.(human,dt);ph.visitPose?.(human,dt)
     s.angle=human.model.rotation.y
   }
   human.model.rotation.y=s.angle

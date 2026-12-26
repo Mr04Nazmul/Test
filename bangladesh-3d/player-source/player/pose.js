@@ -68,7 +68,7 @@ function facial(root){
   let blink=max(0,1-abs((t+sin(t*.71)*.66)%3.7-2.5)*10)
   if(s.sleep||faceType==='cry')blink=1
   if(s.stamina<12||faceType==='tired')blink=max(blink,.38)
-  if(talking)open=s.voice
+  if(talking)open=s.level
   if(a==='rice'||a==='water'||a==='tea'||a==='fruit')open=.5*s.pulse
   face.value.lerp(new T.Vector4(blink,smile,open,brows),1-Math.exp(-dt*27))
   gaze.value.set(.0022*sin(t*1.47),.00065*cos(t*2.17))

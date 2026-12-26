@@ -1,4 +1,6 @@
-import layout from "./layout.json";
+import { handOver } from "./lean.js";
+import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
+import { ponds, LIMIT } from "./land.js";
 import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -23,7 +25,7 @@ sun.shadow.bias = -0.00016;
 new RGBELoader().load("./dawn.hdr", (t) => {
   daySky(t);
   t.mapping = T.EquirectangularReflectionMapping;
-  scene.environment = t;
+  scene.environment = handOver(t);
 });
 const uniforms = {
   clock: time,
@@ -88,15 +90,19 @@ sky.frustumCulled = false;
 sky.renderOrder = -10;
 scene.add(sky);
 // Retain only tiles touching water. The overlapping land hides the clip margin.
-const lakeMesh=new T.PlaneGeometry(1000,1000,125,125), wet=[], regions=[]
-for(let j=0;j<125;j++)for(let i=0;i<125;i++){
- const x=-496+i*8,z=-496+j*8
+const SPAN=2*LIMIT+200,CELLS=SPAN/8,lakeMesh=new T.PlaneGeometry(SPAN,SPAN,CELLS,CELLS), wet=[], regions=[]
+for(let j=0;j<CELLS;j++)for(let i=0;i<CELLS;i++){
+ const x=4-SPAN/2+i*8,z=4-SPAN/2+j*8
  if(bank(x,z)>13)continue
- const a=(125*j+i)*6
+ const a=(CELLS*j+i)*6
  wet.push(...lakeMesh.index.array.subarray(a,a+6))
  regions.push(new T.Sphere(new V(x,0,z),5.7))
 }
-lakeMesh.setIndex(wet)
+{// Keep only the corners in use.
+ const old=lakeMesh.attributes,map=new Map(),from=[]
+ const idx=wet.map(i=>{if(!map.has(i)){map.set(i,from.length);from.push(i)}return map.get(i)})
+ for(const k of Object.keys(old)){const a=old[k],n=a.itemSize,out=new Float32Array(from.length*n);from.forEach((i,j)=>{for(let c=0;c<n;c++)out[j*n+c]=a.array[i*n+c]});lakeMesh.setAttribute(k,new T.BufferAttribute(out,n))}
+ lakeMesh.setIndex(idx)}
 const visibleWater=new T.Frustum(),waterMatrix=new T.Matrix4()
 let water = new Reflector(lakeMesh, {
   textureWidth: 640,
@@ -118,10 +124,12 @@ water.material.depthWrite = true;
 let reflectionInterval=0,lastReflection=-2,shadowTurn=false
 // On phones the shadows and the mirror of the water take turns, so that no
 // frame has to draw the village three times.
-export function takeTurns(renderer,q){
+let round=0
+export function takeTurns(renderer,q,load=0){
   const map=renderer.shadowMap
   map.autoUpdate=q>1
-  shadowTurn=q<2&&(!shadowTurn||!sun.shadow.map)
+  if(load){map.autoUpdate=false;round=(round+1)%3;shadowTurn=!round||!sun.shadow.map}
+  else shadowTurn=q<2&&(!shadowTurn||!sun.shadow.map)
   if(shadowTurn)map.needsUpdate=true
 }
 const reflect = water.onBeforeRender;
@@ -139,7 +147,7 @@ water.onBeforeRender = function (...args) {
     !underRoof(p) &&
     !(p.x < -21 && p.x > -27 && p.z < 92 && p.z > 86 && p.y < 5)
   )
-    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView&&bank(p.x,p.z)>18?.25:0)){reflect.apply(this,args);lastReflection=time.value}
+    if(!(shadowTurn&&time.value-lastReflection<.3)&&time.value-lastReflection>=Math.max(reflectionInterval,ridingView?bank(p.x,p.z)>60?8:bank(p.x,p.z)>18?.5:0:0)){reflect.apply(this,args);lastReflection=time.value}
 };
 water.material.vertexShader = `uniform mat4 textureMatrix; varying vec4 proj; varying vec3 wp;
 void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
@@ -191,13 +199,7 @@ vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005)+roll*vec2(.010,.024)*(.4+.6*clo
 vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
 float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
 float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
-{vec2 uv=(wp.xz-vec2(-2.0,-126.0))/vec2(41.0,54.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-2.0))-length(uv))*41.0);}
-{vec2 uv=(wp.xz-vec2(86.0,-81.0))/vec2(32.0,29.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(86.0))-length(uv))*29.0);}
-{vec2 uv=(wp.xz-vec2(139.0,251.0))/vec2(49.0,40.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(139.0))-length(uv))*40.0);}
-{vec2 uv=(wp.xz-vec2(-368.0,185.0))/vec2(40.0,26.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-368.0))-length(uv))*26.0);}
-{vec2 uv=(wp.xz-vec2(-250.0,-140.0))/vec2(31.0,36.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-250.0))-length(uv))*31.0);}
-{vec2 uv=(wp.xz-vec2(431.0,-155.0))/vec2(25.0,30.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(431.0))-length(uv))*25.0);}
-{vec2 uv=(wp.xz-vec2(-47.0,355.0))/vec2(27.0,35.0);float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(-47.0))-length(uv))*27.0);}
+${ponds.map(([x,z,w,h])=>`{vec2 uv=(wp.xz-vec2(${x.toFixed(1)},${z.toFixed(1)}))/vec2(${w.toFixed(1)},${h.toFixed(1)});if(dot(uv,uv)<2.6){float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(${x.toFixed(1)}))-length(uv))*${Math.min(w,h).toFixed(1)});}}`).join(' ')}
 float depth=max(.005,.46*margin-.07*sin(wp.x*1.25-wp.z*.96));
 vec3 ray=refract(-d,normal,.7504);
 float path=min(6.,depth/max(.16,-ray.y));
@@ -235,9 +237,14 @@ export let weather = new URLSearchParams(location.search).has("play") && !locati
 const stops=[[0,'Daylight'],[.24,'Daylight'],[.36,'Sunset'],[.48,'Night'],[.69,'Night'],[.8,'Sunrise'],[1,'Daylight']]
 const nextTint=new T.Color()
 // The hour of the village day: 0 noon, .5 to .7 night. It can be set by hand.
-let shift=0
-export const hour=()=>((time.value+shift)/1200%1+1)%1
-export function setHour(t){shift=t*1200-time.value;dawn.from=-1e9;if(weather!=='Cycle')climate('Cycle')}
+// It runs with the clock of the school (player/school/plan.js): a long day, so
+// that there is time to walk there, to learn, to play and to get home again,
+// and a short night. The game begins at first light.
+let shift=new URLSearchParams(location.search).has('play')?FIRST:0
+export const hour=()=>hourOf(time.value+shift)
+export const second=()=>((time.value+shift)%DAY+DAY)%DAY
+export const setSecond=d=>{shift=d-time.value}
+export function setHour(t){shift=secondOf(t)-time.value;dawn.from=-1e9;if(weather!=='Cycle')climate('Cycle')}
 export const isNight=()=>weather==='Night'||weather==='Cycle'&&climates.Cycle[6]<.18
 // The opening flies through a sunrise. Released, it turns into the hour of the
 // cycle over a minute and a half, slowly enough for the shadows.
@@ -287,6 +294,7 @@ export function climate(name) {
   scene.fog = new T.FogExp2(name === "Sunset" ? 0xb69e96 : f, d);
 }
 climate(weather);
+const toSun = new V(), across = new V(), along = new V(), nudge = new V();
 export function sunlight(cam, q) {
   if(weather==="Cycle")cycle()
   water.material.uniforms.mudBed.value = mud.map;
@@ -316,6 +324,16 @@ export function sunlight(cam, q) {
     .copy(sun.target.position)
     .addScaledVector(uniforms.sunDir.value, 148);
   sun.position.y += 23 + Math.min(110, v.y * 0.4);
+  // The picture of the shadows moves on by whole points only: their edges do not
+  // crawl while he walks.
+  {
+    const step = 98 / [512, 768, 1536, 3072, 4096][q];
+    toSun.copy(sun.position).sub(sun.target.position).normalize();
+    across.set(0, 1, 0).cross(toSun).normalize(); along.copy(toSun).cross(across);
+    const u = sun.target.position.dot(across), w = sun.target.position.dot(along);
+    nudge.copy(across).multiplyScalar(Math.round(u / step) * step - u).addScaledVector(along, Math.round(w / step) * step - w);
+    sun.target.position.add(nudge); sun.position.add(nudge);
+  }
   sun.castShadow = !high && q > 0;
   let size = [512, 768, 1536, 3072, 4096][q];
   if (sun.shadow.mapSize.x !== size) {

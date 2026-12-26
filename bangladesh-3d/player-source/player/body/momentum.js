@@ -4,7 +4,7 @@
 import {MathUtils as M} from 'three'
 const g=9.81
 // Friction between a sandal and each surface, dry and wet.
-const grip={asphalt:[.85,.52],concrete:[.85,.5],brick:[.8,.46],wood:[.7,.36],grass:[.66,.4],earth:[.68,.34],soil:[.68,.34],mud:[.42,.24],
+const grip={road:[.85,.5],asphalt:[.85,.52],concrete:[.85,.5],brick:[.8,.46],wood:[.7,.36],grass:[.66,.4],earth:[.68,.34],soil:[.68,.34],mud:[.42,.24],
   sand:[.55,.55],tin:[.6,.3]}
 export function friction(type,wet){
   const [dry,soaked]=grip[type]||grip.soil

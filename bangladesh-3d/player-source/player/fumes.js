@@ -1,4 +1,5 @@
 // Smoke and steam: soft puffs that rise, spread, drift and thin out. One draw.
+import {wind} from '../wind.js'
 import * as T from 'three'
 import {dark} from '../structures.js'
 const V=T.Vector3,N=150
@@ -30,7 +31,7 @@ void main(){vec2 c=gl_PointCoord-.5;float r=length(c)*2.;float w=n(c*5.+k.y)*.6+
     if(k>=1)continue
     // The first push dies in the air; warmth lifts it and the breeze takes it.
     b.v.multiplyScalar(Math.exp(-2.3*dt));b.p.addScaledVector(b.v,dt)
-    b.p.y+=(.16+.05*Math.sin(b.turn))*dt;b.p.x+=(.07+.05*Math.sin(time*.9+b.p.y*5+b.turn))*dt*Math.min(1,k*3);b.p.z+=.05*Math.cos(time*1.1+b.p.y*6+b.turn)*dt
+    b.p.y+=(.16+.05*Math.sin(b.turn))*dt;b.p.x+=(1.6*wind.x+.05*Math.sin(time*.9+b.p.y*5+b.turn))*dt*Math.min(1,k*3);b.p.z+=(1.6*wind.z*Math.min(1,k*3)+.05*Math.cos(time*1.1+b.p.y*6+b.turn))*dt
     b.p.toArray(at,n*3);look[n*3]=b.size+b.grow*Math.pow(k,.7);look[n*3+1]=b.alpha*Math.min(1,k*9)*(1-k)**1.5;look[n*3+2]=b.turn;n++
    }
    g.setDrawRange(0,n);o.visible=n>0

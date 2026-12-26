@@ -1,11 +1,12 @@
 import {MathUtils as M} from 'three'
 import {weather,hour} from '../sky'
+import {wind} from '../wind'
 import {time,river,bank,height} from '../world'
 import trees from '../grove'
 import {places} from './places'
 // What the village sounds like where he stands: birds wherever he goes by day,
 // crickets and frogs at night, and each place and thing its own.
-const {hypot,min,max,abs,random,sin,cos,PI}=Math
+const {hypot,min,max,abs,random,sin,cos,floor,PI}=Math
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const near=(d,full,none)=>1-M.smoothstep(d,full,none)
 const any=a=>a[Math.floor(random()*a.length)]
@@ -17,10 +18,28 @@ const flocks={
  homes:['doel','doel','sparrow','sparrow','bulbul','dove','crow','koel'],
  trees:['koel','koel','doel','doel','bulbul','bulbul','dove','dove','crow'],
  open:['doel','bulbul','dove','crow','koel']}
+// Engines recorded at several speeds: the two nearest are mixed, each turned a
+// little faster or slower to meet the revs. Made by transport/motor/bake-engines.py.
+const ENGINES={bike:[1400,2500,4200,6500,9500],sport:[1400,2500,4200,6500,9500],cng:[1250,2100,3400,5000],diesel:[800,1300,2100,3300]}
+const VOICE={commuter:'bike',naked:'bike',sport:'sport',cng:'cng',pickup:'diesel'}
 export function soundscape(s,c,ph,cam){
  const w=c.a.world,{homes,spots}=places(c.life.stalls),heard=new Set(),next=new Map()
  let around=[],look=0,bird=.6,second=0,beast=4,duck=5,frog=2,owl=12,dog=20,cock=3,storm=6,sip=0
  let wet=false,stroke=0,arm=0,oar=false
+ function engines(m){
+  const set=m&&(m.running||m.rpm>300)?VOICE[m.kind]:'',n=m?.rpm||0
+  for(const [name,at] of Object.entries(ENGINES))at.forEach((r,i)=>{
+   let k=0
+   if(name===set){
+    const l=Math.log(max(200,n)),a=i?Math.log(at[i-1]):-9,b=Math.log(r),c=i<at.length-1?Math.log(at[i+1]):99
+    k=l<b?i?(l-a)/(b-a):1:(c-l)/(c-b);k=Math.sqrt(max(0,min(1,k)))
+    // Louder under load; out of gear and off the throttle it only turns over.
+    k*=(.2+.34*m.gas+.3*min(1,m.revs))*(name==='diesel'?.8:1)*min(1,n/(at[0]*.7))
+   }
+   w.bed(name+i,k,min(1.6,max(.55,n/r)),null,.05)
+  })
+ }
+ let ran=null,skid=0
  const above=(x,z,y)=>({x,z,y:max(0,height(x,z))+y})
  function sing(place,pause){
   // From a tree close by; where there is none, from some way off.
@@ -68,12 +87,14 @@ export function soundscape(s,c,ph,cam){
 
   // Sky.
   w.bed('rain',rain?.8:0)
-  w.bed('wind',(rain?.2:.05)+.12*near(market*50+around.length,0,14)+.1*min(1,v/6))
+  w.bed('wind',(rain?.2:.03)+wind.strength*(.3+.2*min(1,around.length/8))+.1*min(1,v/6)+(cart?.ride?.motor?.5*min(1,v/26):car?.12*min(1,k/22):0))
   if(rain&&t>=storm)storm=t+(w.once(any(['thunder1','thunder2']),{gain:.75*vary(.3),rate:vary(.08)})?26*vary(.5):.5)
 
   // Water: the river is heard, a pond hardly.
   const stream=abs(p.x-river(p.z))-20
   w.bed('river',max(.55*near(stream,0,38),.12*near(shore,0,9)))
+  // A child goes into the pond, a mango comes down.
+  if(s.school?.noise)for(const e of s.school.noise.splice(0))w.once(e.id,e)
   if(s.swim!==wet){if(wet=s.swim)w.once('splash',{gain:.6})}
   if(s.swim){const n=Math.floor(s.phase*2);if(n!==stroke&&s.speed>.3&&t>=arm){stroke=n;arm=t+.8;w.once('swim',{gain:.55,rate:vary(.1)})}}
   const pull=!!s.boating&&s.rowWet>.45
@@ -92,7 +113,9 @@ export function soundscape(s,c,ph,cam){
   }
   for(const name of heard)if(!kinds.has(name)){w.bed(name,0);heard.delete(name)}
   for(const [name,{q,d}] of kinds){
-   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)
+   // The school bell rings when the lesson changes, not by itself.
+   if(name==='schoolbell'){if(s.school?.bell){s.school.bell='';w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain*1.5,near:q.full})}continue}
+   const on=dark&&!q.night?0:q.gain*near(d,q.full,q.none)*(rain&&q.open?.25:1)*(name==='secondary'?s.school?.ready?s.school.hum:1:name==='mosque'?ph.village?.hum(q.x,q.z)??0:1)
    if(q.every){
     if(!next.has(name))next.set(name,t+1.5)
     if(on>.02&&t>=next.get(name)){const ok=w.once(name,{at:{x:q.x,y:3,z:q.z},gain:q.gain,rate:vary(.03),near:q.full});next.set(name,t+(ok?q.every*vary(.4):.4))}
@@ -102,6 +125,7 @@ export function soundscape(s,c,ph,cam){
    }
   }
 
+  if(s.school?.kick){const at=s.school.ball.position;if(far(at,p)<40)w.once('soil'+(1+floor(random()*5)),{at,gain:s.school.kick==='shot'?1:.6,rate:.75,near:8});s.school.kick=''}
   // Animals near enough to be seen.
   if(t>=beast){
    const a=c.life.herd.animals.filter(a=>a.body?.o.visible&&far(a,p)<(a.fly?90:36))
@@ -119,10 +143,20 @@ export function soundscape(s,c,ph,cam){
   }
 
   // Wheels.
-  w.bed('chain',cart&&s.riding?(cart?.id==='roadster'?.5:.28)*go:0,.72+.13*v)
-  w.bed('cart',cart&&cart.id!=='roadster'?.6*go:0,.75+.12*v)
+  w.bed('chain',cart&&s.riding&&!VOICE[cart.id]?(cart?.id==='roadster'?.5:.28)*go:0,.72+.13*v)
+  w.bed('cart',cart&&cart.id!=='roadster'&&!['commuter','naked','sport'].includes(cart.id)?(cart.id==='cng'?.25:.6)*go:0,.75+.12*v)
   if(s.bell){s.bell=false;w.once('bell',{gain:.8,rate:vary(.02)})}
-  w.bed('engine',car?.32+min(.25,k*.02):0,.85+min(1.1,k*.055))
+  const motor=car?car.car:s.riding&&cart?.ride?.motor?cart.cart:null
+  engines(motor)
+  if(motor?.running&&ran!==motor&&motor.kind==='pickup')w.once('start-car',{gain:.5})
+  ran=motor?.running?motor:null
+  const horn=motor&&s.horn
+  w.bed('horn-bike',horn&&motor.kind!=='pickup'?.55:0,motor?.kind==='cng'?1.14:1,null,.015)
+  w.bed('horn-car',horn&&motor.kind==='pickup'?.6:0,1,null,.015)
+  if(!motor)s.horn=false
+  if(s.crashed){w.once('hit'+(1+floor(random()*3)),{gain:min(1,.4+s.crashed*.12),rate:.55*vary(.1)});s.crashed=0}
+  // Wheels that slide throw up the road: loose earth, or a scrape on brick.
+  if(motor?.skid>.35&&t>=skid&&abs(motor.speed)>1){w.once('soil'+(1+floor(random()*5)),{gain:.5*motor.skid,rate:1.3*vary(.15)});skid=t+.09}
   w.bed('siren',car?.siren?.38:0)
 
   // Tea and water are drunk with a sip now and then.

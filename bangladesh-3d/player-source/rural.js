@@ -1,3 +1,4 @@
+import {airUniforms,airCode} from './wind.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -65,6 +66,13 @@ export function worn(material, size, ribs) {
   };
   return m;
 }
+// Whoever walks through the washing: where he is, and which way he came.
+export const passer={value:new T.Vector4(0,-99,0,0)},passing={value:new T.Vector2(1,0)};
+export function brush(x,y,z,dx,dz){
+  passer.value.set(x,y,z,1);
+  const l=Math.hypot(dx,dz);if(l<.004)return;
+  const w=passing.value;w.x+=(dx/l-w.x)*.2;w.y+=(dz/l-w.y)*.2;
+}
 export function gamcha(time) {
   const g = new T.PlaneGeometry(0.9, 1, 30, 12),
     p = g.attributes.position,
@@ -83,20 +91,26 @@ export function gamcha(time) {
   }
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  const m = new T.MeshStandardMaterial({
+  const m = new T.MeshLambertMaterial({
     vertexColors: true,
-    roughness: 1,
     side: T.DoubleSide,
   });
   m.onBeforeCompile = (s) => {
-    s.uniforms.gust = time;
+    airUniforms(s);
+    s.uniforms.passer=passer;s.uniforms.passing=passing;
     s.vertexShader =
-      "uniform float gust;\n" +
+      airCode + "uniform vec4 passer;uniform vec2 passing;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
- float phase=dot(instanceMatrix[3].xz,vec2(2.3,.67));
- transformed.z+=position.y*position.y*(.076*sin(phase+gust*1.64)+.031*sin(phase*.3+gust*3.5+position.x*7.));`,
+ // Pegged at the top; it swings out before the wind, and across the line only.
+ {vec3 w=airIn(airPush(instanceMatrix[3].xz+position.x*.5,.62,.05,3.));float h=position.y*position.y;transformed.z+=w.z*h;transformed.x+=w.x*h*.18;transformed.y+=min(.45,.8*abs(w.z)*abs(w.z)+.12*abs(w.z))*h;}
+ // It lies against him and is carried along, instead of hanging through him.
+ {vec3 P=(instanceMatrix*vec4(position,1.)).xyz;vec2 n=normalize(instanceMatrix[2].xz),t=vec2(n.y,-n.x),d=P.xz-passer.xz;
+  float side=dot(passing,n)<0.?-1.:1.,u=dot(d,t),low=P.y-passer.y,wide=low>1.42?.17:.31,body=wide*sqrt(max(0.,1.-u*u/(.2+wide*wide*1.6)));
+  float push=body-side*dot(d,n),past=-side*dot(d,n);
+  float k=smoothstep(0.,.17,-position.y*length(instanceMatrix[1].xyz))*step(low,1.95)*step(-.6,low)*(1.-smoothstep(.40,.62,past));
+  if(push>0.&&body>0.)transformed.z+=side*push*k/length(instanceMatrix[2].xyz);}`,
       );
   };
   return { g, m };

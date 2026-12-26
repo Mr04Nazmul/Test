@@ -1,3 +1,4 @@
+import {mire} from '../mire.js'
 import {second} from '../cast.js'
 import {inspectRail,crossRail,inspectSeat,inspectFloor} from './vault'
 import {driveClips,stride} from './gait'
@@ -11,13 +12,14 @@ import {profile as cfg} from './profile'
 import {review,runWeight} from './capture'
 import * as T from 'three'
 import layout from '../layout.json'
+import {LIMIT} from '../land.js'
 import {sound} from './audio'
 import {homes,swing} from '../structures.js'
 const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils.clamp
 const SWING=1.75
 const spawn=[-32,2.15,100]
 export const vehicle=new URLSearchParams(location.search).get('transport')
-export const cartMode=review&&['roadster','rickshaw','van','handcart'].includes(vehicle)
+export const cartMode=review&&['roadster','rickshaw','van','handcart','cng','commuter','naked','sport'].includes(vehicle)
 const savedVillage=cartMode&&new URLSearchParams(location.search).has('villageSave')&&!new URLSearchParams(location.search).has('ghat')
 export const key=second?'amar.henley.2':cartMode&&!savedVillage?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']
@@ -26,7 +28,7 @@ export function state(){
  let data={}
  try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
  if(!data||typeof data!=='object'||(cartMode&&!savedVillage))data={}
- if(data.pos&&(!Array.isArray(data.pos)||data.pos.length!==3||!data.pos.every(Number.isFinite)||Math.abs(data.pos[0])>499.6||Math.abs(data.pos[2])>499.6||data.pos[1]<-4||data.pos[1]>40))delete data.pos
+ if(data.pos&&(!Array.isArray(data.pos)||data.pos.length!==3||!data.pos.every(Number.isFinite)||Math.abs(data.pos[0])>LIMIT-.4||Math.abs(data.pos[2])>LIMIT-.4||data.pos[1]<-4||data.pos[1]>90))delete data.pos
  const p=new V(...(data.pos||spawn))
  if(cartMode&&!data.pos&&vehicle!=="handcart")p.z=97.11
  if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)
@@ -34,7 +36,7 @@ export function state(){
  return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,cigs:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
  yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},lights:{},crate:[-30,2.48,101.52],
- ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,voice:0,message:'',action:null,expression:null}
+ ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,level:0,message:'',action:null,expression:null}
 }
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
@@ -61,10 +63,12 @@ export function controller(s,ph,bank){
  const cratePos=()=>new V().copy(body.translation())
  function tell(msg){s.message=msg;notice=s.t+2.1}
  function save(){
+  if(s.custody==='ride'||s.custody&&s.jail?.from==='caught'&&s.jail.saved)return
+  if(s.custody&&s.jail)s.jail.saved=true
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   // A fall, a bed or a wall being climbed is no place to begin from next time.
   const out={pos:(s.fall||s.rest||s.vault||s.jumpStage||!s.ground||ph.sunk(p)?stood[1]:p).toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }
@@ -80,7 +84,9 @@ export function controller(s,ph,bank){
  const duration={door:.9,water:1.6,tea:1.8,rice:2.1,fruit:1.8,hoe:2.1,sow:1.7,waterCrop:2,harvest:2.6,fish:6,sweep:3,wash:2.6,phone:5,read:5,yawn:2.7,lie:1.2,wake:1.1,stand:.8,ground:.83,bed:1.05,chair:1.05,bench:1.05}
  const deny=msg=>{tell(msg);return false}
  function act(id){
+  if(s.visit)return false
   if(s.boating||s.pushing||s.riding)return false
+  if(s.custody&&(s.custody!=='cell'||s.meet)&&id!=='drop')return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
   if(id==='punch'||id==='shove'||id==='kick')return s.rest?false:ph.strike?.(id)??false
   if(review&&id==='ground')return rest()
@@ -140,6 +146,7 @@ export function controller(s,ph,bank){
  function door(d){d.open=!d.open;d.goal=d.open?SWING:0;s.doors[d.id]=d.open;a.play('door')}
  // What stands in the way of it, in his own words.
  function why(id){
+  if(s.custody&&s.custody!=='cell')return 'হাতে হাতকড়া!'
   if(s.boating||s.riding||s.pushing)return 'আগে নামুন'
   if(s.fall>0)return 'আগে উঠতে দিন'
   if(s.swim)return 'পানিতে হবে না'
@@ -197,15 +204,12 @@ export function controller(s,ph,bank){
    const shin=steps<2&&(at(.16)||at(.30)),chest=at(1.05)
    if(shin&&!chest){
     s.unsteady=1.4
-    if(fast>3.3||s.fatigue>80)falls('trip',fast,before.x,before.z)
-    else s.stumble={...dir,k:.55+fast*.14}
-    a.play('land');return
+    // He catches himself: a quick step, no fall. So with a wall and with mud.
+    s.stumble={...dir,k:.1+fast*.05};return
    }
    if(chest&&fast>3.2){
     s.unsteady=1.2
-    if(fast>4.6)falls('crash',fast,-before.x*.52,-before.z*.52)
-    else s.stumble={x:-dir.x,z:-dir.z,k:.8}
-    a.play('land');return
+    s.stumble={x:-dir.x,z:-dir.z,k:.06+fast*.04};return
    }
   }
   // Asking the shoes for more than a slick surface can give.
@@ -213,9 +217,7 @@ export function controller(s,ph,bank){
   s.skid=excess>0&&m.state.mu<.5&&fast>1.9?(s.skid||0)+dt*(.6+excess*2.2)*(fast/3):max(0,(s.skid||0)-dt*2)
   if(s.skid>.2){
    s.skid=0;s.unsteady=1.6
-   if(fast>3.2)falls('slip',fast*.8,before.x,before.z)
-   else s.stumble={...dir,k:.75}
-   a.play('land')
+   s.stumble={...dir,k:.1+fast*.05}
   }
  }
  function complete(t){
@@ -249,7 +251,7 @@ export function controller(s,ph,bank){
   let task=s.action
   if(task){
    task.elapsed+=dt;let u=min(1,task.elapsed/task.duration),e=u*u*(3-2*u)
-   s.pulse=sin(u*PI);s.voice=a.level()
+   s.pulse=sin(u*PI);s.level=a.level()
    if(task.target){
     const target=task.target,dir=target.pos.clone().sub(task.start)
     const dest=task.sitting?target.angle:Math.atan2(dir.x,dir.z)
@@ -260,12 +262,13 @@ export function controller(s,ph,bank){
    if(u>=1)complete(task)
   }
   if(s.rest){
-   if(s.rest==='down'&&['sit','lie'].includes(s.seated)&&Math.hypot(input.x,input.y)>.3||jump)s.rest='up'
+   if(s.rest==='down'&&['sit','lie'].includes(s.seated)&&Math.hypot(input.x,input.y)>.3&&(!s.custody||s.custody==='cell')||jump)s.rest='up'
    jump=false
   }
   s.reel=max(0,(s.reel||0)-dt*12)
   if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
-  if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.06:.022))
+  if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.12:.06))
+  if(s.hobble&&!s.fall)s.hobble=max(0,s.hobble-dt*(s.rest?3:1))
   s.wetGround=weather==='Rain'
   s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
@@ -273,9 +276,14 @@ export function controller(s,ph,bank){
   s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='lie'?-2.4:s.seated==='sit'?-.6:.009),0,100)
   s.energy=clamp(s.energy+dt*(s.sleep?3:s.seat||s.seated==='lie'?1.4:s.seated==='sit'?.47:(review&&s.speed<2?.05:-.004)),0,100)
   if(!review&&(s.hunger>96||s.thirst>96))s.energy=max(0,s.energy-dt*.12)
+  // He gets over a blow by himself: some seconds of peace, then he mends.
+  if(s.health<(s.well??s.health)-.01)s.peace=9
+  if((s.peace=max(0,(s.peace||0)-dt))<=0&&!s.fall){s.injury=max(0,s.injury-1.3*dt);s.health=min(100,s.health+1.1*dt)}
+  s.well=s.health
   if(s.sleep){s.injury=max(0,s.injury-.3*dt);s.health=min(100,s.health+.35*dt)}
   if(s.seat||task?.sitting||task?.id==='stand'){s.speed=0;v.setScalar(0);return}
   s.walkTo=null
+  if(ph.law?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.police?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.boats?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
   if(ph.transport?.ride?.tick(dt,input)){jump=false;v.setScalar(0);vy=0;peak=p.y;return}
@@ -328,7 +336,7 @@ export function controller(s,ph,bank){
   if(s.stamina<3&&!s.winded){s.winded=true;if(review&&input.run)tell('একটু হাঁপিয়ে গেছি')}else if(s.stamina>(review?20:24))s.winded=false
   // Running, jumping or losing the ground ends a crouch.
   if(review&&crouched&&(input.run&&n>.15||jump||s.fall||s.swim||s.rest||s.verticalSpeed<-1.5))crouched=false
-  if(ph.actor)ph.actor.low=review&&(crouched||s.short&&!s.jumpStage)?1:0
+  if(ph.actor)ph.actor.low=review&&(crouched||s.stoop||s.short&&!s.jumpStage)?1:0
   const sprint=!push&&n>.15&&input.run&&!s.winded&&!crouched&&!s.carry&&!s.swim
   // Only Shift or the shoe button makes him run; the stick alone always walks.
   // It builds from a run into a sprint.
@@ -338,14 +346,14 @@ export function controller(s,ph,bank){
   const strafing=review&&(s.strafe||s.first)&&!push&&!s.walkTo&&!s.swim&&!s.carry&&!locked
   const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
-  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)*(1-s.injury*.004)*(1-.42*(s.limp||0))*(s.winded?.8:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)*(1-.35*(s.limp||0))
+  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)
   s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(3,5,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){
    const dest=PI-s.yaw,delta=Math.atan2(sin(dest-s.angle),cos(dest-s.angle))
    s.angle+=delta*(1-Math.exp(-dt*cfg.turnSpeed))
   }
-  s.lookYaw=Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
+  s.lookYaw=s.custody==='held'?0:Math.atan2(sin(PI-s.yaw-s.angle),cos(PI-s.yaw-s.angle))
   facing.set(sin(s.angle),0,cos(s.angle))
   const reach=review&&input.analog&&n>.05?T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(n,.15,.6)):n
   const desired=new V(x*cos(s.yaw)+y*sin(s.yaw),0,x*sin(s.yaw)-y*cos(s.yaw)).normalize().multiplyScalar(reach*pace)
@@ -410,12 +418,13 @@ export function controller(s,ph,bank){
     const under=ph.cast(p.clone().addScaledVector(Y,.36),new V(0,-1,0),.9)
     let type=under&&ph.surface(under.collider)||'grass'
     // The river bank below the grass line stays muddy.
-    if(['soil','grass','earth'].includes(type)&&margin<2.2&&p.y<1.6)type='mud'
+    if(['soil','road','grass','earth'].includes(type)&&margin<2.2&&p.y<1.6)type='mud'
+    if(['soil','road','grass','earth'].includes(type)&&mire(p.x,p.z)>.45)type='mud'
     s.ground&&(s.terrain=type)
     ph.actor.momentum.state.mu=friction(type,s.damp)
    }
   }
-  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.swim,s.speed>PACE.jog,intent)
+  const old=p.clone(),result=ph.step(new V(v.x,vy,v.z).multiplyScalar(dt),crouched||s.stoop||s.swim,s.speed>PACE.jog,intent)
   if(intent){vy=result.vertical;footingCheck(dt,result,before,sprint)}
   peak=max(peak,p.y)
   s.verticalSpeed=vy
@@ -427,7 +436,7 @@ export function controller(s,ph,bank){
   if(!s.swim&&result.ground&&!s.ground&&vy<-2.1){
    a.play('land');s.land=1
    const hardFall=review
-    ? vy < -7.2||vy < -5.6&&s.speed>4.2
+    ? vy < -7.6
     : vy < -cfg.fallRagdollImpactSpeed||peak-p.y>cfg.fallRagdollDropHeight
    if(hardFall){s.fall=1.62;knock('drop',abs(vy));s.injury=min(100,s.injury+abs(vy));s.health=max(1,s.health-abs(vy))}
   }

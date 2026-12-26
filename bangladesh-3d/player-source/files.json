@@ -491,8 +491,13 @@
   },
   {
     "id": "market/board18.jpg",
-    "size": 66181,
-    "sha256": "c8bdd31219d4c158af1503d21f2f431a2c3d2410fb208bd528a22525be9ce3fa"
+    "size": 52012,
+    "sha256": "6704c8e014fbd5feb3dea989f89340d91d4ab31a842fbbe81a0ef6d4054aad09"
+  },
+  {
+    "id": "market/rickshaw-art.jpg",
+    "size": 1001697,
+    "sha256": "4d4b7198395ba8769caa865dc2b7368603e07590ec6dbf0c9faf12751cda11b5"
   },
   {
     "id": "market/board19.jpg",
@@ -1083,5 +1088,10 @@
     "id": "worn_mossy_plasterwall_rough.jpg",
     "size": 41197,
     "sha256": "ce10a4ac73bfa3311f9db416d2307fb32a126c9f9d393d1b4a4eeb01a580f759"
+  },
+  {
+    "id": "market/shops.jpg",
+    "size": 372842,
+    "sha256": "077bee63190d1cb495e10cbf54c0ec99bb0a1bd1dd8d90a3466bf080d3ab627b"
   }
 ]

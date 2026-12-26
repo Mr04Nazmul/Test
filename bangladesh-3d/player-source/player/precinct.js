@@ -62,19 +62,61 @@ export function station(scene,world){
   for(let j=0;j<3;j++)box(g,cream,side*(3.4+j*1.5),.065,5,.08,.025,5)
  }
  wall(0,-9,15,.2,1.35)
- wall(0,-3.8,3.6,.72,1,0x624333)
+ // The counter is no step: a body of its own, so that nobody climbs on it, and
+ // it stands high enough that nobody jumps onto it either.
+ box(g,0x624333,0,.5,-3.8,3.6,1,.72)
+ {const b=world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(102,2,83.2));b.userData={fixture:true}
+  world.createCollider(R.ColliderDesc.cuboid(1.9,.9,.43).setTranslation(0,.9,0),b)}
  box(g,0x9d714d,0,1.04,-3.8,3.8,.11,.86,.04)
  sign(g,'অভ্যর্থনা',0,.7,-3.425,1.35,.35)
  wall(-4.7,-6,2,.85,.89,0x654a33)
  for(const x of [-4.7,0]){
-  wall(x,-7,.58,.55,.55,navy);wall(x,-7.25,.58,.09,1.08,navy)
+  const z=x?-7:-4.85
+  wall(x,z,.58,.55,.47,navy);wall(x,z-.25,.58,.09,1.02,navy)
   box(g,0x303a40,x,1.31,x?-6:-3.84,.65,.42,.08,.03)
   box(g,rubber,x,1.07,x?-6:-3.84,.09,.25,.09)
  }
- for(let i=0;i<17;i++)wall(2.98+i*.235,-3.37,.034,.06,3.15,0x323739)
- wall(5.99,-6,.8,3,.56,0x99998f)
+ // The cell: a grille from floor to ceiling, and in it a door that swings and
+ // locks. Three of its bars, i 3 to 5, only begin above that door.
+ const iron=0x323739
+ for(let i=0;i<17;i++){const x=2.98+i*.235;if(i<3||i>5)wall(x,-3.37,.034,.06,3.15,iron);else box(g,iron,x,2.68,-3.37,.034,1.02,.06)}
+ for(const y of [.9,1.75]){box(g,iron,3.2,y,-3.37,.5,.05,.05);box(g,iron,5.57,y,-3.37,2.42,.05,.05)}
+ box(g,iron,4.86,2.17,-3.37,3.84,.07,.075)
+ world.createCollider(R.ColliderDesc.cuboid(.6,.5,.04).setTranslation(102+3.92,2+2.7,87-3.37))
+ // What there is inside: a bunk with a thin mattress, water, a corner to wash.
+ wall(6.36,-5.65,.84,2.1,.42,0x99998f)
+ box(g,0x6d7f8f,6.36,.462,-5.65,.78,.085,2.0,.035);box(g,0xd8d2c0,6.36,.545,-6.42,.52,.10,.32,.045)
+ box(g,0x6b2f2a,6.36,.535,-4.95,.66,.065,.42,.03);box(g,0x7d3a33,6.36,.585,-4.95,.60,.045,.38,.02)
+ wall(3.55,-6.55,1.25,.09,.95,0x9a9a8e);box(g,0xb9bcb4,3.5,.15,-7.25,.62,.10,.5,.04);box(g,rubber,3.5,.206,-7.25,.18,.01,.3)
+ {const bucket=mesh(g,new T.CylinderGeometry(.15,.115,.27,20,1,true),0x2d62a8,4.0,.26,-7.45);bucket.material=bucket.material.clone();bucket.material.side=T.DoubleSide
+  const pot=mesh(g,new T.LatheGeometry([[0,0],[.10,.01],[.19,.10],[.205,.19],[.17,.29],[.09,.345],[.085,.38],[.115,.40]].map(p=>new T.Vector2(...p)),24),0xa4532f,4.95,.125,-7.45);pot.material=pot.material.clone();pot.material.side=T.DoubleSide
+  mesh(g,new T.CylinderGeometry(.115,.115,.014,20),0x8d4427,4.95,.53,-7.45);mesh(g,new T.CylinderGeometry(.036,.030,.09,14),0xbfc6c9,4.95,.585,-7.45)}
+ // Daylight through a barred opening under the ceiling.
+ {const day=new T.MeshBasicMaterial({color:0xcfe0ea});const w=mesh(g,new T.PlaneGeometry(1.0,.5),day,5.0,2.55,-7.79);w.castShadow=false
+  box(g,cream,5.0,2.27,-7.76,1.12,.06,.10);box(g,cream,5.0,2.83,-7.76,1.12,.06,.10);for(const x of [4.47,5.53])box(g,cream,x,2.55,-7.76,.06,.6,.10);for(let i=0;i<7;i++)box(g,iron,4.61+i*.13,2.55,-7.74,.022,.52,.022)}
+ for(const [x,z] of [[4.9,-5.4],[0,-3],[-4.6,-4]]){box(g,rubber,x,3.13,z,.10,.10,.10);const bulb=mesh(g,new T.SphereGeometry(.055,14,10),new T.MeshStandardMaterial({color:0xfff1c8,emissive:0xffd98a,emissiveIntensity:1.6}),x,3.04,z);bulb.castShadow=false}
+ // Days counted on the wall by those before him.
+ {const c=document.createElement('canvas');c.width=512;c.height=256;const a=c.getContext('2d');a.strokeStyle='#4a4136';a.lineWidth=5;a.lineCap='round'
+  for(let r=0;r<3;r++)for(let k=0;k<5-r;k++){const x=30+k*92+r*9,y=22+r*62;for(let j=0;j<4;j++){a.beginPath();a.moveTo(x+j*15,y+(j%2)*3);a.lineTo(x+j*15+3,y+40);a.stroke()}a.beginPath();a.moveTo(x-9,y+34);a.lineTo(x+56,y+7);a.stroke()}
+  a.fillStyle='#4a4136';a.font='600 44px sans-serif';a.fillText('মা, আমি ভালো আছি',40,240)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const o=mesh(g,new T.PlaneGeometry(1.5,.75),new T.MeshStandardMaterial({map,transparent:true,roughness:1,polygonOffset:true,polygonOffsetFactor:-2}),6.785,1.62,-4.4);o.rotation.y=-Math.PI/2;o.castShadow=false}
+ // The office: a board with those looked for, shelves of files, a bench to wait on.
+ box(g,0x7a5230,-1.9,1.75,-7.77,1.7,1.1,.05);sign(g,'ওয়ান্টেড',-1.9,2.17,-7.735,.9,.2)
+ for(let i=0;i<6;i++){box(g,0xece4cf,-2.5+(i%3)*.6,i<3?1.83:1.45,-7.738,.3,.34,.006);box(g,[0x5a4a3c,0x3f4a55,0x6a5644][i%3],-2.5+(i%3)*.6,i<3?1.86:1.48,-7.733,.17,.19,.006)}
+ wall(1.75,-7.6,1.5,.36,1.75,0x4d5b57);for(let k=0;k<3;k++)for(let j=0;j<9;j++)box(g,[0x8a2f2a,0x2f5a7d,0xb48a3a,0x4d6b45][(j*3+k)%4],1.13+j*.155,.42+k*.52,-7.40,.10,.34,.03)
+ wall(-2.2,-2.45,.42,1.7,.44,0x7d5835)
+ // The flag over the yard.
+ box(g,0xd9dcdd,-6.6,2.9,7.6,.055,5.7,.055,.02);box(g,cream,-6.6,.14,7.6,.55,.24,.55,.05)
+ {const c=document.createElement('canvas');c.width=320;c.height=192;const a=c.getContext('2d');a.fillStyle='#006a4e';a.fillRect(0,0,320,192);a.fillStyle='#f42a41';a.beginPath();a.arc(144,96,64,0,7);a.fill()
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const geo=new T.PlaneGeometry(1.5,.9,14,2),p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,.07*Math.sin((p.getX(i)+.75)*4.2)*(p.getX(i)+.75));geo.computeVertexNormals()
+  mesh(g,geo,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.9}),-5.83,5.2,7.6)}
+ const cage=new T.Group();g.add(cage);cage.position.set(3.45,0,-3.37)
+ for(let i=0;i<5;i++)box(cage,iron,.045+i*.2125,1.11,0,.032,2.02,.05)
+ for(const y of [.13,.9,1.75,2.09])box(cage,iron,.47,y,0,.90,.055,.055)
+ box(cage,0x9a7d33,.86,1.12,.035,.10,.15,.06,.012);box(cage,0xb7bcbe,.86,1.215,.05,.055,.075,.018,.006);batch(cage)
+ const bolt=world.createCollider(R.ColliderDesc.cuboid(.46,1.03,.035))
  sign(g,'হাজত',4.96,2.35,-3.29,1.4,.37)
- sign(g,'থানা • আমার গ্রাম',0,3.38,-.25,5.1,1.04)
+ sign(g,'থানা • রূপনগর',0,3.38,-.25,5.1,1.04)
  for(const side of [-1,1]){
   box(g,navy,side*4.83,.25,-.99,4.38,.25,.05)
   box(g,cream,side*4.83,2.69,-.77,4.68,.11,.95)
@@ -94,13 +136,17 @@ export function station(scene,world){
   gates.push({gate,collider,side})
  }
  batch(g)
- return (a)=>{
+ const swing=a=>{
   for(const {gate,collider,side} of gates){
    gate.rotation.y=-side*a
    collider.setRotation(gate.quaternion)
    collider.setTranslation(gate.localToWorld(new T.Vector3(-side*1.23,.91,0)))
   }
  }
+ // The cell door, opened outwards by `a`.
+ swing.cell=a=>{cage.rotation.y=-a;cage.updateMatrixWorld(true);bolt.setRotation(cage.quaternion);bolt.setTranslation(cage.localToWorld(new T.Vector3(.47,1.06,0)))}
+ swing.cell(0)
+ return swing
 }
 // Radius of the steering wheel.
 export const HELM=.175
@@ -342,11 +388,6 @@ export function vehicle(scene,van,kit){
  mesh(helm,new T.CylinderGeometry(.021,.024,.31,12),dark,0,-.16,0)
  batch(rim)
  for(const [x,y] of [[-.505,.735],[-.415,.745],[-.305,.745]])box(g,rubber,x,y,.545,.062,.085,.02,.006).rotation.x=-.5
- const beams=[]
- for(const x of [-.68,.68]){
-  const l=new T.SpotLight(0xffefcb,0,26,.43,.55)
-  l.position.set(x,1.05,2.4);l.target.position.set(x,.25,11);g.add(l,l.target);beams.push(l)
- }
  batch(g)
- return {g,doors,wheels,lights,beams,rim}
+ return {g,doors,wheels,lights,rim}
 }

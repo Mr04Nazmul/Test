@@ -1,21 +1,27 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as T from "three";
-const files = import.meta.glob("./*.glb", {
+import { board } from "./plates.js";
+import { whole } from "./whole.js";
+const files = import.meta.glob(["./*.glb", "./motor/*.glb"], {
   query: "?url",
   import: "default",
   eager: true,
 });
 const cache = new Map();
 export async function loadModel(id) {
-  const url = files["./" + id + ".glb"];
+  const url = files["./" + id + ".glb"] || files["./motor/" + id + ".glb"];
   if (!url) throw Error("Unknown vehicle");
   if (!cache.has(id))
-    cache.set(id, new GLTFLoader(new T.LoadingManager()).loadAsync(url));
+    cache.set(id, new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder).loadAsync(url));
   const scene = (await cache.get(id)).scene.clone(true);
   scene.traverse((o) => {
     if (o.isMesh) {
-      o.castShadow = o.receiveShadow = true;
+      o.receiveShadow = true;
+      // Trim and glass throw no shadow anyone would miss.
+      o.castShadow = !/^(Chrome|Steel|Signs|Lens|Lamp|Glass|Window|Mirror|Piping|Meter|Disc|Chain|Cage)/.test(o.material.name);
     }
   });
-  return scene;
+  if (id === 'rickshaw') scene.add(board());
+  return whole(scene);
 }

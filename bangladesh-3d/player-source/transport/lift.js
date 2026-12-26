@@ -124,7 +124,12 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
   function tick(dt) {
     const m = now,
       b = cart.body;
-    m.t = Math.min(TIME, m.t + dt);
+    // A longer way to the frame takes longer: his body is never flung across.
+    const from = m.hips(m.t),
+      far = (d) => Math.hypot(...m.hips(Math.min(TIME, m.t + d)).map((v, i) => v - from[i]));
+    let step = dt;
+    while (step > dt * 0.3 && far(step) > 2.9 * dt) step *= 0.85;
+    m.t = Math.min(TIME, m.t + step);
     const w = smoothstep(m.t, 0.64, 1.72);
     if (m.t < 1.8) {
       const p = m.from.p.clone().lerp(m.to.p, w),

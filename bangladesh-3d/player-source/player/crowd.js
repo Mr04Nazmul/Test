@@ -12,9 +12,12 @@ export function steer(a,actors,p,s,dt,dx,dz,approach){
   a.coolImpact=Math.max(0,a.coolImpact-dt)
   const x=p.x-s.p.x,z=p.z-s.p.z,r=Math.max(.01,Math.hypot(x,z))
   const closing=(s.motionX*x+s.motionZ*z)/r
-  if(!a.chasing&&Math.abs(p.y-s.p.y-a.h/2)<1.1&&closing>1.8&&r<Math.min(3,.85+closing*.45)){
+  // A policeman at his post stands his ground, and nobody is flung aside by a
+  // man who only walks into him.
+  if(a.duty){a.fear=0;return {dx,dz,free:false}}
+  if(!a.chasing&&Math.abs(p.y-s.p.y-a.h/2)<1.1&&closing>(s.riding?1.8:2.9)&&r<Math.min(3,.85+closing*.45)){
     if(r<.92&&!a.coolImpact){
-      const impulse=Math.min(3,closing*(s.riding?105:68)/(c.mass+45))
+      const impulse=Math.min(s.riding?3:1.1,closing*(s.riding?105:30)/(c.mass+45))
       a.vx+=x/r*impulse;a.vz+=z/r*impulse
       a.coolImpact=.85
     }
@@ -39,7 +42,7 @@ export function steer(a,actors,p,s,dt,dx,dz,approach){
 
 export function velocity(a,dt,dx,dz,move,fast){
   const c=a.cfg
-  const speed=fast?c.runSpeed*(a.chasing?1.55:1):c.walkSpeed
+  const speed=a.pace??(fast?c.runSpeed*(a.chasing?1.55:1):c.walkSpeed)
   const k=move?speed/Math.max(.1,Math.hypot(dx,dz)):0
   const x=dx*k-a.vx,z=dz*k-a.vz
   const f=Math.min(1,(move?fast||!c.calm?c.acceleration:2.6:fast||!c.calm?c.deceleration:3.4)*dt/Math.max(.001,Math.hypot(x,z)))

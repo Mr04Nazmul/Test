@@ -1,5 +1,8 @@
+import "./lean.js";
+import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
-import {economy} from './efficiency.js'
+import './film.js'
+import {economy,tiny} from './efficiency.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
 const eco=params.has('eco')
@@ -49,6 +52,8 @@ import {
   RotateCcw,
 } from "lucide";
 import { animate } from "./motion.js";
+import { blow, wind, hold } from "./wind.js";
+import { fly } from "./flag.js";
 const $ = (s) => document.querySelector(s),
   survey = location.search.includes("survey"),
   capture = survey || location.search.includes("capture");
@@ -64,9 +69,26 @@ canvas.addEventListener('webglcontextlost',e=>{
  if(!$('#loading')){const node=document.createElement('div');node.id='loading';document.body.append(node)}
  window.startupError()
 })
-renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMapping = T.CustomToneMapping;
 renderer.shadowMap.enabled = true;
+// Asking the driver for its shader log makes it wait for every single one.
+renderer.debug.checkShaderErrors = capture;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
+// Where a figure is, for sorting: from some of its points. All of them, each bent
+// by its bones, stopped the game for a moment whenever somebody came into view.
+T.SkinnedMesh.prototype.computeBoundingSphere = function () {
+  const n = this.geometry.attributes.position.count, step = Math.max(1, Math.floor(n / 160)), v = new T.Vector3(), box = new T.Box3();
+  for (let i = 0; i < n; i += step) box.expandByPoint(this.getVertexPosition(i, v));
+  this.boundingSphere ??= new T.Sphere(); box.getBoundingSphere(this.boundingSphere); this.boundingSphere.radius *= 1.1;
+};
+// A phone reads the shadows four times for every point of the picture, not sixteen.
+if (matchMedia("(pointer:coarse)").matches) {
+  const key = "shadowmap_pars_fragment", code = T.ShaderChunk[key],
+    from = code.indexOf("shadow = (", code.indexOf("defined( SHADOWMAP_TYPE_PCF_SOFT )")), to = code.indexOf("( 1.0 / 9.0 );", from);
+  if (from > 0 && to > 0) T.ShaderChunk[key] = code.slice(0, from) + `vec2 g = smoothstep( 0.0, 1.0, f );
+      shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), g.x ),
+        mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), g.x ), g.y );` + code.slice(to + 14);
+}
 let cam = new T.PerspectiveCamera(53, innerWidth / innerHeight, 0.08, 14000);
 cam.rotation.order = "YXZ";
 const cameras = {
@@ -76,10 +98,11 @@ const cameras = {
   Walk: [[203, 4, 100], [260, 4, 100], Footprints],
   Map: [[0, 590, 0.001], [0, 0, 0], Map],
   Cinema: [[227, 12, 127], [253, 0, 100], Clapperboard],
-  World: [[0, 1460, 0.001], [0, 0, 0], Globe],
+  World: [[0, 2920, 0.001], [0, 0, 0], Globe],
 };
 import layout from "./layout.json";
 import extension from "./parcels.json";
+import { outer } from "./land.js";
 const places = Object.fromEntries(
   layout.zones.map(([n, x, z]) => [
     n,
@@ -212,6 +235,7 @@ Object.assign(places,{
   "রিকশা স্ট্যান্ড":plotView("stand",0,[4,3,9],[0,1,0]),
   "ঘাট":[[219,6,82],[231,1,88]]
 })
+for(const [name,x,z] of outer.zones)places[name]=[[x,46,z+43],[x,1,z]]
 const quality = ["Low", "Medium", "High", "Ultra", "Cinematic Maximum"],
   icons = [Sunset, Sun, Sunrise, CloudFog, CloudRain, Moon, CloudRain, Sun];
 let q = eco ? 0 : hd ? 2 : matchMedia('(pointer:coarse)').matches || innerWidth < 700 ? 1 : 2,
@@ -389,7 +413,7 @@ function select(name, instant = false) {
   speed = 0;
   let [p, target] = places[name] || cameras[name],
     dest = new V(...p);
-  if (name === "World") dest.y = cam.aspect < 1 ? 1160 / cam.aspect : 1460;
+  if (name === "World") dest.y = cam.aspect < 1 ? 2320 / cam.aspect : 2920;
   if (places[name]) {
     mode = "Free";
   }
@@ -539,7 +563,10 @@ let game,opening;const playing=new URLSearchParams(location.search).has("play");
 const phonePortrait=matchMedia("(pointer:coarse) and (orientation:portrait) and (max-width: 900px)")
 let last = 0,
   frames = 0,
-  sample = 0;
+  sample = 0,
+  // How hard the machine finds it: 0 easy, 1 fewer distant things and shadows less often.
+  load = 0,
+  strain = 0;
 let pendingResize = false;
 let lastDisplay=0,displayFrames=0
 document.addEventListener('visibilitychange',()=>{lastDisplay=displayFrames=0})
@@ -558,6 +585,8 @@ function draw(ms) {
   let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
   last = ms;
   time.value += dt;
+  blow(dt, weather === 'Rain');
+  fly(dt, cam);
   if(game){game.update(dt,!!opening?.holding);if(opening){opening.update(dt);if(!opening.active)opening=null}}else if (inspect.active) inspect.update(dt);
   else navigate(dt);
   if (inspect.active && inspect.inside) renderer.render(inspect.target, cam);
@@ -565,9 +594,10 @@ function draw(ms) {
     move(time.value);
     animate(time.value, cam);
     sunlight(cam, q);
-    stream(cam, q);
+    stream(cam, Math.max(0,q-load), q);
+    if(playing){tiny(scene,cam,innerHeight,time.value);wholes(cam,q>1?30:load?11:16)}
     if(eco&&!hd)economy(scene)
-    takeTurns(renderer, q);
+    takeTurns(renderer, q, load);
     if (survey) renderPlan(renderer, scene);
     else renderer.render(scene, cam);
   }
@@ -583,9 +613,12 @@ function draw(ms) {
     if (!capture) {
       let r = T.MathUtils.clamp(
         ratio + (fps < 30 ? -0.1 : fps > 54 ? 0.05 : 0),
-        transport?(hd?1:.75):.55,
+        transport?(hd?1:load?.66:.75):.55,
         1,
       );
+      strain = T.MathUtils.clamp(strain + (fps < 28 ? 1 : fps > 50 ? -.34 : 0), 0, 4);
+      if (strain >= 2 && !load) load = 1;
+      else if (load && strain <= 0) load = 0;
       if (r !== ratio) {
         ratio = r;
         pendingResize = true;
@@ -611,6 +644,9 @@ T.DefaultLoadingManager.onLoad = async () => {
   if(playing){
     try{game=await (await import('./player/index')).start({scene,cam,canvas,bank})}
     catch(e){console.error(e);window.startupError();return}
+    // All shaders now, side by side, while the cover is up: not one by one in the
+    // middle of the game whenever something new comes into sight.
+    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([renderer.compileAsync(scene,cam),new Promise(r=>setTimeout(r,9000))])}catch(e){console.warn(e)}
     // The village first, then the game. Test pages go straight in.
     if(params.has('opening')||!capture&&!params.has('noopening')){
       try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}
@@ -628,6 +664,7 @@ T.DefaultLoadingManager.onLoad = async () => {
       registry,
       homes,
       stream,
+      wind,hold,
       draw,
       cam,
       renderer,

@@ -1,3 +1,4 @@
+import owners from './televisions.json';
 // Houses and shops modelled in Blender (village_kit.py). Every unit is a set of
 // meshes, one per material, drawn as instances and streamed round the camera.
 import * as T from "three";
@@ -62,7 +63,7 @@ if (typeof document !== "undefined") {
 
 // ---- the village's houses and shops ---------------------------------------
 import layout from "./layout.json" with { type: "json" };
-import parcels from "./parcels.json" with { type: "json" };
+import { sites as plots, OLD } from "./land.js";
 import { shops as trades } from "./trades.js";
 const TINTED = new Set(["tin", "limewash", "joinery", "cloth"]);
 const HOMES = ["HomeTin", "HomeBera", "HomeSemi", "HomeMud", "HomePucca", "HomeTwo"];
@@ -77,7 +78,7 @@ function put(unit, far, matrix, range, tint) {
   const at = new V().setFromMatrixPosition(matrix), p = { unit, far, matrix, at, range, tint, sphere: new T.Sphere(at.clone().add(new V(0, 2.6, 0)), 6.4), shown: true };
   places.push(p); return p;
 }
-function solids(unit, matrix, out) {
+function walls(unit, matrix, out) {
   const turn = new T.Quaternion().setFromRotationMatrix(matrix);
   for (const [x, y, z, w, h, d, a, type, tilt = 0] of info[unit]?.solids || [])
     out.push({ pos: new V(x, y, z).applyMatrix4(matrix), size: new V(w, h, d), q: turn.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt, a, 0, "YXZ"))), type });
@@ -91,17 +92,25 @@ function lamp(id, matrix, at, kind) {
 }
 export function settle(scene) {
   const out = (scene.userData.extensionSolids ??= []);
+  // Out in the country they are worked out when he comes near.
+  const later = [], near = scene.userData.nearSolids;
+  const solids = (unit, m) => { const x = m.elements[12], z = m.elements[14]; Math.max(Math.abs(x), Math.abs(z)) < OLD ? walls(unit, m, out) : later.push({ x, z, unit, m }); };
+  scene.userData.nearSolids = (x, z, add) => {
+    near?.(x, z, add);
+    for (const l of later) if (!l.done && Math.hypot(l.x - x, l.z - z) < 96) { l.done = true; const list = []; walls(l.unit, l.m, list); list.forEach(add); }
+  };
   const sites = [
     ...layout.buildings.filter((b) => b.type === "home").map((b, i) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, n: i, front: FRONT.main, kitchen: [5.3, -5.7] })),
-    ...parcels.sites.filter((b) => b.kind === "home").map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, n: b.variant, front: FRONT.parcel, kitchen: [6.1, -2.4] })),
+    ...plots.filter((b) => b.kind === "home").map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, n: b.variant, front: FRONT.parcel, kitchen: [6.1, -2.4] })),
   ];
   for (const b of sites) {
     const kind = HOMES[b.n % 6], m = frame(b.x, b.z, b.a, 0, b.front), pick = (list, k = 1) => color(list[Math.floor(b.n / 6 + k) % list.length]);
     const tint = { tin: kind === "HomeSemi" ? color(0xffffff) : pick(sheetTone), limewash: pick(wallTone, b.n % 6), joinery: pick(doorTone, b.n % 5) };
     put(kind, kind + "Far", m, 1, tint); solids(kind, m, out);
     const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
+    if (owners.includes(b.id)) { info.Television ??= { solids: [[1.75, 0.86, 0.62, 1, 1.1, 0.56, 0, "wood"], [4.02, 2.7, -0.4, 0.08, 5.4, 0.08, 0, "wood"]], marks: {} }; solids("Television", m, out); }
     const glow = put(null, "Glow", m, 1); glow.window = true;
-    const home = { id: b.id, benches: mark(kind, "bench").map((q) => seat(q, m, b.a)), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
+    const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
     for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {
       const fm = m.clone().setPosition(m.elements[12], 2 + f * LIFT, m.elements[14]), room = (b.n + (b.n >> 3) + f) % 2 ? "RoomB" : "RoomA", id = b.id + (f ? ".2" : "");
       put(room, null, fm, 0.42); solids(room, fm, out);
@@ -109,14 +118,14 @@ export function settle(scene) {
       if (!f) glow.lamp = light;
       const leaves = [["LeafL", -0.5, 1], ["LeafR", 0.5, -1]].map(([unit, x, s]) => { const p = put(unit, null, new T.Matrix4(), 1, tint); p.side = s; p.hinge = [x, 0.32, -0.05]; return p; });
       const floor = { id, home, matrix: fm, lamp: light, room, leaves, angle: 0, goal: 0, open: false, y: 2 + f * LIFT + 0.32,
-        door: new V(0, 0.32, 0).applyMatrix4(fm), beds: mark(room, "bed").map(([x, y, z], i) => { const out = x < 0 ? (i || room === "RoomA" ? 1.07 : 1.02) : -0.845; // The head lies at the back wall; he gets in near the foot.
-          return { p: new V(x + (x < 0 ? (room === "RoomA" ? 0.345 : 0.32) : 0), y, z).applyMatrix4(fm), side: new V(x + out, 0.32, z + 0.93).applyMatrix4(fm), a: b.a, face: b.a + (Math.sign(out) * Math.PI) / 2 }; }),
+        door: new V(0, 0.32, 0).applyMatrix4(fm), beds: mark(room, "bed").map(([x, y, z], i) => { const out = x < 0 ? (i || room === "RoomA" ? 1.07 : 1.02) : -0.845; // The head lies at the back wall; he sits down beside the middle, clear of the bedposts.
+          return { p: new V(x + (x < 0 ? (room === "RoomA" ? 0.345 : 0.32) : 0), y, z).applyMatrix4(fm), side: new V(x + out, 0.32, z + 0.42).applyMatrix4(fm), a: b.a, face: b.a + (Math.sign(out) * Math.PI) / 2 }; }),
         chairs: mark(room, "chair").map((q) => seat(q, fm, b.a, true)), inverse: fm.clone().invert() };
       swing(floor, 0); home.floors.push(floor);
     }
     homes.push(home);
   }
-  const branches = parcels.sites.filter((b) => b.kind === "shop");
+  const branches = plots.filter((b) => b.kind === "shop");
   const all = layout.buildings.filter((b) => b.id.startsWith("shop")).map((b) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, front: FRONT.shop }))
     .concat(branches.map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, front: FRONT.branch })));
   all.forEach((b, serial) => {
@@ -218,7 +227,7 @@ export function streamStructures(cam, q, scene) {
   }
   // The nearest three lamps that are burning really shine.
   if (!pool3.length) for (let i = 0; i < 3; i++) { const l = new T.PointLight(0xffc477, 0, 9, 1.5); pool3.push(l); scene.add(l); }
-  const lit = lamps.filter((l) => bright(l, night)).map((l) => [l.pos.distanceToSquared(eye), l]).filter(([d]) => d < 1300).sort((a, b) => a[0] - b[0]);
+  const lit = lamps.map((l) => [l.pos.distanceToSquared(eye), l]).filter(([d, l]) => d < 1300 && bright(l, night)).sort((a, b) => a[0] - b[0]);
   pool3.forEach((l, i) => {
     const on = lit[i]?.[1] || (!i && !night && lamps.find((l) => l.pos.distanceToSquared(eye) < 16));
     // By day the light of the open door fills a room.

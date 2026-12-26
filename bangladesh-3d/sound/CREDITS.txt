@@ -12,3 +12,17 @@ Footsteps (grass, soil, hard, wood) and wade: bare feet, generated with ElevenLa
 cut and weighted in player-source/bake-steps.py.
 
 s_recharge (telephone keys): computed in player-source/bake-sound.py.
+
+The call to prayer (azan.mp3, azan-fajr.mp3): real muezzins, both CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/), from Wikimedia Commons by way of
+https://huggingface.co/datasets/tabteel/tabteel-adhans . Every word is there; the long silences
+between the phrases were shortened, and the game adds the sound of the loudspeaker.
+- azan.mp3: "Call to prayer from the Prophet's Mosque" by ejaz215,
+  https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg
+- azan-fajr.mp3: Fajr azan at Malmo Mosque, 19 August 2012, by Islamic Center Malmo, Besim Azemi, Barakah,
+  https://commons.wikimedia.org/wiki/File:Eid_al-Fitr_Fajr_azan_at_Malm%C3%B6_Mosque_-_19_August_2012.webm
+
+The Quran read in the mosque (tilawat.mp3, Surah Al-Fatiha): a volunteer reciter in the
+"Quranic Audio Dataset" by the RetaSy team, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/),
+https://huggingface.co/datasets/RetaSy/quranic_audio_dataset . The verses, recorded one by one in
+one sitting, were put in order and brought to one loudness; nothing in them was altered.

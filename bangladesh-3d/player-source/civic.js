@@ -1,3 +1,4 @@
+import { hoist } from './flag.js';
 import * as T from "three";
 import layout from "./layout.json";
 import { plant } from "./nursery.js";
@@ -36,7 +37,163 @@ const shade = new T.MeshStandardMaterial({
   emissive: 0xffd18a,
   emissiveIntensity: 0.46,
 });
-const rug = new T.MeshStandardMaterial({ roughness: 1, color: 0x165c44 });
+// The prayer carpet: a niche for every man, shoulder to shoulder, woven; and
+// the pale polished floor under it.
+function woven(w, h, draw, nx, ny, rough) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const map = new T.CanvasTexture(c);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(nx, ny);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new T.MeshStandardMaterial({ map, roughness: rough });
+}
+export const saf = (nx, ny) =>
+  woven(
+    128,
+    240,
+    (x, w, h) => {
+      x.fillStyle = "#0f4636";
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = "#c2a45f";
+      x.fillRect(0, 0, w, 5);
+      x.fillStyle = "#6f1d24";
+      x.fillRect(0, 5, w, 15);
+      x.fillStyle = "#c2a45f";
+      x.fillRect(0, 20, w, 3);
+      for (let i = 0; i < 8; i++) {
+        x.beginPath();
+        x.arc(8 + i * 16, 12.5, 3.2, 0, 7);
+        x.fill();
+      }
+      const niche = (i) => {
+        x.beginPath();
+        x.moveTo(8 + i, h);
+        x.lineTo(8 + i, 92);
+        x.bezierCurveTo(8 + i, 58, 48, 54 + i, 64, 32 + i * 1.6);
+        x.bezierCurveTo(80, 54 + i, w - 8 - i, 58, w - 8 - i, 92);
+        x.lineTo(w - 8 - i, h);
+      };
+      niche(0);
+      x.fillStyle = "#176049";
+      x.fill();
+      x.strokeStyle = "#c2a45f";
+      x.lineWidth = 2.6;
+      x.stroke();
+      niche(8);
+      x.lineWidth = 1;
+      x.stroke();
+      x.fillStyle = "#b99a58";
+      for (const [X, Y, r] of [[64, 74, 6], [64, 90, 3.4], [54, 82, 3], [74, 82, 3], [18, 44, 3.4], [110, 44, 3.4], [64, 150, 2.4], [40, 180, 2.4], [88, 180, 2.4], [64, 212, 2.4]]) {
+        x.beginPath();
+        x.arc(X, Y, r, 0, 7);
+        x.fill();
+      }
+      const d = x.getImageData(0, 0, w, h);
+      for (let i = 0; i < d.data.length; i += 4) {
+        const k = 0.86 + 0.2 * Math.random() + ((i / 4 / w) & 1 ? 0.05 : 0);
+        for (let j = 0; j < 3; j++) d.data[i + j] *= k;
+      }
+      x.putImageData(d, 0, 0);
+    },
+    nx,
+    ny,
+    1,
+  );
+const rug = saf(27, 7);
+// In front of the rows the carpet goes on without niches, up to the wall; and
+// on it lies the imam's own prayer mat.
+const speckle = (x, w, h) => {
+  const d = x.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const k = 0.88 + 0.2 * Math.random();
+    for (let j = 0; j < 3; j++) d.data[i + j] *= k;
+  }
+  x.putImageData(d, 0, 0);
+};
+export const front = (nx, ny) =>
+  woven(
+    128,
+    128,
+    (x, w, h) => {
+      x.fillStyle = "#176049";
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = "#b99a58";
+      for (const [X, Y] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]])
+        for (const [a, b, r] of [[0, 0, 5], [11, 0, 2.6], [-11, 0, 2.6], [0, 11, 2.6], [0, -11, 2.6]]) {
+          x.beginPath();
+          x.arc(X + a, Y + b, r, 0, 7);
+          x.fill();
+        }
+      speckle(x, w, h);
+    },
+    nx,
+    ny,
+    1,
+  );
+export const musalla = woven(
+  256,
+  432,
+  (x, w, h) => {
+    x.fillStyle = "#c8ab66";
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = "#6f1722";
+    x.fillRect(5, 12, w - 10, h - 24);
+    x.strokeStyle = "#d8bf80";
+    x.lineWidth = 3;
+    x.strokeRect(14, 22, w - 28, h - 44);
+    x.strokeRect(36, 46, w - 72, h - 92);
+    x.fillStyle = "#d8bf80";
+    for (let i = 0; i < 24; i++)
+      for (const X of [25, w - 25]) {
+        x.beginPath();
+        x.arc(X, 36 + i * 15.6, 4, 0, 7);
+        x.fill();
+      }
+    x.beginPath();
+    x.moveTo(54, h - 60);
+    x.lineTo(54, 178);
+    x.bezierCurveTo(54, 118, 108, 112, 128, 66);
+    x.bezierCurveTo(148, 112, w - 54, 118, w - 54, 178);
+    x.lineTo(w - 54, h - 60);
+    x.closePath();
+    x.fillStyle = "#1b4a5e";
+    x.fill();
+    x.stroke();
+    x.fillStyle = "#d8bf80";
+    for (const [X, Y, r] of [[128, 128, 9], [128, 152, 5], [112, 140, 5], [144, 140, 5], [128, 330, 6], [90, 330, 4], [166, 330, 4]]) {
+      x.beginPath();
+      x.arc(X, Y, r, 0, 7);
+      x.fill();
+    }
+    speckle(x, w, h);
+  },
+  1,
+  1,
+  1,
+);
+const ahead = front(27, 3);
+const tile = woven(
+  128,
+  128,
+  (x, w, h) => {
+    x.fillStyle = "#cfc6b2";
+    x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      x.fillStyle = ["#b9ad95", "#e2dccb", "#a99b82", "#d8cfbb"][i % 4];
+      x.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6);
+    }
+    x.strokeStyle = "#9d927c";
+    x.lineWidth = 1.5;
+    x.strokeRect(0, 0, w, h);
+  },
+  36,
+  30,
+  0.42,
+);
 const ring = new T.TorusGeometry(0.33, 0.024, 9, 32);
 const arch = new T.TorusGeometry(1.22, 0.136, 10, 40, PI);
 const disk = new T.CircleGeometry(1, 40);
@@ -152,6 +309,96 @@ export function civic(
     }
     box(moss, 0xe4e0cc, 0, 0.5, -d, 2 * w, 1.14, 0.25);
   }
+  // A blackboard, the teacher's desk and six benches for twelve.
+  function lessons(x) {
+    box(plank, 0x503b29, x, 1.88, -2.82, 3.9, 1.64, 0.14);
+    box(plain, 0x173b31, x, 1.88, -2.737, 3.71, 1.48, 0.032);
+    board(x, 1.09, -2.66, 3.86, 0.052, 0.19);
+    table(x - 0.92, -1.99, 1.55, 0.65);
+    for (let j = 0; j < 3; j++)
+      for (let s of [-1, 1]) {
+        const X = x + s * 1.51,
+          Z = -0.93 + 1.12 * j;
+        table(X, Z, 1.78, 0.43, 0.75);
+        table(X, Z + 0.46, 1.78, 0.31, 0.44);
+        box(plain, j % 2 ? 0x326d7d : 0xb0462c, X + 0.33, 0.823, Z, 0.26, 0.042, 0.19, 0, 0.14);
+        box(plain, 0xeee6d7, X - 0.39, 0.81, Z, 0.21, 0.018, 0.28);
+      }
+  }
+  // The new building: two more classrooms, so that all 150 students have a seat
+  // (the old one has room for 132). player/school/plan.js knows it as WING.
+  function wing(b, d, paint) {
+    const W = -27;
+    start(b, W, d);
+    box(brick, 0xb39472, 0, 0.09, 1, 12.7, 0.46, 8.7);
+    for (let j = 0; j < 3; j++) box(lime, 0xb9ad97, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
+    start(b, W, d, 0.32);
+    box(lime, 0xddd4ba, 0, 3.61, 1, 12.84, 0.23, 8.82);
+    box(lime, paint, 0, 3.47, 5.22, 12.68, 0.51, 0.23);
+    for (let k = 0; k <= 2; k++) {
+      const x = k * 6 - 6;
+      box(lime, paint, x, 1.8, 0, 0.2, 3.6, 6.23);
+      box(lime, 0xfce9cf, x, 1.8, 5.08, 0.32, 3.6, 0.34);
+      if (k < 2) box(lime, 0xfce9cf, x + 3, 1.8, 5.08, 0.22, 3.6, 0.26);
+    }
+    for (const x of [-3, 3]) {
+      facade(x, 3, true, paint);
+      box(lime, paint, x, 1.8, -3, 6, 3.6, 0.23);
+      fan(x, 0, 3.47);
+      lessons(x);
+    }
+    for (const [x, z, w, q] of [[0, 5.28, 12.9, 0.2], [0, -3.28, 12.9, 0.2], [-6.35, 1, 0.2, 8.7], [6.35, 1, 0.2, 8.7]]) box(lime, 0xfce9cf, x, 3.92, z, w, 0.42, q);
+  }
+  // The stairs are inside: a bay of their own at the end of the building,
+  // between the verandas below and above. In from the veranda, up eleven steps,
+  // round on the landing and up eleven more. player/school/plan.js walks them.
+  function stairwell(X, paint) {
+    const W = 4, mid = X + W / 2, low = 0.32, top = 4.045, n = 11, rise = (top - low) / (2 * n), run = 0.34, Z = 2.85, back = Z - (n - 1) * run, half = low + n * rise;
+    const wall = (x, y, z, w, h, d) => box(lime, paint, x, y, z, w, h, d), pale = 0xd8d2c2, x1 = X + 0.98, x2 = X + W - 0.98, wide = 1.76;
+    box(brick, 0xb39472, mid + 0.17, 0.09, 1, W, 0.46, 8.7);
+    for (let j = 0; j < 3; j++) box(lime, 0xb9ad97, mid, 0.23 - j * 0.12, 5.55 + j * 0.36, 3.5, 0.2, 0.38);
+    for (const y of [low, low + 3.6]) {
+      wall(X + W, y + 1.8, 0, 0.2, 3.6, 6.23);
+      wall(mid, y + 3.47, 5.22, W + 0.34, 0.51, 0.23);
+      box(lime, 0xfce9cf, X + W, y + 1.8, 5.08, 0.32, 3.6, 0.34);
+    }
+    // The back wall has a barred window over the landing.
+    wall(mid, 1.62, -3, W, 2.6, 0.23);
+    wall(mid, 5.92, -3, W, 3.2, 0.23);
+    for (const q of [-1, 1]) wall(mid + q * 1.45, 3.62, -3, 1.1, 1.4, 0.23);
+    for (let k = -3; k <= 3; k++) rail([mid + k * 0.24, 2.9, -3], [mid + k * 0.24, 4.34, -3], 0.028, 0x5a5650, iron);
+    // The upper veranda goes on in front of the stairs; the roof covers it all.
+    box(lime, 0xddd4ba, mid + 0.21, low + 3.61, 4.13, W, 0.23, 2.56);
+    box(lime, 0xddd4ba, mid + 0.21, low + 7.21, 1, W, 0.23, 8.82);
+    box(lime, 0xc06a50, mid, low + 4.16, 5.16, W, 0.97, 0.16);
+    box(lime, 0xffdfb4, mid, low + 4.69, 5.16, W, 0.11, 0.26);
+    box(lime, 0xc06a50, X + W, low + 4.16, 4.1, 0.16, 0.97, 2.0);
+    box(lime, 0xffdfb4, X + W, low + 4.69, 4.1, 0.26, 0.11, 2.0);
+    // Up on the left, round, and up on the right.
+    for (let j = 1; j < n; j++) {
+      const z = Z - (j - 0.5) * run, a = j * rise, c = half + j * rise, y = back + (j - 0.5) * run;
+      box(lime, pale, x1, low + a / 2, z, wide, a, run);
+      box(lime, pale, x2, c - 0.24, y, wide, 0.48, run);
+      box(lime, 0xa85f4c, x1, low + a - 0.012, z + run / 2 - 0.02, wide, 0.03, 0.045);
+      box(lime, 0xa85f4c, x2, c - 0.012, y - run / 2 + 0.02, wide, 0.03, 0.045);
+    }
+    box(lime, pale, mid, half - 0.12, (back - 2.9) / 2, W - 0.2, 0.24, back + 2.9);
+    // Under the second flight it is walled up.
+    wall(x2 - wide / 2 + 0.05, 1.15, 1.15, 0.1, 1.66, 3.4);
+    wall(x2, 1.95, Z - 0.05, wide, 3.3, 0.1);
+    // Handrails between the flights and round the opening upstairs.
+    const iro = 0x7b3b2c, post = (x, y, z) => rail([x, y, z], [x, y + 0.92, z], 0.034, iro, iron), h = 0.92;
+    rail([mid - 0.06, low + h + rise, Z], [mid - 0.06, half + h, back], 0.06, iro, iron);
+    rail([mid + 0.06, half + h, back], [mid + 0.06, top + h, Z + 0.1], 0.06, iro, iron);
+    for (let j = 1; j < n; j += 2) {
+      post(mid - 0.06, low + j * rise, Z - (j - 0.5) * run);
+      post(mid + 0.06, half + j * rise, back + (j - 0.5) * run);
+    }
+    for (let k = 0; k <= 6; k++) post(X + 0.16 + k * 0.29, top, Z + 0.06);
+    rail([X + 0.1, top + h, Z + 0.06], [mid, top + h, Z + 0.06], 0.06, iro, iron);
+    rail([X + 0.1, top + 0.45, Z + 0.06], [mid, top + 0.45, Z + 0.06], 0.035, iro, iron);
+    box(shade, 0xffffff, mid, low + 7.05, -0.4, 1.24, 0.064, 0.13);
+  }
   function school(b, idx) {
     let high = idx === 18,
       education = idx <= 19,
@@ -159,7 +406,7 @@ export function civic(
       w = count * 6,
       d = education ? (high ? -26 : -16) : -3;
     let paint = high
-      ? 0xf2b0a1
+      ? 0xffe7b4
       : education
         ? 0xf3cd84
         : idx === 20
@@ -169,7 +416,7 @@ export function civic(
     start(b, 0, d);
     box(brick, 0xb39472, 0, 0.09, 1, w + 0.7, 0.46, 8.7);
     for (let j = 0; j < 3; j++)
-      box(moss, 0xdecbae, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
+      box(lime, 0xb9ad97, 0, 0.23 - j * 0.12, 5.55 + j * 0.36, 4.5, 0.2, 0.38);
     for (let floor = 0; floor < (high ? 2 : 1); floor++) {
       start(b, 0, d, 0.32 + 3.6 * floor);
       box(lime, 0xddd4ba, 0, 3.61, 1, w + 0.84, 0.23, 8.82);
@@ -190,7 +437,7 @@ export function civic(
         );
       }
       if (floor) {
-        box(lime, 0xdb7d62, 0, 0.56, 5.16, w, 0.97, 0.16);
+        box(lime, 0xc06a50, 0, 0.56, 5.16, w, 0.97, 0.16);
         box(lime, 0xffdfb4, 0, 1.09, 5.16, w, 0.11, 0.26);
       }
       for (let k = 0; k < count; k++) {
@@ -199,31 +446,8 @@ export function civic(
         box(lime, paint, x, 1.8, -3, 6, 3.6, 0.23);
         fan(x, 0, 3.47);
         if (education && (floor || k > 0)) {
-          box(plank, 0x503b29, x, 1.88, -2.82, 3.9, 1.64, 0.14);
-          box(plain, 0x173b31, x, 1.88, -2.737, 3.71, 1.48, 0.032);
-          board(x, 1.09, -2.66, 3.86, 0.052, 0.19);
+          lessons(x);
           box(plain, 0xffffff, x + 0.16, 1.126, -2.64, 0.11, 0.02, 0.016);
-          table(x - 0.92, -1.99, 1.55, 0.65);
-          for (let j = 0; j < 3; j++)
-            for (let s of [-1, 1]) {
-              const X = x + s * 1.51,
-                Z = -0.93 + 1.12 * j;
-              table(X, Z, 1.78, 0.43, 0.75);
-              table(X, Z + 0.46, 1.78, 0.31, 0.44);
-              box(
-                plain,
-                j % 2 ? 0x326d7d : 0xb0462c,
-                X + 0.33,
-                0.823,
-                Z,
-                0.26,
-                0.042,
-                0.19,
-                0,
-                0.14,
-              );
-              box(plain, 0xeee6d7, X - 0.39, 0.81, Z, 0.21, 0.018, 0.28);
-            }
         } else {
           table(x - 1.25, 0.55, 2.21, 0.86);
           prop("stool", x - 1.26, 0.04, -0.44, 0.51);
@@ -266,43 +490,13 @@ export function civic(
       0.13,
     );
     if (high) {
-      // Outside stair along the east end, continuous rise to gallery.
-      for (let j = 0; j < 22; j++) {
-        let h = ((j + 1) * 3.6) / 22;
-        box(
-          moss,
-          0xc2b394,
-          w / 2 + 1.3,
-          0.32 + h / 2,
-          -2.9 + j * 0.29,
-          1.88,
-          h,
-          0.3,
-        );
-      }
-      box(moss, 0xc2b394, w / 2 + 1.09, 3.81, 4.35, 2.5, 0.22, 2.11);
-      rail(
-        [w / 2 + 2.16, 1.43, -3],
-        [w / 2 + 2.16, 4.99, 3.38],
-        0.073,
-        0x999688,
-        iron,
-      );
-      for (let j = 0; j < 22; j += 3)
-        column(
-          w / 2 + 2.16,
-          0.32 + ((j + 1) * 3.6) / 22,
-          -2.9 + j * 0.29,
-          1,
-          0.058,
-          0x999688,
-          iron,
-        );
+      stairwell(w / 2, paint);
+      wing(b, d, paint);
+      start(b, 0, d);
     }
     if (education) {
       column(-8, 0, 11, 7.5, 0.073, 0xb2b3a8, iron);
-      put(flat, plain, 0x006a4e, -6.85, 6.71, 11, 2.3, 1.38, 1);
-      put(disk, plain, 0xf42a41, -6.97, 6.71, 11.012, 0.46, 0.46, 1);
+      hoist(scene, new T.Vector3(-8, 7.4, 11).applyMatrix4(parent));
       let Z = high ? 44 : 29;
       for (let s of [-1, 1]) {
         let X = s * (w / 2 - 3);
@@ -437,32 +631,11 @@ export function civic(
       column(2.16 + s * 0.5, 0, -5.68, 1.85, 0.071, 0xb19677, plank);
       rail([2.16 + s * 0.5, 0.98, -4.03], [2.16 + s * 0.5, 1.84, -5.68], 0.08);
     }
-    for (let j = 0; j < 7; j++)
-      for (let k = -9; k <= 9; k++) {
-        const x = k * 0.88,
-          z = -3.19 + j * 1.25;
-        if (
-          Math.abs(Math.abs(x) - 3.7) < 0.62 &&
-          Math.min(Math.abs(z + 3), Math.abs(z - 2.5)) < 0.96
-        )
-          continue;
-        box(rug, 0xffffff, x, 0.021, z, 0.87, 0.036, 1.23);
-        for (let s of [-1, 1])
-          box(plain, 0xd4ba78, x + s * 0.393, 0.041, z, 0.016, 0.006, 1.13);
-        box(plain, 0xd4ba78, x, 0.041, z - 0.56, 0.79, 0.008, 0.03);
-        put(
-          arch,
-          plain,
-          0xccb480,
-          x,
-          0.043,
-          z - 0.19,
-          0.248,
-          0.244,
-          0.035,
-          -PI / 2,
-        );
-      }
+    box(tile, 0xc9c0ad, 0, 0.002, 1.1, 18.5, 0.012, 15.1);
+    box(tile, 0xc9c0ad, 0, 0.002, -6.6, 2.1, 0.012, 0.86);
+    box(ahead, 0xffffff, 0, 0.018, -4.93, 17.82, 0.03, 2.23);
+    box(musalla, 0xffffff, 0, 0.036, -5.0, 0.82, 0.014, 1.38);
+    box(rug, 0xffffff, 0, 0.018, 0.56, 17.82, 0.03, 8.75);
     for (let x of [-5.6, 0, 5.6]) for (let z of [-2.4, 2.05]) fan(x, z, 4.69);
     start(b, -14, 3);
     box(moss, 0xc6c5b5, 0, 0.14, 0, 3.9, 0.35, 7);

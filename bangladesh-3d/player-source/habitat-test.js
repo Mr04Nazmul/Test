@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {pasture,farms,duckPonds,settlementDistance,roadDistance} from './player/habitat.js'
-import layout from './layout.json' with { type:'json' }
+import {fields} from './land.js'
 for(const [x,z,kind] of [...pasture,...farms]){
  assert.ok(settlementDistance(x,z)-Math.hypot(5,8)>55)
  assert.ok(roadDistance(x,z)-Math.hypot(5,8)>3)
  if(kind==='yard')continue
- const field=layout.fields.find(([l,t,r,b])=>x>=l&&z>=t&&x<=r&&z<=b)
+ const field=fields.find(([l,t,r,b])=>x>=l&&z>=t&&x<=r&&z<=b)
  assert.ok(field)
  assert.equal((x-field[0]-5.5)%11,0)
  assert.equal((z-field[1]-9)%18,0)

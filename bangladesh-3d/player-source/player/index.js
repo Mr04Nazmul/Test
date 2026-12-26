@@ -1,4 +1,11 @@
+import {danger} from './danger'
+import {voices} from './voice'
+import {chatter} from './chatter'
+import {beam} from '../transport/headlight.js'
+import {onRoad} from './school/plan.js'
+import {ways} from './ways.js'
 import {press,tread,springBack,wader} from '../real.js'
+import {brush} from '../rural.js'
 import {life} from './life'
 import {villagers} from './villagers'
 import {overview} from "./overview"
@@ -9,6 +16,10 @@ import {physics} from './physics'
 import {state,controller,cartMode,vehicle} from './controller'
 import {hud} from './hud'
 import {soundscape} from './soundscape'
+import {schoolLife} from './school/index.js'
+import {second,setSecond} from '../sky.js'
+import {height} from '../world.js'
+import {roadLevel} from './school/road.js'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.66})
@@ -17,7 +28,8 @@ function props(scene,man,s,c){
   const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o
  }
  const box=(p,m,x,y,z,w,h,d)=>make(p,new T.BoxGeometry(w,h,d),m,x,y,z)
- const crate=new T.Group();scene.add(crate)
+ scene.add(beam,beam.target)
+const crate=new T.Group();scene.add(crate)
  for(let i=0;i<5;i++)box(crate,wood,0,-.166+i*.083,0,.46,.078,.46)
  for(let x of [-.174,.174])box(crate,dark,x,0,0,.052,.429,.47)
  const litter=new T.Group();scene.add(litter);litter.position.set(-28.9,2.149,99)
@@ -70,13 +82,28 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
- const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id))
- ph.beforeStep=people.tick
+ s.voice=voices(s,c.a.world);ph.danger=danger(s,ph)
+ const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
+ ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
+ // The school: its students, their homes and the way between them.
+ const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
+ school.set=setSecond
+ ph.chatter=chatter(s,ph,{people,school,shops:c.life.tasks.shop})
+ school.load().catch(e=>console.warn('No school today',e))
+ // The map for all who have to find their way. What the station and other places
+ // put up by themselves is on it too, but for doors and gates, which move.
+ {const land=(x,z)=>Math.max(height(x,z),roadLevel(x,z)),more=[]
+  ph.world.forEachCollider(c=>{const p=c.translation(),h=c.halfExtents?.();if(h&&(!c.parent()||c.parent().userData?.fixture)&&!ph.surface(c)&&!(Math.abs(p.z-96)<1.6&&Math.abs(p.x-102)<2.7&&h.y>.5)&&!(Math.abs(p.z-83.6)<.3&&Math.abs(p.x-105.9)<.6))more.push({pos:p,size:{x:h.x*2,y:h.y*2,z:h.z*2},q:c.rotation()})})
+  ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0)}
+ ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
+ // Those who live round the mosques, and their day.
+ const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village
+ const visit=ph.visit=(await import('./village/visit.js')).visits({scene,ph,s,cam,man,village,school,now:second,tell:c.tell})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
@@ -84,9 +111,17 @@ export async function start({scene,cam,canvas,bank}){
  const BACK=3.6
  const seen={how:'',at:new V(),off:new V()}
  let d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
+ let veiling=false;const look_=new V()
+ const veils=(x,y,z)=>{
+  if(!veiling)return false;const c=cam.position;if(c.y<y-.2||c.y>y+2.3)return false
+  look_.copy(s.p).sub(c);const l=Math.hypot(look_.x,look_.z)||1,ux=look_.x/l,uz=look_.z/l,dx=x-c.x,dz=z-c.z,f=dx*ux+dz*uz
+  return f>-.35&&f<Math.min(1.25,l-.7)&&Math.abs(dx*uz-dz*ux)<.42+.2*Math.max(0,f)
+ }
+ s.veils=veils
  function update(dt,manual=false){
-  if(orbit(dt))return
+  if(orbit(dt)){school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
+  ph.danger.tick(dt)
   c.update(dt)
   people.update(dt)
   ph.transport?.restore()
@@ -95,11 +130,12 @@ export async function start({scene,cam,canvas,bank}){
   // Grass gives way to him and to wheels, and the water shows his legs.
   springBack(dt)
   if(s.boating||ph.police.driving)press.value[0].w=0;else tread('player',s.p.x,s.p.z,.46,dt)
+  brush(s.p.x,s.p.y,s.p.z,s.motionX||0,s.motionZ||0)
   const deep=!s.boating&&!s.riding&&(s.swim||s.p.y<-.03)
   wader.value.set(s.p.x,s.p.z,s.p.y,deep?Math.min(1,wader.value.w+dt*4):Math.max(0,wader.value.w-dt*4))
   const wheels=s.riding||s.pushing?ph.transport?.cart?.body:ph.police.driving?ph.police.seat.car?.car.body:null
   if(wheels){
-   const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:ph.transport.id==='roadster'?.42:.85
+   const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:['roadster','commuter','naked','sport'].includes(ph.transport.id)?.42:.85
    for(const [i,k] of [wide>1?1.5:.6,wide>1?-1.5:-.75].entries())tread('wheel'+i,o.x+f.x*k,o.z+f.z*k,wide,dt)
   }
   const yaw=s.yaw+(s.look?Math.PI:0)
@@ -108,6 +144,8 @@ export async function start({scene,cam,canvas,bank}){
   tall=s.first||!(dt>0)?height:T.MathUtils.damp(tall,height,7,dt)
   const focus=s.p.clone().add(new V(0,tall,0))
   if(s.first&&drives)focus.copy(ph.police.seat.eyes)
+  const engine=!drives&&ph.transport?.ride?.motor
+  if(s.first&&engine&&engine.ride.eyes.lengthSq())focus.copy(engine.ride.eyes)
   // Through his eyes there is no jump either when he changes from walking to
   // riding, rowing or driving: what is left over fades out.
   const how=s.first?drives?'car':s.boating?'boat':s.riding?'ride':s.swim?'swim':'foot':''
@@ -136,7 +174,7 @@ export async function start({scene,cam,canvas,bank}){
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):back
+  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:s.custody==='ride'?5.8:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):back
   stand=T.MathUtils.damp(stand??away,away,drives?12:3.2,dt)
   const range=s.first?.005:stand
   // Looking up, the camera stops above the ground and only its head tilts back.
@@ -203,11 +241,18 @@ export async function start({scene,cam,canvas,bank}){
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
   cam.near=near;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
+  // Whoever stands right before the camera, between it and him, is not drawn:
+  // a back that fills the picture is no use to anybody.
+  veiling=!s.first&&!manual&&d>1.2&&!s.visit
+  visit.tick(dt);visit.film(dt)
+  for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
+  school.update(dt);village.update(dt)
+  s.voice.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
  }
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
  man.syncAppearance?.(s,1/60)
- return {update,s,man,c,ph,ui,people}
+ return {update,s,man,c,ph,ui,people,school,village,visit}
 }

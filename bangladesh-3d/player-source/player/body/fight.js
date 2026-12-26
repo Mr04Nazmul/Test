@@ -148,10 +148,12 @@ export function createFighter(rig,model,hands){
 }
 
 // Head and trunk on springs: a blow throws them, the muscles bring them back.
-export function createFlinch(rig,model){
+// `big`: how much of it shows. The people he hits double up, both hands on the
+// spot, for a good second and a half; seen from a phone it has to be plain.
+export function createFlinch(rig,model,big=1){
   const {bones}=rig
   const x={hp:0,hy:0,hr:0,tp:0,ty:0,tr:0,sag:0},v={hp:0,hy:0,hr:0,tp:0,ty:0,tr:0,sag:0}
-  let hold=0,where='face',live=false,hunch=0,worn=0
+  let hold=0,span=.95,where='face',live=false,hunch=0,worn=0,pain=0
   return {
     // force: direction in the world.
     hit(force,move){
@@ -166,7 +168,8 @@ export function createFlinch(rig,model){
         v.hr-=f.x*move.head*.6+move.side*facing*(move.aim==='jaw'?4:0);v.tr-=f.x*move.trunk*.6
         v.sag+=.5
       }
-      hold=move.aim==='belly'?1.5:.95;where=move.aim==='belly'?'belly':move.aim==='chest'?'':'face';live=true
+      if(big>1){for(const k in v)v[k]*=big;v.sag+=.6;pain=1}
+      hold=span=(move.aim==='belly'?1.5:.95)*(big>1?1.65:1);where=move.aim==='belly'?'belly':move.aim==='chest'?'':'face';live=true
     },
     // 0..1: how badly beaten. They fold over and their hands sink.
     wear(k){worn=k;if(k>.02)live=true},
@@ -179,8 +182,10 @@ export function createFlinch(rig,model){
         v[k]+=dt*(-stiff*x[k]-(head?13:k==='sag'?12:11)*v[k]);x[k]+=v[k]*dt
         most=Math.max(most,Math.abs(x[k]),Math.abs(v[k])*.05)
       }
-      hunch=damp(hunch,worn,worn>hunch?5:1.2,dt)
-      bones.Spine.rotateX(.26*hunch);bones.Spine1.rotateX(.20*hunch);bones.Spine2.rotateX(.10*hunch);bones.Head.rotateX(-.12*hunch)
+      // First thrown back, then bent over it.
+      pain=hold>.25&&big>1?1:0;const bent=Math.max(worn,pain*(span-hold>.16?where==='belly'?1.25:.95:0))
+      hunch=damp(hunch,bent,bent>hunch?7:2.2,dt)
+      bones.Spine.rotateX(.26*hunch);bones.Spine1.rotateX(.20*hunch);bones.Spine2.rotateX(.10*hunch);bones.Head.rotateX((pain?.22:-.12)*hunch)
       const lim=(a,m)=>m*Math.tanh(a/m)
       bones.Spine.rotateX(lim(x.tp,.55)*.4);bones.Spine1.rotateX(lim(x.tp,.55)*.35);bones.Spine2.rotateX(lim(x.tp,.55)*.25)
       bones.Spine.rotateY(lim(x.ty,.5)*.5);bones.Spine2.rotateY(lim(x.ty,.5)*.5);bones.Spine1.rotateZ(lim(x.tr,.35))
@@ -200,8 +205,8 @@ export function createFlinch(rig,model){
       }
       hold-=dt
       if(hands&&hold>0&&where){
-        const k=ss(hold,0,.35)*(1-ss(hold,where==='belly'?1.36:.72,where==='belly'?1.5:.95))
-        const sides=where==='belly'?[['Left',1],['Right',-1]]:[['Left',1]]
+        const k=ss(hold,0,.35)*(1-ss(hold,span-.2,span))
+        const sides=where==='belly'||big>1?[['Left',1],['Right',-1]]:[['Left',1]]
         for(const [s,n] of sides){
           const at=where==='belly'?rig.live('Spine',new V(n*.055,.03+n*.03,.15)).add(pos(bones.Spine)):rig.live('Head',new V(n*.065,.02,.105)).add(pos(bones.Head))
           reach(bones[s+'Arm'],bones[s+'ForeArm'],bones[s+'Hand'],at,new V(n,-.9,-.2).applyQuaternion(model.quaternion),k)

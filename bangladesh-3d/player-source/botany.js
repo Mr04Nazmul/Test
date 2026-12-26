@@ -1,6 +1,8 @@
+import {airUniforms,airCode,airStalk} from './wind.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import grove from './grove.js'
+import {LIMIT} from './land.js'
 import {botanical} from './nature.js'
 import {press,presses,trodden,aside,wader} from './real.js'
 const loader=new GLTFLoader()
@@ -20,12 +22,11 @@ export function plants(clock){
    g.translate(-c.x,-b.min.y,-c.z).scale(s,s,s)
    const m=part.material.clone()
    Object.assign(m,{transparent:false,depthWrite:true,alphaMap:mask,alphaTest:.33,side:T.DoubleSide,metalness:0,roughness:.76})
-   m.color.setRGB(1.62,1.66,1.12)
+   m.color.setRGB(1.3,1.22,.92)
    m.onBeforeCompile=shader=>{
-    shader.uniforms.tBreeze=clock;shader.uniforms.pressed=press;shader.uniforms.wader=wader
-    shader.vertexShader=presses+'uniform float tBreeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-     float wind=sin(tBreeze*1.7+dot(instanceMatrix[3].xz,vec2(.63,.37)));
-     transformed.x+=wind*position.y*position.y*.48;`+trodden+aside)
+    airUniforms(shader);shader.uniforms.pressed=press;shader.uniforms.wader=wader
+    shader.vertexShader=presses+airCode+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     `+airStalk(.7,2.4)+trodden+aside)
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      #if NUM_DIR_LIGHTS > 0
      outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.055+.13*max(0.,-dot(normal,directionalLights[0].direction)));
@@ -40,9 +41,9 @@ export function plants(clock){
 }
 // Soft canopy occlusion in map coordinates, independent of sun shadow resolution.
 export function canopy(){
- const n=1536, data=new Uint8Array(n*n)
+ const n=3072,size=2*LIMIT, data=new Uint8Array(n*n)
  for(const t of grove){
-  const x=(t.x/1000+.5)*n,z=(t.z/1000+.5)*n,r=Math.min(9,t.radius||4)*n/1000
+  const x=(t.x/size+.5)*n,z=(t.z/size+.5)*n,r=Math.min(9,t.radius||4)*n/size
   for(let i=Math.max(0,Math.floor(x-r));i<Math.min(n,x+r);i++)
    for(let j=Math.max(0,Math.floor(z-r));j<Math.min(n,z+r);j++){
     const d=Math.hypot(i-x,j-z)/r

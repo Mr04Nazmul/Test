@@ -75,8 +75,19 @@ export function residentMotion(model,world,onsettle){
     }
   }
   move.settle=()=>{
+    // The mixer goes back to the pose a joint had when a gait first took hold of
+    // it, and that must not be the one of lying or sitting.
+    standing.forEach((q,b)=>b.quaternion.copy(q))
     links.forEach((b,i)=>base[i].copy(bind[i]));clean.length=0
     lean=rate=0;onsettle?.()
+  }
+  // A gait that starts remembers the pose it finds and goes back to it when it
+  // ends. While one is still getting up from a seat that would be sitting.
+  move.start=play=>{
+    const now=[...standing.keys()].map(b=>b.quaternion.clone())
+    standing.forEach((q,b)=>b.quaternion.copy(q))
+    play();let i=0
+    standing.forEach((_,b)=>b.quaternion.copy(now[i++]))
   }
   return move
 }

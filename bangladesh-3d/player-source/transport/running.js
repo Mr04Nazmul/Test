@@ -13,6 +13,8 @@ const surfaces = {
   concrete: [0.81, 0.017],
   brick: [0.66, 0.023],
   grass: [0.49, 0.054],
+  // The village roads: earth trodden and driven hard.
+  road: [0.68, 0.021],
   soil: [0.47, 0.049],
   mud: [0.34, 0.083],
   sand: [0.36, 0.12],
@@ -65,8 +67,9 @@ export function running(
   if(patrol)world.createCollider(R.ColliderDesc.cuboid(.85,.58,1.19).setTranslation(0,1.22,-.24).setMass(0),body)
   if (track && !cart && !patrol)
     world.createCollider(
-      R.ColliderDesc.cuboid(0.65, 0.26, 0.51)
-        .setTranslation(0, 0.55, -rear)
+      // The bed of the van is as long and as high as one sees it.
+      (id === "van" ? R.ColliderDesc.cuboid(0.65, 0.275, 0.66).setTranslation(0, 0.555, -1.06) : R.ColliderDesc.cuboid(0.65, 0.26, 0.51)
+        .setTranslation(0, 0.55, -rear))
         .setMass(0),
       body,
     );

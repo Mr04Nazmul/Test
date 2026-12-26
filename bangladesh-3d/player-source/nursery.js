@@ -1,3 +1,4 @@
+import {airUniforms,airCode,airStalk} from './wind.js'
 import { press, presses, aside, wader } from "./real.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -101,14 +102,14 @@ export function plant(
  #endif
  #include <opaque_fragment>`,
         );
-        s.uniforms.windClock = clock;
+        airUniforms(s);
         s.uniforms.pressed = press;
         s.uniforms.wader = wader;
         s.vertexShader =
-          presses + "uniform float windClock;\n" +
+          presses + airCode +
           s.vertexShader.replace(
             "#include <begin_vertex>",
-            "#include <begin_vertex>\ntransformed.x+=.012*position.y*sin(1.4*windClock+position.z*2.+instanceMatrix[3].x);" + aside,
+            "#include <begin_vertex>\n" + airStalk(.16,.8) + aside,
           );
       };
     }

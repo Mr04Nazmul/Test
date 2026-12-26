@@ -1,3 +1,4 @@
+import {routine} from './routine.js'
 import {impact} from './impact.js'
 import {loadCaptures,createRig,poseBlend} from './body/captures.js'
 import {createLiving} from './body/living.js'
@@ -6,13 +7,20 @@ import {createMeeting} from './body/meeting.js'
 import {residentMotion} from './resident-motion.js'
 import {createManner,manners} from './body/manner.js'
 import {softBody} from './body/flesh.js'
+import {speakingFace} from './lips.js'
+import {bodies,figureOf} from './figures.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
 import {createBrawl} from './brawl.js'
 import {createFighter,createFlinch} from './body/fight.js'
 import {prepare,velocity} from './crowd'
+import {temper} from './temper.js'
+import {uniform} from './uniform.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {standingArms,relaxedWalk} from './arms.js'
 import * as T from 'three'
+import {outer} from '../land.js'
+import {pickers} from '../teahouse.js'
 import R from '@dimforge/rapier3d-compat'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
@@ -38,11 +46,21 @@ export const routes = [
   ['17-Nasima','nasima','নাসিমা','স্বাস্থ্যকর্মী',1.59, -352,-45,-346,-45],
   ['18-Jamal','jamal','জামাল','ভ্যানচালক',1.72, -39.5,66,-39.5,72]
 ]
-const women=new Set(['moriom','amina','rokeya','shefali','moyna','nasima'])
 // The young men stand up for themselves; the old, and the women, get away.
 const brave=new Set(['rahim','nahid','babul','selim','rubel','liton','jamal'])
 
-function release(model) {
+// Everybody has their own way of speaking to him, and remembers a blow.
+const words={
+  '01-Rahim':['কী ভাই, ভালো? চা খাইবেন?','আসেন ভাই, বসেন একটু'],
+  '02-Moriom':['কেমন আছো বাবা?','সাবধানে যাইও বাবা'],
+  '03-Kader':['কী মিয়া, কাম-কাইজ নাই?','রাস্তায় ঘুরঘুর করেন ক্যান?'],
+  '04-Amina':['ভালো আছো? বাসার সবাই ভালো?','রোদে ঘুইরো না বাবা'],
+  '05-Nahid':['কী দেখেন? চিনেন আমারে?','আরে ভাই! মজা করলাম, কেমন আছেন?'],
+  '06-Kabir':['পড়াশোনা চলছে তো?','সময়ের মূল্য দিও']}
+const greeting=a=>{const l=words[a.id]||['কেমন আছেন?'];return a.beaten?'আমার কাছে আইবেন না!':l[a.met=((a.met??-1)+1)%l.length]}
+
+// `shared`: the pictures on it are those of others too.
+function release(model,shared=false) {
   const resources = new Set()
   model.traverse(o=>{
     if(!o.isMesh)return
@@ -50,22 +68,36 @@ function release(model) {
     if(o.skeleton)resources.add(o.skeleton)
     for(const m of [o.material].flat()){
       resources.add(m)
-      for(const tex of Object.values(m))if(tex?.isTexture)resources.add(tex)
+      if(!shared)for(const tex of Object.values(m))if(tex?.isTexture)resources.add(tex)
     }
   })
   model.removeFromParent()
   for(const r of resources)r.dispose()
 }
 
-export function villagers(scene,ph,s,tell,sound){
+export function villagers(scene,ph,s,tell,sound,cam,now){
   const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
   const world=ph.world
-  const residents=routes.map(([id,appearance,name,role,h,x,z,bx,bz],i)=>
-    ({id,name,role,h,x,z,bx,bz,i,appearance,woman:women.has(appearance),brave:brave.has(appearance),retry:0,progress:0}))
-  function officer(id,x,z,bx,bz,face){
-    const a={id,name:'পুলিশ',role:id==='station'?'বাজার ফাঁড়ি':'টহল',h:1.674,x,z,bx,bz,
-      i:11+face,retry:0,police:true,face}
+  const residents=routes.map(([id,figure,name,role,h,x,z,bx,bz],i)=>
+    ({id,name,role,h,x,z,bx,bz,i,figure,appearance:bodies[figure],brave:brave.has(figure),retry:0,progress:0}))
+  // Somebody in every village out in the country.
+  outer.folk.forEach(({look,...a},k)=>residents.push({...a,i:k%6,figure:figureOf(look,k),appearance:look,retry:0,progress:0}))
+  // The women who pluck the tea.
+  residents.push(...pickers(s).map((a,k)=>Object.assign(a,{figure:figureOf(a.appearance,k>>1)})))
+  // A policeman: `more` has his name and rank, and what tells him what to do.
+  function officer(id,x,z,more){
+    const a={id,name:'পুলিশ',role:'রূপনগর থানা',h:1.71,x,z,bx:x,bz:z,appearance:6,
+      i:10,retry:0,progress:0,police:true,...more}
     residents.push(a)
+    return a
+  }
+  // Somebody who was here already in another part, such as a shopkeeper, with
+  // the figure he had, where he stood.
+  function adopt(more,file,captures,p,yaw){
+    const a={h:1.67,retry:0,progress:0,bx:more.x,bz:more.z,...more}
+    residents.push(a);prepare(a);a.brain=residentBrain(a);a.shared=true
+    try{raise(a,file.scene,file.animations,captures,{x:p.x,y:p.y+a.h/2+.02,z:p.z},yaw)}
+    catch(e){residents.splice(residents.indexOf(a),1);console.warn('Nobody there',a.id,e);return null}
     return a
   }
   function dismiss(a){
@@ -74,15 +106,16 @@ export function villagers(scene,ph,s,tell,sound){
     residents.splice(residents.indexOf(a),1)
   }
   let loading=0,clock=0
-  function distance(a){return Math.hypot(s.p.x-a.x,s.p.z-a.z)}
+  function distance(a){const p=a.model&&(a.away||a.duty||a.goal)?a.body.translation():a;return Math.hypot(s.p.x-p.x,s.p.z-p.z)}
   function clear(a){
+    a.devout=a.goal=a.path=null;a.prayed=false
     a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
     a.mixer.stopAllAction()
     a.mixer.uncacheRoot(a.model)
-    release(a.model)
-    a.meet=false
+    release(a.model,a.shared)
+    a.meet=false;a.quarrel=a.away=a.dodge=null
     a.manner=a.fighter=a.flinch=a.strike=a.knock=null;a.model=null;a.acting=a.pose=a.rig=a.living=a.flesh=null
   }
   function spot(a){
@@ -106,11 +139,28 @@ export function villagers(scene,ph,s,tell,sound){
     loading++
     let model
     try{
-      const url=a.appearance
-        ? './characters/gram/'+a.appearance+'.glb'
+      const url=a.figure
+        ? './characters/gram/'+a.figure+'.glb'
+        : a.appearance
+        ? './characters/village-'+String(a.appearance).padStart(2,'0')+'.glb'
         : './villagers/'+(a.police?'police.glb':a.id+'-NPC.glb')
       const [file,captures]=await Promise.all([loader.loadAsync(url),loadCaptures()])
       model=file.scene
+      if(a.removed||!a.far&&distance(a)>24){release(model);return}
+      const pos=a.aboard?{x:a.x,y:-40,z:a.z}:a.y!==undefined?{x:a.x,y:a.y+a.h/2+.04,z:a.z}:spot(a)
+      if(!pos){release(model);a.retry=clock+1;return}
+      raise(a,model,file.animations,captures,pos)
+      model=null
+    }catch(e){
+      if(model)release(model)
+      a.retry=clock+20
+      console.warn('Villager unavailable',a.id,e)
+    }finally{loading--;a.loading=false}
+  }
+  // Puts the figure on its feet: the ways it moves, and the body it has here.
+  function raise(a,model,animations,captures,pos,yaw){
+      const file={animations}
+      if(a.shared){model=clone(model);model.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=o.material.clone()}})}
       if(a.appearance){
         const bounds=new T.Box3().setFromObject(model,true)
         const scale=a.h/(bounds.max.y-bounds.min.y)
@@ -120,9 +170,7 @@ export function villagers(scene,ph,s,tell,sound){
         wrapper.add(model)
         model=wrapper
       }
-      if(a.removed||distance(a)>24){release(model);return}
-      const pos=spot(a)
-      if(!pos){release(model);a.retry=clock+1;return}
+      const paint=a.police&&uniform(model,a.h,a.appearance,a.rank)
       model.name=a.id
       model.traverse(o=>{
         if(a.face&&o.morphTargetInfluences?.length>=a.face)o.morphTargetInfluences[a.face-1]=1
@@ -134,12 +182,13 @@ export function villagers(scene,ph,s,tell,sound){
       try{rig=createRig(model,captures)}catch(e){console.info('Basic movement for',a.id)}
       const acting=rig&&createActivities(rig,model,model)
       // Their gait is the recorded one too, at each villager's own leg length.
-      const gait={},own=a.appearance?manners(a.appearance,a.i):null,manner=rig&&own&&createManner(rig,model,own)
+      const gait={},own=a.figure?manners(a.figure,a.i):null,manner=rig&&own&&createManner(rig,model,own)
       if(rig){
         model.updateMatrixWorld(true)
         const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y
+        const woman=(a.appearance===2||a.appearance===4)&&!a.police
         for(const key of ['Walk','Run','Back']){
-          const take=key==='Walk'&&!a.woman&&!own?'Stride':key
+          const take=key==='Walk'&&!woman&&!own?'Stride':key
           const level=rig.bones.Hips.parent.worldToLocal(new T.Vector3(0,rig.stand(take,ankle),0)).y
           gait[key]=rig.clip(take,level,key==='Walk'?own?own.swing:.12+.08*(a.i%4):0,{as:key})
           gait[key].pace=captures.clips[take].stride*rig.leg/gait[key].duration*(key==='Walk'&&own?own.step:1)
@@ -158,15 +207,17 @@ export function villagers(scene,ph,s,tell,sound){
       mixer.update(0)
       if(rig){
         a.living=createLiving(rig,model,Math.random,!!own);a.blend=poseBlend(rig.joints)
-        a.fighter=createFighter(rig,model,acting?.hands);a.flinch=createFlinch(rig,model);a.strike=a.knock=null;a.stun=a.guard=0
+        a.fighter=createFighter(rig,model,acting?.hands);a.flinch=createFlinch(rig,model,1.55);a.strike=a.knock=null;a.stun=a.guard=0
         a.setYaw=y=>{model.rotation.y=y};a.stand=0
         a.vigor=[1.18,1.4,1.28,1.32,1.55,1.24][a.i%6]
         a.recovered=()=>{a.fighter.reset();brawl.up(a);a.blend.start(.4);a.pose?.settle();a.living.play('dust')}
       }
       a.rig=rig;a.acting=acting;a.meet=false
-      if(rig)a.flesh=softBody(model)
+      if(rig)a.flesh=softBody(model,!!a.figure)
       if(manner)a.cfg={...a.cfg,walkSpeed:a.cfg.walkSpeed*own.pace,calm:true}
       a.manner=manner
+      if(paint)paint()
+      a.lip=a.appearance?speakingFace(model,a.figure||a.appearance):null
       a.pose=residentMotion(model,world,()=>manner?.reset())
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
       const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
@@ -177,29 +228,33 @@ export function villagers(scene,ph,s,tell,sound){
       Object.assign(a,{model,mixer,actions,body,collider,control,action:'Idle',toward:true,
         pause:1+a.i*.23,wave:0,cooldown:0,blocked:0,offset:pos.z-a.z})
       model.position.set(pos.x,pos.y-a.h/2,pos.z)
-      model.rotation.y=Math.atan2(s.p.x-pos.x,s.p.z-pos.z)
+      model.rotation.y=yaw??a.facing??Math.atan2(s.p.x-pos.x,s.p.z-pos.z)
+      if(a.aboard&&!a.solid)body.setEnabled(false)
       scene.add(model)
-    }catch(e){
-      if(model)release(model)
-      a.retry=clock+20
-      console.warn('Villager unavailable',a.id,e)
-    }finally{loading--;a.loading=false}
   }
+  const life=now&&routine({residents,s,ph,cam,now,clear})
   function update(dt){
-    clock+=dt
-    for(const a of residents)if(a.model&&distance(a)>27)clear(a)
+    clock+=dt;life?.update(dt)
+    for(const a of [...residents])if(a.model&&!a.far&&distance(a)>27){clear(a);if(a.keeper){residents.splice(residents.indexOf(a),1);a.gone?.(a)}}
     if(loading<2){
-      const next=residents.filter(a=>!a.model&&!a.loading&&clock>=a.retry&&distance(a)<20)
+      const next=residents.filter(a=>!a.model&&!a.loading&&!a.inside&&clock>=a.retry&&!a.keeper&&(a.far||distance(a)<20))
         .sort((a,b)=>distance(a)-distance(b))[0]
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
+      if(a.lip)a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*Math.min(1,dt*22)
       if(a.fall){a.fall.pose();a.flesh?.update(dt);continue}
+      // On a seat, of a car or behind a desk, and on the way there or back.
+      if(a.aboard){a.aboard(a,dt);a.flesh?.update(dt);continue}
       const p=a.body.translation()
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
-      a.pose(a,s,dt)
+      if(a.shift){a.shift.multiplyScalar(Math.exp(-dt*5));a.model.position.add(a.shift);if(a.shift.lengthSq()<1e-5)a.shift=null}
+      a.devout?.undo();a.pose(a,s,dt)
+      a.model.updateMatrixWorld(true);if(!a.devout?.w)mind.gesture(a,dt);a.after?.(a,dt);if(a.devout?.busy){a.devout.update(dt);a.model.updateMatrixWorld(true)}
       a.flesh?.update(dt)
     }
+    for(const a of [...residents])if(a.leaving)a.home(a)
+    mind.update(dt)
   }
   // Run into by the cycle or van the player is riding.
   function struck(a,p,cart){
@@ -208,11 +263,12 @@ export function villagers(scene,ph,s,tell,sound){
     const c=cart.translation(),d=new T.Vector3(p.x-c.x,0,p.z-c.z),dir=v.clone().divideScalar(speed)
     const ahead=d.dot(dir),aside=Math.abs(d.x*dir.z-d.z*dir.x)
     if(ahead<0||ahead>1.3+speed*.03||aside>.52||Math.abs(p.y-a.h/2-c.y)>1.1)return false
-    a.daze=Math.min(1.6,speed*.2)
+    a.daze=Math.min(1.6,speed*.2);ph.law?.crime('hit',a,2.5);mind.hurt(a);mind.alarm(a)
     impact(a,ph.world,v.multiplyScalar(.85),'hit')
     return !!a.fall
   }
-  const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound)
+  const mind=temper(s,ph,residents,cam);ph.temper=mind
+  const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound,mind)
   createMeeting(s,ph,residents,tell)
   const last=s.p.clone()
   function tick(dt){
@@ -221,6 +277,7 @@ export function villagers(scene,ph,s,tell,sound){
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
     for(const a of residents)if(a.model){
       if(a.fall){a.fall.tick(dt);continue}
+      if(a.aboard)continue
       const p=a.body.translation(),m=a.model
       const range=Math.hypot(p.x-s.p.x,p.z-s.p.z)
       a.pause-=dt
@@ -229,27 +286,35 @@ export function villagers(scene,ph,s,tell,sound){
       const cart=s.riding&&range<3.2&&ph.transport?.cart?.body
       if(cart&&struck(a,p,cart))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
-      if(near&&a.cooldown<=0&&!s.action&&!s.message){
+      if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper&&!a.devout?.busy){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          tell(a.name+' · '+a.role)
+          const hello=a.police||s.fight>0||mind.mishap?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
         }
       }
-      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=brawl.tick(a,p,range,dt)
+      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
+      a.pace=mood?.pace;if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
       const greet=mood?mood.face:a.meet||!free&&((near&&!a.patrol)||a.wave>0)
-      const yaw=greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
+      const yaw=mood?.yaw!==undefined?mood.yaw:greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       // At ease one turns by stepping round, not like a top.
       const spin=a.cfg.calm&&!mood&&!free?Math.min(2.6,.5+3*Math.abs(turn)):a.cfg.turnSpeed
       m.rotation.y+=T.MathUtils.clamp(turn,-spin*dt,spin*dt)
-      const move=mood?mood.go&&(mood.face||Math.abs(turn)<.6):!greet&&a.pause<=0&&Math.abs(turn)<.25
+      const move=mood?mood.go&&(mood.face||mood.yaw!==undefined||Math.abs(turn)<.9):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
-      a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS)
+      {const w=!a.police&&ph.danger.inside(p.x,p.y-a.h/2,p.z,.28);if(w){const l=Math.hypot(w.x,w.z),k=Math.min(1,5*dt/l);delta.x+=w.x*k;delta.z+=w.z*k}}
+      // Who stands there stands there: walked into, he is not slid away like a
+      // chair. Pressed for a while, he makes room, a policeman later than others.
+      a.pressed=range<.72&&s.meddle&&!s.riding?(a.pressed||0)+dt:Math.max(0,(a.pressed||0)-dt*2)
+      if(a.pressed>(a.police?3.2:1.3)){a.pressed=0;a.yields=1.6}
+      a.yields=Math.max(0,(a.yields||0)-dt)
+      const firm=!move&&!mood?.push&&!a.yields&&!s.riding&&!ph.police?.driving&&ph.capsule?.handle
+      a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,firm===false||firm===undefined?undefined:c=>c.handle!==firm)
       const d=a.control.computedMovement()
       if(a.control.computedGrounded())a.vy=0
       const speed=Math.hypot(d.x,d.z)/dt
@@ -258,9 +323,10 @@ export function villagers(scene,ph,s,tell,sound){
       const action=a.wave>0?'Wave':mood?.push&&a.actions.Back?speed>.25?'Back':'Idle':speed>1.8?'Run':speed>.35?'Walk':'Idle'
       if(action!==a.action){
         // Setting off again before he has quite stopped: ease out of the pose on screen.
-        if(a.manner&&action==='Walk'||a.manner&&a.actions[action].getEffectiveWeight()>.01&&a.actions[action].isRunning())a.blend.start(.35)
-        a.actions[a.action].fadeOut(a.cfg.calm&&!mood?.32:.21)
-        a.actions[action].reset().fadeIn(a.cfg.calm&&!mood?.32:.21).play()
+        if(a.manner&&(action==='Walk'||a.actions[action].getEffectiveWeight()>.01&&a.actions[action].isRunning()))a.blend.start(.35)
+        const fade=a.cfg.calm&&!mood?.32:.21
+        a.actions[a.action].fadeOut(fade)
+        const next=a.actions[action].reset().fadeIn(fade);a.pose.start(()=>next.play())
         a.action=action
       }
       if(action==='Run')a.actions.Run.timeScale=speed/(a.actions.Run.getClip().pace||a.cfg.runSpeed)
@@ -268,5 +334,5 @@ export function villagers(scene,ph,s,tell,sound){
       if(action==='Walk')a.actions.Walk.timeScale=speed/(a.actions.Walk.getClip().pace||1.22)
     }
   }
-  return {update,tick,residents,officer,dismiss}
+  return {update,tick,residents,wears:figure=>residents.some(a=>a.shared&&a.figure===figure),officer,dismiss,adopt,mind,brawl}
 }

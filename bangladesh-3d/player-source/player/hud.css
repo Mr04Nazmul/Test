@@ -7,7 +7,7 @@
 #game .glass,#game .coins button{background:#101315bc;box-shadow:0 2px 7px #0003;border-radius:25px;backdrop-filter:blur(6px);border:1px solid #fff3}
 #game>div{position:absolute}
 #game .status{left:var(--pad);top:14px;width:304px;height:99px;padding:3px 10px 4px 98px;line-height:1.05}
-.avatar{position:absolute;top:0;left:0;width:88px;height:88px;border:3px solid #af9165;border-radius:50%;background:#cebfa9 url('/player-face.jpg') 50% 40% / 182% auto;box-shadow:0 2px 5px #0007}
+.avatar{position:absolute;top:0;left:0;width:88px;height:88px;border:3px solid #af9165;border-radius:50%;background:#cebfa9 50% 50% / cover;box-shadow:0 2px 5px #0007}
 .status b{font-size:20px;letter-spacing:.7px}
 #game small{margin:0;letter-spacing:0;font-size:14px}
 .status strong{position:absolute;right:12px;top:22px}
@@ -165,6 +165,7 @@ body.swimming #game .controls :is([data-k=jump],[data-k=crouch],[data-k=sit],[da
 /* On foot: between the stick and the buttons. */
 body:not(.cart-active):not(.riding):not(.afloat) .cart-panel{right:auto;left:calc(50% - 56px);transform:translateX(-50%);max-width:calc(100vw - 420px)}
 /* Riding, pushing, rowing: under the right thumb. */
+.cart-panel .ride-lamp.lit{background:#e9c46a;color:#1b1b1b}
 body:is(.riding,.cart-active,.afloat) .cart-panel:not([hidden]){right:max(18px,env(safe-area-inset-right));left:auto;transform:none;bottom:max(20px,env(safe-area-inset-bottom));flex-direction:row-reverse;flex-wrap:nowrap;align-items:flex-end;gap:14px;max-width:none}
 body:is(.riding,.cart-active,.afloat) .cart-panel button{min-width:74px;height:74px;padding:0 12px;border-radius:38px}
 body:is(.riding,.cart-active,.afloat) .cart-panel .ride-brake{width:92px;height:92px;border-radius:50%}

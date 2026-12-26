@@ -1,9 +1,9 @@
-import alignments from "../alignments.json" with {type:"json"}
 import {second,asset} from '../cast.js'
-import plan from '../parcels.json'
+import {roads,line,sites,ponds,fields,outer,LIMIT} from '../land.js'
 import {review} from './capture'
 import {createElement,Heart,Zap,Coins,Sprout,Settings,Backpack,BookOpen,Map as Atlas,Users,Store,ChevronsUp,ArrowUpFromDot,PersonStanding,ArrowDownToLine,ArrowLeftRight,Undo2,Armchair,Hand,MessagesSquare,Eye,Camera,ChevronLeft,ChevronRight,ChevronUp,Target,Pickaxe,Wheat,GlassWater,CupSoda,Fish,Smartphone,Apple,Utensils,Brush,ShoppingBag,Plus,Minus,X,Footprints} from 'lucide'
 import {setHour} from '../sky'
+import {river} from '../world.js'
 import layout from '../layout.json'
 import {label,items} from './controller'
 import './hud.css'
@@ -15,26 +15,48 @@ const everyday={greet:'হাত মেলান / সালাম',smoke:'স�
 const {min,max,cos,sin,PI}=Math
 const btn=(k,i,t='',size=28)=>'<button data-k="'+k+'" aria-label="'+k+'">'+(i?icon(i,size):'')+t+'</button>'
 const tasks=['মাটি খুঁড়ুন','বীজ বুনুন','পানি দিন','ফসল তুলুন']
+// The roads in short pieces, each with its frame, to leave out what is not in view.
+const stretches=roads.flatMap(r=>{const p=line(r),out=[];for(let i=0;i<p.length-1;i+=12){const pts=p.slice(i,i+13),x=pts.map(a=>a[0]),z=pts.map(a=>a[1]);out.push({pts,width:r.width,box:[min(...x)-8,min(...z)-8,max(...x)+8,max(...z)+8]})}return out})
+const shore=Array.from({length:2*LIMIT/20+1},(_,i)=>i*20-LIMIT)
+const marks=[...layout.zones.map(([n,x,z],i)=>[n,x,z,['🏠','🏪','🕌','🏫','🏫','✚','🏛','🌉','🌳','🌾'][i]]),['Farm',0,0,'🌱'],...outer.zones]
+const ground={}
+function land(ctx,x,z,half,scale){
+ const sees=(a,b,c,d)=>c>x-half&&a<x+half&&d>z-half&&b<z+half
+ for(let [a,b,c,d] of [...fields,...layout.orchards])if(sees(a,b,c,d)){ctx.fillStyle='#a7a348';ctx.fillRect(a,b,c-a,d-b)}
+ ctx.fillStyle='#50899c';for(let [a,b,c,d] of ponds)if(sees(a-c,b-d,a+c,b+d)){ctx.beginPath();ctx.ellipse(a,b,c,d,0,0,7);ctx.fill()}
+ ctx.strokeStyle='#50899c';ctx.lineWidth=40;ctx.beginPath();for(const v of shore)if(sees(-LIMIT,v-30,LIMIT,v+30))ctx.lineTo(river(v),v);ctx.stroke()
+ ctx.strokeStyle='#d6bd88';for(const {pts,width:w,box} of stretches)if(sees(...box)){ctx.lineWidth=max(w,2/scale);ctx.beginPath();for(const a of pts)ctx.lineTo(...a);ctx.stroke()}
+ for(let b of layout.buildings.concat(sites))if(sees(b.x-9,b.z-9,b.x+9,b.z+9)){ctx.fillStyle=(b.type||b.kind)==='home'?'#764533':'#9e4c28';ctx.fillRect(b.x-4,b.z-3,8,6)}
+}
 function map(canvas,s,large,patch){
- const ctx=canvas.getContext('2d'),width=canvas.width,r=width/2,scale=large?width/1050:width/144*s.mapScale
+ const ctx=canvas.getContext('2d'),width=canvas.width,r=width/2,scale=large?width/(2.1*LIMIT):width/144*s.mapScale
  ctx.fillStyle='#748343';ctx.fillRect(0,0,width,width)
  const x=large?0:s.p.x,z=large?0:s.p.z
- ctx.save();ctx.translate(r,r);ctx.scale(scale,scale);ctx.translate(-x,-z)
- for(let [a,b,c,d] of [...layout.fields,...layout.orchards]){ctx.fillStyle='#a7a348';ctx.fillRect(a,b,c-a,d-b)}
- ctx.fillStyle='#50899c';for(let [a,b,c,d] of layout.ponds){ctx.beginPath();ctx.ellipse(a,b,c,d,0,0,7);ctx.fill()}
- for(let road of layout.roads){ctx.strokeStyle='#d6bd88';ctx.lineWidth=max(road.width,2/scale);ctx.beginPath();for(let a of (alignments[road.id]||road.points))ctx.lineTo(...a);ctx.stroke()}
- for(let b of [...layout.buildings,...plan.sites]){ctx.fillStyle=(b.type||b.kind)==='home'?'#764533':'#9e4c28';ctx.fillRect(b.x-4,b.z-3,8,6)}
+ const half=r/scale*1.01,sees=(a,b,c,d)=>c>x-half&&a<x+half&&d>z-half&&b<z+half
+ if(large){ctx.save();ctx.translate(r,r);ctx.scale(scale,scale);ctx.translate(-x,-z);land(ctx,x,z,half,scale)}
+ else{
+  // Fields, water, roads and roofs do not change: painted now and then for a wider
+  // piece of land, and in between that picture is only moved.
+  const g=ground,reach=half*1.7
+  if(!g.c||g.scale!==scale||Math.max(Math.abs(x-g.x),Math.abs(z-g.z))>reach-half){
+   g.c??=document.createElement('canvas');g.scale=scale;g.x=x;g.z=z;const n=g.c.width=g.c.height=Math.ceil(2*reach*scale),k=g.c.getContext('2d')
+   k.fillStyle='#748343';k.fillRect(0,0,n,n);k.translate(n/2,n/2);k.scale(scale,scale);k.translate(-x,-z);land(k,x,z,reach,scale)
+  }
+  ctx.save();const n=g.c.width/2;ctx.drawImage(g.c,r-n+(g.x-x)*scale,r-n+(g.z-z)*scale)
+ }
  ctx.restore();ctx.textAlign='center';ctx.textBaseline='middle'
- for(let [j,[n,a,b]] of [...layout.zones,['Farm',patch.x,patch.z]].entries()){
-   ctx.font='bold '+(large?19:27)+'px sans-serif';ctx.fillStyle='#fff6df'
-   ctx.fillText(large?String(j+1):['🏠','🏪','🕌','🏫','🏫','✚','🏛','🌉','🌳','🌾','🌱'][j],r+(a-x)*scale,r+(b-z)*scale)
+ for(let [j,[n,a,b,sign]] of marks.entries()){
+   if(n==='Farm'){a=patch.x;b=patch.z}
+   if(!sees(a-30,b-30,a+30,b+30))continue
+   ctx.font='bold '+(large?26:27)+'px sans-serif';ctx.fillStyle='#fff6df'
+   ctx.fillText(large?String(j+1):sign,r+(a-x)*scale,r+(b-z)*scale)
  }
  ctx.translate(r+(s.p.x-x)*scale,r+(s.p.z-z)*scale);ctx.rotate(s.yaw);ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(15,16);ctx.lineTo(0,9);ctx.lineTo(-15,16);ctx.closePath();ctx.strokeStyle='#43341d';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#ffda30';ctx.fill();ctx.resetTransform()
 }
 export function hud(s,c,canvas){
  document.body.classList.add('playing')
  const root=document.createElement('div');root.id='game';document.body.append(root)
- root.innerHTML=`<div class="status glass"><div class="avatar"></div><b>AMAR GRAM</b><small>আমার গ্রাম</small><strong>Lv. ${s.level}</strong><div>${icon(Heart,19)}<span><i></i><em></em></span></div><div>${icon(Zap,19)}<span><i></i><em></em></span></div></div>
+ root.innerHTML=`<div class="status glass"><div class="avatar"></div><b>RUPNAGAR</b><small>Legends of Bengal</small><strong>Lv. ${s.level}</strong><div>${icon(Heart,19)}<span><i></i><em></em></span></div><div>${icon(Zap,19)}<span><i></i><em></em></span></div></div>
  <div class="heading glass"><div></div></div>
  <div class="coins">${btn('balance',Coins,'<b></b>')}${btn('resources',Sprout,'<b></b>')}${btn('settings',Settings)}</div>
  <div class="mini"><canvas width="300" height="300"></canvas>${btn('in',Plus)}${btn('out',Minus)}</div>
@@ -45,7 +67,8 @@ export function hud(s,c,canvas){
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="offers"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
- if(second)root.querySelector('.avatar').style.backgroundImage="url('./henley-face.jpg')"
+ if(second)root.querySelector('.avatar').style.background="url('./henley-face.jpg') 50% 40% / 182% auto"
+ else root.querySelector('.avatar').style.backgroundImage="url('./hero-face.jpg')"
  if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let offered='',jid=null,jx=0,jy=0,run=null,runAt=0,keep=false,steered=false,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  function config(){
@@ -156,6 +179,7 @@ export function hud(s,c,canvas){
   else if(s.t>=want.until){const why=c.why?.(want.id);if(why)c.tell(why);want=null}
  }
  function click(k){
+  if(s.visit)return
   if(k.startsWith('life:'))return c.openShop(k.slice(5))
   if(k.startsWith('hour-')){setHour(+k.slice(5));panel.hidden=true;return}
   if(k.startsWith('offer-'))return c.life.tasks.choose(k.slice(6))
@@ -187,7 +211,7 @@ export function hud(s,c,canvas){
    case 'sit':show('বিশ্রাম',list(s.sleep?['wake']:s.seat?['stand',...(['bed','ground'].includes(s.seat)?['lie']:[])]:['ground',...near.filter(t=>['chair','bed','bench'].includes(t.id)).map(t=>t.id)]));break
    case 'talk':show('কথা ও অভিব্যক্তি',list(['wave','nod','shake','laugh','happy','sad','cry','fear','angry','surprise','tired','pain','yawn'])+'<p>Audio test · synthetic tones or select your own recording</p><input aria-label="Audio" type="file" accept="audio/*">'+list(['talk']));$('input').onchange=e=>{if(e.target.files[0])c.a.input(e.target.files[0])};break
    case 'tasks':$('.tasks div').hidden=!$('.tasks div').hidden;break
-   case 'map':show('আমার গ্রাম','<canvas width="600" height="600"></canvas><p>'+[...layout.zones,['Test plot']].map(([n],i)=>(i+1)+' '+n).join(' · ')+'</p>');map($('.panel canvas'),s,true,c.patch);break
+   case 'map':show('রূপনগর','<canvas width="900" height="900"></canvas><p>'+marks.map(([n],i)=>(i+1)+' '+n).join(' · ')+'</p>');map($('.panel canvas'),s,true,c.patch);break
    case 'character':show('চরিত্র · একজন',Object.keys({health:1,energy:1,stamina:1,hunger:1,thirst:1,hygiene:1,fatigue:1,mood:1,injury:1}).map(n=>'<label>'+n+' <meter max="100" value="'+s[n]+'"></meter> '+Math.round(s[n])+'</label>').join(''));break
    case 'resources':case 'bag':show('ব্যাগ · Slot '+(s.slot+1),items.map(n=>btn('equip-'+n,icons[n],label[n]+' × '+s.bag[n],18)).join('')+'<p>Select an item to equip it. Tap the highlighted slot to use.</p>');break
    case 'quest':show('কাজ · Preview','<p>বাজারের পাশে 🌱 চিহ্নিত জমিতে যান। হাত বোতামে মাটি খুঁড়ুন, বীজ বুনুন, পানি দিন ও ফসল তুলুন।</p><p>Next · '+tasks[s.plot]+'<br>Work steps · '+s.done+'</p><p>Story quests unavailable</p>');break
@@ -243,7 +267,7 @@ export function hud(s,c,canvas){
  function paint(){
   // They stay a moment after the last chance, so they do not flicker.
   if(c.canStrike())close=s.t+.8
-  const nearby=s.t<close
+  const nearby=!s.custody&&s.t<close
   for(const b of blows)if(b.hidden===nearby)b.hidden=!nearby
   const now=performance.now();if(!frameStart)frameStart=now;else frames++
   if(now-frameStart>650&&!vehicleStats){
@@ -258,7 +282,7 @@ export function hud(s,c,canvas){
   const offers=c.life.tasks.list,shop=offers.length>0,sign=panel.hidden?offers.map(o=>o.id+o.label).join('|'):''
   if(sign!==offered){offered=sign;const box=$('.offers');box.innerHTML=sign?offers.map((o,i)=>'<button data-k="offer-'+o.id+'">'+(!thumb&&!i?'<small>E</small>':'')+o.label+'</button>').join(''):''}
   say(feedback,s.message||(review?'':value))
-  lamp('interact',review?shop:value);if(review&&lamps.interact.hidden===!!shop)lamps.interact.hidden=!shop
+  lamp('interact',review?shop:value);const grab=shop&&!nearby;if(review&&lamps.interact.hidden===grab)lamps.interact.hidden=!grab // the punch button has its place
   lamp('crouch',c.crouched);lamp('sit',s.rest||s.seat||s.seek);lamp('strafe',s.strafe);say(viewName,s.first?'Character':'3rd Person')
   const heading=((s.yaw*180/PI)%360+360)%360
   compass.style.transform='translateX('+(-heading*.59).toFixed(2)+'%)'

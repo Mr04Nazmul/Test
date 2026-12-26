@@ -1,10 +1,13 @@
+import {airUniforms,airCode,airFrond} from './wind.js'
 import { press, presses, aside, wader } from "./real.js";
 import {grasses} from "./delta.js"
 import {pasture} from './player/habitat.js'
 import {clearance} from './nature.js'
-import grove from './grove.js'
+import everyTree from './grove.js'
+const grove=everyTree.filter(t=>!t.outer)
 import * as T from "three";
 import layout from "./layout.json";
+import { fields, ponds } from "./land.js";
 import { pinna, plant } from "./nursery.js";
 import { earth, plank, moss } from "./market.js";
 const { sin, cos, PI } = Math;
@@ -32,14 +35,14 @@ export function gardens(ctx, kit) {
   const { rail, prop, board } = kit;
   const mat = plants;
   mat.onBeforeCompile = (s) => {
-    s.uniforms.windTime = time;
+    airUniforms(s);
     s.uniforms.pressed = press;
     s.uniforms.wader = wader;
     s.vertexShader =
-      presses + "uniform float windTime;\n" +
+      presses + airCode +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n transformed.x+=.036*uv.y*(sin(windTime*1.6+dot(instanceMatrix[3].xz,vec2(.31,.59))+position.y*1.3)+.34*cos(windTime*2.2+instanceMatrix[3].x));" + aside,
+        "#include <begin_vertex>\n" + airFrond(.2,.012) + aside,
       );
   };
   const leaves = grid(4, 7, (u, v) => [
@@ -348,8 +351,8 @@ export function gardens(ctx, kit) {
   berm.userData.bund=true
   turf.displacementScale=.012
   turf.displacementBias=0
-  for (let [i, [a, b, c, d]] of layout.fields.entries()) {
-    const m = scene.children.length;
+  for (let [i, [a, b, c, d]] of fields.entries()) {
+    const m = scene.children.length, far = i >= layout.fields.length;
     for (let x = a; x < c; x += 11)
       for(let z=b;z<d;z+=18){
         const len=Math.min(18,d-z),span=Math.min(11,c-x)
@@ -361,7 +364,7 @@ export function gardens(ctx, kit) {
           put(grasses.Short||reed,mat,j%5?0x77983e:0xb2a557,x+.24*sin(7*j),2.116,z+t,1.5,.65+.28*cos(j),1.3,0,j*2.4)
         }
       }
-    finish(m, 2400);
+    finish(m, far ? 330 : 2400);
     for(const piece of scene.children.slice(m)){
       if(piece.geometry===grasses.Short)piece.userData.garden=38
     }
@@ -376,12 +379,13 @@ export function gardens(ctx, kit) {
         const ripe=phase===3||phase===6
         const tone=[0x78903b,0x88ac57,0x839732,0xd4aa4b,0x90a640,0xa57a43,0xbda849][phase]
         const baseCount=scene.children.length
-        put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xd4b849:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
+                put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xd4b849:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
         if(!flood && !mud){
           const mass=mustard?0xd3b12a:garden?0x618837:ripe?0xb69b39:0x6c9238
           put(crop,mat,mass,x-.26+width*.46,2.05,z-.25+depth*.48,width*.92,garden?.19:mustard?.6:ripe?.69:.55,depth*.96)
         }
-        finish(baseCount,2400)
+        // Out in the country a whole field is a few draws, not two to every bed.
+        if(!far)finish(baseCount,2400)
         patches.push({
           x,
           z,
@@ -409,8 +413,9 @@ export function gardens(ctx, kit) {
           },
         });
       }
+    if (far) finish(m, 330);
   }
-  for (let [i, [x, z, w, h]] of layout.ponds.entries()) {
+  for (let [i, [x, z, w, h]] of ponds.entries()) {
     const start = scene.children.length;
     for (let k = 0; k < 260; k++) {
       let u = x + w * (0.57 * cos(k * 2.4) + 0.22 * cos(k * 0.27)),
@@ -447,6 +452,17 @@ export function gardens(ctx, kit) {
     finish(start, 75);
   }
 }
+const size = new T.Matrix4(), box = new T.Box3();
+function tall(o) {
+  if (!o.isInstancedMesh || !o.count) return 9;
+  o.geometry.boundingBox || o.geometry.computeBoundingBox();
+  o.getMatrixAt(0, size);
+  box.copy(o.geometry.boundingBox).applyMatrix4(size);
+  const h = box.max.y - box.min.y;
+  // Flat things throw no shadow either.
+  if (h < 0.3) o.castShadow = false;
+  return h;
+}
 export function gardenVisibility(cam, q) {
   let p = cam.position;
   for (let t of patches) {
@@ -463,8 +479,11 @@ export function gardenVisibility(cam, q) {
   }
   for (let o of batches) {
     let b = o.boundingSphere;
-    o.visible =
-      p.distanceTo(b.center) <
-      b.radius + o.userData.garden * [0.55, 0.72, 1, 1.16, 1.45][q];
+    // From high above the fields show by their beds alone.
+    if (p.y > 350 && (o.userData.garden !== 330 || (o.sown ??= o.geometry.index?.count > 1500 || o.geometry.boundingSphere?.radius < .5))) { o.visible = false; continue; }
+    let far = o.userData.garden * [0.55, 0.72, 1, 1.16, 1.45][q] + (o.userData.garden === 330 ? p.y * 3 : 0);
+    // A bed of earth or young rice three hundred metres off is less than a line.
+    if (q < 2) far = Math.min(far, Math.max(p.y * 9, (o.userData.tall ??= tall(o)) * 85 + 60));
+    o.visible = p.distanceToSquared(b.center) < (b.radius + far) ** 2;
   }
 }

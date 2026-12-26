@@ -1,5 +1,7 @@
 import { indirect } from "./lighting.js";
 import * as T from "three";
+import { grey } from "./lean.js";
+import {SIZE,measured} from "./film.js";
 const V = T.Vector3,
   { sin, cos, PI } = Math;
 let seed = 9241;
@@ -26,11 +28,12 @@ function pbr(name, amt) {
     aoMap: arm,
     metalnessMap: arm,
     metalness: 1,
-    displacementMap: texture(name + "h"),
+    displacementMap: grey(texture(name + "h"), T.RedFormat),
     displacementScale: amt,
     displacementBias: -amt * 0.5,
     side: T.DoubleSide,
   });
+  m.defines = { ...m.defines, METRES: SIZE[name] };
   maps.push({ name, m, base, level: 0 });
   return m;
 }
@@ -178,7 +181,7 @@ const pot = rev([
 const round = new T.SphereGeometry(1, 9, 6),
   lid = new T.CylinderGeometry(1, 1, 1, 24),
   flat = new T.PlaneGeometry();
-const longBox = new T.BoxGeometry(1, 1, 1, 16, 10, 3);
+const longBox = measured(new T.BoxGeometry(1, 1, 1, 16, 10, 3));
 export function market({
   scene,
   plant,
