@@ -62,6 +62,8 @@ export function wear(spots){
  const none=new T.Matrix4()
  for(const [key,parts] of tiles)if(hit.has(key.slice(0,key.lastIndexOf('/')+1)))for(const o of parts){const a=o.instanceMatrix.array;let n=0;for(let i=0;i<a.length;i+=16)if(bareAt(a[i+12],a[i+14])){none.makeScale(0,0,0).setPosition(a[i+12],a[i+13],a[i+14]).toArray(a,i);n++}if(n)o.instanceMatrix.needsUpdate=true}
 }
+// How much of the grass is left, of what the ground could carry.
+const SPARSE=.24
 function tuft(kind){
  const p=[],c=[],index=[]
  for(let i=0;i<(kind===0?13:kind===1?23:11);i++){
@@ -148,6 +150,8 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    }
    if(grasses.Short&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
    const wild=.5+.27*sin(u*.41+1.7*sin(v*.23))+.23*sin(v*.67-u*.19+sin(u*.9))
+   // As thin as the trees: small clumps here and there, open ground between them.
+   if(rand()>SPARSE*(wild>.56?1.9:.45))continue
    const scale=(.69+.74*rand()+.38*density)*(.80+.36*wild)
    if(barren(u,v)){rand();rand();rand();continue}
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand(),.70+.85*wild*wild+.3*rand()])

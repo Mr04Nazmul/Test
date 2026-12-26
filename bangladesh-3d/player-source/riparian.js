@@ -43,6 +43,8 @@ export function banks(scene,height,bank,river,time){
    if(d<.15||d>5.65||!free(u,v))continue
    const k=Math.floor(u/23)*1000+Math.floor(v/23)
    if(barren(u,v)){random();random();random();continue}
+   // Most of the bank is open.
+   if(Math.sin(u*12.9898+v*78.233)*43758.5453%1+(Math.sin(u*12.9898+v*78.233)<0?1:0)>.3){random();random();random();continue}
    if(!cells.has(k))cells.set(k,[])
    cells.get(k).push([u,height(u,v)-.105,v,.48+random()*.42,.53+random()*.54+.2*seed,random()])
   }

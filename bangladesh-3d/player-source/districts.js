@@ -811,7 +811,7 @@ function doorstep(s, len) {
   const old = range;
   range = 1;
   for (const a of [-1, 1]) {
-    for (let j = 0; j < 29; j++) {
+    for (let j = 1; j < 29; j += 4) {
       const t = j / 29,
         z = 5.1 + (len - 6.7) * t,
         x = a * (1.24 + 0.22 * cos(j * 72 + s.variant));
@@ -830,7 +830,7 @@ function doorstep(s, len) {
         j,
       );
     }
-    for (let j = 0; j < 19; j++) {
+    for (let j = 1; j < 19; j += 4) {
       const x = a * (1.9 + j * 0.31),
         z = 8.76 + 0.29 * cos(j * 17 + s.variant);
       put(
@@ -848,7 +848,7 @@ function doorstep(s, len) {
       );
     }
     // Low broad-leaf understory inside the boundary, clear of the gate.
-    for (let j = 0; j < 4; j++) {
+    for (let j = 1; j < 4; j += 2) {
       const x = a * (2.45 + j * 1.35),
         z = 7.73;
       if (s.variant % 4 === 0 && a > 0) continue;
@@ -876,7 +876,7 @@ function verge(s) {
   const v = s.variant;
   range = 1;
   // Cluster grasses between gate and shoulder. Keep the 3.4 m gate clear.
-  for (let j = 0; j < 45; j++) {
+  for (let j = 0; j < 14; j++) {
     const x =
       (j % 2 ? 1 : -1) * (1.95 + 5.59 * (0.5 + 0.5 * sin(j * 128.85 + v)));
     const z = 8.57 + 0.69 * (0.5 + 0.5 * cos(j * 54.7));

@@ -164,9 +164,9 @@ export function gardens(ctx, kit) {
     if(!under.has(k))under.set(k,[])
     under.get(k).push([x,z,seed])
   }
-  grove.forEach(({x,z},i)=>{if(i%3===1)patch(x,z,i)})
-  for(let [x,z,w,d] of layout.ponds)for(let i=0;i<32;i++)patch(x+(w+5)*cos(i*2.4),z+(d+5)*sin(i*2.4),i)
-  for(let z=-486;z<493;z+=7){
+  grove.forEach(({x,z},i)=>{if(i%6===1)patch(x,z,i)})
+  for(let [x,z,w,d] of layout.ponds)for(let i=0;i<10;i++)patch(x+(w+5)*cos(i*2.4),z+(d+5)*sin(i*2.4),i)
+  for(let z=-486;z<493;z+=20){
     const x=266+41*sin((z-244)*.008)+22*sin(z*.016)+.19*Math.max(0,z-180)
     for(let side of [-1,1])patch(x+side*(25+3*cos(.026*z)+1.5*sin(z*.064)),z,z+500)
   }
@@ -174,7 +174,7 @@ export function gardens(ctx, kit) {
     const start=scene.children.length
     for(let [x,z,i] of cluster){
       const free=clearance(x,z)
-      for(let j=0;j<4;j++){
+      for(let j=0;j<2;j++){
         let u=x+2.5*cos(j*2.4+i),v=z+1.91*sin(j*2.4+i)
         if(Math.abs(u)>498||Math.abs(v)>498||!free(u,v)||bank(u,v)<1.25)continue
         const h=ctx.height(u,v)
