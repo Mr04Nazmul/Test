@@ -92,6 +92,8 @@ export async function start({scene,cam,canvas,bank}){
  const orbit=overview(cam,s,ui)
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
+ // What stands beside him to get into or onto; on the way there, a way back.
+ c.board=()=>{const a=ph.police.board,b=ph.transport?.board;return a.going?a:b?.going?b:a.on&&(!b?.on||a.far<=b.far)?a:b?.on?b:null}
  // The school: its students, their homes and the way between them.
  const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond

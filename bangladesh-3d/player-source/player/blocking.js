@@ -17,14 +17,34 @@ export function blocking(ph, s, cam) {
     }
     return true
   }
+  // Seen through a wall the picture begins some way off. A car that lies partly
+  // before that would be left as a loose bonnet and a pillar or two.
+  const at = new V()
+  function sawn([w, h, front, back], body) {
+    const near = cam.near; if (near < .3) return false
+    const o = body.translation(), y = Math.tan(cam.fov * Math.PI / 360) * 1.1, x = y * cam.aspect
+    if (Math.hypot(o.x - cam.position.x, o.z - cam.position.z) > near + 5) return false
+    q.copy(body.rotation())
+    for (let i = -1; i <= 1; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 8; k++) {
+      at.set(i * w, j * h / 2, back + (front - back) * k / 8).applyQuaternion(q).add(o).applyMatrix4(cam.matrixWorldInverse)
+      const d = -at.z; if (d > .05 && d < near && Math.abs(at.x) < d * x && Math.abs(at.y) < d * y) return true
+    }
+    return false
+  }
+  // Close enough to touch it, it would fill half the picture.
+  const beside = ([w, h, front, back], body) => {
+    a.copy(cam.position).sub(body.translation()).applyQuaternion(q.copy(body.rotation()).invert())
+    return Math.abs(a.x) < w + .3 && a.y < h + .3 && a.y > -.3 && a.z < front + .3 && a.z > back - .3
+  }
   return () => {
+    cam.updateMatrixWorld()
     const law = s.custody === 'held' || s.custody === 'ride'
     const test = (model, size, body, own) => {
       // While he is led to the car the camera looks for a free way itself.
-      const on = !own && !s.first && model.visible && between(size, body, law ? .12 : .93)
+      const on = !own && !s.first && model.visible && (between(size, body, law ? .12 : .93) || sawn(size, body) || !law && beside(size, body))
       if (on) { model.visible = false; hidden.add(model) }
     }
-    for (const c of ph.police?.cars || []) test(c.g, SIZE.pickup, c.car.body, ph.police.seat.car === c || s.custody === 'ride')
+    for (const c of ph.police?.cars || []) test(c.g, SIZE.pickup, c.car.body, ph.police.driving && ph.police.seat.car === c || s.custody === 'ride')
     for (const u of ph.transport?.all || []) {
       if (hidden.delete(u.model) && u.slot) u.model.visible = true
       if (u.slot && SIZE[u.id]) test(u.model, SIZE[u.id], u.cart.body, (s.riding || s.pushing) && ph.transport.cart === u.cart)

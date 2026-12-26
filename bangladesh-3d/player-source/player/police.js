@@ -11,7 +11,7 @@ import {swing} from '../transport/swing.js'
 const V=T.Vector3
 export async function police(scene,s,c,ph,man){
  const world=ph.world,setGate=station(scene,world)
- let open=false,angle=0
+ let open=false,nears=false,angle=0
  const seat=cabin(s,ph,man)
  setGate(0)
  const kit=await load()
@@ -44,15 +44,6 @@ export async function police(scene,s,c,ph,man){
  const apart=a=>{const q=a.g.worldToLocal(s.p.clone());return Math.hypot(Math.max(0,Math.abs(q.x)-.95),Math.max(0,-3.02-q.z,q.z-2.5),q.y)}
  const closest=()=>cars.filter(a=>!a.ai&&apart(a)<1.7).sort((a,b)=>apart(a)-apart(b))[0]
  const driven=()=>seat.driving?seat.car:null
- const gate=button('ফটক',()=>{
-  if(!idle()||gateDistance()>4)return
-  if(open&&(gateDistance()<1.2||cars.some(a=>Math.abs(a.g.position.z-96)<3&&Math.abs(a.g.position.x-102)<3)))return c.tell('ফটক খালি করুন')
-  open=!open
- })
- const door=button('দরজা',()=>{
-   const a=driven()||closest()
-   if(a&&Math.abs(a.car.speed)<.35)a.door=!a.door
- })
  const enter=button('চালান',()=>{
   if(seat.state==='going')return seat.enter()
   if(seat.driving){
@@ -68,6 +59,8 @@ export async function police(scene,s,c,ph,man){
   if(!seat.enter(a))return c.tell('দরজা খোলার জায়গা নেই')
   ph.law?.touched(a)
  })
+ // The way in is a door among the buttons under his thumb (hud.js).
+ const board={on:false,going:false,far:9,door:true,go:()=>enter.click()}
  // Parked with the brake on, two tons do not move for a man who leans on them.
  // Only another vehicle shoves it along.
  const upright=new V()
@@ -110,9 +103,21 @@ export async function police(scene,s,c,ph,man){
   back.copy(car.body.rotation()).invert()
   for(const side of [-1,1])for(let r=.2;r<2.5;r+=.25){spot.set(102+side*(2.5-r*Math.cos(a))-p.x,0,96-r*Math.sin(a)-p.z).applyQuaternion(back);if(Math.abs(spot.x)<1.02&&Math.abs(spot.z)<2.75)return true}
   return false})
+ // The gate opens of itself for whoever comes up to it, sooner for one on
+ // wheels, and shuts behind him. Going by on the road does not open it.
+ const last=new V()
+ function greet(){
+  const l=gateDistance(),yard=s.p.z<96,wheels=s.riding||s.pushing,to=(last.x-s.p.x)*(s.p.x-102)+(last.z-s.p.z)*(s.p.z-96)
+  const reach=wheels?yard||to>0?13:5:yard?5.5:4
+  if(s.custody||l>40)nears=false
+  else if(l<reach)nears=true
+  else if(l>(wheels?14:6.5))nears=false
+  last.copy(s.p)
+ }
  // The gate and the cars nobody of ours sits in.
  function around(dt,drive,input){
-  const next=T.MathUtils.damp(angle,open?1.55:0,6,dt)
+  greet()
+  const next=T.MathUtils.damp(angle,open||nears?1.55:0,6,dt)
   if(Math.abs(next-angle)>.00001&&!(strikes(next)&&!strikes(angle)))setGate(angle=next)
   for(const a of cars){
    if(a.ai)continue
@@ -175,15 +180,13 @@ export async function police(scene,s,c,ph,man){
   if(drive)drive.g.updateMatrixWorld(true)
   seat.paint(dt,c.input)
   const a=drive||closest()
-  door.hidden=!a||(drive?!seat.ready||Math.abs(drive.car.speed)>.35:!idle()||seat.state==='going')
-  enter.hidden=!drive&&seat.state!=='going'&&(!idle()||!a)
+  board.on=!drive&&(seat.state==='going'||idle()&&!!a);board.going=seat.state==='going';board.far=a?apart(a):9
+  enter.hidden=!drive
   say(enter,{going:'বাতিল',in:'উঠছেন…',over:'সরছেন…',leaving:'নামছেন…'}[seat.state]||(drive?'নামুন':'চালান'))
-  gate.hidden=!idle()||gateDistance()>4
-  say(gate,open?'ফটক বন্ধ':'ফটক খুলুন')
   siren.hidden=turn.hidden=lamp.hidden=handKey.hidden=hornKey.hidden=!drive||!seat.ready
   if(drive)s.horn=horn||!!c.input.horn
   say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h · '+(drive.car.gear<0?'R':Math.abs(drive.car.speed)<.3&&drive.car.gas<.05?'N':drive.car.gear):'')
   status.hidden=!status.textContent||!seat.ready
  }
- return {garage,tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return angle>1.2},get driving(){return seat.driving}}
+ return {garage,board,tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return angle>1.2},get driving(){return seat.driving}}
 }

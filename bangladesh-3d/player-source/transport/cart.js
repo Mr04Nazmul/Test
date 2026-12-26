@@ -468,6 +468,22 @@ export async function manual(scene, s, ph, man, id) {
     get cart() {
       return current.cart;
     },
+    // What the button with the door offers (player/hud.js).
+    board: {
+      get going() {
+        return !!approach && !s.riding;
+      },
+      get on() {
+        return !s.riding && !s.pushing && available() && (!!approach || distance(current) <= reach(current));
+      },
+      get far() {
+        return distance(current);
+      },
+      get door() {
+        return current.id === "cng";
+      },
+      go: mount,
+    },
     get id() {
       return current.id;
     },
@@ -521,6 +537,7 @@ export async function manual(scene, s, ph, man, id) {
           current.panel.querySelector(".mount"),
           approach ? "বাতিল" : current.label + " চালান" + key("R"),
         );
+        current.panel.querySelector(".mount").hidden = true;
         current.button.hidden = !!approach || !current.near() || current.id === "cng";
       }
     },

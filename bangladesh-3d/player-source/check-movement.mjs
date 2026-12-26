@@ -71,7 +71,7 @@ const groups={
    }
    out['grip '+name]=r
   }
-  const press=t=>{const b=[...document.querySelectorAll('.station-actions button')].find(b=>!b.hidden&&b.textContent.startsWith(t));if(!b)throw Error('no button '+t);b.click()}
+  const press=t=>{if(t==='চালান')return document.querySelector('[data-k=board]').click();const b=[...document.querySelectorAll('.station-actions button')].find(b=>!b.hidden&&b.textContent.startsWith(t));if(!b)throw Error('no button '+t);b.click()}
   for(const [n,id,t] of [['tea','tea',1.6],['water','water',3],['phone','phone',3],['eat','eat',2]]){reset();c.act(id);go(Math.round(t*60));look(n);if(s.using)c.act(s.using);go(40)}
   for(const [n,id] of [['bag',0],['cucumber',24],['plug',130],['stick',162],['pencil',151]]){reset();s.market.held=id;go(50);go(60,0,.8,false,1);look(n);s.market.held=null;go(20)}
   const fish=[...document.querySelectorAll('button')].find(b=>/মাছ ধরুন|ছিপ তুলুন/.test(b.textContent))
@@ -239,7 +239,7 @@ const groups={
  // then in with the driver's door against a wall.
  car(){
   const {s,ph,go,out,V}=K,{seat,cars:[a]}=ph.police,{watch,grip}=follow()
-  const press=t=>{const b=[...document.querySelectorAll('.station-actions button')].find(b=>!b.hidden&&b.textContent.startsWith(t));if(!b)throw Error('no button '+t);b.click()}
+  const press=t=>{if(t==='চালান')return document.querySelector('[data-k=board]').click();const b=[...document.querySelectorAll('.station-actions button')].find(b=>!b.hidden&&b.textContent.startsWith(t));if(!b)throw Error('no button '+t);b.click()}
   const doors=()=>Math.max(...a.doors.map(d=>Math.abs(d.door.rotation.y))),until=(state,most)=>{let n=0;while(seat.state!==state&&n++<most)go(1,0,0,false,0,watch);return n}
   const beside=k=>{s.p.copy(a.car.body.translation()).add(new V(1.6*k,0,-.7));ph.place();go(40)}
   beside(1);watch.reset();press('চালান');const walked=until('in',900)

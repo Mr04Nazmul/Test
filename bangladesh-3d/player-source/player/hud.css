@@ -126,6 +126,8 @@ body:has(#game .panel:not([hidden])) .cart-panel {display:none!important}
 #game .controls [data-k=strafe]{--x:2.2;--y:2.75}
 #game .controls [data-k=talk]{--x:3.28;--y:2.72}
 #game .controls [data-k=look]{--x:.52;--y:3.8}
+#game .controls [data-k=board]{--x:2.75;--y:4.15;--d:1.25;background:#0d4a3de0;border-color:#ffd98a;color:#ffe9b8}
+#game .controls [data-k=board] svg{width:54%;height:54%}
 #game .controls [data-k=interact]{--x:3.72;--y:1.62;--d:1.1}
 #game .controls [data-k=punch]{--x:3.72;--y:1.62;--d:1.15}
 #game .controls [data-k=kick]{--x:4.83;--y:1.6}

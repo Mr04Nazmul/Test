@@ -34,7 +34,7 @@ async function hear(name,q){
    if(q.use==='ride'){s.p.set(-32,2.3,97.1);ph.place();go(30);const u=ph.transport.all.find(u=>u.id==='roadster'&&u.slot);u.model.updateMatrixWorld(true);s.p.copy(u.model.localToWorld(new V(.7,.05,-.2)));ph.place();go(20);ph.transport.ride.toggle();go(220)}
    if(q.use==='boat'){const b=ph.boats.fleet[0];for(const n of [3,40]){s.p.copy(b.point(-2,0,-.5));s.p.y=1;ph.place();go(n)}ph.boats.toggle();till(()=>ph.boats.mode==='pilot')}
    if(q.use==='swim'){s.p.set(q.at[0],-.9,q.at[1]);ph.place();go(30)}
-   if(q.use==='police'){const a=ph.police.cars[0],seat=ph.police.seat;s.p.copy(a.car.body.translation()).add(new V(-1.6,0,-.7));ph.place();go(40);[...document.querySelectorAll('.station-actions button')].find(b=>b.textContent==='চালান').click();till(()=>seat.state==='in');a.siren=true}
+   if(q.use==='police'){const a=ph.police.cars[0],seat=ph.police.seat;s.p.copy(a.car.body.translation()).add(new V(-1.6,0,-.7));ph.place();go(40);document.querySelector('[data-k=board]').click();till(()=>seat.state==='in');a.siren=true}
    if(q.use==='commuter'||q.use==='cng'){s.p.set(-61,2.3,100.5);ph.place();go(30);ph.transport.deliver(q.use,{x:-60,y:2.1,z:98.9},-Math.PI/2);till(()=>ph.transport.ride.metrics?.state==='ride')}
    on=true;last=performance.now();loop=run();await wait(1500)
    if(q.use==='ride')s.bell=true
