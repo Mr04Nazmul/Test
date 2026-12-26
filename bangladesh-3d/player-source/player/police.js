@@ -12,7 +12,7 @@ import {swing} from '../transport/swing.js'
 const V=T.Vector3
 export async function police(scene,s,c,ph,man){
  const world=ph.world,setGate=station(scene,world)
- let open=false,nears=false,angle=0
+ let open=false,nears=false,slid=0,pace=0
  const seat=cabin(s,ph,man)
  setGate(0)
  const kit=await load()
@@ -99,12 +99,18 @@ export async function police(scene,s,c,ph,man){
  addEventListener('blur',()=>hand=horn=false)
  addEventListener('keydown',e=>{if(!driven())return;if(e.code==='Space')hand=true;if(e.code==='KeyN')horn=true})
  addEventListener('keyup',e=>{if(e.code==='Space')hand=false;if(e.code==='KeyN')horn=false})
- // Whether a leaf at angle `a` would stand in a car: then the gate waits.
+ // Whether a leaf, `k` open, would stand in a car or against somebody in the
+ // way in: then the gate waits.
  const spot=new T.Vector3(),back=new T.Quaternion()
- const strikes=a=>cars.some(({car})=>{const p=car.body.translation();if(dist(102,96)>60||Math.hypot(p.x-102,p.z-96)>6)return false
-  back.copy(car.body.rotation()).invert()
-  for(const side of [-1,1])for(let r=.2;r<2.5;r+=.25){spot.set(102+side*(2.5-r*Math.cos(a))-p.x,0,96-r*Math.sin(a)-p.z).applyQuaternion(back);if(Math.abs(spot.x)<1.02&&Math.abs(spot.z)<2.75)return true}
-  return false})
+ const strikes=k=>{
+  if(dist(102,96)>60)return false
+  const [from,,z]=setGate.leaf(k),on=q=>Math.abs(q.z-z)<.42&&Math.abs(q.x-102)<2.75&&Math.abs(q.x-102)>from-.36
+  if(on(s.p)||ph.residents?.some(a=>a.model&&!a.aboard&&on(a.body.translation())))return true
+  return cars.some(({car})=>{const p=car.body.translation();if(Math.hypot(p.x-102,p.z-96)>6)return false
+   back.copy(car.body.rotation()).invert()
+   for(const side of [-1,1])for(let r=from;r<2.6;r+=.2){spot.set(102+side*r-p.x,0,z-p.z).applyQuaternion(back);if(Math.abs(spot.x)<1.05&&Math.abs(spot.z)<2.78)return true}
+   return false})
+ }
  // The gate opens of itself for whoever comes up to it, sooner for one on
  // wheels, and shuts behind him. Going by on the road does not open it.
  const last=new V()
@@ -119,8 +125,14 @@ export async function police(scene,s,c,ph,man){
  // The gate and the cars nobody of ours sits in.
  function around(dt,drive,input){
   greet()
-  const next=T.MathUtils.damp(angle,open||nears?1.55:0,6,dt)
-  if(Math.abs(next-angle)>.00001&&!(strikes(next)&&!strikes(angle)))setGate(angle=next)
+  // It rolls: gets under way, runs, and slows down before the stop.
+  const goal=open||nears?1:0,left=goal-slid
+  if(left){
+   const want=Math.sign(left)*Math.min(goal?1.35:.75,.05+Math.sqrt(2*2.6*Math.abs(left)))
+   pace+=T.MathUtils.clamp(want-pace,-4.5*dt,4.5*dt)
+   let next=slid+pace*dt;if((goal-next)*left<=0||Math.abs(goal-next)<.002){next=goal;pace=0}
+   if(next<slid&&strikes(next))pace=0;else setGate(slid=next)
+  }
   for(const a of cars){
    if(a.ai)continue
    const {car}=a,p=car.body.translation(),active=a===drive
@@ -190,5 +202,5 @@ export async function police(scene,s,c,ph,man){
   say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h · '+(drive.car.gear<0?'R':Math.abs(drive.car.speed)<.3&&drive.car.gas<.05?'N':drive.car.gear):'')
   status.hidden=!status.textContent||!seat.ready
  }
- return {garage,board,tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return angle>1.2},get driving(){return seat.driving}}
+ return {garage,board,tick,around,paint,cars,seat,ui,cell:setGate.cell,gate(on){open=on},get gateOpen(){return slid>.8},get driving(){return seat.driving}}
 }

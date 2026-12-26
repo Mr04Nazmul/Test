@@ -128,23 +128,48 @@ export function station(scene,world){
   for(let i=0;i<8;i++)box(g,cream,side*7.52,.84,8.5-i*2.35,.33,1.7,.36)
  }
  box(g,navy,0,3.44,-4.4,14.25,.113,8.03)
- const gates=[]
+ // The gate: two steel leaves on wheels. They run on a rail along the inside of
+ // the wall and draw back behind it, so that nothing swings into the yard.
+ const steel=0x16305c,gold=0xc9a24a,TRACK=8.69,REST=2.47,LEAF=2.63,gates=[]
+ box(g,0x55595a,0,.072,TRACK,10.5,.022,.15);box(g,chrome,0,.09,TRACK,10.5,.03,.022)
  for(const side of [-1,1]){
-  const gate=new T.Group();g.add(gate);gate.position.set(side*2.5,0,9)
-  for(let i=0;i<12;i++)box(gate,forest,-side*(i+.5)*.206,.91,0,.043,1.66,.052)
-  for(const y of [.25,1.55])box(gate,forest,-side*1.23,y,0,2.46,.095,.09)
+  const gate=new T.Group(),wheels=[],at=x=>side*x;g.add(gate);gate.position.set(0,.105,TRACK)
+  // Frame, sheet below, bars above.
+  for(const x of [.05,LEAF/2,LEAF-.05])box(gate,steel,at(x),.90,0,.075,1.56,.065,.008)
+  for(const y of [.15,.84,1.64])box(gate,steel,at(LEAF/2),y,0,LEAF-.02,.075,.058,.008)
+  for(const x of [LEAF*.25+.012,LEAF*.75-.012]){
+   box(gate,0x122a52,at(x),.495,0,LEAF/2-.09,.63,.014)
+   for(const z of [-1,1])box(gate,0x1b3b6e,at(x),.495,z*.012,LEAF/2-.36,.38,.014,.006)
+  }
+  for(let i=0;i<14;i++){const x=.05+(i+.5)*(LEAF-.1)/14;if(Math.abs(x-LEAF/2)<.05)continue
+   box(gate,steel,at(x),1.27,0,.022,.84,.022)
+   const tip=mesh(gate,new T.ConeGeometry(.024,.095,4),gold,at(x),1.735,0);tip.rotation.y=Math.PI/4}
+  box(gate,steel,at(LEAF/2),1.24,0,LEAF-.1,.026,.03)
+  // The handle at the meeting edge, both sides.
+  for(const z of [-1,1]){box(gate,chrome,at(.05),1.08,z*.075,.026,.26,.022,.008);for(const y of [.98,1.18])box(gate,chrome,at(.05),y,z*.052,.022,.022,.04)}
   batch(gate)
-  const collider=world.createCollider(R.ColliderDesc.cuboid(1.23,.82,.06))
-  gates.push({gate,collider,side})
+  for(const x of [.42,LEAF-.42]){const w=new T.Group();w.position.set(at(x),.055,0);gate.add(w)
+   const o=mesh(w,new T.CylinderGeometry(.055,.055,.036,18),0x2b2f33,0,0,0);o.rotation.x=Math.PI/2
+   for(const a of [0,Math.PI/2])box(w,chrome,0,0,0,.078,.014,.044).rotation.z=a
+   batch(w);wheels.push(w)}
+  // What holds it upright: a pair of rollers on the pillar, at the middle rail.
+  for(const y of [.86,1.03])box(g,chrome,side*2.62,y,8.757,.07,.05,.06,.012)
+  // Only what closes the way in is solid; along the wall there is room for it.
+  const collider=world.createCollider(R.ColliderDesc.cuboid(1.25,.87,.045))
+  world.createCollider(R.ColliderDesc.cuboid(1.32,.675,.1125).setTranslation(102+side*3.83,2.675,87+8.7775))
+  gates.push({gate,wheels,collider,side})
  }
  batch(g)
- const swing=a=>{
-  for(const {gate,collider,side} of gates){
-   gate.rotation.y=-side*a
-   collider.setRotation(gate.quaternion)
-   collider.setTranslation(gate.localToWorld(new T.Vector3(-side*1.23,.91,0)))
+ // `k`: how far it stands open, 0 to 1.
+ const swing=k=>{
+  const l=k*REST,half=(2.51-l)/2
+  for(const {gate,wheels,collider,side} of gates){
+   gate.position.x=side*l;for(const w of wheels)w.rotation.z=-side*l/.055
+   collider.setEnabled(half>.03);collider.setHalfExtents({x:Math.max(.03,half),y:.87,z:.045})
+   collider.setTranslation({x:102+side*(l+half),y:2.95,z:87+TRACK})
   }
  }
+ swing.leaf=k=>[k*REST,k*REST+LEAF,87+TRACK]
  // The cell door, opened outwards by `a`.
  swing.cell=a=>{cage.rotation.y=-a;cage.updateMatrixWorld(true);bolt.setRotation(cage.quaternion);bolt.setTranslation(cage.localToWorld(new T.Vector3(.47,1.06,0)))}
  swing.cell(0)
