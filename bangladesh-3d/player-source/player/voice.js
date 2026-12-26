@@ -29,12 +29,12 @@ export function voices(s,world){
   v.stop=world.speak(f[0],{at,gain:f[2],rate:r,done(){if(speaking.get(who)===v)speaking.delete(who)}})
   return f[1]/r
  }
- const me=()=>{const l=Object.keys(book.me||{});if(l.length)say('me','me',l[Math.random()*l.length|0],()=>({x:s.p.x,y:s.p.y+1.5,z:s.p.z}))}
+ const me=()=>{const l=['উফ!','আহ্!','উহ্! মাগো!'].filter(x=>book.me?.[x]);if(l.length)say('me','me',l[Math.random()*l.length|0],()=>({x:s.p.x,y:s.p.y+1.5,z:s.p.z}))}
  return {say,me,mouth,talking:who=>{const l=lips.get(who);return !!l&&clock<l.to},file,get clock(){return clock},get speaking(){return speaking},tick(dt){
   clock+=dt
   for(const [k,v] of speaking){if(clock>v.until){v.stop();speaking.delete(k);continue}const p=v.at();v.d=hypot(p.x-s.p.x,p.z-s.p.z);world.follow(v.stop,p)}
   // A blow or a fall takes his own breath away.
-  if(health!==null&&health-s.health>1.3&&clock-hurt>1.1){hurt=clock;me()}health=s.health
+  if(health!==null&&health-s.health>1.3&&clock-hurt>1.1&&!s.visit){hurt=clock;me()}health=s.health
   // Cries of fear come without warning: they are fetched beforehand, one by one.
   if(world.ready&&ahead.length&&(first+=dt)>.12){first=0;if(seen||clock>4){seen=true;world.fetch(ahead.shift())}}
  }}

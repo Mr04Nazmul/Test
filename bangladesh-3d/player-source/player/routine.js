@@ -8,7 +8,7 @@ import {byRoad,sites} from './school/plan.js'
 import {steer} from './crowd.js'
 const {hypot,atan2,sin,cos,abs,PI,max}=Math
 //            from  to    where
-const DAY=[[88,520,'work'],[520,805,'home'],[805,1128,'work'],[1128,1325,'home'],[1325,1505,'evening']]
+const DAY=[[88,520,'work'],[520,880,'home'],[880,1590,'work'],[1590,1880,'home'],[1880,2280,'evening']]
 export const whereabouts=(t,shift=0)=>DAY.find(([a,b])=>t>=a+shift&&t<b+shift)?.[2]||'home'
 const spot=(b,x,z)=>[b.x+x*cos(b.a)+z*sin(b.a),b.z-x*sin(b.a)+z*cos(b.a)]
 let houses=null

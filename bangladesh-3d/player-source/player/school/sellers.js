@@ -14,4 +14,4 @@ export const SELLERS=[
  {id:'tea',x:-17.2,z:70.6,look:'06',clip:'serve',shade:.5,at:[[-.9,2.0],[1.0,2.1]],say:'চা দিমু ভাই?',goods:[['দুধ চা খান',10,'tea'],['বিস্কুট খান',5,'eat']]}
 ]
 export const PLACES=SELLERS.flatMap(v=>v.at.map(([x,z])=>({v,x:v.x+x,z:v.z+z,face:Math.atan2(-x*.8,-z)})))
-export const OPEN=[95,1290]
+export const OPEN=[95,1560]

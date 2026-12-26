@@ -506,7 +506,7 @@ export function school(roll,day){
   for(const a of people){const k=tools(a),last=k.legs.at(-1),chair={p:[...k.I.chair,k.I.face],seat:1},bed={p:[...k.I.bed,k.I.a],bed:1}
    if(last.set)k.move(homeward(a,last.set.p),last.set.kind==='tv'||last.set.kind==='fire'?'run':'walk')
    // Slate and chalk by the light of the lamp, then to bed.
-   const t=k.legs.at(-1).t1;if(t<T.sleep-30){k.legs.push(leg('shift',t,t+.9,'sit',{p:[...k.indoor,k.I.face],q:[...k.I.chair,k.I.face],seat:1,...k.tail}));k.stay(min(T.sleep-20,max(t+30,1470)),'write',chair);k.stay(T.sleep+a.early*60,'slate',chair)}
+   const t=k.legs.at(-1).t1;if(t<T.sleep-30){k.legs.push(leg('shift',t,t+.9,'sit',{p:[...k.indoor,k.I.face],q:[...k.I.chair,k.I.face],seat:1,...k.tail}));k.stay(min(T.sleep-20,max(t+30,T.dusk+40)),'write',chair);k.stay(T.sleep+a.early*60,'slate',chair)}
    k.stay(DAY,'lie',bed)
   }
  }
@@ -519,7 +519,7 @@ export function school(roll,day){
   const indoor=[I.chair[0],I.chair[1],LOW]
   move([...curve([indoor,...I.way,[...a.home.gate]],.4),...lane(road,w=>max(.45,w/2-.6),2),...lead(76,60,-1),...curve([...lead(50,12,-1),...hall(room,false),...aisle],.3)])
   const trip=legs[0].t1,set=max(16+a.i%5*2,T.bell-60-(a.i%7)*8-trip);legs[0].t0+=set;legs[0].t1+=set
-  legs.unshift(leg('stay',5,set,'idle',{p:[...indoor,I.face]}));legs.unshift(leg('stay',0,5,'lie',{p:[...I.bed,I.a],bed:1}))
+  {const up=max(5,set-11),down=min(up,16);legs.unshift(leg('stay',up,set,'idle',{p:[...indoor,I.face]}));if(up>down+4)legs.unshift(leg('stay',down,up,'sit',{p:[...I.chair,I.face],seat:1}));legs.unshift(leg('stay',5,up>down+4?down:up,'idle',{p:[...indoor,I.face]}))}legs.unshift(leg('stay',0,5,'lie',{p:[...I.bed,I.a],bed:1}))
   const teach=t1=>{let t=legs.at(-1).t1;while(t<t1-.01){const dt=min(t1-t,8+r()*10);until(t+dt,r()<.6?'teach':'idle',{p:desk});t+=dt}}
   // Somebody comes late: the teacher goes to the door and has a word with him.
   const kid=people.find(q=>q.room===room&&late.has(q)),g=kid&&plan.get(kid).find(l=>l.scold)
@@ -536,7 +536,7 @@ export function school(roll,day){
   else{move([...down,...around([seen[0],seen[1]],1)]);const p2=polyline([...back(around([seen[0],seen[1]],-1)),...curve([...hall(room,false),...aisle],.3)]);until(T.back-lasts(p2,PACE.adult,.4)-6,'idle',{p:seen});push('move',lasts(p2,PACE.adult,.4),'walk',{path:p2,ramp:.4})}
   teach(T.close+22+(a.i%6)*2.5)
   move([...curve([...back(aisle),...back(hall(room,true)),...lead(12,78,1)],.3),...lane(turned(road),w=>max(.45,w/2-.6),2),...curve([[...a.home.gate],...back(I.way),indoor],.4)])
-  until(T.night+40,'idle',{p:[...indoor,I.face]});until(DAY,'lie',{p:[...I.bed,I.a],bed:1})
+  {const f=legs.at(-1).t1;until(f+11,'idle',{p:[...indoor,I.face]});until(T.sleep-90,'write',{p:[...I.chair,I.face],seat:1})}until(DAY,'lie',{p:[...I.bed,I.a],bed:1})
   plan.set(a,legs)
  }
  // ---- the rickshaws

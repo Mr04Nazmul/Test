@@ -43,6 +43,13 @@ export function props(draw){
   for(const x of [-.8,0,.8])for(let i=0;i<9;i++){const z=-1.45+i*.36+rnd(i,x)*.08,s=.75+.5*rnd(x,i);for(let j=0;j<6;j++)parts.push(leaf(.21*s*(j%2?.8:1),.085*s,j%2?.95:.6,j*1.05+i,x+(rnd(i,j)-.5)*.03,z,['#47732a','#5b8a35','#3b6426','#6d9440'][(i+j)%4]))}
   O.bed=draw.things(soft(parts),solid,10)}
  O.ladle=draw.things(tint(cyl(.007,.009,.46,6),'#8a6a42').translate(0,-.12,0),solid,14,false)
+ // At home: a plate of rice, a quilt over the knees, a basket half made, a
+ // copybook, a mat to sleep on.
+ O.plate=draw.things(soft([tint(cyl(.135,.095,.022,20),'#c9ced2').translate(0,.012,0),tint(new T.SphereGeometry(.082,14,7,0,PI*2,0,PI/2).scale(1,.45,1),'#f6f2e6').translate(-.02,.022,0),tint(new T.SphereGeometry(.034,10,6).scale(1,.5,1),'#b5651f').translate(.065,.032,.02),tint(cyl(.036,.028,.10,12),'#a9c4cf').translate(.20,.05,.03)]),solid,12)
+ {const g=new T.PlaneGeometry(.56,.50,12,10).rotateX(-PI/2),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.085+.05*Math.cos(x*5.2)*Math.cos(z*4.4)+.008*Math.sin(x*31+z*17)-.5*Math.max(0,Math.abs(x)-.17)**1.3)}g.computeVertexNormals();O.quilt=draw.things(tint(g,'#ffffff'),solid,12)}
+ O.basket=draw.things(soft([tint(cyl(.17,.12,.17,18,true),'#b8924f').translate(0,.09,0),tint(cyl(.12,.12,.012,18),'#8f6c38').translate(0,.01,0),...[0,1,2].map(i=>tint(new T.TorusGeometry(.133+.018*i,.006,5,20).rotateX(PI/2),'#8a6630').translate(0,.035+.05*i,0)),...[...Array(9)].map((_,i)=>{const a=i*.698;return tint(cyl(.004,.004,.12,4),'#cfae6b').translate(.17*Math.cos(a),.21,.17*Math.sin(a))})]),solid,10)
+ O.book=draw.things(join([-1,1].flatMap(s=>[tint(new T.BoxGeometry(.13,.008,.19),'#f4f0e0').rotateZ(s*.18).translate(s*.064,.014,0),tint(new T.BoxGeometry(.136,.005,.198),'#a23b32').rotateZ(s*.18).translate(s*.066,.007,0)])),solid,8,false)
+ O.mat=draw.things(at(tint(new T.BoxGeometry(.80,.014,1.85),'#c9a35a'),0,.007,0),solid,10,false)
  // Open shelves for sandals, for the mosques that have none.
  O.rack=draw.things(join([...[-1,1].flatMap(a=>[-1,1].map(b=>at(tint(new T.BoxGeometry(.05,1.02,.05),'#6d4a2b'),a*.93,.51,b*.15))),...[0,1,2].flatMap(j=>[-1,0,1].map(k=>at(tint(new T.BoxGeometry(1.86,.026,.098),['#8a6239','#7f5932','#94693e'][(j+k+3)%3]),0,.117+.29*j,k*.108))),at(tint(new T.BoxGeometry(1.94,.03,.37),'#7a5430'),0,1.03,0)]),solid,8)
  O.staff=draw.things(at(tint(cyl(.013,.016,1.15,6),'#6b4726'),0,.575,0),solid,2)

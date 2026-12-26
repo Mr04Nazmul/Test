@@ -1,4 +1,5 @@
 import {inView} from '../bubble.js'
+import {fits} from '../sense.js'
 // What kind of person each of them is, and what they do about him: one says
 // salaam, one wants to show his marks, one is afraid, one plays a trick, a
 // teacher tells him off, and three of the big boys look for a quarrel. Whoever
@@ -60,7 +61,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  const at=new T.Vector3()
  out.words=[]
  function say(p,line,time=2.7){
-  if(!line||p.dist>16)return false
+  if(!line||p.dist>16||p.leg?.bed||s.visit&&!p.leg?.sermon||!fits(line))return false
   let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
   time=max(time,.3+(s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0))
   b.p=p;b.until=now()+time;b.el.textContent=line;b.w=b.tall=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
@@ -68,12 +69,12 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  // Girls and the women who teach do not quarrel with him: they are afraid.
  const lady=p=>p.a.kind==='girl'||!!p.a.teacher&&['02','04'].includes(p.a.look)
  const cry=p=>p.a.teacher?'বাঁচান! বাঁচান!':pick(LINES.afraid)
- const kindOf=p=>p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
+ const kindOf=p=>p.par?p.a.role==='woman'?'w':p.a.student?'b':p.a.i%2?'m1':'m2':p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
  function words(){
   const taken=[]
   for(const b of boxes)if(b.p){
-   const p=b.p;if(now()>b.until||p.dist>18){b.p=null;b.el.style.display='none';continue}
-   at.set(p.px,p.py+1.86*p.k*(p.a.teacher||p.stray||p.a.seller||p.rider?1.09:1)-.35*(p.sat||0),p.pz).project(cam)
+   const p=b.p;if(now()>b.until||p.dist>18||s.visit&&!p.leg?.sermon){b.p=null;b.el.style.display='none';continue}
+   at.set(p.px,p.py+1.86*p.k*(p.a.teacher||p.stray||p.a.seller||p.rider?1.09:1)-.35*(p.sat||0)-(p.low_||0),p.pz).project(cam)
    const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue
    // Two who speak at once: one above the other.
    const w=b.w||=b.el.offsetWidth,[x,y0]=inView((at.x+1)/2*innerWidth,(1-at.y)/2*innerHeight,w,b.tall||=b.el.offsetHeight);let y=y0

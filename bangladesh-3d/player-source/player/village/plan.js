@@ -4,6 +4,7 @@
 // muezzin too, has his whole day laid out before it begins.
 import {DAY,byRoad,polyline,sites,smooth,sample,along} from '../school/plan.js'
 import {outer} from '../../land.js'
+import {live} from './household.js'
 const {sin,cos,PI,hypot,atan2,min,max,floor,abs}=Math
 const random=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
 const shuffle=(l,r)=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -14,10 +15,10 @@ const shuffle=(l,r)=>{const a=[...l];for(let i=a.length-1;i>0;i--){const j=floor
 export const START=430,BREAK=START+DAY
 export const PRAYERS=[
  {id:'dhuhr',name:'যোহর',azan:532,call:154,jamaat:727,rakat:4},
- {id:'asr',name:'আসর',azan:836,call:154,jamaat:994,rakat:4},
- {id:'maghrib',name:'মাগরিব',azan:1130,call:154,jamaat:1288,rakat:3},
- {id:'isha',name:'এশা',azan:1369,call:154,jamaat:1525,rakat:4,quick:true},
- {id:'fajr',name:'ফজর',azan:1613,call:188,jamaat:DAY+63,rakat:2}]
+ {id:'asr',name:'আসর',azan:1090,call:154,jamaat:1248,rakat:4},
+ {id:'maghrib',name:'মাগরিব',azan:1620,call:154,jamaat:1778,rakat:3},
+ {id:'isha',name:'এশা',azan:2110,call:154,jamaat:2266,rakat:4,quick:true},
+ {id:'fajr',name:'ফজর',azan:2600,call:188,jamaat:DAY+63,rakat:2}]
 // The sermon on Friday, and the second call to prayer before it.
 export const SERMON={from:689,to:724}
 export const turn=t=>t<START?t+DAY:t                       // clock to their day
@@ -102,7 +103,7 @@ export function*parish(m,seed=1){
 const flip=l=>[...l].reverse()
 export function between(A,B,keep){
  // Within one yard nobody goes round by the gate.
- const own=A.key===B.key,a=own&&B.yard?(A.out||[]).slice(0,1):A.out||[],b=own&&A.yard?(B.out||[]).slice(0,1):B.out||[],from=a.at(-1)||A.p,to=b.at(-1)||B.p
+ const own=A.key===B.key,a=own&&B.yard?(A.out||[]).slice(0,A.steps||1):A.out||[],b=own&&A.yard?(B.out||[]).slice(0,B.steps||1):B.out||[],from=a.at(-1)||A.p,to=b.at(-1)||B.p
  let mid=[];if(A.key===B.key&&A.key)mid=[];else if(hypot(from[0]-to[0],from[1]-to[1])>1.5){const w=byRoad(from,to)||[]
   // To the left of the road, a little differently each.
   const shifted=w.map(([x,z,wd],i)=>{const p=w[max(0,i-1)],q=w[min(w.length-1,i+1)],dx=q[0]-p[0],dz=q[1]-p[1],l=hypot(dx,dz)||1,o=max(.1,min(wd/2-.45,.35+keep*1.3));return [x+dz/l*o,z-dx/l*o]})
@@ -128,12 +129,14 @@ export function*village(par,places,day,known=new Map(),again=0){
  // and some in the afternoon; never the whole village.
  const anglers=ponds.length&&r()<.86?2+floor(r()*4):0,reach0=(a,p)=>hypot(a.home.gate[0]-p.x,a.home.gate[1]-p.z)*(.7+r()*.6),closest=(l,p)=>l.map(a=>({a,d:reach0(a,p)})).sort((x,y)=>x.d-y.d).map(e=>e.a),water=ponds.length?ponds[floor(r()*ponds.length)]:null,grown=water?closest(men.filter(a=>!a.student),water):[]
  for(const a of men)a.jobs=[]
+ // Who shares a house shares the room: each has places of his own in it.
+ {const n=new Map();for(const a of [...people].sort((a,b)=>(b.role==='woman')-(a.role==='woman')))if(a.home&&a.role!=='friday'){const k=n.get(a.home.id)||0;n.set(a.home.id,k+1);a.slot=k}}
  // Their hours at the water are kept free: who fishes then misses a prayer.
- grown.slice(0,anglers).forEach((a,i)=>{const late=i%2===(day%2),net=i%3===1&&water.casts.length>0;a.jobs.push({kind:'fish',pond:water,net,from:late?800+r()*40:DAY+112+r()*30,length:net?120+r()*40:150+r()*50})})
+ grown.slice(0,anglers).forEach((a,i)=>{const late=i%2===(day%2),net=i%3===1&&water.casts.length>0;a.jobs.push({kind:'fish',pond:water,net,from:late?870+r()*60:DAY+112+r()*30,length:net?120+r()*40:150+r()*50})})
  const wet=ponds.filter(p=>p.waters.length),tank=wet.length?wet[floor(r()*wet.length)]:null
  if(tank)closest(men.filter(a=>!a.jobs.length),tank).slice(0,3+floor(r()*3)).forEach((a,i)=>a.jobs.push({kind:'bath',pond:tank,from:i<2?START+4+i*22:DAY+116+(i-2)*34+r()*20,length:52+r()*14}))
  const books=new Map(),used=new Map(),claim=(pond,kind)=>{const k=pond.id+kind,n=used.get(k)||0;used.set(k,n+1);return pond[kind][n%pond[kind].length]}
- const homeOf=a=>a.home?a.house??={key:a.home.id,hid:true,p:[...spot(a.home,0,a.home.front-1.2),a.home.near?2.32:NaN,a.home.a],out:[[...a.home.door],[...a.home.gate]]}:a.house??={key:'mosque',p:m.slot(a.role==='imam'?-1.7:a.role==='talib'?-4.3-.85*a.n:-3.2,m.big?-4.35:-6.6,a.role==='imam'?.5:.9),out:[m.slot(-.35,m.big?-4.2:-6.3).slice(0,3),...flip(m.enter)]}
+ const homeOf=a=>a.home&&a.home.room&&a.role!=='friday'&&a.slot<3?a.house??={key:a.home.id,room:a.home.room,steps:2,p:a.home.room.spots[a.slot][0],out:[...a.home.room.out,[...a.home.gate]]}:a.home?a.house??={key:a.home.id,hid:true,p:[...spot(a.home,0,a.home.front-1.2),a.home.near?2.32:NaN,a.home.a],out:[[...a.home.door],[...a.home.gate]]}:a.house??={key:'mosque',p:m.slot(a.role==='imam'?-1.7:a.role==='talib'?-4.3-.85*a.n:-3.2,m.big?-4.35:-6.6,a.role==='imam'?.5:.9),out:[m.slot(-.35,m.big?-4.2:-6.3).slice(0,3),...flip(m.enter)]}
  const way=(a,A,B)=>{const k=A.p.slice(0,2).map(v=>v.toFixed(1))+'>'+B.p.slice(0,2).map(v=>v.toFixed(1))+floor(a.own*3);let p=trips.get(k);if(!p)trips.set(k,p=between(A,B,floor(a.own*3)/3));return p}
  // Slots are given out in the order in which they will arrive.
  for(const [i,a] of people.entries())if(a.home){way(a,homeOf(a),seatIn(m,m.slots[0]));if(i%3===2)yield}
@@ -148,7 +151,7 @@ export function*village(par,places,day,known=new Map(),again=0){
  for(const a of people){
   yield
   const legs=[],home=homeOf(a);let here=home,t=START,dress='day'
-  const stay=(until,clip,o={})=>{if(until>t+.01){legs.push({k:'stay',t0:t,t1:until,clip,p:here.p,dress,...o,...(here.hid?{hid:true}:{})});t=until}}
+  const stay=(until,clip,o={})=>{if(here.room&&!o.bathing){if(until>t+.01)t=live({push:g=>legs.push(g),t0:t,until,q:here.room,slot:a.slot,role:a.role==='woman'?'woman':a.student?'boy':'man',r,dress});return}if(until>t+.01){legs.push({k:'stay',t0:t,t1:until,clip,p:here.p,dress,...o,...(here.hid?{hid:true}:{})});t=until}}
   const walk=(to,by)=>{ // so as to be there at `by`, or as soon as he can
    const p=way(a,here,to),d=p.length/a.pace+.5;if(p.length<.05){here=to;return}
    if(by!==undefined&&by-d>t)stay(by-d,here.clip||'idle',here.more)
@@ -191,7 +194,7 @@ export function*village(par,places,day,known=new Map(),again=0){
    // the meals, the yard swept early and before evening; in between her bath
    // and an hour with the neighbour.
    const bath=places.baths?.get(a.home.id),yard=places.yards?.get(a.home.id)||{},stoop=places.stoops?.get(a.home.id),o=a.own
-   const jobs=[[a.own<.55?DAY+135+o*330:START+20+o*60,'bath'],[START+4+o*26,'cook',86],[566+o*20,'dishes',44],[800+o*24,'dishes',46],[1004+o*30,'cook',80],[1112+o*14,'sweep'],[DAY+90+o*20,'sweep'],[DAY+152+o*24,'cook',70],...shuffle([640,880,DAY+262],r).slice(0,2).map(u=>[u,'sit'])].sort((x,y)=>x[0]-y[0])
+   const jobs=[[a.own<.55?DAY+135+o*330:START+20+o*60,'bath'],[START+4+o*26,'cook',86],[600+o*20,'cook',80],[960+o*24,'dishes',46],[1400+o*40,'cook',80],[1530+o*30,'sweep'],[DAY+90+o*20,'sweep'],[DAY+152+o*24,'cook',70],...shuffle([720,1060,1290,DAY+262],r).slice(0,2).map(u=>[u,'sit'])].sort((x,y)=>x[0]-y[0])
    for(const [u,job,d] of jobs){
     if(t>u+45||u>BREAK-90)continue
     if(job==='bath'){if(bath&&r()<.85){walk(bath.at,u);here={...bath.at,hid:true};stay(t+48+r()*24,'idle',{bathing:bath});here=bath.at;walk(home)}}
@@ -217,11 +220,11 @@ export function*village(par,places,day,known=new Map(),again=0){
   const fill=until=>{
    const room=()=>until-t
    const errand=(place,length,clip,o,cloth='day')=>{change(cloth);const d=reach(here,place),back=reach(place,home)+12;if(room()<d+back+30||!book(place,t+d-6,min(t+d+length,until-back)+6))return false;walk(place);const stop=min(t+length,until-back);const f=typeof clip==='function'?clip:()=>stay(stop,clip,o);f(stop);return true}
-   if(a.role==='friday'||a.student&&(t<830||t>DAY+80))return
+   if(a.role==='friday'||a.student&&(t<860||t>DAY+80))return
    // In the garden with hoe and hand while it is light; late in the
    // afternoon and at night the benches of the tea stall.
-   if(!a.student&&room()>95&&(t<700||t>826&&t<1100||t>DAY+96)&&r()<.62){const g=places.gardens||[],l=g.filter(q=>hypot(q.x-a.home.gate[0],q.z-a.home.gate[1])<120);if(l.length){const q=l[floor(r()*l.length)].work[floor(r()*2)];errand({...q,tool:'hoe'},80+r()*80,stop=>{for(let k=0;t<stop-1;k++)stay(min(stop,t+(k%2?17:23)),k%2?'weed':'hoe',{tool:'hoe',work:'garden'})})}}
-   if(!a.student&&room()>70&&(t<700||t>1000&&t<1110||t>1290&&t<1730)&&r()<.7){const l=(places.tea||[]).filter(q=>hypot(q.p[0]-a.home.gate[0],q.p[1]-a.home.gate[1])<170);for(let k=0;k<3&&l.length;k++)if(errand(l[floor(r()*l.length)],60+r()*90,r()<.5?'bench':'bench-talk',{sociable:true,bench:true}))break}
+   if(!a.student&&room()>95&&(t<700||t>826&&t<1540||t>DAY+96)&&r()<.62){const g=places.gardens||[],l=g.filter(q=>hypot(q.x-a.home.gate[0],q.z-a.home.gate[1])<120);if(l.length){const q=l[floor(r()*l.length)].work[floor(r()*2)];errand({...q,tool:'hoe'},80+r()*80,stop=>{for(let k=0;t<stop-1;k++)stay(min(stop,t+(k%2?17:23)),k%2?'weed':'hoe',{tool:'hoe',work:'garden'})})}}
+   if(!a.student&&room()>70&&(t<700||t>1350&&t<1600||t>1860&&t<2470)&&r()<.7){const l=(places.tea||[]).filter(q=>hypot(q.p[0]-a.home.gate[0],q.p[1]-a.home.gate[1])<170);for(let k=0;k<3&&l.length;k++)if(errand(l[floor(r()*l.length)],60+r()*90,r()<.5?'bench':'bench-talk',{sociable:true,bench:true}))break}
    // A word with the neighbours by the road or before the mosque.
    for(let n=0;n<2&&room()>110;n++){const p=company(t);if(!p||r()<.25)break;if(!errand(p,50+r()*110,r()<.5?'talk':'chat',{sociable:true},dress))break}
    const y=places.stoops?.get(a.home.id);if(y&&room()>70&&r()<.55){if(here!==home)walk(home);const s=min(until-14,t+60+r()*90);walk(y.man);stay(s,'ground',{sociable:true})}
@@ -247,7 +250,7 @@ export function*village(par,places,day,known=new Map(),again=0){
    const late=t;if(late<=c.jamaat+.1){stay(c.jamaat,'qiyam');pray(c)}else row(c,late)
    here=seat;const last=m.rows.length-1
    stay(t+(last-seat.row)*3.2+abs(m.slots.find(s=>s.p===seat.p)?.x||0)*.7+r()*2,'dua-sit')
-   here.wait=c.id==='maghrib'&&a.own<.6&&calls[3].seats.has(a)||m.big&&c.id==='dhuhr'&&a.own<.5&&calls[1].seats.has(a);if(here.wait){here.clip='jalsa';here={...here,out:here.out};continue}
+   here.wait=c.id==='maghrib'&&a.own<.25&&calls[3].seats.has(a)||m.big&&c.id==='dhuhr'&&a.own<.5&&calls[1].seats.has(a);if(here.wait){here.clip='jalsa';here={...here,out:here.out};continue}
    if(c.id==='fajr'){const stop=min(DAY+215+r()*100,BREAK-reach(seat,home)-50),q=stop>t+60&&circle(t,stop+4);if(q){here={...here,out:[]};walk({...aside(q),out:[]});here=aside(q);stay(stop,sits(),{listens:'quran'})}}
    // Outside they greet each other before going home.
    if(r()<.4&&c.id!=='fajr'&&c.id!=='isha'){const y=m.yard[a.i%4],to={key:'mosque',p:y,out:[m.enter[0]]},p=polyline([seat.p,...seat.out,y].map(p=>[p[0],p[1],p[2]??NaN])),e=p.length/a.pace;if(!legs.some(()=>false)&&claimYard(a.i%4,t+e)){legs.push({k:'move',t0:t,t1:t+e,clip:'walk',path:p,ramp:.35,dress});t+=e;here=to;stay(t+24+r()*40,'chat',{sociable:true})}}

@@ -1,4 +1,5 @@
 import {inView} from './bubble.js'
+import {fits} from './sense.js'
 // What goes on in the people of the village: gladness, fear, anger, and what
 // they remember of him. One who is afraid runs to some other place, hides there,
 // calls the police if it was bad enough, and goes on with his day from there.
@@ -41,7 +42,8 @@ export function temper(s,ph,residents,cam){
  const boxes=Array.from({length:5},()=>{const el=document.createElement('div');el.className='said';el.style.cssText='position:fixed;left:0;top:0;z-index:20;max-width:210px;padding:4px 10px;border-radius:13px;background:#fffdf4ee;color:#1d2a22;font:600 13px/1.3 system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 1px 5px #0006;will-change:transform;display:none';document.body.append(el);return {el,a:null,until:0}})
  const words=[],at=new V()
  function say(a,line,time=2.8){
-  if(!line||!a.model)return false
+  // Where people pray nobody talks, he least of all.
+  if(!line||!a.model||s.visit||!fits(line))return false
   // In a brawl not everybody shouts at once: the view stays free.
   if(s.fight>0&&!a.police&&boxes.filter(b=>b.a&&b.a!==a&&clock<b.until).length>=2)return false
   if(HARSH.has(line)&&lady(a))line=pick(SAY.afraid)
@@ -56,7 +58,7 @@ export function temper(s,ph,residents,cam){
   const taken=[]
   for(const b of boxes){
    if(!b.a)continue
-   if(clock>b.until||!b.a.model){b.a=null;b.el.style.display='none';continue}
+   if(clock>b.until||!b.a.model||s.visit){b.a=null;b.el.style.display='none';continue}
    const head=b.a.rig?.bones.Head;if(head)head.getWorldPosition(at);else at.copy(b.a.model.position).setY(b.a.model.position.y+b.a.h-.1)
    if(at.distanceTo(s.p)>24){b.el.style.display='none';continue}
    at.y+=.34;at.project(cam);const show=at.z<1&&abs(at.x)<1.05&&abs(at.y)<1.1;b.el.style.display=show?'block':'none';if(!show)continue

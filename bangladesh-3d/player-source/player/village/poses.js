@@ -6,6 +6,7 @@ const {sin,cos,PI,max,min}=Math
 export const chores=({u,hipY,stand,wave})=>{
  const mix=(a,b,k)=>a+(b-a)*k,S=s=>s?-1:1,part=(f,a,b)=>{const x=min(1,max(0,(f-a)/(b-a)));return x*x*(3-2*x)}
  const low=(h,bend)=>{h.hips(0,.235*u,-.12*u);h.pelvis(.32);for(const s of [0,1])h.step(s,[S(s)*.12*u,h.sole,(.05-.05*s)*u],[.40,1,.9],0,.32);h.body(bend)}
+ const floor=(h,bend)=>{h.hips(0,.11*u,0);h.body(bend);for(const s of [0,1])h.step(s,[S(s)*.10*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9)}
  return {
   // Bent over the short broom of coconut ribs, one hand on the back.
   sweep:[18,1.5,(h,f)=>{const w=wave(f),l=.5+.5*wave(f,2,.25);h.hips(.012*w,hipY-.03*u,-.10*u);h.pelvis(.62,.05*w);h.bend(.80,.92,1.0,.92,.80);stand(h);h.hold(1,[(-.05+.17*w)*u,(.47+.03*l)*u,.40*u],[1,-.4,-.6]);h.hold(0,[.10*u,.93*u,-.14*u],[1,.3,-.9])}],
@@ -18,6 +19,13 @@ export const chores=({u,hipY,stand,wave})=>{
   // The hoe goes up slowly and comes down fast.
   hoe:[24,1.9,(h,f)=>{const a=f<.55?part(f,0,.50):1-part(f,.55,.72),d=part(f,.60,.74)*(1-part(f,.84,1));h.hips(0,hipY-(.03+.03*(1-a))*u,(-.07*(1-a)+.01*a)*u);h.pelvis(mix(.42,.04,a));h.bend(mix(.62,.02,a),mix(.74,.0,a),mix(.82,-.02,a),mix(.70,.02,a),mix(.62,.10,a));for(const s of [0,1])h.step(s,[S(s)*.105*u,h.sole,(s?-.10:.10)*u],[.14,.15,1],0,.2)
    h.hold(1,[-.04*u,mix(.62,1.18,a)*u,mix(.36,.24,a)*u],[1,-.5,-.4]);h.hold(0,[.05*u,mix(.50,1.30,a)*u,mix(.56,.36,a)*u-.02*d*u],[1,-.5,-.3])}],
+  // On the floor at home, the legs crossed: eating with the right hand, sewing a
+  // quilt or weaving a basket, folding the washing, reading in a copybook.
+  meal:[20,3.4,(h,f)=>{const a=part(f,.18,.42)*(1-part(f,.60,.84)),w=wave(f,4)*(1-a);floor(h,.26-.08*a);h.head(.26-.16*a,.03*wave(f));h.hold(1,[(-.03+.02*w)*u,mix(.13,.60,a)*u,mix(.40,.17,a)*u],[1,-.4,-.3]);h.hold(0,[.17*u,.25*u,.22*u],[1,-.3,-.5])}],
+  quilt:[20,2.6,(h,f)=>{const a=part(f,.10,.45)*(1-part(f,.60,.92));floor(h,.30+.01*wave(f));h.head(.40,.05*wave(f));h.hold(1,[(-.05-.11*a)*u,(.24+.13*a)*u,(.31+.03*a)*u],[1,-.5,-.3]);h.hold(0,[.08*u,.23*u,.31*u],[1,-.5,-.3])}],
+  basket:[18,1.7,(h,f)=>{const a=wave(f),b=wave(f,1,.25);floor(h,.34+.02*b);h.head(.36,.06*a);h.hold(1,[(-.09+.04*a)*u,(.27+.035*b)*u,(.36+.02*a)*u],[1,-.5,-.3]);h.hold(0,[(.10+.03*b)*u,(.26-.03*a)*u,.36*u],[1,-.5,-.3])}],
+  linen:[20,3.6,(h,f)=>{const a=part(f,.05,.35)*(1-part(f,.55,.85));floor(h,.30-.06*a);h.head(.32-.05*a);for(const s of [0,1])h.hold(s,[S(s)*(.07+.15*a)*u,(.17+.20*a)*u,(.36-.04*a)*u],[1,-.4,-.3])}],
+  book:[12,5,(h,f)=>{floor(h,.28+.012*wave(f));h.head(.40+.02*wave(f,2),.07*wave(f));for(const s of [0,1])h.hold(s,[S(s)*.075*u,.235*u,.30*u],[1,-.5,-.4])}],
   weed:[18,2.8,(h,f)=>{const a=part(f,.10,.30)*(1-part(f,.55,.80)),w=wave(f,3)*a;low(h,.55+.14*a);h.head(.34,.10*wave(f));h.hold(1,[(-.07+.02*w)*u,mix(.34,.10,a)*u,mix(.30,.46,a)*u],[1,-.3,-.3]);h.hold(0,[.12*u,mix(.36,.16,a)*u,mix(.26,.40,a)*u],[1,-.3,-.3])}],
  }
 }

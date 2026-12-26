@@ -4,12 +4,15 @@
 import {ponds} from '../../land.js'
 import {byRoad} from '../school/plan.js'
 import {homes as houses,stores} from '../../structures.js'
+import {room as inner} from './household.js'
 const {sin,cos,hypot,atan2,PI,min,abs}=Math
-export function*survey(par,{ways,bank,river,level}){
+export function*survey(par,{ways,bank,river,level,kids}){
  const {m,homes}=par,out={ponds:[],baths:new Map(),stoops:new Map(),yards:new Map(),gardens:[],tea:[],talks:[],booths:[]}
  const free=(x,z,y=level(x,z),r=.3)=>[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>ways.level(Math.round((x+a)*2),Math.round((z+b)*2),y,.35)>=0)
  function*route(from,to,most=70){const j=ways.ask({x:from[0],y:level(from[0],from[1]),z:from[1]},{x:to[0],y:level(to[0],to[1]),z:to[1]},{most});let n=0;while(!j.done){if(++n>900){j.dead=true;return null}yield 'wait'}return j.way?.whole?j.way.points.map(p=>[p.x,p.z]):null}
  if(!homes.length)return out
+ // The rooms they live in.
+ for(const b of homes){const f=houses.find(h=>h.id===b.id)?.floors[0],e=f?.matrix.elements;if(e)b.room=inner({x:e[12],z:e[14],a:b.a},f.room.at(-1),kids?.has(b.id))}
  const mid=homes.reduce((s,h)=>[s[0]+h.gate[0]/homes.length,s[1]+h.gate[1]/homes.length],[0,0])
  // ---- water: its shore as a row of points, each with the way to the water ----
  const shores=[...ponds.map(([x,z,w,h],i)=>({id:'pond'+i,x,z,d:hypot(x-mid[0],z-mid[1]),ring:()=>{const l=[],n=Math.round((w+h)*1.9);for(let i=0;i<n;i++){const a=i/n*2*PI,s=sin(a),c=cos(a);let lo=0,hi=(w+h);for(let k=0;k<18;k++){const q=(lo+hi)/2;bank(x+s*q,z+c*q)<3?lo=q:hi=q}l.push([x+s*lo,z+c*lo,-s,-c])}return l}})),

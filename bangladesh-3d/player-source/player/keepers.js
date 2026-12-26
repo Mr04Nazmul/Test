@@ -82,7 +82,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   const lib=ph.village?.lib?.[a.appearance===6?'06':'05'];if(!lib||a.b.type===9)return
   a.devout??=devotion(lib,a.rig.bones);if(!a.devout)return
   const t=now(),quiet=!a.order&&!a.acting.id&&!a.steps.length
-  const night=t>1610||t<66
+  const night=t>2420||t<66
   if(night&&quiet&&d>4.6)a.devout.sit('mat');else if(a.devout.w&&!a.steps.length)a.devout.rise()
  }
  function place(a){

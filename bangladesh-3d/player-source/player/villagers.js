@@ -286,12 +286,15 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       const at_=ph.police?.driving&&ph.police.seat.car?.car.body,cart=range<4.4&&(at_||s.riding&&range<3.2&&ph.transport?.cart?.body)
       if(cart&&struck(a,p,cart,!!at_))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
+      // A stop has a reason: a call. Whoever is spoken to puts the thing away.
+      if(a.calls){if(!(a.pause>0)||near||a.fall||a.away||a.quarrel||a.angry>0){a.calls=false;if(a.acting?.id==='phone')a.acting.stop()}}
+      else if(a.pause>6&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper){a.calls=true;a.acting.start('phone')}
       if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper&&!a.devout?.busy){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          const hello=a.police||s.fight>0||mind.mishap?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a)}
+          const hello=a.police||s.fight>0||mind.mishap||s.visit?'':greeting(a);tell(a.name+' · '+a.role);if(hello){mind.say(a,hello);ph.chatter?.met(a,hello)}
         }
       }
       const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue

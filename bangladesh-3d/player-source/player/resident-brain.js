@@ -27,7 +27,7 @@ class ResidentBrain {
     const result=steer(a,actors,p,s,dt,goal.x-p.x,goal.z-p.z,near)
     if(!result.free&&Math.hypot(result.dx,result.dz)<.17){
       this.route.shift()
-      if(!this.route.length){a.toward=!a.toward;a.pause=2+a.i%4}
+      if(!this.route.length){a.toward=!a.toward;a.stops=(a.stops||0)+1;a.pause=(a.stops+a.i)%4?.3:9+a.i%4}
     }
     return result
   }
