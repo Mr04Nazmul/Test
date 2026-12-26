@@ -168,7 +168,9 @@ export function createFlinch(rig,model,big=1){
         v.hr-=f.x*move.head*.6+move.side*facing*(move.aim==='jaw'?4:0);v.tr-=f.x*move.trunk*.6
         v.sag+=.5
       }
-      if(big>1){for(const k in v)v[k]*=big;v.sag+=.6;pain=1}
+      if(big>1&&!move.soft){for(const k in v)v[k]*=big;v.sag+=.6;pain=1}
+      // Caught on the arms: a jerk, and the fists stay where they are.
+      if(move.soft){live=true;return}
       hold=span=(move.aim==='belly'?1.5:.95)*(big>1?1.65:1);where=move.aim==='belly'?'belly':move.aim==='chest'?'':'face';live=true
     },
     // 0..1: how badly beaten. They fold over and their hands sink.

@@ -20,6 +20,9 @@ const bike = {
   wheels: 2, width: 0.32, height: 1, lock: 0.62, sag: 0.062, damp: 0.42, brakes: [0.82, 0.68], hold: 0.62, drag: 0.32,
   boxes: [[0.15, 0.26, 0.6, 0, 0.56, -0.05], [0.33, 0.04, 0.06, 0, 0.98, 0.36], [0.2, 0.03, 0.05, 0, 0.36, -0.05]],
 };
+// How uneven the ground is, in metres, always the same at the same place.
+const rough_ = { road: 0.005, soil: 0.009, grass: 0.011, mud: 0.009, sand: 0.008, brick: 0.003 };
+const uneven = (x, z) => 0.6 * Math.sin(x * 1.9 + z * 0.8) * Math.sin(z * 2.3 - x * 0.7) + 0.4 * Math.sin(x * 4.1 - z * 3.3);
 const makes = {
   commuter: { ...bike, mass: 121, com: [0.56, 0.02], front: 0.635, rear: -0.635, r: 0.3, turn: 5.4, limit: 25,
     idle: 1350, red: 8800, torque: [[1300, 7], [3500, 9.4], [6000, 10.8], [7500, 10], [8800, 7.5]], gears: [29.5, 18.2, 13.2, 10.4], shift: 0.24 },
@@ -147,9 +150,10 @@ export function driving(world, id, origin, yaw = 0, material = () => "asphalt") 
       downhill.add(new V(hit.normal.x, 0, hit.normal.z));
       w.a = from.addScaledVector(normal, -hit.timeOfImpact);
       w.u = omega.clone().cross(w.a.clone().sub(com)).add(v);
-      w.press = m.r + reach - hit.timeOfImpact;
+      const under = material(hit.collider);
+      w.press = m.r + reach - hit.timeOfImpact + (rough_[under] || 0) * uneven(w.a.x, w.a.z);
       w.y = m.r + Math.min(w.press, 0.1);
-      w.kind = surfaces[material(hit.collider)] || surfaces.soil;
+      w.kind = surfaces[under] || surfaces.soil;
     }
     for (const w of axles) if (w.ground) {
       const twin = m.roll && w.x ? axles.find((o) => o !== w && o.front === w.front && o.x) : null;

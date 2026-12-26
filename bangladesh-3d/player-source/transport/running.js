@@ -115,6 +115,7 @@ export function running(
   let mass = empty,
     steer = 0,
     crank = 0,
+    hold = 0.68,
     speed = 0;
   function load(kg) {
     if (!Number.isFinite(kg) || kg < 0 || kg > 200)
@@ -154,7 +155,10 @@ export function running(
       omega = new V().copy(body.angvel());
     speed = v.dot(axis);
     // Bound target lateral acceleration on fast turns.
-    const lock=!patrol?.53:Math.min(.53,Math.atan(4.1*(rear+.55)/Math.max(1,speed*speed)))
+    // On pedals he leans or sits it out and goes round no faster than the ground
+    // and three narrow wheels allow.
+    const side=patrol?4.1:cart?9:Math.min(track?3:4.4,hold*9.81*.72)
+    const lock=Math.min(.53,Math.atan(side*(rear+.55)/Math.max(1,speed*speed)))
     steer += clamp(clamp(turn, 1) * lock - steer, dt * (Math.abs(turn) * lock < Math.abs(steer) || turn * steer < 0 ? 3.4 : patrol ? 2.5 : 1.85));
     // Water over the hubs holds it back harder the deeper it is. Below that it
     // rolls no further down the bank.
@@ -166,7 +170,8 @@ export function running(
       v.x *= k;
       v.z *= k;
     }
-    let contacts = 0;
+    let contacts = 0,
+      grips = 0;
     for (const w of axles) {
       const start = new V(w.x, 0.63, w.z).applyQuaternion(rot).add(p);
       const hit = world.castRayAndGetNormal(
@@ -206,6 +211,7 @@ export function running(
         ) * supported;
       const [mu, roll] = surfaces[material(hit.collider)] || surfaces.soil;
       const traction = spring * mu * (wet ? 0.63 : 1);
+      grips += mu * (wet ? 0.63 : 1);
       let drive, resistance;
       if (patrol) {
         const motor=clamp(power,1)
@@ -252,6 +258,7 @@ export function running(
       );
       w.spin += (long * dt) / 0.35;
     }
+    if (contacts) hold = grips / contacts;
     // On its side in the mud it stays where it is.
     if (deep > 0.62 && !contacts) {
       const go = body.linvel(),

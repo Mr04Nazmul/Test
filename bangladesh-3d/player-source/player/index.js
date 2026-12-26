@@ -265,6 +265,7 @@ export async function start({scene,cam,canvas,bank}){
   man.syncAppearance?.(s,dt)
   cam.position.copy(focus).addScaledVector(dir,d)
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
+  if(s.jar){const t=s.t-s.jar.at,k=s.jar.k*.03*Math.exp(-t*11);if(t<0||t>.5)s.jar=null;else{cam.position.y+=k*Math.sin(t*62);cam.position.x+=k*.7*Math.sin(t*51+1);cam.position.z+=k*.7*Math.cos(t*57)}}
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
   cam.near=near;cam.fov=T.MathUtils.damp(cam.fov<40||cam.fov>75?47:cam.fov,cam.aspect<1?67:cell?64:47,cell||cam.aspect>=1?5:99,dt);cam.updateProjectionMatrix()

@@ -154,9 +154,9 @@ export function soundscape(s,c,ph,cam){
   w.bed('horn-bike',horn&&motor.kind!=='pickup'?.55:0,motor?.kind==='cng'?1.14:1,null,.015)
   w.bed('horn-car',horn&&motor.kind==='pickup'?.6:0,1,null,.015)
   if(!motor)s.horn=false
-  if(s.crashed){w.once('hit'+(1+floor(random()*3)),{gain:min(1,.4+s.crashed*.12),rate:.55*vary(.1)});s.crashed=0}
+  if(s.crashed){w.once('hit'+(1+floor(random()*3)),{gain:min(1,.4+s.crashed*.12),rate:.55*vary(.1),full:true});s.crashed=0}
   // Wheels that slide throw up the road: loose earth, or a scrape on brick.
-  if(motor?.skid>.35&&t>=skid&&abs(motor.speed)>1){w.once('soil'+(1+floor(random()*5)),{gain:.5*motor.skid,rate:1.3*vary(.15)});skid=t+.09}
+  if(motor?.skid>.35&&t>=skid&&abs(motor.speed)>1){w.once('soil'+(1+floor(random()*5)),{gain:.5*motor.skid,rate:1.3*vary(.15),full:true});skid=t+.09}
   w.bed('siren',car?.siren?.38:0)
 
   // Tea and water are drunk with a sip now and then.

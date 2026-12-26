@@ -347,7 +347,7 @@ export function controller(s,ph,bank){
   const strafing=review&&(s.strafe||s.first)&&!push&&!s.walkTo&&!s.swim&&!s.carry&&!locked
   const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
-  const pace=(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)
+  const pace=(1-.5*(s.grabbed||0))*(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)
   s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(3,5,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
   if(sprint){s.energy=max(0,s.energy-dt*.24);s.thirst=min(100,s.thirst+.05*dt);if(s.t>breath){a.play('breath');breath=s.t+.68}}
   if(!review&&!task&&!s.fall){

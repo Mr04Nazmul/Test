@@ -40,4 +40,3 @@ body.driving .cart-panel button{min-width:0;height:auto;min-height:42px;padding:
 body.driving .cart-panel output{order:3;margin:0;background:#122038e8;color:#ffe29d;border-radius:20px;padding:6px 12px;font-variant-numeric:tabular-nums}
 body.driving .cart-panel :is(.ride-brake,.ride-bell),body.driving .station-actions [data-horn]{display:none!important}
 body.at-wheel .cart-panel{display:none!important}
-body.at-wheel .law{top:26%!important}

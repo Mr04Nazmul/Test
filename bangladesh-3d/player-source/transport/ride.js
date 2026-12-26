@@ -190,15 +190,15 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     const pilot = state === "ride",
       backing = pilot && !brake && input.y < -0.5 && cart.speed < 0.15 && !input.brake,
       slow = !backing && (!pilot || brake || input.brake > 0 || input.y < -0.1);
-    const power = slow || s.stamina < 2 ? 0 : Math.min(1, Math.max(0, input.y));
+    const power = slow ? 0 : Math.min(1, Math.max(0, input.y)) * (0.38 + 0.62 * T.MathUtils.smoothstep(s.stamina, 0, 30));
     if (power || backing || input.x) blocked = false;
     const turn = pilot
-      ? -input.x * Math.min(1, 3 / Math.max(1, Math.abs(cart.speed)))
+      ? -input.x
       : 0;
     // Nobody rides on through deep water: he stops and gets off.
     if (pilot && wet() > 0.45) state = "braking";
     const before = new V().copy(cart.body.linvel());
-    cart.step(dt, { power, turn, brake: slow ? 1 : 0, foot: backing ? 1 : 0 });
+    cart.step(dt, { power, turn, brake: slow ? 1 : 0, foot: backing ? 1 : 0, wet: !!s.wetGround });
     // Kept pressed, the bell rings again and again.
     ringing = input.horn && pilot ? ringing - dt : 0;
     if (input.horn && pilot && ringing <= 0) { s.bell = true; ringing = 0.55; }
@@ -273,7 +273,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     s.speed = 0;
     s.verticalSpeed = 0;
     s.stamina = T.MathUtils.clamp(
-      s.stamina + dt * (power ? -2.5 * power : 3),
+      s.stamina + dt * (power ? -(1.1 + 2.6 * Math.max(0, 1 - Math.abs(cart.speed) / 5)) * power : 4),
       0,
       100,
     );

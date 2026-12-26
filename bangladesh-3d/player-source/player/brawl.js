@@ -5,6 +5,8 @@ import {moves,mark} from './body/fight.js'
 export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
   // The young men and the police hit back; the old, and the women, get away.
   const brave=a=>mind.bold(a)
+  const SETS=[['jab'],['jab','cross'],['jab','jab','cross'],['cross','hook'],['jab','body','hook'],['body']]
+  function begin(a,move){a.strike={move,time:0,hit:false,target:()=>{const r=ph.playerRig?.();return r&&!s.fall?mark(r,moves[move].aim):null}}}
   // Only one of them strikes at a time.
   const turnOf=a=>!residents.some(b=>b!==a&&b.strike)
   return {
@@ -20,8 +22,8 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
       if(!a.sore)a.stun=Math.max(0,(a.stun||0)-14*dt)
       if(a.knock){
         const k=a.knock;k.time+=dt
-        a.guard=M.damp(a.guard,.0,8,dt);a.strike=null;a.pause=0
-        if(k.time>=k.span){a.knock=null;a.alarm=.25;if(!a.meet)brave(a)?a.angry=a.police?4:9:a.flee=true}
+        a.guard=M.damp(a.guard,k.block?1:0,8,dt);a.strike=null;a.pause=0
+        if(k.time>=k.span){a.knock=null;a.alarm=k.block?.08:.25;if(!a.meet)brave(a)?a.angry=a.police?4:9:a.flee=true}
         else{const f=(1-M.smoothstep(k.time,k.span*.35,k.span))*1.15;return {face:true,go:false,push:{x:k.x*f,z:k.z*f},dx:0,dz:0,free:false}}
       }
       // Never inside one another.
@@ -34,14 +36,24 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
           q.hit=true
           if(range<m.range+.26&&!s.fall&&!s.vault&&Math.abs(p.y-a.h/2-s.p.y)<.5){
             const dir=new V(s.p.x-p.x,0,s.p.z-p.z).normalize()
-            sound(q.move);s.struck={dir,move:m};s.fight=3.2
-            s.injury=Math.min(100,(s.injury||0)+2.2);s.health=Math.max(1,s.health-m.stun*.09)
-            s.reel=(s.reel||0)+m.stun
+            // Facing him with the fists up and standing firm, he catches a good
+            // part on the arms. Hit in the middle of his own blow, he loses it.
+            const face=dir.x*Math.sin(s.angle)+dir.z*Math.cos(s.angle)<-.5,parry=face&&!s.strike&&s.fight>0&&(s.speed||0)<1.6&&Math.random()<.5,k=parry?.25:face?1:1.2
+            sound(q.move);s.struck={dir,move:parry?{...m,head:m.head*.25,trunk:m.trunk*.4,soft:true}:m};s.fight=3.2;s.jar={at:s.t,k:parry?.4:.9}
+            if(!parry&&s.strike&&!s.strike.hit&&m.stun>=20)s.strike=null
+            s.injury=Math.min(100,(s.injury||0)+2.2*k);s.health=Math.max(1,s.health-m.stun*.09*k)
+            s.reel=(s.reel||0)+m.stun*k
             if(s.reel>=150){s.reel=0;s.down={x:dir.x*1.7,z:dir.z*1.7}}
-            else s.stumble={x:dir.x,z:dir.z,k:.25}
+            else if(!parry)s.stumble={x:dir.x,z:dir.z,k:.25}
           }
         }
-        if(q.time>=m.to-m.from)a.strike=null
+        // One blow follows from the other; after the last he steps out of reach.
+        if(q.time>=m.to-m.from||a.combo?.length&&q.hit&&q.time>m.at+.2){
+          a.strike=null
+          const next=a.combo?.shift()
+          if(next&&range<moves[next].range+.3&&!s.fall)begin(a,next)
+          else{a.combo=null;a.back=.35+.3*Math.random()}
+        }
         return {face:true,go:false,dx:0,dz:0,free:false}
       }
       // Shouting goes with it.
@@ -52,11 +64,21 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
         a.alarm=(a.alarm||0)-dt
         if(s.fall){a.angry=Math.min(a.angry,1.2);return {face:true,go:false,dx:0,dz:0,free:false}}
         const x=s.p.x-p.x,z=s.p.z-p.z
-        if(range>.98){const m=mind.go(a,p,s.p.x,s.p.z,dt,a.police?3.4:2.3,.9);if(m){m.face=!m.free||range<3;return m}return {face:true,go:true,dx:x,dz:z,free:false}}
+        a.back=Math.max(0,(a.back||0)-dt)
+        if(a.back>0&&range<1.5)return {face:true,go:true,dx:-x,dz:-z,free:true,pace:1.1}
+        // Waiting for his chance he goes round him, now this way, now that.
+        if(a.alarm>0&&range>.8&&range<1.75){
+          a.turn=(a.turn||0)-dt;if(a.turn<0){a.turn=.9+Math.random()*1.4;a.way=Math.random()<.5?-1:1}
+          const pull=(range-1.2)*1.6;return {face:true,go:true,dx:(x*pull+z*a.way*.8)/range,dz:(z*pull-x*a.way*.8)/range,free:true,pace:.62}
+        }
+        const kicks=a.alarm<=0&&range>.92&&range<1.2&&a.leg&&turnOf(a)
+        if(range>.98&&!kicks){const m=mind.go(a,p,s.p.x,s.p.z,dt,a.police?3.4:2.3,.9);if(m){m.face=!m.free||range<3;return m}return {face:true,go:true,dx:x,dz:z,free:false}}
         if(a.alarm<=0&&turnOf(a)){
-          const move=Math.random()<.6?'jab':'cross',rig=()=>ph.playerRig?.()
-          a.strike={move,time:0,hit:false,target:()=>{const r=rig();return r&&!s.fall?mark(r,'face'):null}}
-          a.alarm=1.05+Math.random()*.9
+          const set=kicks?['kick']:[...SETS[Math.random()*SETS.length|0]]
+          // Badly shaken he only gets single blows off.
+          begin(a,set.shift());a.combo=(a.stun||0)<55&&set.length?set:null
+          a.leg=Math.random()<.22
+          a.alarm=.9+Math.random()*1.1+(a.stun||0)*.008
         }
         return {face:true,go:false,dx:0,dz:0,free:false}
       }

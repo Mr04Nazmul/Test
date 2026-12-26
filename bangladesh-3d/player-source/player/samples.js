@@ -4,6 +4,11 @@ import packs from './voicepack.json'
 // and fade. Everything goes through one volume and one limiter.
 // Short ones must be there when they are wanted; loops are sent for on the way.
 const FIRST=['birds','koel','doel','dove','bulbul','sparrow','crow','bell','splash','swim','paddle','sip','rooster','dog','duck','frog','owl','cow1','cow2','hen1','hen2','goat1','goat2','hit1','hit2','hit3',...['grass','soil','hard','wood'].flatMap(k=>[1,2,3,4,5].map(i=>k+i)),'wade1','wade2','wade3']
+// What lives and goes on around him is kept far down, a twentieth of what it
+// was. What people say and every vehicle keep their full voice.
+export const QUIET=.05
+const VEHICLE=/^(chain|cart|bell|start-car|siren|horn-.+|(bike|sport|cng|diesel)\d)$/
+export const share=name=>VEHICLE.test(name)?1:QUIET
 export function samples(s){
  const kept={},beds={},live=new Set()
  let ctx,master,ear
@@ -24,11 +29,11 @@ export function samples(s){
   return kept[name]
  }
  // at: {x,y,z}, heard at full strength within `near` metres. Without it: at the ear.
- function once(name,{at,gain=1,rate=1,near=6}={}){
+ function once(name,{at,gain=1,rate=1,near=6,full=false}={}){
   const buffer=get(name)
   if(!buffer||ctx.state!=='running'||!s.volume||live.size>22)return false
   const n=ctx.createBufferSource(),g=ctx.createGain();let last=g
-  n.buffer=buffer;n.playbackRate.value=rate;g.gain.value=gain;n.connect(g)
+  n.buffer=buffer;n.playbackRate.value=rate;g.gain.value=gain*(full?1:share(name));n.connect(g)
   if(at){
    const p=last=ctx.createPanner();p.panningModel='equalpower';p.distanceModel='inverse';p.refDistance=near;p.rolloffFactor=1
    if(p.positionX){p.positionX.value=at.x;p.positionY.value=at.y;p.positionZ.value=at.z}else p.setPosition(at.x,at.y,at.z)
@@ -92,7 +97,7 @@ export function samples(s){
    n.start(0,.075+Math.random()*turn[name]*.9)
    b=beds[name]={n,g,side,quiet:0}
   }
-  b.g.gain.setTargetAtTime(gain,ctx.currentTime,soft);b.n.playbackRate.setTargetAtTime(rate,ctx.currentTime,Math.min(.12,soft))
+  b.g.gain.setTargetAtTime(gain*share(name),ctx.currentTime,soft);b.n.playbackRate.setTargetAtTime(rate,ctx.currentTime,Math.min(.12,soft))
   // From the side it lies on.
   if(b.side&&at&&ear){const x=at.x-ear[12],z=at.z-ear[14];b.side.pan.setTargetAtTime(.7*(x*ear[0]+z*ear[2])/(Math.hypot(x,z)+2.5),ctx.currentTime,.1)}
   if(gain>=.004)b.quiet=0;else b.quiet||=ctx.currentTime

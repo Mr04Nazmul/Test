@@ -52,7 +52,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  }
  function police(){
   const a=people.residents.filter(a=>a.police&&a.model&&!a.aboard&&!a.fall&&!a.strike&&free(a.id)&&off(a.model.position)<11&&!(a.talked>clock)).sort((x,y)=>off(x.model.position)-off(y.model.position))[0]
-  if(!a||ph.law?.state.stage)return 0
+  if(!a||s.fight>0||ph.law?.state.stage)return 0
   a.talked=clock+25;const line=fresh(book.PL.slice(0,3));mind().say(a,line);return length(line)
  }
  // ---- himself --------------------------------------------------------------------
@@ -82,7 +82,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return
-   if(mind().mishap||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
+   if(mind().mishap||s.fight>0||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
    next=clock+1
    // Whoever had no turn last time comes first.
    for(const f of [...kinds].sort((a,b)=>(a===last)-(b===last))){if(f===yard&&!school.ready)continue;const t=f();if(t){last=f;next=clock+t+1+random()*2.6;return}}

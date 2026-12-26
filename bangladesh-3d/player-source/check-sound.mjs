@@ -53,7 +53,9 @@ async function hear(name,q){
  delete r.pcm;console.log(name.padEnd(8),JSON.stringify({...r,errors}))
  return ()=>{
   assert.deepEqual(errors,[],name);assert.equal(r.state,'running',name)
-  assert.ok(r.level>-46&&r.level<-14&&r.peak<1.3,name+' level '+r.level+' peak '+r.peak)
+  // What goes on around him is a twentieth as loud as a vehicle would be.
+  const quiet=!['ride','bike','cng','police'].includes(name)
+  assert.ok(r.level>(quiet?-75:-46)&&r.level<(quiet?-40:-14)&&r.peak<1.3,name+' level '+r.level+' peak '+r.peak)
   if(q.birds){assert.ok(r.beds.includes('birds'),name);assert.ok(['koel','doel','dove','bulbul','sparrow','crow'].some(k=>r.said[k]),name+': no bird sings')}
   for(const b of q.beds||[])assert.ok(r.beds.some(k=>k.replace(/\d$/,'')===b),name+' without '+b)
   for(const b of q.said||[])assert.ok(r.said[b],name+' without '+b)

@@ -1,4 +1,4 @@
-import {samples} from './samples'
+import {samples,QUIET} from './samples'
 // What the ground gives back under a foot.
 const ground={road:'soil',grass:'grass',soil:'soil',earth:'soil',mud:'soil',sand:'soil',concrete:'hard',asphalt:'hard',brick:'hard',wood:'wood',tin:'wood'}
 export function sound(s){
@@ -42,7 +42,7 @@ export function sound(s){
   const n=ctx.createBufferSource(),g=ctx.createGain(),lp=ctx.createBiquadFilter()
   if(!buf){buf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);let a=buf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
   n.buffer=buf;lp.frequency.value=f;lp.Q.value=2
-  g.gain.setValueAtTime(amp*s.volume,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+d)
+  g.gain.setValueAtTime(amp*s.volume*QUIET,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+d)
   n.connect(lp).connect(g).connect(ctx.destination);n.start(0,Math.random()*.33,d)
  }
  let out

@@ -257,12 +257,12 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
     mind.update(dt)
   }
   // Run into by the cycle or van the player is riding.
-  function struck(a,p,cart){
+  function struck(a,p,cart,car=false){
     const v=new T.Vector3().copy(cart.linvel()).setY(0),speed=v.length()
     if(speed<1.6||a.coolImpact>1)return false
     const c=cart.translation(),d=new T.Vector3(p.x-c.x,0,p.z-c.z),dir=v.clone().divideScalar(speed)
     const ahead=d.dot(dir),aside=Math.abs(d.x*dir.z-d.z*dir.x)
-    if(ahead<0||ahead>1.3+speed*.03||aside>.52||Math.abs(p.y-a.h/2-c.y)>1.1)return false
+    if(ahead<0||ahead>(car?2.75:1.3)+speed*.03||aside>(car?1.12:.52)||Math.abs(p.y-a.h/2-c.y)>1.1)return false
     a.daze=Math.min(1.6,speed*.2);ph.law?.crime('hit',a,2.5);mind.hurt(a);mind.alarm(a)
     impact(a,ph.world,v.multiplyScalar(.85),'hit')
     return !!a.fall
@@ -283,8 +283,8 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       a.pause-=dt
       a.cooldown-=dt
       a.wave-=dt
-      const cart=s.riding&&range<3.2&&ph.transport?.cart?.body
-      if(cart&&struck(a,p,cart))continue
+      const at_=ph.police?.driving&&ph.police.seat.car?.car.body,cart=range<4.4&&(at_||s.riding&&range<3.2&&ph.transport?.cart?.body)
+      if(cart&&struck(a,p,cart,!!at_))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
       if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper&&!a.devout?.busy){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()

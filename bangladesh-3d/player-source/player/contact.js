@@ -4,23 +4,37 @@ import {moves,chain,mark} from './body/fight.js'
 
 const flat=(a,b)=>new Vector3(a.x-b.x,0,a.z-b.z)
 const length=m=>m.to-m.from
+// What a blow costs him, and what is behind it when he is out of breath.
+const COST={jab:4,cross:5,body:5,hook:7,kick:10,shove:5,pound:5,stomp:7}
+const strength=s=>.5+.5*MathUtils.smoothstep(s.stamina??100,0,38)
 
 // A blow lands on someone: they are thrown back a step, or down once they have
 // taken enough. `from` is the direction of the blow.
-export function wound(a,world,dir,name){
+export function wound(a,world,dir,name,power=1){
   const move=moves[name]
   if(a.fall)return
-  a.stun=(a.stun||0)+move.stun;a.sore=2.6;a.wave=0
+  // Somebody with his fists up takes part of it on the arms, the sooner the
+  // more often the same blow comes. Nobody parries what comes from behind.
+  const yaw=a.model?.rotation.y||0,behind=dir.x*Math.sin(yaw)+dir.z*Math.cos(yaw)>.35
+  a.same=a.lastBlow===name?(a.same||0)+1:0;a.lastBlow=name
+  if(!behind&&a.rig&&name!=='shove'&&(a.guard||0)>.45&&!a.strike&&Math.random()<Math.min(.72,(a.police?.32:.22)+.16*a.same)){
+    a.stun=(a.stun||0)+move.stun*.22*power;a.sore=1.2;a.combo=null
+    a.flinch?.hit(dir,{...move,head:move.head*.2,trunk:move.trunk*.4,soft:true})
+    a.knock={x:dir.x*move.push*.7,z:dir.z*move.push*.7,time:0,span:.26,block:true};a.alarm=.1
+    return 'block'
+  }
+  power*=behind?1.25:1;a.combo=null
+  a.stun=(a.stun||0)+move.stun*power;a.sore=2.6;a.wave=0
   if(!a.rig||a.stun>=100){
     // The blow goes through the head or the belly, not the whole body: they
     // crumple about where they stand.
     const side=new Vector3(dir.z,0,-dir.x).multiplyScalar(-move.side*(name==='hook'?.55:.15))
     a.daze=.5+Math.random()*.7;a.stun=0;a.strike=null
-    impact(a,world,dir.clone().add(side).normalize().multiplyScalar(name==='kick'||name==='shove'?2.0:1.45),'ko')
+    impact(a,world,dir.clone().add(side).normalize().multiplyScalar(name==='kick'||name==='shove'?2.0:1.45*(.8+.2*power)),'ko')
     return
   }
   a.flinch?.hit(dir,move)
-  a.knock={x:dir.x*move.push*1.5,z:dir.z*move.push*1.5,time:0,span:.5+.1*move.push}
+  a.knock={x:dir.x*move.push*1.5*power,z:dir.z*move.push*1.5*power,time:0,span:.5+.1*move.push}
 }
 
 // The chest of someone on the ground; nothing once they are getting up.
@@ -138,11 +152,11 @@ export function contacts(s,ph,residents,sound=()=>{}){
     }else strike.go=null
     strike.time+=dt
     if(!strike.hit&&strike.time>=move.at){
-      strike.hit=true
+      strike.hit=true;const force=strength(s);s.stamina=Math.max(0,(s.stamina??100)-(COST[strike.move]||4))
       const down=strike.low&&there&&flat(there,s.p).length()<move.range+.4
       if(down){sound(strike.move);strike.landed=true;ph.struck?.(a,strike.move);jolt(a,strike.move);s.fight=2}
       const contact=!strike.low&&target(move.range+.34,.45)
-      if(contact){sound(strike.move);strike.landed=true;ph.struck?.(contact.a,strike.move);wound(contact.a,ph.world,contact.d,strike.move);s.fight=3.2}
+      if(contact){sound(strike.move);strike.landed=true;ph.struck?.(contact.a,strike.move);const held=wound(contact.a,ph.world,contact.d,strike.move,force);s.fight=3.2;s.jar={at:s.t,k:held?.35:Math.min(1,moves[strike.move].stun/36)*force}}
       else if(!strike.low&&s.school?.mind?.blow(strike.move)){sound(strike.move);strike.landed=true;s.fight=3.2}
     }
     if(strike.next&&strike.hit&&strike.time>move.at+(strike.move==='kick'||strike.move==='stomp'?.55:.17)||strike.time>=length(move)){
