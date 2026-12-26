@@ -92,7 +92,8 @@ try{
      }
      if(!staggered||a.fall)throw Error('No stagger '+kind)
      const stood=[]
-     while(!a.fall&&blows<9){
+     // He hits back and parries some, so it takes a few more.
+     while(!a.fall&&blows<15){
        if(!s.strike||!here(a)){approach();if(c.act(kind))blows++}
        const q=a.body.translation();stood[0]=q.x;stood[1]=q.z
        run(1)
@@ -105,7 +106,8 @@ try{
      const pos=n=>a.model.getObjectByName('mixamorig'+n).getWorldPosition(s.p.clone())
      const torso=pos('Head').distanceTo(pos('Hips'))/tall
      records.push({kind,torso,blows,thrown,highest})
-     run(620)
+     // Beaten senseless he lies there longer, and gets up all the same.
+     run(620);if(a.out)for(let i=0;i<900&&a.fall;i++)run(1)
      if(a.fall||!a.body.isEnabled())throw Error('NPC recovery')
    }
    return records

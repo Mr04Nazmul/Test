@@ -33,7 +33,8 @@ export function sound(s){
   }
   if(id==='land')return world.once((ground[s.surface]||'soil')+'2',{gain:.9,rate:.74})
   if(id==='wade')return world.once('wade'+(1+Math.floor(Math.random()*3)),{gain:vary(.45),rate:vary(1,.1)})
-  if(['jab','cross','hook','body','pound','stomp','kick'].includes(id))return world.once('hit'+(1+Math.floor(Math.random()*3)),{gain:.8,rate:vary(1)})
+  if(['jab','cross','hook','body','pound','stomp','kick','left','upper','swing','front','round'].includes(id)){const heavy=['upper','swing','front','round'].includes(id);return world.once('hit'+(1+Math.floor(Math.random()*3)),{gain:heavy?1:.8,rate:vary(heavy?.8:1)})}
+  if(id==='block')return world.once('hit'+(1+Math.floor(Math.random()*3)),{gain:.34,rate:vary(1.35)})
  }
  function play(id){
   if(!ctx||!s.volume)return

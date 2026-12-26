@@ -69,7 +69,7 @@ export function residentMotion(model,world,onsettle){
       // On guard, striking back, and taking blows.
       const p=a.body.translation(),ground=p.y-a.h/2-a.cfg.skinWidth
       a.fighter?.update(dt,a.strike&&{move:a.strike.move,time:a.strike.time,go:null,target:a.strike.target},
-        a.guard||0,ground,MathUtils.smoothstep(next,.15,.6))
+        a.guard||0,ground,MathUtils.smoothstep(next,.15,.6),a.knock?.block?1:0)
       a.flinch?.wear(MathUtils.smoothstep(a.stun||0,30,85))
       a.flinch?.update(dt,!a.strike)
     }

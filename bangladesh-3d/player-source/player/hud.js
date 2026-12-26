@@ -66,13 +66,13 @@ export function hud(s,c,canvas){
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
- <div class="controls">${[['run',Footprints,'',50],['jump',ArrowUpFromDot,'লাফ'],['crouch',ArrowDownToLine,'নিচু'],['sit',Armchair,'বসুন'],['camera',Camera,'ক্যামেরা'],['look',Undo2,'পেছনে'],['interact',Hand,'ধরুন'],...(review?[['wave',Hand,'সালাম'],['strafe',ArrowLeftRight,'পাশে'],['board',CarDoor]]:[]),['talk',MessagesSquare,'কাজ']].map(([k,i,t,n=25])=>btn(k,i,t&&'<small>'+t+'</small>',n)).join('')}${[['punch','ঘুষি'],['kick','লাথি'],['shove','ধাক্কা']].map(([k,t])=>btn(k,null,t)).join('')}</div>
+ <div class="controls">${[['run',Footprints,'',50],['jump',ArrowUpFromDot,'লাফ'],['crouch',ArrowDownToLine,'নিচু'],['sit',Armchair,'বসুন'],['camera',Camera,'ক্যামেরা'],['look',Undo2,'পেছনে'],['interact',Hand,'ধরুন'],...(review?[['wave',Hand,'সালাম'],['strafe',ArrowLeftRight,'পাশে'],['board',CarDoor]]:[]),['talk',MessagesSquare,'কাজ']].map(([k,i,t,n=25])=>btn(k,i,t&&'<small>'+t+'</small>',n)).join('')}${[['punch','ঘুষি'],['kick','লাথি'],['shove','ধাক্কা'],['guard','ঠেকান']].map(([k,t])=>btn(k,null,t)).join('')}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="offers"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.background="url('./henley-face.jpg') 50% 40% / 182% auto"
  else root.querySelector('.avatar').style.backgroundImage="url('./hero-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe],[data-k=board]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=guard],[data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe],[data-k=board]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let offered='',jid=null,jx=0,jy=0,run=null,runAt=0,keep=false,steered=false,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  function config(){
   const portrait=innerWidth<innerHeight
@@ -137,7 +137,13 @@ export function hud(s,c,canvas){
   b.addEventListener('pointerdown',e=>{if(e.button)return;b.setPointerCapture(e.pointerId);if(id==='run'){run=e.pointerId;runAt=e.timeStamp}else look=e.pointerId})
   for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id==='run'){if(run===e.pointerId){run=null;keep=!keep&&n==='pointerup'&&e.timeStamp-runAt<350;steered=false}}else if(look===e.pointerId)look=null})
  }
- for(const k of ['run','jump','crouch','punch','kick','shove'])drag($('[data-k='+k+']'))
+ {
+  // Held, the arms stay up.
+  const b=$('[data-k=guard]');b.dataset.hold='';let id=null
+  b.addEventListener('pointerdown',e=>{if(e.button||id!==null)return;id=e.pointerId;b.setPointerCapture(id);press('guard')})
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id===e.pointerId){id=null;want=null;c.unguard()}})
+ }
+ for(const k of ['run','jump','crouch','punch','kick','shove','guard'])drag($('[data-k='+k+']'))
  canvas.onpointerdown=e=>{
   if(!panel.hidden){panel.hidden=true;return}
   canvas.setPointerCapture(e.pointerId)
@@ -172,7 +178,7 @@ export function hud(s,c,canvas){
  // A press that comes a moment too early is kept until he can do it. If he
  // still cannot, he says why.
  let want=null
- const patience={jump:.45,crouch:.4,punch:.35,kick:.35,shove:.35,ground:.7,wave:.4}
+ const patience={jump:.45,crouch:.4,punch:.35,kick:.35,shove:.35,guard:.3,ground:.7,wave:.4}
  function press(id){
   want=null
   if(!c.act(id))want={id,until:s.t+(patience[id]??1.2)}
@@ -191,7 +197,7 @@ export function hud(s,c,canvas){
   if(k==='interact'&&c.life.tasks.list.length)return c.life.tasks.choose()
   if(k==='shop'||k==='balance'||k==='interact'&&c.life.near())return c.openShop('list')
   if(review&&k==='bag')return c.openShop('pack')
-  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','crouch','map','shove','punch','kick'].includes(k)){
+  if(review&&!['camera','settings','save','left','exit','close','in','out','jump','crouch','map','shove','punch','kick','guard'].includes(k)){
    if(k==='sit')press('ground');else if(k==='wave')press(k);else if(k==='strafe')c.act(k)
    else if(k==='talk')show('কী করবেন',s.using?btn('do-'+s.using,null,'শেষ করুন'):Object.entries(everyday).map(([id,t])=>btn('do-'+id,null,t)).join(''))
    else if(k.startsWith('do-')){panel.hidden=true;press(k.slice(3))}
@@ -205,6 +211,7 @@ export function hud(s,c,canvas){
    case 'camera':s.first=!s.first;c.tell(s.first?'Character View':'Third Person View');break
    case 'close':panel.hidden=true;break
    case 'in':case 'out':s.mapScale=Tclamp(s.mapScale*(k==='in'?1.5:1/1.5),.25,6);break
+   case 'guard':break
    case 'punch':case 'kick':case 'shove':case 'jump':case 'crouch':press(k);break
    case 'prev':case 'next':s.slot=(s.slot+(k==='next'?1:4))%5;break
    case 'interact':interact();break
@@ -232,9 +239,10 @@ export function hud(s,c,canvas){
   keys[e.code]=true
   if(e.repeat)return
   const k=({KeyJ:'shove',KeyP:'punch',KeyK:'kick',KeyE:'interact',KeyC:'crouch',KeyV:'camera',KeyB:'bag',KeyM:'map',KeyT:'talk',KeyF:'sit',KeyX:'strafe',KeyH:'do-greet',Space:'jump',Escape:'close',KeyQ:'use'})[e.code]
+  if(e.code==='KeyL')press('guard')
   if(k)click(k);if(/^Digit[1-5]$/.test(e.code))s.slot=+e.code.at(-1)-1
  }
- window.onkeyup=e=>keys[e.code]=false
+ window.onkeyup=e=>{keys[e.code]=false;if(e.code==='KeyL')c.unguard()}
  window.addEventListener('blur',reset)
  matchMedia('(orientation: portrait)').addEventListener('change',reset)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()})
@@ -267,7 +275,7 @@ export function hud(s,c,canvas){
  }
  const vehicleStats=new URLSearchParams(location.search).has("transport")
  let frameStart=0,frames=0
- const blows=['shove','punch','kick'].map(k=>$('[data-k='+k+']')),lamps=Object.fromEntries(['interact','crouch','sit','strafe','camera'].map(k=>[k,$('[data-k='+k+']')])),boardKey=$('[data-k=board]'),feedback=$('.feedback'),viewName=$('[data-k=camera] small'),chart=$('.mini canvas'),compass=$('.heading div'),aimed=$('.tasks div')
+ const blows=['shove','punch','kick','guard'].map(k=>$('[data-k='+k+']')),chat=$('[data-k=talk]'),lamps=Object.fromEntries(['interact','crouch','sit','strafe','camera'].map(k=>[k,$('[data-k='+k+']')])),boardKey=$('[data-k=board]'),feedback=$('.feedback'),viewName=$('[data-k=camera] small'),chart=$('.mini canvas'),compass=$('.heading div'),aimed=$('.tasks div')
  const lamp=(k,on)=>{const b=lamps[k];if(b&&b.classList.contains('lit')!==!!on)b.classList.toggle('lit',!!on)}
  // The whole compass once; turning only slides it.
  compass.innerHTML=Array.from({length:49},(_,i)=>{const j=i-12,n=(j%24+24)%24;return '<span style="left:'+(50+j*15*.59)+'%">'+(['N','NE','E','SE','S','SW','W','NW'][n/3]||n*15)+'</span>'}).join('')
@@ -276,6 +284,7 @@ export function hud(s,c,canvas){
   if(c.canStrike())close=s.t+.8
   const nearby=!s.custody&&s.t<close
   for(const b of blows)if(b.hidden===nearby)b.hidden=!nearby
+  if(chat.hidden!==nearby)chat.hidden=nearby // its place is taken by the arms going up
   const now=performance.now();if(!frameStart)frameStart=now;else frames++
   if(now-frameStart>650&&!vehicleStats){
    const ms=(now-frameStart)/frames

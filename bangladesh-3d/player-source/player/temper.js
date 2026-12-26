@@ -30,7 +30,7 @@ export const SAY={
 // The old and the women get away; the young men and the police do not.
 // A woman never quarrels and never raises a hand: she is afraid, and runs.
 const lady=a=>!a.police&&(a.appearance===2||a.appearance===4)
-const bold=a=>!lady(a)&&(!!a.police||a.brave||a.keeper&&a.nature==='fight')
+const bold=a=>!lady(a)&&(!!a.police||a.brave||a.riled>0||a.keeper&&a.nature==='fight')
 const HARSH=new Set([...SAY.angry,...SAY.quarrel,SAY.dodge[1],SAY.phoned[0],SAY.again[2]])
 export function temper(s,ph,residents,cam){
  const walk=afoot(ph)
@@ -42,6 +42,8 @@ export function temper(s,ph,residents,cam){
  const words=[],at=new V()
  function say(a,line,time=2.8){
   if(!line||!a.model)return false
+  // In a brawl not everybody shouts at once: the view stays free.
+  if(s.fight>0&&!a.police&&boxes.filter(b=>b.a&&b.a!==a&&clock<b.until).length>=2)return false
   if(HARSH.has(line)&&lady(a))line=pick(SAY.afraid)
   const b=boxes.find(b=>b.a===a)||boxes.find(b=>!b.a)||boxes.reduce((x,y)=>x.until<y.until?x:y)
   // Heard from his mouth: the words stay up as long as he speaks.
@@ -68,11 +70,11 @@ export function temper(s,ph,residents,cam){
  const stay=(face=true)=>({face,go:false,dx:0,dz:0,free:false})
  // ---- fear -------------------------------------------------------------------
  function flee(a,line=pick(SAY.afraid)){
-  a.wave=0;a.pause=0;a.angry=0;a.guard=0;a.quarrel=null;a.acting?.stop();a.fearful=clock+200;a.joy=0
+  a.wave=0;a.pause=0;a.angry=0;a.guard=0;a.riled=0;a.tell=null;a.quarrel=null;a.acting?.stop();a.fearful=clock+200;a.joy=0
   a.away={k:'run',t:0};a.nav={};if(line)say(a,line)
  }
  const wheels=()=>s.riding||ph.police?.driving
- const calls=a=>a.wantsCall&&ph.law?.free
+ const calls=a=>a.wantsCall&&ph.law?.due
  function away(a,p,range,dt){
   const w=a.away;w.t+=dt;a.pause=0;a.wave=0
   if(w.k==='run'){
@@ -222,13 +224,15 @@ export function temper(s,ph,residents,cam){
  function hurt(a,name){
   if(a.police)return
   a.joy=0;a.trust=0;a.quarrel=a.calling=null;a.acting?.stop();a.wantsCall=true
+  // Most men hit back when they are hit themselves; some never do.
+  if(!lady(a)&&!a.keeper&&!a.beaten&&(a.i*5+a.id.length)%4)a.riled=clock+60
   if(a.away){a.away=null}
   say(a,pick(SAY.hurt),1.6)
  }
  // Those who see it get out of the way, or come closer to look.
  function alarm(victim){
   for(const a of residents){
-   if(a===victim||a.police||!a.model||a.fall||a.away||a.meet)continue
+   if(a===victim||a.police||!a.model||a.fall||a.away||a.meet||a.angry>0)continue
    const q=a.body.translation(),d=hypot(q.x-s.p.x,q.z-s.p.z);if(d>13)continue
    if(bold(a)&&!a.keeper){if(d<8&&Math.random()<.5)scold(a,[pick(SAY.quarrel),pick(SAY.quarrel)])}
    else{a.wantsCall=true;flee(a,Math.random()<.6?pick(SAY.afraid):null)}

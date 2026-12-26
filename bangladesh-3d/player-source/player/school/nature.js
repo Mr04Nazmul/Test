@@ -271,14 +271,14 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   const hit=ahead(1.35);if(!hit)return false
   const {p,x,z}=hit,line=pick(LINES.afraid),back={dx:x,dz:z}
   p.hurt=(p.hurt||0)+1
-  if(p.a.seller){ph.law?.other('blow',1.2);say(p,pick(LINES.scolds));p.act={...blank(p),k:'ouch',still:true,push:0};alarm(6,p);return true}
+  if(p.a.seller){ph.law?.other('blow',1.2,p);say(p,pick(LINES.scolds));p.act={...blank(p),k:'ouch',still:true,push:0};alarm(6,p);return true}
   if(p.nature==='fighter'){
    if(p.o.y===p.o.y){say(p,pick(LINES.lost));return true}
    const out_=p.hurt>=3;if(out_)p.hurt=0
    begin(p,'reel',{...back,push:name==='shove'||name==='kick'?1.1:.7,next:()=>{if(out_){flee(p,pick(LINES.lost));p.seen=now()+240}else{const a=begin(p,'fight',{long:12});if(a){a.wait=.7;a.first=true}say(p,pick(LINES.fight))}}});alarm(6,p);return true
   }
   if(adult(p)){
-   ph.law?.other('blow',1.2);const teacher=p.a.teacher&&!lady(p),tough=p.nature==='tough'&&p.hurt<5
+   ph.law?.other('blow',1.2,p);const teacher=p.a.teacher&&!lady(p),tough=p.nature==='tough'&&p.hurt<5
    begin(p,'reel',{...back,push:name==='shove'?1:.6,next:()=>{if(tough){const a=begin(p,'fight',{long:14});if(a)a.first=true;say(p,pick(LINES.robFight))}else if(teacher&&p.hurt<2)begin(p,'tell',{line:pick(LINES.scolds)});else flee(p,'বাঁচান! বাঁচান!')}})
    alarm(8,p);return true
   }

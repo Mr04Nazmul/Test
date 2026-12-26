@@ -71,7 +71,7 @@ Check a served build with `node check-controls.mjs <url>`, `node check-movement.
 - The crouch button and key C work on foot. Running or jumping stands up again. Standing up no longer throws him 25 cm into the air: the grown capsule is moved before it is measured.
 - After a fall both feet are on the ground when he stands. `check-movement.mjs gait` and `falls` test for floating.
 - Fighting: the punch button (P) strings together jab, cross, body blow and hook with a long step; kick (K); shove (J). He walks up to anyone within 2.6 m. A blow makes the other reel; about five to seven bring them down as a ragdoll. Punch and kick also work on someone lying down, from beside them.
-  Young men and the police hit back, others run. Enough blows bring the player down as well. The clips are CMU 14_01 and 113_13; the last stretch is guided to the body with inverse kinematics.
+  Young men and the police hit back, others run. Enough blows bring the player down as well. The clips are CMU 14_01, 14_02, 113_13, 135_04 and 135_07; the last stretch is guided to the body with inverse kinematics.
 - The reference for the style was a screen recording supplied by the owner, compared by eye. No animation or other data was taken from that game.
 - The camera sits closer while walking and further back at a sprint.
 - Losing your feet costs about 4 to 9 seconds, since the get-up is recorded motion.

@@ -89,6 +89,7 @@ export function controller(s,ph,bank){
   if(s.boating||s.pushing||s.riding)return false
   if(s.custody&&(s.custody!=='cell'||s.meet)&&id!=='drop')return false
   if((id==='buy'||id==='sell')&&!(Math.abs(p.x+24)<2.56&&p.z>86.9&&p.z<90.84))return false
+  if(id==='guard')return ph.shield?.(true)??false
   if(id==='punch'||id==='shove'||id==='kick')return s.rest?false:ph.strike?.(id)??false
   if(review&&id==='ground')return rest()
   if(review&&id==='wave'&&!s.rest&&!s.fall&&s.ground&&!s.swim){s.gesture='Wave';return true}
@@ -267,6 +268,7 @@ export function controller(s,ph,bank){
    jump=false
   }
   s.reel=max(0,(s.reel||0)-dt*12)
+  if(s.beat>0&&!s.fall&&!s.down){s.beat=0;s.health=max(s.health,30);s.reel=0}
   if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
   if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.12:.06))
   if(s.hobble&&!s.fall)s.hobble=max(0,s.hobble-dt*(s.rest?3:1))
@@ -345,7 +347,11 @@ export function controller(s,ph,bank){
   const gearSpeed=n=>T.MathUtils.lerp(PACE.run,PACE.sprint,T.MathUtils.smoothstep(s.gear,.25,1))*(.72+.28*T.MathUtils.smoothstep(s.stamina,4,38))
   // Keep facing where the camera looks, and step back or aside from there.
   const strafing=review&&(s.strafe||s.first)&&!push&&!s.walkTo&&!s.swim&&!s.carry&&!locked
-  const face=strafing&&(n>.05||s.strafe)?PI-s.yaw:null
+  // In a fight he keeps his eyes on the nearest of them, however he steps;
+  // running he turns his back on them.
+  const foe=review&&s.foe&&!sprint&&!push&&!locked&&!s.walkTo&&!s.seek&&!s.meet&&!crouched&&!s.first?s.foe:null
+  s.wish={x:x*cos(s.yaw)+y*sin(s.yaw),z:x*sin(s.yaw)-y*cos(s.yaw)}
+  const face=foe?foe.angle:strafing&&(n>.05||s.strafe)?PI-s.yaw:null
   const off=n>.05?abs(Math.atan2(x,y)):0,aside=strafing?T.MathUtils.smoothstep(off,.95,1.25):0
   const pace=(1-.5*(s.grabbed||0))*(1-aside)*(s.swim?(input.run&&s.stamina>5?2.25:1.38):s.carry?1.03:crouched?.84:input.slow?PACE.slow:sprint?gearSpeed(n):PACE.walk)*(!review&&s.energy<12?.72:1)+aside*(off>2.1?input.run?1.35:.95:input.run?.82:.58)
   s.stamina=clamp(s.stamina+dt*(sprint?-T.MathUtils.lerp(3,5,s.gear):s.swim?(n>.1?(input.run?-3:-.65):2):s.winded&&s.speed>.4?3:n>.1?4.5:6),0,100)
@@ -367,6 +373,9 @@ export function controller(s,ph,bank){
    s.steer+=d*(1-Math.exp(-dt*(4.5+30*T.MathUtils.smoothstep(abs(d),.3,.9))))
    const m=desired.length();desired.set(sin(s.steer)*m,0,cos(s.steer)*m)
   }else s.steer=null
+  if(foe){const m=desired.length();if(m>1.45)desired.multiplyScalar(1.45/m)}
+  if(s.shield)desired.multiplyScalar(.55)
+  if(s.dodge){desired.set(s.dodge.x,0,s.dodge.z).multiplyScalar(4.4);if(!s.dodge.off){s.dodge.off=true;ph.actor.momentum.set(s.dodge.x*3.4,s.dodge.z*3.4)}}
   if(s.meet)desired.copy(s.meet.go)
   const close=s.strike?.go
   if(close)desired.copy(close).multiplyScalar(2.3*(s.strike.slow??1))
@@ -384,7 +393,8 @@ export function controller(s,ph,bank){
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek.floor?null:s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
-  const intent=push||s.swim?null:{x:desired.x/(close?2.3:pace),z:desired.z/(close?2.3:pace),limit:close?2.3:pace,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:s.cast?Math.atan2(s.cast.dir.x,s.cast.dir.z):face,ground:s.ground,grace:grace>0,jump:false}
+  const most=s.dodge?4.4:close?2.3:s.strike?.hold?2.6:pace
+  const intent=push||s.swim?null:{x:desired.x/most,z:desired.z/most,limit:most,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:s.cast?Math.atan2(s.cast.dir.x,s.cast.dir.z):face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)
   else if(s.swim){
@@ -474,5 +484,5 @@ export function controller(s,ph,bank){
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
  clock.register("after",{fixedUpdate:glass.after})
- return {door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,glass,update(dt){return clock.advance(dt)}}
+ return {unguard:()=>ph.shield?.(false),door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,glass,update(dt){return clock.advance(dt)}}
 }

@@ -132,7 +132,9 @@ body:has(#game .panel:not([hidden])) .cart-panel {display:none!important}
 #game .controls [data-k=punch]{--x:3.72;--y:1.62;--d:1.15}
 #game .controls [data-k=kick]{--x:4.83;--y:1.6}
 #game .controls [data-k=shove]{--x:4.4;--y:2.68}
-#game .controls :is([data-k=punch],[data-k=shove],[data-k=kick]){font:700 calc(var(--b)*.27) system-ui;color:#fff;background:#7a2318d9;border-color:#ffc9a8}
+#game .controls [data-k=guard]{--x:3.28;--y:2.72;--d:1.05}
+#game .controls [data-k=guard].now{background:#ffc531;color:#1b1205;border-color:#fff;scale:1.14}
+#game .controls :is([data-k=punch],[data-k=shove],[data-k=kick],[data-k=guard]){font:700 calc(var(--b)*.27) system-ui;color:#fff;background:#7a2318d9;border-color:#ffc9a8}
 #game .controls .lit{background:#4a3a12d9}
 #game .controls button[hidden]{display:none!important}
 #game.lefty .controls button{right:auto;left:calc(var(--b)*(var(--x) - var(--d)/2))}

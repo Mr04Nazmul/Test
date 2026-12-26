@@ -1,3 +1,4 @@
+import {melee} from './melee.js'
 import {danger} from './danger'
 import {voices} from './voice'
 import {chatter} from './chatter'
@@ -89,7 +90,7 @@ export async function start({scene,cam,canvas,bank}){
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
- const orbit=overview(cam,s,ui)
+ const orbit=overview(cam,s,ui),duel=melee(s,ph,cam)
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
  // What stands beside him to get into or onto; on the way there, a way back.
@@ -133,12 +134,13 @@ export async function start({scene,cam,canvas,bank}){
   const m=r.metrics;return m.state==='ride'||m.state==='braking'?{kind:r.motor?'motor':'cycle',speed:ph.transport.cart.speed}:null
  }
  function update(dt,manual=false){
+  if(s.stop){s.stop.t-=dt;const k=s.stop.k;if(s.stop.t<=0)s.stop=null;dt*=k}
   if(orbit(dt)){sight.value.x=0;school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
   ph.danger.tick(dt)
   // Drawn between the last two steps of the world, so that it glides.
   const part=c.update(dt);c.glass.show(manual?1:part)
-  people.update(dt)
+  people.update(dt);duel(dt)
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);air(dt)
   ph.transport?.paint();ph.boats?.paint()

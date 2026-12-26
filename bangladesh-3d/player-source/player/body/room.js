@@ -12,7 +12,9 @@ export function createRoom({rig,bones,model,group,actor,world}){
   const flat={x:0,y:0,z:0,w:1},balls=new Map(),ball=r=>balls.get(r)??balls.set(r,new R.Ball(r)).get(r)
   const near=new R.Cylinder(.62,.95)
   // The ground is for the feet, and other people are met elsewhere.
+  let pass=null
   const solid=c=>{
+    if(pass?.(c))return false
     if(c.isSensor()||c.shape.type===R.ShapeType.TriMesh||c.shape.type===R.ShapeType.HeightField)return false
     const g=c.collisionGroups()>>>16
     return g!==0&&g!==2&&g!==4
@@ -281,6 +283,8 @@ export function createRoom({rig,bones,model,group,actor,world}){
     get busy(){return busy},
     // How far each arm is folded for want of room, 0 to 1, for the checks.
     get arms(){return arms.map(a=>a.fold)},
+    // Whom he is hitting is no wall for his fist.
+    set pass(f){pass=f},
     forget(){around=false;for(const o of over){o.up=0;o.seen=false}for(const a of arms){a.fold=0;a.calm=9;a.seen=false}for(const l of legs)l.set(0,0,0);head.set(0,0,0);sway.set(0,0,0);busy=0},
     // Which parts look after themselves here: `arms`, `legs` and `head`.
     update(dt,{legs:feet=true,head:face=true,rising=0}={}){

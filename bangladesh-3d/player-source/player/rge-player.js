@@ -115,7 +115,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       const t=s.tumble||{x:Math.sin(s.angle)*(.6+s.speed),z:Math.cos(s.angle)*(.6+s.speed),y:-1.2,kind:'drop'}
       const go=new Vector3(t.x,t.y??-.3,t.z).clampLength(.8,t.from?8:6.5)
       // After an accident he lies there until he has got his breath back.
-      player.daze=t.from?Math.min(3.4,.3+(t.force||0)*.27):Math.min(1.6,(t.force||0)*.14)
+      player.daze=s.beat>0?s.beat:t.from?Math.min(3.4,.3+(t.force||0)*.27):Math.min(1.6,(t.force||0)*.14)
       player.vigor=1.55-.3*(s.fatigue||0)/100-.24*Math.min(1,(s.injury||0)/100)-(t.from?.42*Math.min(1,(t.force||0)/9):0)
       if(t.from)loose=release(ph.world,t.from)
       impact(player,ph.world,go,t.kind)
@@ -165,10 +165,11 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     s.using=human.acting.id;s.puff=human.acting.puff
     s.seated=human.footing.seat
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
+    human.room.pass=s.strike||s.fight>1.5?c=>ph.residents.some(a=>a.collider&&a.collider.handle===c.handle):null
     strikePose(human,s,solve)
     const calm=s.rest||s.vault||s.jumpStage||s.using||s.meet||!s.ground
     fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,low:s.strike.low,room:s.strike.room??=space(),target:()=>aimAt(s.strike)},
-      s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6))
+      s.fight>0&&!calm?Math.min(1,s.fight/.6):0,s.p.y,MathUtils.smoothstep(ph.actor.speed,.15,.6),s.shield&&!calm?1:0,s.dodge||s.slip)
     if(s.struck){flinch.hit(s.struck.dir,s.struck.move);s.struck=null}
     flinch.update(dt,!s.strike)
     // Shopping in the hand, or the rod.
