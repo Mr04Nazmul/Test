@@ -12,7 +12,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  const later=(dt,f)=>plan.push([clock+dt,f])
  const length=line=>max(1.4,line.length*.085)
  const spoken=(who,line)=>{const v=s.voice.speaking.get(who);return v?v.until-clockOf()-1.2:length(line)},clockOf=()=>s.voice.clock
- const own=(k,wait=0,chance=1)=>{if(random()>chance)return;const line=fresh(book.ME[k]);later(wait,()=>{if(!s.sleep&&!s.fall&&!(k==='greet'&&mind().mishap)&&!(k==='cops'&&s.custody))mind().say(me,line)})}
+ const own=(k,wait=0,chance=1)=>{if(random()>chance)return;const line=fresh(book.ME[k]);later(wait,()=>{if(!s.sleep&&!s.fall&&!(k==='greet'&&(mind().mishap||s.fight>0))&&!(k==='cops'&&s.custody))mind().say(me,line)})}
  // ---- who is there -------------------------------------------------------------
  const calm=a=>a.model&&!a.away&&!a.quarrel&&!a.fall&&!a.angry&&!a.aboard&&!a.dodge&&!a.calling&&!a.meet&&!a.veiled&&!a.strike&&!a.talk&&!a.devout?.busy&&!(a.point>0)&&!((a.fearful||0)>mind().clock)
  const off=p=>hypot(p.x-s.p.x,p.z-s.p.z)
@@ -26,7 +26,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  function talk(x,y,q,a){
   mind().say(x.a,q);const t=spoken(x.a.id,q)+.25
   const until=mind().clock+t+length(a)+1.2;if(!x.shop)x.a.talk={who:y.a,until};if(!y.shop)y.a.talk={who:x.a,until}
-  later(t,()=>{if(y.a.model&&!y.a.away&&!y.a.fall)mind().say(y.a,a)})
+  later(t,()=>{if(y.a.model&&!y.a.away&&!y.a.fall&&!(s.fight>0))mind().say(y.a,a)})
   return t+length(a)
  }
  function village(){

@@ -65,6 +65,9 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   time=max(time,.3+(s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0))
   b.p=p;b.until=now()+time;b.el.textContent=line;b.w=b.tall=0;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
  }
+ // Girls and the women who teach do not quarrel with him: they are afraid.
+ const lady=p=>p.a.kind==='girl'||!!p.a.teacher&&['02','04'].includes(p.a.look)
+ const cry=p=>p.a.teacher?'বাঁচান! বাঁচান!':pick(LINES.afraid)
  const kindOf=p=>p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
  function words(){
   const taken=[]
@@ -237,6 +240,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   for(const p of crowdNear(r).sort((a,b)=>gap(a)-gap(b))){
    if(p===victim||p.act&&['fight','reel','chase','flee'].includes(p.act.k))continue
    const n=p.nature,d=gap(p)
+   if(lady(p)&&!p.stray){const a=flee(p,loud++<3?cry(p):null);if(a)a.shock=.2+.3*share(p.a.i,3);continue}
    if(n==='teacher'||n==='strict'){if(told++<2)begin(p,'tell',{line:pick(LINES.scold)})||say(p,pick(LINES.scold));continue}
    if(p.a.seller){if(loud++<2)say(p,pick(LINES.seller));continue}
    if(p.stray)continue
@@ -274,7 +278,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    begin(p,'reel',{...back,push:name==='shove'||name==='kick'?1.1:.7,next:()=>{if(out_){flee(p,pick(LINES.lost));p.seen=now()+240}else{const a=begin(p,'fight',{long:12});if(a){a.wait=.7;a.first=true}say(p,pick(LINES.fight))}}});alarm(6,p);return true
   }
   if(adult(p)){
-   ph.law?.other('blow',1.2);const teacher=p.a.teacher,tough=p.nature==='tough'&&p.hurt<5
+   ph.law?.other('blow',1.2);const teacher=p.a.teacher&&!lady(p),tough=p.nature==='tough'&&p.hurt<5
    begin(p,'reel',{...back,push:name==='shove'?1:.6,next:()=>{if(tough){const a=begin(p,'fight',{long:14});if(a)a.first=true;say(p,pick(LINES.robFight))}else if(teacher&&p.hurt<2)begin(p,'tell',{line:pick(LINES.scolds)});else flee(p,'বাঁচান! বাঁচান!')}})
    alarm(8,p);return true
   }

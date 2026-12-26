@@ -1,7 +1,7 @@
 // He among the people of the school: nobody can be climbed on or walked into,
 // they stop when he stands in their way, three boys pick a quarrel and no more,
 // rickshaws give way when run into, and one can be taken.
-// node check-people.mjs http://localhost:8111/ [climb|block|crash|take|quarrel]
+// node check-people.mjs http://localhost:8111/ [climb|block|crash|take|meek|quarrel]
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
@@ -25,6 +25,11 @@ const groups={
   D.threat=see;return {runs,ok:runs.length===3&&runs.every(r=>r.force>.5&&r.mine<5&&r.his>.2&&r.rise<.4&&r.riding)}},
  over:()=>{at(200);step(2);const k=S.ricks.filter(k=>k.leg.k==='move'&&!k.gone&&k.o.v>1&&k.rider.leg.k==='aboard'&&k.leg.t1-S.second>14)[1],u=k.rider;put(k.px+5,k.pz,k.py+.1);S.lanes.tip(k,1);let sat=0;step(45);const down=[u.sat,u.py-k.py,Math.hypot(u.px-k.px,u.pz-k.pz)],V=s.p.constructor,M=S.lanes.tilted(k),top=new V(k.px,k.py+1.8,k.pz).applyMatrix4(M),fell=(top.x-k.px)*(u.px-k.px)+(top.z-k.pz)*(u.pz-k.pz);let ridden=0;step(120,()=>{sat=Math.max(sat,u.sat);for(const q of S.ricks)if(q!==k&&!q.gone){const x=u.px-q.px,z=u.pz-q.pz,a=x*Math.sin(q.yaw)+z*Math.cos(q.yaw),b=x*Math.cos(q.yaw)-z*Math.sin(q.yaw);if(Math.abs(b)<.5&&a>-.9&&a<.9)ridden++}});for(let i=0;i<200&&k.over;i++)step();step(20)
   return {down,fell,ridden,sat,up:!k.over,back:u.sat,ok:fell<0&&!ridden&&down[0]<.05&&down[1]<.4&&down[2]>1&&sat<.05&&!k.over&&u.sat===1}},
+ // Girls and the women who teach are struck at: they run, not one stands up to him.
+ meek:()=>{const lady=p=>p.a.kind==='girl'||!!p.a.teacher&&['02','04'].includes(p.a.look),runs={girl:0,teacher:0},bad=[];let tried=0
+  for(const [kind,t] of [['girl',565],['girl',470],['teacher',470],['teacher',565],['teacher',300]]){at(t);step(2);const l=S.people.filter(p=>lady(p)&&!!p.a.teacher===(kind==='teacher')&&p.px===p.px&&S.mind.free(p)&&!p.act&&p.o.y!==p.o.y).slice(0,3)
+   for(const p of l){put(p.px,p.pz-1,p.py+.1);step(1);const d=S.mind.ahead(3,-1,q=>q===p);if(!d||p.act)continue;s.angle=Math.atan2(d.x,d.z);if(S.mind.ahead(1.35)?.p!==p)continue;tried++;S.mind.blow('punch');let ran=false;step(150,()=>{const k=p.act?.k;ran||=k==='flee';for(const q of S.people)if(lady(q)&&['fight','tell','laugh'].includes(q.act?.k))bad.push([q.a.i,q.act.k])});if(ran)runs[kind]++;put(105,-150);step(200)}}
+  return {tried,runs,bad:bad.length,ok:runs.girl>0&&runs.teacher>0&&runs.girl+runs.teacher===tried&&!bad.length}},
  quarrel:()=>{at(565);step(2);const f=S.people.filter(p=>p.nature==='fighter'),p=f.find(p=>S.mind.free(p)&&p.o.y!==p.o.y);put(p.px+1.2,p.pz,p.py+.1);step(4);const h=s.health,A=S.mind.begin(p,'fight',{long:14});step(300);const lost=h-s.health
   for(let i=0;i<8;i++){const a=S.mind.ahead(3,-1,q=>q===p);if(a)s.angle=Math.atan2(a.x,a.z);c.act('punch');step(25)}const ran=['flee','back'].includes(p.act?.k)||!p.act
   put(105,-150);step(900);const left=S.people.filter(p=>p.act).length;return {fighters:f.length,girls:f.filter(p=>p.kind!=='boy').length,lost,ran,left,ok:!!A&&f.length===3&&lost>0&&lost<25&&ran&&!left}},

@@ -18,11 +18,12 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
     },
     // null leaves the villager to their own life.
     tick(a,p,range,dt){
+      const meek=mind.lady(a);if(meek){a.angry=a.guard=0;a.strike=a.combo=null}
       a.sore=Math.max(0,(a.sore||0)-dt);a.angry=Math.max(0,(a.angry||0)-dt)
       if(!a.sore)a.stun=Math.max(0,(a.stun||0)-14*dt)
       if(a.knock){
         const k=a.knock;k.time+=dt
-        a.guard=M.damp(a.guard,k.block?1:0,8,dt);a.strike=null;a.pause=0
+        a.guard=meek?0:M.damp(a.guard,k.block?1:0,8,dt);a.strike=null;a.pause=0
         if(k.time>=k.span){a.knock=null;a.alarm=k.block?.08:.25;if(!a.meet)brave(a)?a.angry=a.police?4:9:a.flee=true}
         else{const f=(1-M.smoothstep(k.time,k.span*.35,k.span))*1.15;return {face:true,go:false,push:{x:k.x*f,z:k.z*f},dx:0,dz:0,free:false}}
       }
@@ -82,7 +83,7 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
         }
         return {face:true,go:false,dx:0,dz:0,free:false}
       }
-      a.guard=M.damp(a.guard||0,a.sore>0&&!a.flinch?.busy?.75:0,5,dt);if(a.guard<.01)a.guard=0
+      a.guard=M.damp(a.guard||0,a.sore>0&&!meek&&!a.flinch?.busy?.75:0,5,dt);if(a.guard<.01)a.guard=0
       return a.sore>0?{face:true,go:false,dx:0,dz:0,free:false}:null
     }
   }

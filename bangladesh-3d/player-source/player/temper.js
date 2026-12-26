@@ -28,7 +28,10 @@ export const SAY={
  back:['দোকান খুললাম, আসেন ভাই','আর ঝামেলা কইরেন না ভাই'],
 }
 // The old and the women get away; the young men and the police do not.
-const bold=a=>!!a.police||a.brave||a.keeper&&a.nature==='fight'
+// A woman never quarrels and never raises a hand: she is afraid, and runs.
+const lady=a=>!a.police&&(a.appearance===2||a.appearance===4)
+const bold=a=>!lady(a)&&(!!a.police||a.brave||a.keeper&&a.nature==='fight')
+const HARSH=new Set([...SAY.angry,...SAY.quarrel,SAY.dodge[1],SAY.phoned[0],SAY.again[2]])
 export function temper(s,ph,residents,cam){
  const walk=afoot(ph)
  let clock=0,spoke=0
@@ -39,6 +42,7 @@ export function temper(s,ph,residents,cam){
  const words=[],at=new V()
  function say(a,line,time=2.8){
   if(!line||!a.model)return false
+  if(HARSH.has(line)&&lady(a))line=pick(SAY.afraid)
   const b=boxes.find(b=>b.a===a)||boxes.find(b=>!b.a)||boxes.reduce((x,y)=>x.until<y.until?x:y)
   // Heard from his mouth: the words stay up as long as he speaks.
   time=max(time,.3+voiced(a,line))
@@ -72,6 +76,8 @@ export function temper(s,ph,residents,cam){
  function away(a,p,range,dt){
   const w=a.away;w.t+=dt;a.pause=0;a.wave=0
   if(w.k==='run'){
+   // The fright goes through her first; then she runs.
+   if(w.t<(w.shock||0))return stay()
    w.goal??=walk.refuge(foot(a,p),s.p,a.body)
    if((a.nav?.stuck||0)>2&&(w.tries=(w.tries||0)+1)<6){w.goal=walk.refuge(foot(a,p),s.p,a.body,6,18);a.nav={}}
    if(w.t>(w.cry??2.2)&&range<9){w.cry=w.t+3+Math.random()*3;if(Math.random()<.6)say(a,pick(SAY.afraid),1.8)}
@@ -131,6 +137,13 @@ export function temper(s,ph,residents,cam){
   // Startled: both hands up before the chest.
   const up=a.dodge&&a.dodge.t-a.dodge.ran>.15&&a.dodge.t-a.dodge.ran<1.7?1:0;a.scare=(a.scare||0)+(up-(a.scare||0))*.16
   if(a.scare>.03&&a.rig){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q);for(const [side,k] of [['Left',1],['Right',-1]])reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],pos(b[side+'Arm']).add(l(-k*.03,.03,.34)),l(k*.9,-1,-.2),a.scare)}
+  // Bent low, head down, both arms before the face.
+  const near=hypot(a.model.position.x-s.p.x,a.model.position.z-s.p.z)<9
+  const low=lady(a)&&!a.acting?.id&&(a.knock||a.sore>0&&!a.away||a.away&&near&&(a.away.k==='run'&&a.away.t<(a.away.shock||0)||a.away.k==='hide'&&a.away.t<3.4)||a.vx*a.vx+a.vz*a.vz<.16&&a.away?.k==='run'&&near)?1:0
+  a.cower=(a.cower||0)+(low-(a.cower||0))*(low?.24:.12)
+  if(a.cower>.03&&a.rig){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),k=a.cower,t=.012*sin(clock*31+(a.i||0))
+   b.Spine.rotateX(.26*k);b.Spine1?.rotateX(.14*k);b.Head.rotateX(.34*k);b.Head.rotateY((.22+t)*k);a.model.updateMatrixWorld(true)
+   for(const [side,n] of [['Left',1],['Right',-1]])reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],pos(b.Head).add(l(n*.075+t,.05+(n>0?.03:0),.19)),l(n*.7,-1,.15),k)}
   const w=a.point||0;if(w<.02||!a.rig||a.acting?.id)return
   const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),beat=.5+.5*sin(clock*9)
   const goal=pos(b.RightArm).add(l(-.02+.03*sin(clock*2.1),-.02+.12*beat,.46));reach(b.RightArm,b.RightForeArm,b.RightHand,goal,l(-.8,-1,.1),w)
@@ -169,6 +182,8 @@ export function temper(s,ph,residents,cam){
    }
   }
   if(a.away)return away(a,p,range,dt)
+  // He need not touch her: raised fists are enough.
+  if(lady(a)&&s.fight>0&&range<6.5&&!a.meet&&!s.custody&&!s.fall&&abs(p.y-a.h/2-s.p.y)<1.5){a.quarrel=null;flee(a,clock-(a.shrieked||-9)>2.5?pick(SAY.afraid):null);a.shrieked=clock;a.away.shock=.4+.25*Math.random();return away(a,p,range,dt)}
   if(a.quarrel)return quarrel(a,p,range,dt)
   if(a.police)return null
   if(mishap&&!a.keeper&&!a.meet&&!a.angry&&!a.calling&&!((a.fearful||0)>clock)){const m=help(a,p,range,dt);if(m)return m}
@@ -219,5 +234,5 @@ export function temper(s,ph,residents,cam){
    else{a.wantsCall=true;flee(a,Math.random()<.6?pick(SAY.afraid):null)}
   }
  }
- return {SAY,voiced,wreck,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock},get mishap(){return !!mishap&&clock<mishap.until}}
+ return {SAY,voiced,wreck,tick,flee,hurt,please,alarm,scold,say,settle,gesture,bold,lady,walk,go,stay,foot,words,update(dt){clock+=dt;if(dt>0){pace.x+=((s.p.x-was.x)/dt-pace.x)*.35;pace.z+=((s.p.z-was.z)/dt-pace.z)*.35;pace.v=hypot(pace.x,pace.z);if(pace.v>40)pace.x=pace.z=pace.v=0;was.copy(s.p)}draw()},get clock(){return clock},get mishap(){return !!mishap&&clock<mishap.until}}
 }
