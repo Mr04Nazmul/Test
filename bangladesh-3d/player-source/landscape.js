@@ -80,6 +80,7 @@ export function gardens(ctx, kit) {
     const kind=date?'Date':areca?'Areca':'Coconut'
     const radius=date?.235:areca?.088:.151
     const lean=areca?.28:date?.46:1.16
+    h+=3 // tall ones: the fronds stand clear over the roofs
     const p=t=>[x+lean*seed*t*t,1.97+h*t,z+.24*sin(t*3+seed)*t]
     for(let i=0;i<24;i++){
       const t=i/24

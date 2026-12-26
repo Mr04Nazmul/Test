@@ -516,14 +516,14 @@ function ghat(){
  parent.identity()
  const lip=(z,s)=>river(z)+s*width(z)
  for(let s of [-1,1]){
-  for(let z=24;z<184;z+=2.35+r()*4.5){
+  for(let z=24;z<184;z+=9+r()*10){
    if(Math.abs(z-100)<6||s<0&&((z>78&&z<94)||(z>114&&z<137)))continue
-   const x=lip(z,s)+s*(5.4+r()*3),h=5+9*r(),tilt=-s*(.28+r()*1.4)
+   const x=lip(z,s)+s*(5.4+r()*3),h=10+6*r(),tilt=-s*(.28+r()*1.4)
    const pt=t=>new V(x+tilt*t*t,1.91+t*h,z+.33*t)
    for(let j=0;j<9;j++)rod(pt(j/9),pt((j+1)/9),.34-j*.017,j%2?0xa7895c:0x8f815f,bark)
    for(let j=0;j<17;j++)put(frond,bamboo,[0x629735,0x447315,0x759730][j%3],...pt(1),3.4,2.9,2.95,-.94+j*.09,j*2.4+z)
    if(z<70||z>151)continue
-   for(let k=0;k<3;k++){
+   for(let k=0;k<2;k++){
     let x2=x+s*(1+r()*4),z2=z+r()*2.4,h2=1.6+r()*1.46
     rod(new V(x2,1.93,z2),new V(x2,h2+2,z2),.22,0xb6a857,wood)
     for(let j=0;j<11;j++)put(leaf,bamboo,j%2?0x65932b:0x598322,x2,2+h2,z2,.82,1.81,2,-1+j*.15,2.4*j+z)

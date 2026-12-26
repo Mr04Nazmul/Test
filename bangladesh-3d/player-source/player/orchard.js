@@ -147,7 +147,7 @@ function nest() {
 export function orchard(scene, s, night) {
   const sites = trees
     .filter((t) => t.height > 6 && t.radius > 3 && bank(t.x, t.z) > 4)
-    .filter((t, i) => i % 7 === 0);
+    .filter((t, i) => i % 2 === 0);
   const pool = birds.map((row, i) => {
     const bird = songbird(row),
       branch = new T.Group();

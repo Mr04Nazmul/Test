@@ -4,7 +4,7 @@
 // begin above the eyes and one looks through beneath them. Where a branch still
 // comes before the lens, the piece of it that would hide him is not drawn.
 import { Vector4, Vector3, Quaternion, Matrix4, Frustum, PerspectiveCamera } from 'three'
-export const CLEAR = 4.5 // metres from the ground to the lowest boughs
+export const CLEAR = 7.2 // metres from the ground to the lowest boughs
 // The models have theirs at some two metres of their nine and a half. Bushes,
 // planted at less than half the size, stay as they are.
 const LOW = 2, soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }

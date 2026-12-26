@@ -59,7 +59,7 @@ export function soundscape(s,c,ph,cam){
   }
   const market=near(hypot(max(0,-26-p.x,p.x-62),max(0,abs(p.z-100)-9)),4,46)
   const home=homes.reduce((d,b)=>min(d,far(b,p)),1e9)
-  const place=market>.5?'bazaar':home<45?'homes':around.length>5?'trees':'open'
+  const place=market>.5?'bazaar':home<45?'homes':around.length>2?'trees':'open'
 
   // Birds, everywhere.
   w.bed('birds',dark?0:rain?.12:(dawn?.8:.55)-.2*market)

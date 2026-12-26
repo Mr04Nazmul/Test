@@ -1129,9 +1129,9 @@ function pondPalms({ponds,bank,height,trees,bark}) {
     if(sin(a*4+cx)<-.35 || bank(x,z)<5 || y<1.88 || Math.abs(x)>492 || Math.abs(z)>492) continue
     const free=clearance(x,z)
     if(!free(x,z)||!Array.from({length:8},(_,k)=>free(x+2*cos(k*PI/4),z+2*sin(k*PI/4))).every(Boolean))continue
-    if(trees.some(t=>Math.hypot(x-t.x,z-t.z)<3.8)||stems.some(t=>Math.hypot(x-t.x,z-t.z)<3.2))continue
+    if(trees.some(t=>Math.hypot(x-t.x,z-t.z)<7)||stems.some(t=>Math.hypot(x-t.x,z-t.z)<11))continue
     stems.push({x,z})
-    const H=6+rnd()*9,lean=.2+.6*rnd()
+    const H=10+rnd()*7,lean=.2+.6*rnd()
     current={ranges:[new Map(),new Map()],sphere:new T.Sphere(new V(x,y+H/2,z),H/2+3)}
     cells.push(current)
     basis.makeRotationY(a).setPosition(x,y-.13,z)
