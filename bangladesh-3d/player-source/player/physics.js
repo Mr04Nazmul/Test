@@ -111,8 +111,8 @@ export async function physics(scene,p){
  const control=world.createCharacterController(cfg.skinWidth)
  control.enableAutostep(cfg.stepHeight,cfg.stepMinWidth,false);control.enableSnapToGround(cfg.footSnapDistance)
  control.setMaxSlopeClimbAngle(cfg.slopeLimitDeg*Math.PI/180);control.setMinSlopeSlideAngle((cfg.slopeLimitDeg+2)*Math.PI/180)
- control.setApplyImpulsesToDynamicBodies(true);control.setCharacterMass(cfg.mass)
- let mounted=null,riderHull=null
+ control.setCharacterMass(cfg.mass)
+ let mounted=null,riderHull=null;const crates=[]
  // Neither the upper-body springs nor a falling body block the camera.
  // Nor the shape of someone who has fallen, left where they last stood.
  // Nor the students of the school, who come and go in dozens (group 16).
@@ -222,6 +222,10 @@ export async function physics(scene,p){
   // The drawn figure hangs from the middle of a full-height capsule.
   actor.raise=(cfg.height-h)/2
   let result
+  // A box gives way to a man who walks against it. Whatever stands on wheels with
+  // its brake on does not: he comes to a stop at it.
+  const loose=!!known?.heaving||crates.some(b=>{const q=b.translation();return Math.hypot(q.x-p.x,q.z-p.z)<1.1&&Math.abs(q.y-p.y)<1.4})
+  actor.controller.setApplyImpulsesToDynamicBodies(loose);control.setApplyImpulsesToDynamicBodies(loose)
   if(intent){
    if(!onFoot){
     actor.reset(capsule,intent.ground)
@@ -244,7 +248,7 @@ export async function physics(scene,p){
  }
  const simulation={R,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
-  world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b)
+  world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b
  }}
  known=simulation

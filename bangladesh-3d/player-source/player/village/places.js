@@ -6,6 +6,8 @@ import {byRoad} from '../school/plan.js'
 import {homes as houses,stores} from '../../structures.js'
 import {room as inner} from './household.js'
 const {sin,cos,hypot,atan2,PI,min,abs}=Math
+// In the kitchen: the hearth's pot off its middle, and where she squats before it.
+const POT=.3,HEARTH=-.06
 export function*survey(par,{ways,bank,river,level,kids}){
  const {m,homes}=par,out={ponds:[],baths:new Map(),stoops:new Map(),yards:new Map(),gardens:[],tea:[],talks:[],booths:[]}
  const free=(x,z,y=level(x,z),r=.3)=>[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>ways.level(Math.round((x+a)*2),Math.round((z+b)*2),y,.35)>=0)
@@ -43,7 +45,9 @@ export function*survey(par,{ways,bank,river,level,kids}){
   if(!out.yards.has(b.id)){
    const room=(x,z,r)=>{const p=at(x,z);return seen(x,z)&&free(p[0],p[1],level(...p),r)},turned=(x,z,a)=>[...at(x,z),NaN,b.a+a],dry=(x,z)=>abs(z-4.44)>.8||x<1.5||x>7.9,kept=[man,woman].filter(Boolean).map(q=>q.p),clear=(x,z,d)=>kept.every(q=>hypot(q[0]-at(x,z)[0],q[1]-at(x,z)[1])>d),y={}
    const work=(name,d)=>{for(const s of [1,-1])for(const x of [3.6,4.3,5,2.9])for(const z of [1.5,2.3,3.1,3.9,5.4,6.2]){const X=s*x,Z=b.front+z,f=X+s*d;if(y[name]||!dry(X,Z)||!dry(f,Z)||!room(X,Z,.35)||!room(f,Z,.45)||!clear(X,Z,1.2)||!clear(f,Z,1.0))continue;y[name]={key:b.id,yard:true,p:turned(X,Z,s*PI/2),out:[from],thing:[...at(f,Z),b.a-s*PI/2]};kept.push(at(X,Z),at(f,Z));return}}
-   work('cook',.55);work('dishes',.52)
+   work('dishes',.52)
+   // She cooks where the hearth is: under the roof of the kitchen beside the house.
+   const [kx,kz]=b.front>2?[5.3,-5.7]:[6.1,-2.4],step=at(kx+POT,kz+1.75);if(free(...step)){const way=yield*route(from,step,34);if(way)y.cook={key:b.id,yard:true,p:[...at(kx+POT-.28,kz+HEARTH),2.14,b.a+2.54],out:[step,...way.reverse(),from],thing:[...at(kx+POT,kz-.47),b.a,2.18]}}
    y.sweep=[[-1.6,1.5],[-.5,2.3],[.7,1.6],[1.7,2.5],[.6,3.4],[-.9,3.6]].filter(([x,z])=>room(x,b.front+z,.3)).map(([x,z],i)=>({key:b.id,yard:true,p:turned(x,b.front+z,(i%2?.6:-.6)),out:[from]}));out.yards.set(b.id,y)
    if(out.gardens.length<6)search:for(const s of [1,-1])for(const x of [4.6,5.6,6.6,7.6])for(const z of [6.5,5,8,3.5,-1]){const X=s*x,Z=b.front+z;let good=clear(X,Z,2.6);for(let i=-1;i<=1&&good;i++)for(let j=-2;j<=2&&good;j++)good=free(...at(X+i*1.25,Z+j*.9),level(...at(X,Z)),.25);if(!good||!seen(X-s*1.6,Z))continue
     out.gardens.push({home:b.id,x:at(X,Z)[0],z:at(X,Z)[1],a:b.a,work:[-1,1].map(k=>({key:b.id,yard:true,p:turned(X-s*1.42,Z+k*.95,s*PI/2),out:[at(X-s*1.6,Z),from]}))});break search}

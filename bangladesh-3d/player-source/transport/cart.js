@@ -417,6 +417,10 @@ export async function manual(scene, s, ph, man, id) {
   function tick(dt, input) {
     if (!current.slot) return null;
     const speed = current.tick(dt, input);
+    // One that falls over against him slides off him, and gives way a little when
+    // he comes to set it up; lying still it stays where it is.
+    const fallen = !s.riding && lying(current.cart.body), v = fallen && current.cart.body.linvel();
+    ph.heaving = fallen && (!!approach || Math.hypot(v.x, v.y, v.z) > 0.08);
     if (!approach) return speed;
     approach -= dt;
     if (

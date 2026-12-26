@@ -16,6 +16,9 @@ export const chores=({u,hipY,stand,wave})=>{
   // Before the fire: stirring with one hand, the other on the knee.
   cook:[18,2.6,(h,f)=>{const a=wave(f),b=wave(f,1,.25);low(h,.60+.02*b);h.head(.18,.05*a);h.hold(1,[(-.01+.035*a)*u,.52*u,(.43+.03*b)*u],[1,-.4,-.3]);h.hold(0,[.17*u,.50*u,.17*u],[1,-.2,-.3])}],
   dishes:[16,1.2,(h,f)=>{const a=wave(f),b=wave(f,1,.25);low(h,.60+.02*a);h.head(.34);h.hold(1,[(-.02+.05*a)*u,(.24+.01*b)*u,(.40+.04*b)*u],[1,-.4,-.3]);h.hold(0,[.10*u,.21*u,.40*u],[1,-.4,-.3])}],
+  // At her work and somebody comes: the hands rest on the knees, she looks up at
+  // him and says something, straight ahead or to either side.
+  ...Object.fromEntries([['attend',0],['attend-l',.8],['attend-r',-.8]].map(([n,side])=>[n,[16,3.4,(h,f)=>{const a=.5+.5*wave(f,2),w=wave(f);low(h,.42+.02*w);h.head(-.30+.05*wave(f,3),side+.06*w);h.hold(0,[.17*u,.50*u,.17*u],[1,-.2,-.3]);h.hold(1,[(-.17+.05*a)*u,(.50+.12*a)*u,(.20+.10*a)*u],[1,-.5,-.3])}]])),
   // The hoe goes up slowly and comes down fast.
   hoe:[24,1.9,(h,f)=>{const a=f<.55?part(f,0,.50):1-part(f,.55,.72),d=part(f,.60,.74)*(1-part(f,.84,1));h.hips(0,hipY-(.03+.03*(1-a))*u,(-.07*(1-a)+.01*a)*u);h.pelvis(mix(.42,.04,a));h.bend(mix(.62,.02,a),mix(.74,.0,a),mix(.82,-.02,a),mix(.70,.02,a),mix(.62,.10,a));for(const s of [0,1])h.step(s,[S(s)*.105*u,h.sole,(s?-.10:.10)*u],[.14,.15,1],0,.2)
    h.hold(1,[-.04*u,mix(.62,1.18,a)*u,mix(.36,.24,a)*u],[1,-.5,-.4]);h.hold(0,[.05*u,mix(.50,1.30,a)*u,mix(.56,.36,a)*u-.02*d*u],[1,-.5,-.3])}],

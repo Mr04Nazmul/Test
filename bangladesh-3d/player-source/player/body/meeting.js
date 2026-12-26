@@ -22,7 +22,7 @@ export function createMeeting(s,ph,residents,tell){
   ph.greet=()=>{
     if(now)return false
     const a=nearest()
-    if(!a){s.use='salam';return true}
+    if(!a){s.use='salam';ph.temper?.say({id:'me',voice:'me',h:1.78,model:{position:s.p}},'আসসালামু আলাইকুম!');setTimeout(()=>ph.salute?.(),900);return true}
     const p=place(a),salam=women.includes(a.appearance)
     a.meet=true;a.wave=0
     now=s.meet={a,salam,stage:'come',time:0,go:new V(),face:s.angle}
