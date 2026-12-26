@@ -213,8 +213,8 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  }
  const officer=(id,x,z,more)=>people.officer(id,x,z,{duty,after:hands,progress:0,...more})
  // The two who are always at the station: at the desk, and at the gate.
- const desk=officer('desk',YARD.x,YARD.z-4.85,{name:'এসআই হাসান',rank:2,appearance:6,face:0,y:2.12,task:{k:'stand',yaw:0},facing:0})
- const guard=officer('guard',YARD.x-3.7,YARD.z+7.4,{name:'কনস্টেবল রফিক',appearance:5,h:1.72,face:0,y:2.06,task:{k:'stand',yaw:0},facing:0})
+ const desk=officer('desk',YARD.x,YARD.z-4.85,{name:'এসআই হাসান',rank:2,appearance:6,figure:'kabir',face:0,y:2.12,task:{k:'stand',yaw:0},facing:0})
+ const guard=officer('guard',YARD.x-3.7,YARD.z+7.4,{name:'কনস্টেবল রফিক',appearance:6,figure:'rubel',h:1.72,face:0,y:2.06,task:{k:'stand',yaw:0},facing:0})
  const deskSeat=()=>({p:new V(YARD.x,2.60,YARD.z-4.80),q:new Q(),feet:[-.44,.36],hands:{Left:new V(YARD.x+.20,3.13,YARD.z-4.33),Right:new V(YARD.x-.17,3.13,YARD.z-4.35)}})
  sitting(desk,deskSeat,true)
  // ---- the script ----------------------------------------------------------------------
@@ -224,12 +224,12 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  function*fade(f){dim.style.opacity=1;yield*rest(.45);f();yield*rest(.12);dim.style.opacity=0}
  function crew(){
   const car=state.car
-  while(state.men.length<2){const i=state.men.length;state.men.push(officer('patrol-'+i+'-'+(state.calls),car.ai.at.x,car.ai.at.z,{far:true,name:i?'কনস্টেবল আলম':'এএসআই করিম',appearance:i?5:6,h:i?1.72:1.70,rank:i?0:1,face:0}))}
+  while(state.men.length<2){const i=state.men.length;state.men.push(officer('patrol-'+i+'-'+(state.calls),car.ai.at.x,car.ai.at.z,{far:true,name:i?'কনস্টেবল আলম':'এএসআই করিম',appearance:6,figure:i?'jamal':'shop1',h:i?1.72:1.70,rank:i?0:1,face:0}))}
   state.men.forEach((a,i)=>{if(!a.aboard)seatIn(a,i?1:-1)})
  }
  // Out of the door of the station, one after the other, and into the car.
  function*muster(car){
-  for(const i of [0,1])state.men.push(officer('patrol-'+i+'-'+state.calls,YARD.x+(i?-.75:.55),YARD.z+(i?-1.9:-.55),{far:true,name:i?'কনস্টেবল আলম':'এএসআই করিম',appearance:i?5:6,h:i?1.72:1.70,rank:i?0:1,face:0,y:2.1,facing:0,task:{k:'stand',yaw:0}}))
+  for(const i of [0,1])state.men.push(officer('patrol-'+i+'-'+state.calls,YARD.x+(i?-.75:.55),YARD.z+(i?-1.9:-.55),{far:true,name:i?'কনস্টেবল আলম':'এএসআই করিম',appearance:6,figure:i?'jamal':'shop1',h:i?1.72:1.70,rank:i?0:1,face:0,y:2.1,facing:0,task:{k:'stand',yaw:0}}))
   yield*until(()=>state.men.every(a=>a.model),7);if(!state.men.every(a=>a.model))return
   say(state.men[0],police.driving||state.stolen?LINES.theft:'গাড়ি বাইর কর! জলদি!',2.6)
   // He may stand beside them: then they take him on foot.
@@ -601,7 +601,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // Begun again in the middle of a sentence: he is in the cell.
  function*resume(){
   s.custody='cell';s.p.set(CELL.x,2.15,CELL.z);ph.place();s.jail.left=Math.min(240,Math.max(10,+s.jail.left||30))
-  const A=officer('warder',104.4,84.9,{name:'কনস্টেবল আলম',appearance:5,h:1.72,face:0,y:2.12,task:{k:'stand',yaw:PI*.9},facing:PI*.9});state.men=[A];yield*jail(A)
+  const A=officer('warder',104.4,84.9,{name:'কনস্টেবল আলম',appearance:6,figure:'jamal',h:1.72,face:0,y:2.12,task:{k:'stand',yaw:PI*.9},facing:PI*.9});state.men=[A];yield*jail(A)
  }
  // ---- what counts --------------------------------------------------------------------------
  function crime(kind,who,weight=1){

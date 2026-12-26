@@ -1,3 +1,4 @@
+import {clearView} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
 import {kit,worn,gamcha,yard} from './rural.js'
@@ -973,6 +974,7 @@ export function districts(scene, materials) {
         "#include <begin_vertex>",
         "#include <begin_vertex>\n" + airFrond(.6,.05),
       );
+    clearView(shader);
   };
   range = 0;
   landing();

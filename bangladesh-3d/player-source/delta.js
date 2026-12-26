@@ -1,4 +1,5 @@
 import { grey, shared } from "./lean.js";
+import {clearView} from './sight.js'
 import {airUniforms,airCode,airTree} from './wind.js'
 import {crown,leafage,leafShadow,HEIGHT} from './foliage.js'
 import * as T from "three";
@@ -102,8 +103,9 @@ export function canopyModels(scene, time, stock, groups) {
     side: T.DoubleSide,
   });
   // Bark and shadows go with the crown.
-  const swayed=(m,leaves)=>{m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n"+airTree(leaves))};m.customProgramCacheKey=()=>"sway"+leaves;return m}
+  const swayed=(m,leaves)=>{m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n"+airTree(leaves));clearView(s)};m.customProgramCacheKey=()=>"sway"+leaves;return m}
   swayed(wood,0);wood.userData.wind=true
+  const stem=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});stem.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airTree(0))};stem.customProgramCacheKey=()=>'stemshadow'
   const painted=texture("leaves.webp"),foliage=leafage(painted,.05),veil=leafShadow(painted)
   const sources=loader.loadAsync("./crowns.glb"),woods=[["grove2.glb",[0]],["crowns.glb",[1,2]]]
   for(const [url,levels] of woods)
@@ -137,6 +139,7 @@ export function canopyModels(scene, time, stock, groups) {
         // Only the persistent crown casts foliage shadows across detail bands.
         batch.castShadow = kind==="Wood" || level===2
         batch.receiveShadow=true
+        if(kind==="Wood")batch.customDepthMaterial=stem
         if(kind==="Leaf" && level===2){
           batch.customDepthMaterial=veil
         }

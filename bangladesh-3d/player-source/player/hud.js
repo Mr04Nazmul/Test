@@ -8,6 +8,7 @@ import layout from '../layout.json'
 import {label,items} from './controller'
 import './hud.css'
 import {buttons,key,say,thumb} from './touch'
+import {driveBar} from './drivebar.js'
 const icons={hoe:Pickaxe,seed:Sprout,can:CupSoda,rice:Utensils,water:GlassWater,fish:Fish,rod:Fish,book:BookOpen,phone:Smartphone,fruit:Apple,tea:CupSoda,crop:Wheat,broom:Brush}
 const icon=(i,size=26)=>createElement(i,{width:size,height:size,'stroke-width':2}).outerHTML
 const actions={ground:'মাটিতে বসুন',bed:'বিছানায় বসুন',chair:'টুলে বসুন',bench:'বেঞ্চে বসুন',stand:'উঠুন',lie:'শুয়ে ঘুমান',wake:'জাগুন',wash:'হাত ধোয়া',pickup:'বাক্স তুলুন',drop:'বাক্স নামান',hoe:'মাটি খুঁড়ুন',sow:'বীজ বুনুন',waterCrop:'পানি দিন',harvest:'ফসল তুলুন',sell:'ফসল বিক্রি +৳৬০',buy:'চাল, পানি ও বীজ ৳২৫',fish:'মাছ ধরুন',rice:'ভাত খান',fruit:'ফল খান',tea:'চা পান',water:'পানি পান',sweep:'ঝাড়ু দিন',phone:'ফোন',read:'বই পড়ুন',wave:'সালাম',nod:'হ্যাঁ',shake:'না',laugh:'হাসি',happy:'খুশি',sad:'মন খারাপ',angry:'রাগ',fear:'ভয়',surprise:'অবাক',tired:'ক্লান্ত',pain:'ব্যথা',cry:'কান্না',yawn:'হাই',talk:'অডিও পরীক্ষা',cancel:'বাতিল',door:'দরজা'}
@@ -82,10 +83,11 @@ export function hud(s,c,canvas){
   root.style.setProperty('--b',max(64,47/scale)+'px');root.style.setProperty('--j',max(200,122/scale)+'px')
   root.style.setProperty('--sz',s.size);root.style.setProperty('--alpha',s.opacity)
  }
+ const bar=driveBar(root,s,input)
  config();addEventListener('resize',config)
  const knob=joy.lastElementChild
  function rest(){jid=null;jx=jy=0;knob.style.transform=joy.style.translate='';joy.classList.remove('held')}
- function reset(){rest();run=look=null;keep=false;pointers.clear();aim.x=aim.y=aim.vx=aim.vy=0;want=null;for(let k in keys)delete keys[k]}
+ function reset(){rest();bar.reset();run=look=null;keep=false;pointers.clear();aim.x=aim.y=aim.vx=aim.vy=0;want=null;for(let k in keys)delete keys[k]}
  // The stick. Its centre goes where the thumb comes down, and follows a thumb
  // that slides off the edge, so turning back answers at once.
  const base={x:0,y:0,r:1,home:null}
@@ -108,7 +110,7 @@ export function hud(s,c,canvas){
  joy.onpointerdown=e=>{if(jid!==null)return;joy.setPointerCapture(e.pointerId);grab(e)}
  joy.onpointermove=e=>{if(jid===e.pointerId)move(e)}
  joy.onpointercancel=joy.onlostpointercapture=joy.onpointerup=e=>{if(jid===e.pointerId)rest()}
- const stick=e=>jid===null&&e.pointerType!=='mouse'&&e.clientY>innerHeight*.4&&(s.left?innerWidth-e.clientX:e.clientX)<innerWidth*.38
+ const stick=e=>jid===null&&!s.drive&&e.pointerType!=='mouse'&&e.clientY>innerHeight*.4&&(s.left?innerWidth-e.clientX:e.clientX)<innerWidth*.38
  // Turning the view. The hand moves in jumps from one touch report to the next;
  // the view glides through them, and runs on a little when the finger leaves.
  const aim={x:0,y:0,vx:0,vy:0,t:0},on=new Set()
@@ -245,6 +247,8 @@ export function hud(s,c,canvas){
   const shoe=run!==null||keep
   if(shoe&&!input.x&&!input.y)input.y=1
   input.analog=jid!==null;input.run=shoe||keys.ShiftLeft||keys.ShiftRight;input.slow=keys.ControlLeft
+  if(s.drive&&jid!==null)rest()
+  bar.read(dt)
   s.look=look!==null
   const near=1-Math.exp(-dt*32),x=aim.x*near,y=aim.y*near;aim.x-=x;aim.y-=y
   s.yaw+=x;if(y)s.pitch=Tclamp(s.pitch+y,-.54,1.11)

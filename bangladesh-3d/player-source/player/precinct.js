@@ -42,9 +42,11 @@ export function station(scene,world){
  yard.map.wrapS=yard.map.wrapT=T.RepeatWrapping;yard.map.repeat.set(2.6,2.2);yard.map.anisotropy=8
  const plaster=paint(cream).clone()
  plaster.map=new T.TextureLoader().load('./worn_mossy_plasterwall_diff.jpg');plaster.map.colorSpace=T.SRGBColorSpace
- plaster.map.wrapS=T.RepeatWrapping;plaster.map.repeat.set(3,1)
+ plaster.map.wrapS=plaster.map.wrapT=T.RepeatWrapping;plaster.map.anisotropy=8;plaster.color.setHex(0xfffaf0)
+ // The picture is as large on every wall as it is in the world, never drawn out.
+ const true_=(o,w,h,d)=>{const uv=o.geometry.attributes.uv,m=2.6;for(let i=0;i<uv.count;i++){const f=i>>2,[a,b]=f<2?[d,h]:f<4?[w,d]:[w,h];uv.setXY(i,uv.getX(i)*a/m,uv.getY(i)*b/m)}}
  const wall=(x,z,w,d,h=3.25,m=plaster,y=h/2)=>{
-  box(g,m,x,y,z,w,h,d)
+  const o=box(g,m,x,y,z,w,h,d);if(m===plaster)true_(o,w,h,d)
   world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(102+x,2+y,87+z))
  }
  wall(0,4,15,10.1,.082,yard,.015)

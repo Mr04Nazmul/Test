@@ -46,7 +46,8 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     brake = false,
     stopWeight = 1,
     blocked = false,
-    crash = 0;
+    crash = 0,
+    ringing = 0;
   // The movement under way, and the crank angle it began at.
   let moves = null,
     crank0 = 0;
@@ -187,16 +188,20 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     if (dazed(s)) input = { x: 0, y: 0 };
     crash = Math.max(0, crash - dt);
     const pilot = state === "ride",
-      slow = !pilot || brake || input.y < -0.1;
+      backing = pilot && !brake && input.y < -0.5 && cart.speed < 0.15 && !input.brake,
+      slow = !backing && (!pilot || brake || input.brake > 0 || input.y < -0.1);
     const power = slow || s.stamina < 2 ? 0 : Math.min(1, Math.max(0, input.y));
-    if (power || input.x) blocked = false;
+    if (power || backing || input.x) blocked = false;
     const turn = pilot
       ? -input.x * Math.min(1, 3 / Math.max(1, Math.abs(cart.speed)))
       : 0;
     // Nobody rides on through deep water: he stops and gets off.
     if (pilot && wet() > 0.45) state = "braking";
     const before = new V().copy(cart.body.linvel());
-    cart.step(dt, { power, turn, brake: slow ? 1 : 0 });
+    cart.step(dt, { power, turn, brake: slow ? 1 : 0, foot: backing ? 1 : 0 });
+    // Kept pressed, the bell rings again and again.
+    ringing = input.horn && pilot ? ringing - dt : 0;
+    if (input.horn && pilot && ringing <= 0) { s.bell = true; ringing = 0.55; }
     ph.advanceRide();
     // Brakes take off about .15 m/s in a tick. Losing far more than that is a
     // collision, and at speed the rider keeps going.

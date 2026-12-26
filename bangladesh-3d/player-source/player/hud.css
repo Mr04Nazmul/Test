@@ -143,7 +143,7 @@ body:has(#game .panel:not([hidden])) .cart-panel {display:none!important}
 .joy.held,.joy.held i{transition:none}.joy.held{border-color:var(--gold)}
 .heading div{width:100%;height:100%;will-change:transform}
 /* Both views are there wherever he is. */
-body:is(.riding,.afloat,.cart-active) #game .controls [data-k=camera]{visibility:visible}
+body:is(.riding,.afloat,.cart-active,.driving) #game .controls [data-k=camera]{visibility:visible}
 /* What he cannot do in the water is not offered there. */
 body.swimming #game .controls :is([data-k=jump],[data-k=crouch],[data-k=sit],[data-k=wave],[data-k=strafe],[data-k=talk]){visibility:hidden}
 @media(pointer:coarse){

@@ -2,6 +2,7 @@
 // all, then a light air, now and then a stiff blow, each from a side of its
 // own. Trees, grass, washing, smoke, hair and the school flags all follow it.
 import * as T from 'three'
+import {liftCode} from './sight.js'
 const {sin,cos,PI,min,max,random,hypot}=Math
 export const FULL=10 // metres a second when `strength` is 1
 const air={value:new T.Vector4()},airTime={value:0}
@@ -53,4 +54,4 @@ export const airStalk=(lean,soft)=>`{float H=max(0.,(instanceMatrix*vec4(transfo
 // Fronds held at one end; uv.y runs along them.
 export const airFrond=(lean,shake)=>`transformed+=airIn(airPush(instanceMatrix[3].xz+position.xz*.3,${lean.toFixed(3)}*uv.y*uv.y,${shake.toFixed(3)}*uv.y,2.4));`
 // Whole trees: trunk and leaves sway as one, the leaves tremble besides.
-export const airTree=(leaves=0)=>`{vec3 W=(instanceMatrix*vec4(position,1.)).xyz;float H=max(0.,W.y-instanceMatrix[3].y)/9.;vec3 w=airPush(instanceMatrix[3].xz,.62*H*sqrt(H),0.,1.15);${leaves?`w+=airPush(W.xz*.6+W.y,.17,${leaves.toFixed(3)},3.1);`:''}transformed+=airIn(w);}`
+export const airTree=(leaves=0)=>`{vec3 W=(instanceMatrix*vec4(position,1.)).xyz;float H=max(0.,W.y-instanceMatrix[3].y)/9.;vec3 w=airPush(instanceMatrix[3].xz,.62*H*sqrt(H),0.,1.15);${leaves?`w+=airPush(W.xz*.6+W.y,.17,${leaves.toFixed(3)},3.1);`:''}transformed+=airIn(w);}`+liftCode

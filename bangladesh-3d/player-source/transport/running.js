@@ -142,6 +142,8 @@ export function running(
       brake = 0,
       wet = false,
       held = false,
+      // Pushed backwards with the feet on the ground.
+      foot = 0,
     } = {},
   ) {
     const rot = new Quaternion().copy(body.rotation()),
@@ -153,7 +155,7 @@ export function running(
     speed = v.dot(axis);
     // Bound target lateral acceleration on fast turns.
     const lock=!patrol?.53:Math.min(.53,Math.atan(4.1*(rear+.55)/Math.max(1,speed*speed)))
-    steer += clamp(clamp(turn, 1) * lock - steer, dt * (patrol ? 2.5 : 1.85));
+    steer += clamp(clamp(turn, 1) * lock - steer, dt * (Math.abs(turn) * lock < Math.abs(steer) || turn * steer < 0 ? 3.4 : patrol ? 2.5 : 1.85));
     // Water over the hubs holds it back harder the deeper it is. Below that it
     // rolls no further down the bank.
     const deep = -p.y,
@@ -223,7 +225,7 @@ export function running(
                 (0.67 + 0.33 * Math.min(1, Math.abs(speed) / 4.2) ** 3)) *
           motor *
           Math.max(0, 1 - (Math.abs(speed) / (walking ? 1.42 : top)) ** 4);
-        drive = w.name === "Front" ? 0 : push / (track ? 2 : 1);
+        drive = w.name === "Front" ? 0 : (push - foot * 150 * Math.max(0, 1 - (Math.min(0, speed) / 1.1) ** 2)) / (track ? 2 : 1);
         resistance =
           clamp(long * 16, 1) *
             (roll * spring +

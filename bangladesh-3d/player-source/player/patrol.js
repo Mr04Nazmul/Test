@@ -3,6 +3,7 @@
 // round where it stands. It is moved, not pushed; the player's own driving is
 // the business of running.js.
 import * as T from 'three'
+import {showing} from './between.js'
 import {polyline,sample,byRoad,smooth} from './school/plan.js'
 const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,abs,min,max,PI,sqrt,tan}=Math,clamp=T.MathUtils.clamp
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),BASE=3.09,LOCK=.62
@@ -90,7 +91,8 @@ export function patrol(a,ph,{ground,ahead}){
   const rise=.735,run=1.26,k=atan2(rise,run),l=hypot(rise,run)/2,mid=local(0,rise/2-.04*cos(k),-2.94-run/2+.04*sin(k))
   bed.push(world.createCollider(R.ColliderDesc.cuboid(.42,.04,l).setTranslation(mid.x,mid.y,mid.z).setRotation(q.clone().multiply(new Q().setFromAxisAngle(new V(1,0,0),-k)))))
  }
- const local=(x,y,z)=>new V(x,y,z).applyQuaternion(q).add(at)
- const api={at,take,free,put,follow,about,tick,ramp,local,level,blocked:0,get q(){return q},get on(){return on},get speed(){return v},get steer(){return steer},get busy(){return !!(line||turns)},get left(){return line?line.length-s:0},get turning(){return !!turns},stop(){line=turns=null;then=null},byRoad}
+ const glass=new Q(),now=()=>showing()&&on?glass.copy(body.rotation()):q
+ const local=(x,y,z)=>new V(x,y,z).applyQuaternion(now()).add(showing()&&on?body.translation():at)
+ const api={at,take,free,put,follow,about,tick,ramp,local,level,blocked:0,get q(){return now()},get on(){return on},get speed(){return v},get steer(){return steer},get busy(){return !!(line||turns)},get left(){return line?line.length-s:0},get turning(){return !!turns},stop(){line=turns=null;then=null},byRoad}
  return api
 }

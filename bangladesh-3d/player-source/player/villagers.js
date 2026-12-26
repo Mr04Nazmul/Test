@@ -170,7 +170,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
         wrapper.add(model)
         model=wrapper
       }
-      const paint=a.police&&uniform(model,a.h,a.appearance,a.rank)
+      const paint=a.police&&uniform(model,a.h,a.appearance,a.rank,!!a.figure)
       model.name=a.id
       model.traverse(o=>{
         if(a.face&&o.morphTargetInfluences?.length>=a.face)o.morphTargetInfluences[a.face-1]=1
@@ -182,7 +182,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       try{rig=createRig(model,captures)}catch(e){console.info('Basic movement for',a.id)}
       const acting=rig&&createActivities(rig,model,model)
       // Their gait is the recorded one too, at each villager's own leg length.
-      const gait={},own=a.figure?manners(a.figure,a.i):null,manner=rig&&own&&createManner(rig,model,own)
+      const gait={},own=a.figure&&!a.police?manners(a.figure,a.i):null,manner=rig&&own&&createManner(rig,model,own)
       if(rig){
         model.updateMatrixWorld(true)
         const ankle=rig.bones.LeftFoot.getWorldPosition(new T.Vector3()).y

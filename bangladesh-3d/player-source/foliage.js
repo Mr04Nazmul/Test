@@ -5,6 +5,7 @@
 // that a tree does not change its leaves as one walks up to it.
 import * as T from 'three'
 import {airUniforms,airCode,airTree} from './wind.js'
+import {clearView} from './sight.js'
 const {sin,cos,sqrt,min,max,PI}=Math,V=T.Vector3
 const ROW={Mango:0,Jackfruit:1,Banyan:2,Bush:0,Neem:3}
 // How high the crowns of the models are: the planting is scaled by it.
@@ -13,7 +14,7 @@ const HOW={Mango:{up:.18,droop:.42,turn:.75},Jackfruit:{up:.35,droop:.2,turn:.7}
 export function crown(id,source,level){
  const kind=id.slice(0,-1),row=ROW[kind],how=HOW[kind],P=source.attributes.position,n=P.count/12,twigs=[],mid=new V()
  let seed=[...id].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0||1;const r=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},R=(a,b)=>a+(b-a)*r()
- for(let i=0;i<n;i++){const p=new V();for(let k=0;k<12;k++)p.x+=P.getX(i*12+k)/12,p.y+=P.getY(i*12+k)/12,p.z+=P.getZ(i*12+k)/12;twigs.push(p);mid.add(p)}
+ for(let i=0;i<n;i++){const p=new V();for(let k=0;k<12;k++)p.x+=P.getX(i*12+k)/12,p.y+=P.getY(i*12+k)/12,p.z+=P.getZ(i*12+k)/12;mid.add(p);twigs.push(p)}
  mid.divideScalar(n);const far=new V();for(const p of twigs){far.x+=(p.x-mid.x)**2/n;far.y+=(p.y-mid.y)**2/n;far.z+=(p.z-mid.z)**2/n}
  far.set(sqrt(far.x),sqrt(far.y),sqrt(far.z)).multiplyScalar(1.75)
  // In the same order each time, whatever the level.
@@ -33,7 +34,7 @@ export function crown(id,source,level){
   index.push(o,o+1,o+2,o+1,o+3,o+2,o+2,o+3,o+4,o+3,o+5,o+4)
  }
  const near=(p,a)=>new V(p.x+R(-a,a),p.y+R(-a,a)*.8,p.z+R(-a,a))
- const some=(a,b,f)=>{for(let i=a;i<b;i++)f(twigs[i%n])}
+ const some=(a,b,f)=>{for(let i=a;i<b;i++){const p=twigs[i%n];if(p.y>2.5)f(p)}} // no stray sprigs down the stem
  seed=seed%2147483646+1
  if(level===2)some(0,150,p=>card(near(p,.45),R(1.45,1.95),true))
  else{some(0,230,p=>card(near(p,.55),R(1.15,1.6),true));if(!level)some(0,1300,p=>card(near(p,.8),R(.5,.75),false))}
@@ -55,7 +56,7 @@ if(coverage<1.&&coverage<fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.067
 {float facing=dot(normal,directionalLights[0].direction),through=max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction));
 outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.055+.10*max(0.,.6-abs(facing))+.30*pow(through,3.)*vec3(1.15,1.1,.45));}
 #endif
-#include <opaque_fragment>`)}
+#include <opaque_fragment>`);clearView(s)}
  m.customProgramCacheKey=()=>'leafage'+sway
  return m
 }

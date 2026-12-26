@@ -1,5 +1,6 @@
 import {canopyModels} from "./delta.js"
 import {rise} from './nature.js'
+import {lift} from './sight.js'
 import * as T from "three";
 import stock from "./grove.js";
 const groups = [], temp = new T.Object3D(), color = new T.Color();
@@ -84,7 +85,7 @@ function stand({ trees, parts, metrics }) {
     temp.scale.setScalar(s); temp.rotation.y = t.rotation; temp.updateMatrix();
     parts.forEach(({ source }, k) => mvp.multiplyMatrices(temp.matrix, source).toArray(at[k], i * 16));
     tint[i * 2] = 0.82 + 0.16 * Math.sin(t.z); tint[i * 2 + 1] = 0.98 + 0.18 * Math.cos(t.x);
-    return new T.Sphere(new T.Vector3(t.x, 2 + up + t.height * 0.5, t.z), t.radius + t.height * 0.56);
+    return new T.Sphere(new T.Vector3(t.x, 2 + up + t.height * 0.5 + lift(s) * 0.7, t.z), t.radius + t.height * 0.56 + lift(s) * 0.4);
   });
   for (const { batch } of parts) if (batch.castShadow) {
     let all = 0;

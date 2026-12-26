@@ -2,6 +2,7 @@ import {dazed,shaken} from '../transport/accident.js'
 import {carBeam} from '../transport/headlight.js'
 import {say} from './touch.js'
 import * as T from 'three'
+import {glide} from './between.js'
 import {driving} from '../transport/motor/drive.js'
 import {load,vehicle} from '../transport/motor/pickup.js'
 import {station} from './precinct'
@@ -16,6 +17,7 @@ export async function police(scene,s,c,ph,man){
  const kit=await load()
  const cars=[[102,91,0],[107,92,0]].map(([x,z,yaw],i)=>{
    const car=driving(world,'pickup',[x,2.17,z],yaw,ph.surface)
+   glide(car.body)
    const model=vehicle(scene,i===1,kit)
    for(const d of model.doors){d.car=null;d.open=0}
    const a={...model,car,door:false,ai:null,want:{},tailWant:0,tailOpen:0,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0}
@@ -98,14 +100,20 @@ export async function police(scene,s,c,ph,man){
  // The hand brake holds the rear wheels alone: on earth the tail comes round.
  let hand=false,horn=false
  const press=(text,set)=>{const b=button(text,null);b.onpointerdown=e=>{try{b.setPointerCapture(e.pointerId)}catch{}set(true)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>set(false);return b}
- const handKey=press('হ্যান্ডব্রেক',a=>hand=a),hornKey=press('হর্ন',a=>horn=a)
+ const handKey=press('হ্যান্ডব্রেক',a=>hand=a),hornKey=press('হর্ন',a=>horn=a);hornKey.dataset.horn=''
  addEventListener('blur',()=>hand=horn=false)
  addEventListener('keydown',e=>{if(!driven())return;if(e.code==='Space')hand=true;if(e.code==='KeyN')horn=true})
  addEventListener('keyup',e=>{if(e.code==='Space')hand=false;if(e.code==='KeyN')horn=false})
+ // Whether a leaf at angle `a` would stand in a car: then the gate waits.
+ const spot=new T.Vector3(),back=new T.Quaternion()
+ const strikes=a=>cars.some(({car})=>{const p=car.body.translation();if(dist(102,96)>60||Math.hypot(p.x-102,p.z-96)>6)return false
+  back.copy(car.body.rotation()).invert()
+  for(const side of [-1,1])for(let r=.2;r<2.5;r+=.25){spot.set(102+side*(2.5-r*Math.cos(a))-p.x,0,96-r*Math.sin(a)-p.z).applyQuaternion(back);if(Math.abs(spot.x)<1.02&&Math.abs(spot.z)<2.75)return true}
+  return false})
  // The gate and the cars nobody of ours sits in.
  function around(dt,drive,input){
   const next=T.MathUtils.damp(angle,open?1.55:0,6,dt)
-  if(Math.abs(next-angle)>.00001)setGate(angle=next)
+  if(Math.abs(next-angle)>.00001&&!(strikes(next)&&!strikes(angle)))setGate(angle=next)
   for(const a of cars){
    if(a.ai)continue
    const {car}=a,p=car.body.translation(),active=a===drive
@@ -117,7 +125,7 @@ export async function police(scene,s,c,ph,man){
    // Against the way it rolls the pedal is the brake; let go, it rolls out on the engine.
    const against=throttle*car.speed<-.3,idle=Math.abs(throttle)<.05
    car.step(dt,{power:against||idle?0:throttle,turn:active&&seat.ready?-input.x:0,
-    brake:!active||!seat.ready||a.opening>.1?1:against?Math.min(1,Math.abs(throttle)+.1):idle&&Math.abs(car.speed)<1.2?.5:0,
+    brake:!active||!seat.ready||a.opening>.1||input.brake>0?1:against?Math.min(1,Math.abs(throttle)+.1):idle&&Math.abs(car.speed)<1.2?.5:0,
     hand:active&&hand?1:0,wet:!!s.wetGround})
    right(a,dt);anchor(a,active,dt)
   }
@@ -173,7 +181,7 @@ export async function police(scene,s,c,ph,man){
   gate.hidden=!idle()||gateDistance()>4
   say(gate,open?'ফটক বন্ধ':'ফটক খুলুন')
   siren.hidden=turn.hidden=lamp.hidden=handKey.hidden=hornKey.hidden=!drive||!seat.ready
-  if(drive)s.horn=horn
+  if(drive)s.horn=horn||!!c.input.horn
   say(status,drive?Math.round(Math.abs(drive.car.speed)*3.6)+' km/h · '+(drive.car.gear<0?'R':Math.abs(drive.car.speed)<.3&&drive.car.gas<.05?'N':drive.car.gear):'')
   status.hidden=!status.textContent||!seat.ready
  }

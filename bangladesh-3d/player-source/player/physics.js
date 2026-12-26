@@ -183,8 +183,8 @@ export async function physics(scene,p){
  }
  function advanceRide(){region();doors();simulation.beforeStep?.(dt);runtime.fixedUpdate(dt)}
  // `through` is one body the ray ignores, such as the cycle being led.
- function cast(origin,dir,length,through){
-  const open=through?c=>excludePuppet(c)&&c.parent()?.handle!==through.handle:excludePuppet
+ function cast(origin,dir,length,through,past){
+  const open=past?c=>{if(!excludePuppet(c))return false;const b=c.parent();return !b||b.handle!==through?.handle&&!b.userData?.vehicle}:through?c=>excludePuppet(c)&&c.parent()?.handle!==through.handle:excludePuppet
   return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,mounted||body,open)
  }
  function floor(at,lift=.36,range=.9){

@@ -6,6 +6,7 @@ import {swimStep} from './water-motion.js'
 import {ripple} from '../real.js'
 import {time} from '../world.js'
 import {Engine} from './rge/core.js'
+import {between} from './between.js'
 import {friction,PACE} from './body/momentum.js'
 import {weather} from '../sky'
 import {profile as cfg} from './profile'
@@ -468,7 +469,10 @@ export function controller(s,ph,bank){
   if(p.y<-.05)ripple(p.x,p.z,time.value,.55)
  }
  ph.footfall=footfall
+ const glass=between(s)
+ clock.register("before",{fixedUpdate:glass.before})
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
- return {door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,update(dt){clock.advance(dt)}}
+ clock.register("after",{fixedUpdate:glass.after})
+ return {door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,glass,update(dt){return clock.advance(dt)}}
 }

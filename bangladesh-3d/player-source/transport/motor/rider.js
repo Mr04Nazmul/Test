@@ -179,11 +179,12 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     if (pilot && wet() > 0.45) state = "braking";
     // Pulling the stick back brakes, and from a standstill backs up.
     const y = pilot ? clamp(input.y, -1, 1) : 0, moving = cart.speed > 0.45;
-    const slow = !pilot || brake || (y < -0.1 && moving) || (y > 0.1 && cart.speed < -0.4);
+    const hard = brake || input.brake > 0;
+    const slow = !pilot || hard || (y < -0.1 && moving) || (y > 0.1 && cart.speed < -0.4);
     const power = slow || Math.abs(y) < 0.08 ? 0 : y;
     if (power || input.x) blocked = false;
     const before = new V().copy(cart.body.linvel());
-    cart.step(dt, { power, turn: pilot ? -input.x : 0, brake: !slow ? (Math.abs(cart.speed) < 0.5 && !power ? 0.6 : 0) : pilot && !brake ? Math.min(1, -y + 0.15) : 1, wet: !!s.wetGround });
+    cart.step(dt, { power, turn: pilot ? -input.x : 0, brake: !slow ? (Math.abs(cart.speed) < 0.5 && !power ? 0.6 : 0) : pilot && !hard ? Math.min(1, Math.abs(y) + 0.15) : 1, wet: !!s.wetGround });
     ph.advanceRide();
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0).length(), fast = before.length();
     crash = Math.max(0, crash - dt);
@@ -236,7 +237,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     s.ground = true;
     s.speed = s.verticalSpeed = 0;
     s.stamina = Math.min(100, s.stamina + dt * 3);
-    s.horn = held && !going;
+    s.horn = (held || !!input.horn) && !going;
     // On two wheels a foot comes down as it stops.
     const wants = !auto && !going && Math.abs(cart.speed) < 0.9 && !(power > 0) ? 1 : 0;
     down += clamp(wants - down, -dt * 3.2, dt * 4.5);
@@ -253,7 +254,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     const now = active() && state !== "righting" && state !== "lift";
     const set = (n, a) => lights[n] && (lights[n].emissiveIntensity = a);
     set("LampHead", on && now ? 4 : cart.running ? 0.5 : 0);
-    set("LampBrake", now && (cart.braking > 0.1 || brake) ? 3.4 : on && now ? 0.7 : 0);
+    set("LampBrake", now && cart.braking > 0.1 ? 3.4 : on && now ? 0.7 : 0);
     const tick = Math.sin(s.t * 9) > 0 ? 3 : 0;
     set("LampBlinkL", now && blink > 0 ? tick : 0); set("LampBlinkR", now && blink < 0 ? tick : 0);
     if (now) {

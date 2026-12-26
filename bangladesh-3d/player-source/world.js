@@ -1,3 +1,4 @@
+import {clearView} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import trees from "./grove.js"
 import {banks,showBanks} from './riparian.js'
@@ -488,7 +489,7 @@ export function lamps(night) {
 export const launches=[]
 function ghat(){
  const bamboo=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,vertexColors:true})
- bamboo.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.5,.04).replaceAll('uv.y','position.z'))}
+ bamboo.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.5,.04).replaceAll('uv.y','position.z'));clearView(s)}
  const frond=pinna()
  const leaf=grid(3,6,(u,v)=>[(u-.5)*Math.sin(v*PI)**.67,v*.48-.78*v*v,v,u,v,.72+v*.4])
  let state=514

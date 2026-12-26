@@ -1,3 +1,4 @@
+import { glide } from "../player/between.js";
 import { spray } from "../player/spray.js";
 import { ripple as ring } from "../real.js";
 import { time } from "../world.js";
@@ -45,6 +46,7 @@ function hull(group, world) {
       body,
     );
   }
+  glide(body, false);
   const mass = 320;
   body.setAdditionalMassProperties(
     mass,

@@ -19,6 +19,8 @@ import {soundscape} from './soundscape'
 import {schoolLife} from './school/index.js'
 import {second,setSecond} from '../sky.js'
 import {height} from '../world.js'
+import {sight} from '../sight.js'
+import {blocking} from './blocking.js'
 import {roadLevel} from './school/road.js'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
@@ -108,21 +110,32 @@ export async function start({scene,cam,canvas,bank}){
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Nothing brings
  // the second one nearer or takes it further off.
- const BACK=3.6
+ const BACK=3.6,LONG={rickshaw:5.6,van:5,roadster:4.2}
  const seen={how:'',at:new V(),off:new V()}
- let d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
- let veiling=false;const look_=new V()
+ let tilt=null,d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
+ let veiling=false,cut=0,bob=null;const hides=blocking(ph,s,cam)
+ const look_=new V()
  const veils=(x,y,z)=>{
-  if(!veiling)return false;const c=cam.position;if(c.y<y-.2||c.y>y+2.3)return false
+  if(!veiling)return false;const c=cam.position;if(c.y<y-.2||c.y>y+(cut>.3?4:2.3))return false
   look_.copy(s.p).sub(c);const l=Math.hypot(look_.x,look_.z)||1,ux=look_.x/l,uz=look_.z/l,dx=x-c.x,dz=z-c.z,f=dx*ux+dz*uz
+  // What is cut off before a wall would show him in slices.
+  if(cut>.3&&f>-.5&&f<cut+.55)return true
   return f>-.35&&f<Math.min(1.25,l-.7)&&Math.abs(dx*uz-dz*ux)<.42+.2*Math.max(0,f)
  }
  s.veils=veils
+ // What he has in his hands, for the arrows and pedals.
+ function wheel(){
+  if(s.custody)return null
+  if(ph.police.driving)return ph.police.seat.ready?{kind:'car',speed:ph.police.seat.car.car.speed}:null
+  const r=s.riding&&ph.transport?.ride;if(!r)return null
+  const m=r.metrics;return m.state==='ride'||m.state==='braking'?{kind:r.motor?'motor':'cycle',speed:ph.transport.cart.speed}:null
+ }
  function update(dt,manual=false){
-  if(orbit(dt)){school.update(dt);village.update(dt);return}
+  if(orbit(dt)){sight.value.x=0;school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
   ph.danger.tick(dt)
-  c.update(dt)
+  // Drawn between the last two steps of the world, so that it glides.
+  const part=c.update(dt);c.glass.show(manual?1:part)
   people.update(dt)
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);air(dt)
@@ -138,6 +151,7 @@ export async function start({scene,cam,canvas,bank}){
    const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:['roadster','commuter','naked','sport'].includes(ph.transport.id)?.42:.85
    for(const [i,k] of [wide>1?1.5:.6,wide>1?-1.5:-.75].entries())tread('wheel'+i,o.x+f.x*k,o.z+f.z*k,wide,dt)
   }
+  s.drive=wheel()
   const yaw=s.yaw+(s.look?Math.PI:0)
   const drives=ph.police.driving,height=s.boating?1.48:s.swim?1.35:s.riding?s.first&&!drives?1.62:1.15:s.sleep?.21:s.seat?.76:s.short?.96:s.first?1.56:1.02
   // Getting on or into something the view rises and draws back with him.
@@ -168,13 +182,18 @@ export async function start({scene,cam,canvas,bank}){
   // Sitting or lying his eyes are where the head is.
   if(s.first&&s.rest&&man.rge){const e=man.rge.bones.Head.getWorldPosition(new V());e.y+=.09;focus.lerp(e,1)}
   focus.y-=low
+  // Over a rough road the machine shakes, the view does not.
+  if(!s.first&&(s.riding||drives||s.custody==='ride')){
+   if(bob===null||Math.abs(bob-s.p.y)>.9||!(dt>0))bob=s.p.y
+   bob=T.MathUtils.clamp(T.MathUtils.damp(bob,s.p.y,6,dt),s.p.y-.3,s.p.y+.3);focus.y+=bob-s.p.y
+  }else bob=null
   // Going over something, look at the body above it and not into the wall.
   // Afterwards stay up there for as long as the wall would hide him.
   const w=s.vault;if(w)crest=w.start.y+w.h+.38
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:s.custody==='ride'?5.8:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):back
+  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:s.custody==='ride'?5.8:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):s.riding&&LONG[ph.transport?.id]?LONG[ph.transport.id]*(back/BACK):back
   stand=T.MathUtils.damp(stand??away,away,drives?12:3.2,dt)
   const range=s.first?.005:stand
   // Looking up, the camera stops above the ground and only its head tilts back.
@@ -185,11 +204,11 @@ export async function start({scene,cam,canvas,bank}){
   const dir=new V(),look=(pitch,from=focus)=>{
    dir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
    const own=s.pushing?ph.transport?.cart?.body:null
-   let hit=ph.cast(from,dir,range+.18,own)
+   let hit=ph.cast(from,dir,range+.18,own,true)
    // A post or a trunk passing through the view is no wall: stay where we are.
    if(hit&&hit.timeOfImpact>.6&&hit.timeOfImpact<range-.3){
     const side=new V(Math.cos(yaw)*.24,0,Math.sin(yaw)*.24)
-    if(![1,-1].some(k=>ph.cast(from.clone().addScaledVector(side,k),dir,range+.18,own)))hit=null
+    if(![1,-1].some(k=>ph.cast(from.clone().addScaledVector(side,k),dir,range+.18,own,true)))hit=null
    }
    return hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
   }
@@ -213,9 +232,9 @@ export async function start({scene,cam,canvas,bank}){
    look(aim+lift)
    const own=s.pushing||s.riding?ph.transport?.cart?.body:null
    // Under a roof everything is close: look wider there.
-   roofed=!!ph.cast(focus,Y,4.6)
+   roofed=!!ph.cast(focus,Y,4.6,null,true)
    for(const x of roofed?[-.75,-.34,-.12,.12,.34,.75]:[-.34,-.12,.12,.34]){
-    const hit=ph.cast(focus.clone().addScaledVector(new V(Math.cos(yaw),0,Math.sin(yaw)),x),dir,range,own)
+    const hit=ph.cast(focus.clone().addScaledVector(new V(Math.cos(yaw),0,Math.sin(yaw)),x),dir,range,own,true)
     if(hit&&hit.timeOfImpact>.5&&hit.timeOfImpact<range-.15){slim=true;break}
    }
   }
@@ -224,7 +243,7 @@ export async function start({scene,cam,canvas,bank}){
    const side=new V(Math.cos(yaw),0,Math.sin(yaw)),own=s.pushing?ph.transport?.cart?.body:null
    look(aim+lift)
    for(const [x,y] of [[0,0],[-.3,0],[.3,0],[0,.55],[0,-.45],[-.12,0],[.12,0],...(roofed?[[-.75,0],[.75,0]]:[])]){
-    const hit=ph.cast(focus.clone().addScaledVector(side,x).setY(focus.y+y),dir,range+.18,own)
+    const hit=ph.cast(focus.clone().addScaledVector(side,x).setY(focus.y+y),dir,range+.18,own,true)
     if(hit&&hit.timeOfImpact>.05)gap=Math.min(gap,hit.timeOfImpact)
    }
    // As far as the ground at the lower edge of the picture stays whole.
@@ -232,6 +251,14 @@ export async function start({scene,cam,canvas,bank}){
    const whole=l=>down<.05?9:.94*(focus.y-s.p.y+l*Math.sin(aim+lift))/Math.sin(down)*Math.cos(half)
    while(goal>1.9&&Math.min(goal-gap+.1,goal-.42)>whole(goal))goal-=.05
   }
+  // Locked in, the camera is locked in with him: it stays inside the walls.
+  const cell=!s.first&&s.jail&&s.p.x>104.9&&s.p.x<108.9&&s.p.z>79.1&&s.p.z<83.7
+  if(cell){
+   const side=new V(Math.cos(yaw),0,Math.sin(yaw)),within=a=>{look(a);let l=range;for(const x of [-.22,0,.22]){const h=ph.cast(focus.clone().addScaledVector(side,x),dir,range+.2,null,true);if(h)l=Math.min(l,h.timeOfImpact-.2)}return l}
+   let a=Math.min(aim,.62),l=within(a);tilt??=a
+   for(const k of [.2,.4,.6,.8,-.2,-.35])if(l<1.7&&a+k<.95){const o=within(a+k);if(o>l+.25){l=o;a+=k}}
+   tilt=T.MathUtils.damp(tilt,a,4,dt);goal=Math.max(.35,Math.min(3.2,within(tilt)));gap=range;if(d>goal)d=goal
+  }else tilt=null
   d=T.MathUtils.damp(d,goal,9,dt)
   if(gap<d)near=T.MathUtils.clamp(d-gap+.1,near,Math.max(near,d-.42))
   man.root.visible=d>.47&&!s.first
@@ -240,15 +267,17 @@ export async function start({scene,cam,canvas,bank}){
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
-  cam.near=near;cam.fov=cam.aspect<1?67:47;cam.updateProjectionMatrix()
+  cam.near=near;cam.fov=T.MathUtils.damp(cam.fov<40||cam.fov>75?47:cam.fov,cam.aspect<1?67:cell?64:47,cell||cam.aspect>=1?5:99,dt);cam.updateProjectionMatrix()
   // Whoever stands right before the camera, between it and him, is not drawn:
   // a back that fills the picture is no use to anybody.
+  cut=near;sight.value.x=s.first||s.boating||s.swim?0:d;hides(d)
   veiling=!s.first&&!manual&&d>1.2&&!s.visit
   visit.tick(dt);visit.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
+  c.glass.hide()
  }
  addEventListener('pagehide',c.save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})

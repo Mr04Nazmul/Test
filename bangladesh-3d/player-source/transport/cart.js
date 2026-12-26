@@ -1,4 +1,5 @@
 import { key, say, thumb } from "../player/touch.js";
+import { glide } from "../player/between.js";
 import { wayRound } from "./way.js";
 import { barGrip } from "../player/body/grip.js";
 import { parking, streamParking } from "./parking";
@@ -41,6 +42,7 @@ async function unit(scene, s, ph, man, id, offset) {
     Math.PI / 2,
     ph.surface,
   );
+  glide(cart.body);
   const clip = pack.animations[0].clone();
   // Retain the player's measured gait below the waist. Blend captured pushing
   // through the torso and arms, then solve wrists to the moving handle tips.

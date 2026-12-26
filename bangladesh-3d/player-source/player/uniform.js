@@ -2,34 +2,55 @@
 // badge and a peaked cap, over the figures the village has.
 import * as T from 'three'
 const V=T.Vector3
-export function uniform(model,h,appearance,rank=0){
+// What of a body is under the shirt, whatever colour his own was: the trunk, the
+// shoulders and the arms as far as the elbow.
+function shirtOf(mesh){
+ const {skinIndex:at,skinWeight:w}=mesh.geometry.attributes,n=at.count,out=new Float32Array(n),names=mesh.skeleton.bones.map(b=>b.name),p=new V(),a=new V(),b=new V()
+ const on=names.map(n=>/Spine|Shoulder|Hips/.test(n)||/(Left|Right)Arm$/.test(n)?1:0),fore=names.map(n=>/ForeArm$/.test(n))
+ const ends=mesh.skeleton.bones.map((o,i)=>fore[i]?[o.getWorldPosition(new V()),o.children.find(c=>/Hand$/.test(c.name))?.getWorldPosition(new V())]:null)
+ for(let i=0;i<n;i++){
+  let k=0
+  for(let j=0;j<4;j++){
+   const q=at.getComponent(i,j),x=w.getComponent(i,j);if(!x)continue
+   if(on[q])k+=x
+   else if(ends[q]?.[1]){mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld);a.copy(ends[q][0]);b.copy(ends[q][1]).sub(a);if(p.sub(a).dot(b)/b.lengthSq()<.1)k+=x}
+  }
+  out[i]=k
+ }
+ return out
+}
+export function uniform(model,h,appearance,rank=0,whole=false){
  model.updateMatrixWorld(true)
- let chin=.87;const v=new V(),scarf=appearance===5,worn=[]
+ let chin=.87;const v=new V(),scarf=appearance===5&&!whole,worn=[]
  {const b=model.getObjectByName('mixamorigHead')||model.getObjectByName('mixamorig:Head');if(b)chin=b.getWorldPosition(new V()).y/h}
  model.traverse(mesh=>{
   if(!mesh.isSkinnedMesh)return
   const n=mesh.geometry.attributes.position.count,where=new Float32Array(n*3)
   for(let i=0;i<n;i++){mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);where[i*3]=v.x/h;where[i*3+1]=v.y/h;where[i*3+2]=v.z/h}
   mesh.geometry=mesh.geometry.clone();mesh.geometry.setAttribute('where',new T.BufferAttribute(where,3))
+  if(whole)mesh.geometry.setAttribute('wear',new T.BufferAttribute(shirtOf(mesh),1))
   mesh.material=mesh.material.clone();worn.push(mesh)
  })
  // The muscles have their say in the same material, and come first.
  const paint=()=>worn.forEach(mesh=>{
   const m=mesh.material,before=m.onBeforeCompile,key=m.customProgramCacheKey?.bind(m)
-  m.customProgramCacheKey=()=>'uniform'+scarf+chin.toFixed(4)+(key?.()||'')
+  m.customProgramCacheKey=()=>'uniform'+scarf+whole+chin.toFixed(4)+(key?.()||'')
   m.onBeforeCompile=(s,r)=>{
    before?.call(m,s,r)
-   s.vertexShader='attribute vec3 where;varying vec3 vWhere;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWhere=where;')
-   s.fragmentShader='varying vec3 vWhere;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   s.vertexShader='attribute vec3 where;varying vec3 vWhere;'+(whole?'attribute float wear;varying float vWear;':'')+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWhere=where;'+(whole?'vWear=wear;':''))
+   s.fragmentShader='varying vec3 vWhere;'+(whole?'varying float vWear;':'')+'\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    {vec3 c=diffuseColor.rgb;float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b)),sat=(hi-lo)/max(hi,.001),l=dot(c,vec3(.3,.59,.11));
     float x=abs(vWhere.x),y=vWhere.y,trunk=1.-smoothstep(.115,.13,x);
     // Skin is warm: more red than blue. The shirt is not, but for the scarf of one of them.
     float cloth=1.-smoothstep(.50,.62,(c.r-c.b)/max(hi,.001));
     ${scarf?'cloth=max(cloth,trunk*(1.-smoothstep(.835,.85,y)));':''}
     float shirt=smoothstep(.515,.525,y)*(1.-smoothstep(.865,.88,y))*max(cloth,trunk*(1.-smoothstep(.80,.82,y)));
+    ${whole?'shirt=max(shirt*step(.12,vWear),smoothstep(.515,.525,y)*smoothstep(.46,.54,vWear));':''}
     // A dark beard is no cloth: over the throat the shirt ends sooner.
+    ${whole?'':'//'} if(vWear<.5)
     shirt*=1.-step(.02,vWhere.z)*(1.-smoothstep(.045,.06,x))*smoothstep(${(chin-.022).toFixed(4)},${(chin-.012).toFixed(4)},y);
     float legs=1.-smoothstep(.515,.525,y);legs*=1.-smoothstep(.17,.2,x);
+    ${whole?'if(y<.52)shirt=0.;else legs=0.;if(y<.52&&x<.17)legs=1.;else if(y<.526)shirt=step(.4,vWear);':''}
     float fold=clamp(l*1.5,.35,1.25);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.085,.20)*(.55+fold*.75),shirt);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.020,.026,.052)*(.8+l*2.2),legs);

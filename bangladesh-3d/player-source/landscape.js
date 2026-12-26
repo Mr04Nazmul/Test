@@ -1,3 +1,4 @@
+import {clearView,lift} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import { press, presses, aside, wader } from "./real.js";
 import {grasses} from "./delta.js"
@@ -44,6 +45,7 @@ export function gardens(ctx, kit) {
         "#include <begin_vertex>",
         "#include <begin_vertex>\n" + airFrond(.2,.012) + aside,
       );
+    clearView(s);
   };
   const leaves = grid(4, 7, (u, v) => [
     (u - 0.5) * Math.pow(sin(PI * v), 0.74),
@@ -128,7 +130,7 @@ export function gardens(ctx, kit) {
     if(t.group==='orchard'){
       const jack=index%3===1
       for(let j=0;j<(jack?3:7);j++){
-        const a=j*2.4+index,h=t.height*(.32+.076*cos(j*8)),r=jack?.22:t.radius*(.28+.12*sin(a))
+        const a=j*2.4+index,h=t.height*(.32+.076*cos(j*8))+lift(t.height/9.5),r=jack?.22:t.radius*(.28+.12*sin(a))
         const x=r*cos(a),z=r*sin(a),size=jack?.131:.049
         rail([0,h+.44,0],[x,h+.1,z],jack?.053:.033,0x624a2b,wood)
         rail([x,h+.1,z],[x,h-.06,z],.014,0x65662a,plain)

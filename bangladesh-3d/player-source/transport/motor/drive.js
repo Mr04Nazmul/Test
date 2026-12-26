@@ -179,12 +179,15 @@ export function driving(world, id, origin, yaw = 0, material = () => "asphalt") 
       const long = w.u.dot(forward), lat = w.u.dot(side);
       const [grip, roll] = w.kind, most = w.load * grip * (wet ? 0.68 : 1);
       rough += grip / contacts;
-      const drive = w.front ? 0 : push / driven.length;
+      // In a bend the right foot and the brakes leave the tyre what it needs to
+      // hold its line; only the hand brake throws the tail out.
+      const bend = fast > 1.5 ? Math.min(1, Math.abs(steer) / Math.max(0.02, lock)) * Math.min(1, fast / 4) : 0;
+      const drive = w.front ? 0 : bound(push / driven.length, most * lerp(0.94, 0.5, bend));
       const halt = Math.abs(long) * w.part * 0.5 / dt; // some of what brings it to rest within this step
       const wants = m.brakes[0] * 9.81 * mass;
       let hold = brakes * wants * (w.front ? m.brakes[1] / fronts : (1 - m.brakes[1]) / rears) + (w.front ? 0 : (hand * m.hold * 9.81 * mass) / rears);
-      // Fingers on the front brake feel it coming, unless he grabs it in a corner.
-      if (two && w.front && Math.abs(lean) < 0.32) hold = Math.min(hold, 0.93 * most);
+      // Fingers on the front brake feel it coming, and ease off the more it leans.
+      if (!hand || w.front) hold = Math.min(hold, most * (two ? lerp(0.93, 0.3, Math.max(bend, Math.abs(lean) / 0.5)) : lerp(0.95, 0.68, bend)));
       const rolls = roll * w.load + (long * long * m.drag) / axles.length;
       let fx = drive - Math.sign(long) * Math.min(halt, hold + rolls);
       const free = most * 0.97;
@@ -221,6 +224,14 @@ export function driving(world, id, origin, yaw = 0, material = () => "asphalt") 
     if (contacts) mu = rough * (wet ? 0.68 : 1);
     skid += (slipped - skid) * (1 - Math.exp(-dt * 12));
 
+    // Braked hard in a bend the light tail wants to overtake the front. A rider
+    // catches that before it begins; with the hand brake he means it.
+    if (contacts > 1 && !hand && !lost && fast > 0.8) {
+      const most = (rough * (wet ? 0.68 : 1) * 9.81) / fast, want = bound((speed * Math.tan(steer)) / base, most);
+      const aside = Math.atan2(v.dot(left), fast + 0.5) - Math.atan2(want * (mid - m.rear), fast + 0.5);
+      const calm = inertia.y * bound((two ? 20 : 9) * (want - local.y) + (two ? 40 : 14) * aside, two ? 60 : 16) * Math.min(1, fast / 2.5);
+      if (two ? brakes > 0.1 || Math.abs(aside) > 0.12 : Math.sign(calm) !== Math.sign(want) || Math.abs(want) < 0.05) body.applyTorqueImpulse(normal.clone().multiplyScalar(calm * dt), true);
+    }
     if (two && !lost && normal.y > 0.35) {
       // Leaning into the bend by as much as the bend asks for.
       const goal = bound(Math.atan2(speed * speed * Math.tan(steer), 9.81 * base), 0.72) * (contacts ? 1 : 0.4);
