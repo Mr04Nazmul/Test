@@ -576,7 +576,7 @@ export function cabin(s, ph, man) {
         doorAt(0);
         state = "out";
         const was = car;
-        car = s.carrier = null;
+        car = null;
         return was;
       }
       const moving = state !== "in-seat",
@@ -658,7 +658,6 @@ export function cabin(s, ph, man) {
       });
       lag = report.foot;
       man.bones.Head.getWorldPosition(eyes).add(new V(0, 0.072, 0.16).applyQuaternion(frame));
-      s.carrier = { p: new V().copy(body().translation()), q: frame };
     },
   };
 }

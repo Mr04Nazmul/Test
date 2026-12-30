@@ -102,7 +102,7 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
       hold: { outer: (t) => smoothstep(t, 0.26, 0.56) * (1 - smoothstep(t, 1.74, 2.06)), inner: (t) => smoothstep(t, 0.32, 0.6) * (1 - smoothstep(t, 1.84, TIME)) },
     };
     s.riding = true;
-    ph.onBoard(body);
+    ph.onBoard(body, undefined, false);
     body.wakeUp();
     return true;
   }

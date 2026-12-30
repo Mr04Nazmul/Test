@@ -137,7 +137,7 @@ export async function physics(scene,p){
  control.enableAutostep(cfg.stepHeight,cfg.stepMinWidth,false);control.enableSnapToGround(cfg.footSnapDistance)
  control.setMaxSlopeClimbAngle(cfg.slopeLimitDeg*Math.PI/180);control.setMinSlopeSlideAngle((cfg.slopeLimitDeg+2)*Math.PI/180)
  control.setCharacterMass(cfg.mass)
- let mounted=null,riderHull=null;const crates=[]
+ let mounted=null,riderHull=null,bearer=null;const crates=[]
  // Neither the upper-body springs nor a falling body block the camera.
  // Nor the shape of someone who has fallen, left where they last stood.
  // Nor the students of the school, who come and go in dozens (group 16).
@@ -201,12 +201,14 @@ export async function physics(scene,p){
   const y=pos.y+cfg.height/2+.12
   return !world.intersectionWithShape(new V(pos.x,y,pos.z),body.rotation(),new R.Capsule(cfg.height/2-.30,.24),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule,body,excludePuppet)
  }
- function onBoard(vehicle,z=-.11){
+ // `takes`: it carries him along; one he is only lifting does not.
+ function onBoard(vehicle,z=-.11,takes=true){
+  bearer=takes?vehicle:null
   onFoot=false;mounted=vehicle;world.removeCollider(capsule,true);capsule=undefined
   riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,z).setMass(0),vehicle)
  }
  function offBoard(){
-  world.removeCollider(riderHull,true);mounted=riderHull=null
+  world.removeCollider(riderHull,true);mounted=riderHull=bearer=null
   body.setTranslation(new V(p.x,p.y+h/2,p.z),true);capsule=world.createCollider(R.ColliderDesc.capsule(h/2-radius,radius).setCollisionGroups(0x0004fffd),body)
  }
  function advanceRide(){region();doors();simulation.beforeStep?.(dt);runtime.fixedUpdate(dt)}
@@ -294,7 +296,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
+ const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,get carrier(){return bearer},advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b
