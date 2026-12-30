@@ -125,13 +125,19 @@ export async function start({scene,cam,canvas,bank}){
  let veiling=false,cut=0,bob=null;const hides=blocking(ph,s,cam)
  const look_=new V()
  const veils=(x,y,z)=>{
-  if(!veiling)return false;const c=cam.position;if(c.y<y-.2||c.y>y+(cut>.3?4:2.3))return false
+  const c=cam.position
+  // The lens is not to be in anybody, however near it is to him.
+  if(!s.first&&!s.visit&&c.y>y-.1&&c.y<y+1.95&&Math.hypot(x-c.x,z-c.z)<.46)return true
+  if(!veiling||c.y<y-.2||c.y>y+(cut>.3?4:2.3))return false
   look_.copy(s.p).sub(c);const l=Math.hypot(look_.x,look_.z)||1,ux=look_.x/l,uz=look_.z/l,dx=x-c.x,dz=z-c.z,f=dx*ux+dz*uz
   // What is cut off before a wall would show him in slices.
   if(cut>.3&&f>-.5&&f<cut+.55)return true
   return f>-.35&&f<Math.min(1.25,l-.7)&&Math.abs(dx*uz-dz*ux)<.42+.2*Math.max(0,f)
  }
  s.veils=veils
+ // Bent over him, somebody's head is not over his feet.
+ const leans=a=>{const p=a.model.position,c=cam.position,b=a.rig?.bones.Head
+  return !!b&&!s.first&&!s.visit&&Math.hypot(p.x-c.x,p.z-c.z)<1.6&&look_.setFromMatrixPosition(b.matrixWorld).distanceTo(c)<(a.veiled?.4:.34)}
  // What he has in his hands, for the arrows and pedals.
  function wheel(){
   if(s.custody)return null
@@ -290,7 +296,7 @@ export async function start({scene,cam,canvas,bank}){
   cut=near;sight.value.x=s.first||s.boating||s.swim?0:d;hides(d)
   veiling=!s.first&&!manual&&d>1.2&&!s.visit
   visit.tick(dt);visit.film(dt)
-  for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
+  for(const a of people.residents)if(a.model&&(a.veiled||!s.first)){const p=a.model.position,k=veils(p.x,p.y,p.z)||leans(a);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
