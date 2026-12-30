@@ -66,9 +66,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function make(){
   const {lib,adult,kids,tones}=school.kit;let boy;kids.boy.scene.traverse(o=>{if(o.isMesh&&o.name==='boy2')boy=o})
   const heads=Object.fromEntries(['03','05','06'].map(n=>[n,{scene:adult[n],mesh:'a',limit:64}]));for(const n of ['b1','b2','b3','b4'])heads[n]={scene:kids[n].scene,mesh:n,skin:boy,kid:true,scale:1.2,limit:24}
-  coats=wardrobe(draw,adult['03'],lib['03'],heads,110)
+  coats=wardrobe(draw,adult['03'],lib['03'],heads,140)
   const mesh=(g,n)=>{let m;g.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m},pair=(n,l)=>['a2','a3'].map((k,i)=>{const m=mesh(adult[n],k);return draw.batch(m.geometry,m.material.map,lib[n],l,'cloth',{shadow:!i,face:i?null:String(+n),drop:skinnedLips(m)})})
-  women={'02':pair('02',26),'04':pair('04',26)};shirts={'05':pair('05',16),'06':pair('06',16),'03':null}
+  women={'02':pair('02',44),'04':pair('04',44)};shirts={'05':pair('05',16),'06':pair('06',16),'03':null}
   tools=props(draw);out.lib=lib;out.tones=tones
  }
  const TONE={b1:.55,b2:.35,b3:.5,b4:.7}
@@ -131,7 +131,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   for(const g of l){if(g.days?.has(day)){g.near=true;out.shoppers.push(...g.crowd)}else if(!shopwork)shopwork=trade(g,day)}
   const next=turn(t)>BREAK-160&&l.find(g=>g.days?.has(day)&&!g.days.has(day+1));if(next&&!shopwork)shopwork=trade(next,day+1)
  }
- function shopwork_(){const from=performance.now();while(shopwork&&performance.now()-from<.8){let n;try{n=shopwork.next()}catch(e){console.warn('No customers',e);out.errors.push(String(e));shopwork={next:()=>({value:'wait'})};return}if(n.done)shopwork=null;else if(n.value==='wait')return}}
+ function shopwork_(){const from=performance.now();const most=out.shoppers.length?.9:2.2;while(shopwork&&performance.now()-from<most){let n;try{n=shopwork.next()}catch(e){console.warn('No customers',e);out.errors.push(String(e));shopwork={next:()=>({value:'wait'})};return}if(n.done)shopwork=null;else if(n.value==='wait')return}}
  // Who stands at this counter, or sits in the barber's chair.
  out.keeper=id=>ph.keeperAt?.(id);out.buyers=id=>out.shoppers.filter(p=>p.leg?.shop===id&&p.leg.k==='stay'&&!p.hid&&!p.down&&!p.fray&&(p.leg.counter||p.leg.chair))
  // The tillers they plough with, a few of them, standing where he left it or going before him.
