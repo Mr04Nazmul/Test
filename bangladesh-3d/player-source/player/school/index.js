@@ -68,7 +68,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    for(const b of ['pack','satchel','sling']){const m=mesh(base[k],b+'2');m.geometry.computeBoundingBox();parts[k+b]=draw.batch(m.geometry,m.material.map,lib[k],60,'dye',{shadow:false});parts[k+b].box=m.geometry.boundingBox}
    for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index,id),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j,face:j?null:id,drop:new T.Vector3(0,1,0)})})}
   }
-  grown.forEach((n,i)=>{lib[n].id=n;parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?60:12)})
+  grown.forEach((n,i)=>{lib[n].id=n;parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?60:30)})
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18}),thing=(name,n,sh)=>draw.things(mesh(cyc,name).geometry,paint,n,sh)
   parts.frame=[thing('roadster_frame0',14),thing('roadster_frame1',80,false)];parts.fork=[thing('roadster_fork0',14),thing('roadster_fork1',80,false)];parts.crank=[thing('crank0',26),thing('crank1',130,false)]
   parts.rick=[thing('rickshaw_frame0',8),thing('rickshaw_frame1',50)];parts.plate=draw.things(boards(),paintMany(),50,false);parts.rfork=[thing('rickshaw_fork0',8),thing('rickshaw_fork1',50,false)];parts.wheel=[thing('wheel_src0',44),draw.things(simpleWheel(),paint,320,false)]
@@ -208,7 +208,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(let i=n;i<racks.length;i++)if(racks[i].key){racks[i].key=null;racks[i].body.setTranslation({x:i*3,y:-60,z:20},false)}
  }
  function bodies(){
-  const list=[];if(!(me.wheels&&me.speed>1))for(const p of [...out.people,...out.sellers,...out.strays]){
+  const list=[];if(!(me.wheels&&me.speed>1))for(const p of [...out.people,...out.sellers,...out.strays,...out.guests.filter(p=>p.solid&&p.px===p.px)]){
    if(p.down||p.a.seller&&!p.here||!(p.dist<14)||p.leg?.k==='aboard'&&lanes.off(p)<.9||p.leg?.climb||p.leg?.bed||p.wet||p.thin>clockTime||me.y-p.ground>1.25||p.ground-me.y>.7)continue
    const d=hypot(p.px-me.x,p.pz-me.z);if(d<8)list.push([d,p])
   }

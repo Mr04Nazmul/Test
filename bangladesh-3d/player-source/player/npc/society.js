@@ -60,7 +60,7 @@ export function society(world){
  }
  out.react=(m,e)=>{const s=out.weigh(m,e);return Object.entries(s).sort((a,b)=>b[1]-a[1])[0][0]}
  function notice(m,e){
-  e.seen.add(m.id);if(e.who===m.id||e.t<(m.deaf||0))return
+  e.seen.add(m.id);if(e.who===m.id||e.t<(m.deaf||0)||m.inCar||m.inside)return
   const saw=out.sees(m,e),heard=!saw&&out.hears(m,e);if(!saw&&!heard)return
   const who=minds.get(e.who),kind=who?m.recognise(who):'stranger',d=hypot(e.x-m.x,e.z-m.z),k=clamp(1-d/60)
   m.remember(e.kind,{who:saw?e.who:null,x:e.x,z:e.z,weight:clamp(e.weight??.2+e.danger*.7),good:saw?e.good||0:0,note:e.note})

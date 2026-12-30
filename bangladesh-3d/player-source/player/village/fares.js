@@ -220,7 +220,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   if(due){got=inbound(due.to);if(!got)return}else if(here.length&&random()<.45)got=inbound(pick(here))
   const r=got?.r||route();if(!r)return
   let v
-  if(id==='family'){v=ph.police?.family;if(!v||v.ai||v.taken||ph.police.seat.car===v&&ph.police.seat.state!=='out'||!v.away&&far(v.g.position)<70)return}
+  if(id==='family'){if(ph.politics?.owns)return;v=ph.police?.family;if(!v||v.ai||v.taken||ph.police.seat.car===v&&ph.police.seat.state!=='out'||!v.away&&far(v.g.position)<70)return}
   else{busy.add(id);try{v=stock.get(id)||await vehicle(id);stock.set(id,v)}catch(e){out.errors.push(String(e));return}finally{busy.delete(id)}}
   const K=KINDS[id],f={id,v,r,on:true,riders:[],waits:null,hit:null,t:0,d:0}
   const o=sample(r.line,0,{}),q=sample(r.line,2,{}),yaw=atan2(q.x-o.x,q.z-o.z)
@@ -380,7 +380,7 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
   t+=dt
   const on=!s.visit&&!s.sleep&&!s.custody&&s.p.y>-1&&!s.boating
   for(let i=trips.length;i--;){const q=trips[i];if(t<q.due-9)continue;trips.splice(i,1);if(t<q.due+25&&on&&far({x:q.to.at[0],z:q.to.at[1]})<70)appear(q.id,q).catch(e=>out.errors.push(String(e)))}
-  if((next-=dt)<0){next=2.4+random()*2.5;if(on&&!out.off&&list.length<(night()?1:most)){const ids=['cng','easybike','porag','rickshaw','family'].filter(id=>!list.some(f=>f.id===id));appear(out.want||pick(ids)).catch(e=>out.errors.push(String(e)))}}
+  if((next-=dt)<0){next=2.4+random()*2.5;if(on&&!out.off&&list.length<(night()?1:most)){const ids=['cng','easybike','porag','rickshaw',...(ph.politics?.owns?[]:['family'])].filter(id=>!list.some(f=>f.id===id));appear(out.want||pick(ids)).catch(e=>out.errors.push(String(e)))}}
   for(const f of [...list]){
    const o=car(f).body.translation()
    if(far(o)>(f.riders.length?122:104)||!Number.isFinite(o.x)){vanish(f);continue}
@@ -398,6 +398,8 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
   for(const f of list){if(f.id==='family'){f.v.head=dark;continue}f.v.car.sync(f.v.model);const L=f.v.lamps,set=(n,k)=>{if(L[n])L[n].emissiveIntensity=L[n].userData.broken?0:k};set('LampHead',dark?3.5:0);set('LampBrake',(f.v.ai?.speed??0)<.5?2.4:dark?.6:0)}
  }
  // For the engine that is heard: the nearest that runs.
- const heard=()=>{let b=null,d=34;for(const f of list){const l=far(car(f).body.translation());if(l<d&&isMotor(f.id)&&!f.hit){d=l;b=f}}return b&&{kind:b.id,at:car(b).body.translation(),speed:abs(b.v.ai?.speed||0),d}}
+ const heard=()=>{const own=ph.politics?.heard?.(34);let b=null,d=own?.d??34;for(const f of list){const l=far(car(f).body.translation());if(l<d&&isMotor(f.id)&&!f.hit){d=l;b=f}}return b?{kind:b.id,at:car(b).body.translation(),speed:abs(b.v.ai?.speed||0),d}:own||null}
+ // Eyes for others who drive here, and a machine for them.
+ out.sense=f=>({ahead:ahead(f),clash:clash(f)});out.vehicle=vehicle;out.leftSide=leftSide
  return Object.assign(out,{update,paint,heard,appear,vanish,rob,KINDS})
 }

@@ -111,6 +111,7 @@ export function errands(scene,s,c,ph,man,stalls,near){
  function find(){
   const out=[],add=(id,label,run)=>out.length<4&&out.push({id,label,run})
   if(asleep)return out
+  ph.politics?.offers?.(add)
   if(s.rest){
    const up=()=>c.act('ground')
    if(s.seated==='lie'){add('sleep',dark()?'ঘুমান':'একটু ঘুমান',sleep);add('up','উঠুন',up)}

@@ -18,7 +18,7 @@ export function danger(s,ph){
    else{const q=a.g.quaternion,x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1;list.push({who:a,x:p.x,y:p.y,z:p.z,ux:x/l,uz:z/l,v:0,live:false,half:.96,len:2.55})}
   }
   // Those who drive for hire.
-  for(const f of ph.fares?.list||[]){
+  for(const f of [...ph.fares?.list||[],...ph.politics?.traffic||[]]){
    if(f.id==='family')continue
    const p=f.v.car.body.translation(),[half,len,back]=SIZE[f.id];if(hypot(p.x-s.p.x,p.z-s.p.z)>110)continue
    const x=sin(f.yaw),z=cos(f.yaw),v=abs(f.v.ai?.speed||0);list.push({who:f,drives:true,x:p.x+x*back,y:p.y,z:p.z+z*back,ux:x,uz:z,v,live:v>.6,half,len})
