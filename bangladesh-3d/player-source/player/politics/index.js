@@ -12,6 +12,7 @@ import {routines} from './routines.js'
 import {chauffeur} from './chauffeur.js'
 import {paths} from './nav.js'
 import {fights} from './fight.js'
+import {alarm} from './alarm.js'
 import {props} from './props.js'
 import {ui} from './ui.js'
 import {stagecraft} from './stagecraft.js'
@@ -29,11 +30,11 @@ export async function politics(G){
  const voice=m=>m.woman?(m.age>58?'tf':'w'):m.age>58?'rk':m.id.charCodeAt(m.id.length-1)%2?'m1':'m2'
  const kindOf=k=>out.B.lo.get(k)||out.B.hi.get(k)
  const S=out.S=society({now:()=>time,hour,dark,sight,path:paths(ph,ground),player:()=>me,lines:{
-  flee:['পালাই! পালাই!','ও মাগো! বাঁচান!','কে আছেন, বাঁচান!'],intervene:['থামেন ভাই, থামেন! মারামারি কইরেন না!','আরে করেন কী! ছাড়েন ওরে!'],police:['হ্যালো পুলিশ! তাড়াতাড়ি আসেন ভাই!'],record:['ওই দেখেন, পুলিশ দৌড়াইতেছে!'],help:['আরে আরে! লাগছে নাকি ভাই?','কেউ পানি আনো! জ্ঞান আছে?'],shelter:['পালাই! পালাই!'],watch:['কী হইছে ভাই? পুলিশ কেন?']},
+  flee:['পালাই! পালাই!','ও মাগো! বাঁচান!','কে আছেন, বাঁচান!'],intervene:['থামেন ভাই, থামেন! মারামারি কইরেন না!','আরে করেন কী! ছাড়েন ওরে!'],police:['হ্যালো পুলিশ! তাড়াতাড়ি আসেন ভাই!'],record:['কী হইছে ভাই? পুলিশ কেন?'],help:['আরে আরে! লাগছে নাকি ভাই?','কেউ পানি আনো! জ্ঞান আছে?'],shelter:['পালাই! পালাই!'],watch:['কী হইছে ভাই? পুলিশ কেন?']},
   say(m,line){const k=out.B.actor(m)?.id??out.B.lo.get(m)??m,v=s.voice?.say(k,voice(m),line,()=>out.B.at(m),m.id==='motaleb'?.92:1);out.said?.(m,line,v)},
-  step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:(m,f,e)=>out.fights.fight(m,f,e),routine:(m,t)=>out.life.routine(m,t),
+  step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:(m,f,e)=>out.fights.fight(m,f,e),quiet(m){if(!s.voice?.quiet||hypot(m.x-s.p.x,m.z-s.p.z)>12)return false;s.voice.aired();return true},defend:(m,e)=>out.alarm.join(m,e),routine:(m,t)=>out.life.routine(m,t),
   open:(m,x,z)=>m.lod===2||ph.ways.level(Math.round(x*2),Math.round(z*2),2)>=0,
-  greet(m,kind,opinion){if(m.frozen||m.inCar||m.seat&&m.id!=='mofiz')return;if(out.greet?.(m,kind,opinion))return;const l=opinion<.25&&m.has?'এই লোকটা ভালো না, খালি মারামারি করে।':opinion>.62?'আপনি মানুষটা ভালো ভাই!':'আসসালামু আলাইকুম!';S.say(m,l);if((m.doing()?.pri??0)<2)m.order({name:'greet',pri:2.6,*run(){m.face=Math.atan2(s.p.x-m.x,s.p.z-m.z);m.clip=opinion<.25?'angry':'salam';yield*S.wait(2);m.clip=null;m.face=undefined}})},
+  greet(m,kind,opinion){if(m.frozen||m.inCar||m.seat&&m.id!=='mofiz')return;if(out.greet?.(m,kind,opinion))return;if(!s.voice?.quiet)return;s.voice.aired();const l=opinion<.25&&m.has?'এই লোকটা ভালো না, খালি মারামারি করে।':opinion>.62?'আপনি মানুষটা ভালো ভাই!':'আসসালামু আলাইকুম!';S.say(m,l);if((m.doing()?.pri??0)<2)m.order({name:'greet',pri:2.6,*run(){m.face=Math.atan2(s.p.x-m.x,s.p.z-m.z);m.clip=opinion<.25?'angry':'salam';yield*S.wait(2);m.clip=null;m.face=undefined}})},
   unstick(m,to){if(!m.shown){m.x=to.x;m.z=to.z;if(to.y)m.y=to.y}},budget:[10,16,22,28,34][tier]??20})
  S.hour=hour;S.of=id=>S.minds.get(id);S.grid??=S.grid
  out.B=bodies({scene,ph,s,cam,people,school,ground,manor,tier})
@@ -55,14 +56,14 @@ export async function politics(G){
   if((ears-=dt)>0)return;ears=.3
   const at={who:'player',x:s.p.x,z:s.p.z,y:s.p.y}
   if(s.bell&&!was.bell)S.emit('horn',at);was.bell=s.bell;s.bell&&setTimeout(()=>s.bell=false,300)
-  const f=s.fight>0||!!s.strike&&ph.fray?.tense;if(f&&!was.fight){const o=nearest(at,4);S.emit('fight',{...at,whom:o?.id});if(o){o.relate('player',{like:-.35,trust:-.3});o.remember('struck',{who:'player',weight:.9,good:-1})}}was.fight=f
+  const f=s.fight>0||!!s.strike&&ph.fray?.tense;if(f&&!was.fight){const o=nearest(at,4);S.emit('fight',{...at,whom:o?.id});}was.fight=f
   for(const p of [...school.guests,...school.strays,...school.people])if(p.down&&!p.told&&p.dist<70){p.told=true;S.emit(p.fray?'injured':'accident',{x:p.px,z:p.pz,whom:p.mind?.id})}else if(!p.down)p.told=false
   const men=ph.law?.field?.men?.length||0;if(men&&!was.men)S.emit('police',at);was.men=men
  }
  const nearest=(p,r,ok=()=>true)=>{let b=null,d=r;S.grid.near(p.x,p.z,r,m=>{const l=hypot(m.x-p.x,m.z-p.z);if(l<d&&!m.inside&&ok(m)){d=l;b=m}});return b}
  out.nearest=nearest
  out.police=(m,e)=>{if(e.who==='player')ph.law?.call({name:m.name});out.called?.(m,e)}
- out.U=ui();out.K=await props({scene,ph,ground});out.K.eye=cam.position;out.X=stagecraft({G,S,B:out.B,U:out.U});out.parts=[];out.shoutLine=(m,id)=>out.X.shout(m,id);out.traffic=[];out.fleet=vehicles({G,S,out});out.mission=mission({G,S,out,P});out.parts.push(out.K.tick,out.U.tick,out.fleet.tick,out.mission.tick)
+ out.U=ui();out.K=await props({scene,ph,ground});out.K.eye=cam.position;out.X=stagecraft({G,S,B:out.B,U:out.U});out.parts=[];out.shoutLine=(m,id)=>out.X.shout(m,id);out.traffic=[];out.fleet=vehicles({G,S,out});out.mission=mission({G,S,out,P});S.now_=()=>time;out.alarm=alarm({G,S,B:out.B,out,P});out.parts.push(out.alarm.tick,out.K.tick,out.U.tick,out.fleet.tick,out.mission.tick)
  // ---- every frame -----------------------------------------------------------------------------------
  let first=true
  out.update=dt=>{
@@ -79,6 +80,6 @@ export async function politics(G){
  out.heard=d=>out.car.heard(d)
  out.save=()=>({v:1,minds:S.save(),...out.more?.()})
  out.load=o=>{if(o?.v!==1)return;S.load(o.minds);out.restore?.(o)}
- out.offers=add=>{if(out.ready)out.mission.offers(add)};s.aim=()=>out.mission.mark();out.more=()=>({mission:out.mission.save()});out.restore=o=>out.mission.load(o.mission)
+ out.offers=add=>{if(out.ready){out.alarm.offers(add);out.mission.offers(add)}};s.aim=()=>out.mission.mark();out.more=()=>({mission:out.mission.save(),alarm:out.alarm.save()});out.restore=o=>{out.mission.load(o.mission);out.alarm.load(o.alarm)}
  return out
 }

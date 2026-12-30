@@ -193,7 +193,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const ux=(p.px-me.x)/(d||1),uz=(p.pz-me.z)/(d||1),wall=k=>ph.cast(new V(me.x+uz*k,me.y+1.35,me.z-ux*k),new V(ux,0,uz),max(.05,d-.35));if(wall(0)&&wall(.28)&&wall(-.28))return null
   const grudge=ph.memory?.bad(p)||0
   if(grudge>1&&ph.memory.age(p)>12&&!(p.recalled>clockTime)){
-   const sort=p.a.student?'child':p.a.role==='woman'?'woman':p.a.own<.35?'timid':'bold';p.recalled=clockTime+75;p.known=true
+   const sort=p.a.student?'child':p.a.role==='woman'?'woman':p.a.own<.35?'timid':'bold';p.recalled=clockTime+200;p.known=true
    p.heed={t:0,long:4.6,cross:sort==='bold',salam:false};if(sort!=='bold'&&!SQUAT.test(g.clip))p.dread=clockTime+5
    speak(p,ph.memory.word(p,sort));return p.heed
   }
@@ -202,7 +202,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   // The rows are filling: a word over the shoulder is all he has time for.
   if(bound_){p.heeds=clockTime+60;speak(p,p.a.student?LINES.late[0]:'নামাজটা পইড়া আসি ভাই, তারপর কথা কই');return null}
   p.heed={t:0,long:g.k==='move'?3.6:5.2,salam:first||p.greeted};p.greeted=false
-  if(clockTime-spoke>1.1){const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&g.work!=='buy'&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
+  if(clockTime-spoke>1.1&&s.voice?.quiet){s.voice.aired();const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&g.work!=='buy'&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
   return p.heed
  }
  const fight=frays({out,s,ph,me,cam,level,now:()=>clockTime})
@@ -442,7 +442,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const bound=(p,g)=>{const m=p.par.m,w=g.path,n=w.n-1;return !!m&&hypot(w.x[n]-m.x,w.z[n]-m.z)<17}
  function words(){
   if(pending&&clockTime>pending.at){const {p,line,say}=pending;pending=null;if(say)say();else if(p.dist<14&&!p.hid)school.mind.say(p,line,3);spoke=clockTime;return}
-  if(pending||clockTime-spoke<2.4||!school.mind||s.fight>0||ph.fray?.tense||ph.brain?.scene)return
+  if(pending||clockTime-spoke<2.4||s.voice&&!s.voice.quiet||!school.mind||s.fight>0||ph.fray?.tense||ph.brain?.scene)return
   let best=null,line='';for(const p of out.people){if(p.dist>11||clockTime-(p.said??-99)<38)continue;const g=p.leg,d=hypot(p.px-me.x,p.pz-me.z)
    if(p.fray||p.stranger&&!(p.guest>clockTime)||p.dread>clockTime||!g.sermon&&!g.bathing&&d<6&&(ph.memory?.bad(p)||0)>3)continue
    if(g.bathing&&d<4.2&&me.on){best=p;line=any(LINES.curtain);break}
@@ -455,7 +455,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    else if(g.k==='move'&&g.dress==='white'&&!g.tool){const v=p.par.days?.get(p.day0),u=turn(t),c=v?.calls.find(c=>u>c.azan&&u<c.jamaat);if(bound(p,g)){if(c){best=p;line=c.jamaat-u<45?LINES.late[0]:any(c.jumuah?LINES.friday:LINES.going)}}else if(v?.calls.some(c=>u>c.end&&u<c.end+150)){best=p;line=any(LINES.after)}}
    else if(g.sociable&&!p.a.student){const mate=out.people.find(q=>q!==p&&!q.hid&&q.leg?.sociable&&!q.a.student&&hypot(q.px-p.px,q.pz-p.pz)<2.6);best=p
     if(mate){const [q,a]=talk.V[pairs++%talk.V.length];line=q;mate.said=clockTime;pending={p:mate,line:a,at:clockTime+max(2.2,q.length*.1)}}else if(Math.random()<.7){told(p);return}else line=any(p.a.role==='woman'?LINES.hostess:LINES.salam)}}
-  if(best){best.said=clockTime;spoke=clockTime;const said=school.mind.say(best,line,3);if(said&&best.leg.shop){const l=answerOf(line),id=best.leg.shop;pending={at:clockTime+max(1.8,line.length*.1),say:()=>ph.shopSay?.(id,any(l))}}if(said&&!best.leg.shop&&hypot(best.px-me.x,best.pz-me.z)<4.6)ph.chatter?.met({id:best},line)}
+  if(best){s.voice?.aired();best.said=clockTime;spoke=clockTime;const said=school.mind.say(best,line,3);if(said&&best.leg.shop){const l=answerOf(line),id=best.leg.shop;pending={at:clockTime+max(1.8,line.length*.1),say:()=>ph.shopSay?.(id,any(l))}}if(said&&!best.leg.shop&&hypot(best.px-me.x,best.pz-me.z)<4.6)ph.chatter?.met({id:best},line)}
  }
  out.splash=(x,z,gain=.5)=>call?.world.once('splash',{at:{x,y:0,z},gain,rate:.9+.2*Math.random(),near:5})
  function water(dt){splashed-=dt;if(splashed>0)return;splashed=.9+Math.random()*1.2;const p=out.people.filter(p=>p.dist<26&&(p.leg.wet||p.leg.bathing));if(p.length){const a=any(p);out.splash(a.px,a.pz,a.leg.bathing?.35:.28)}}

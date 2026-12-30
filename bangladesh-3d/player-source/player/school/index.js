@@ -305,7 +305,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    const q=round_(set,t),was=set.heard??t;set.heard=t;if(t-was>1||t<was)continue
    const at={x:set.at[0],y:3,z:set.at[1]}
    if(set.kind==='swim')set.kids.forEach((a,i)=>{const p=out.of(a),wet=p.actor?.y<-.3;if(wet&&!p.under)out.noise.push({id:'splash',at:{x:p.px,y:.3,z:p.pz},gain:.55,near:7,rate:.92+.05*(i%4)});p.under=wet})
-   if(d<20&&clockTime-(set.said||-9)>11&&clockTime-said>3){const p=out.of(set.kids[floor(Math.random()*set.n)]);if(p.dist<16&&!p.act&&!(p.actor?.y<-.5)){const goal=set.kind==='tv'&&q.t>12&&q.t<14.6,line=set.kind==='tv'?goal?CALLS.play.tv[0]:any(CALLS.play.tv.slice(1)):any(CALLS.play[set.kind]);if(mind.say(p,line,2.8)){set.said=said=clockTime}}}
+   if(d<20&&clockTime-(set.said||-9)>40&&clockTime-said>3&&s.voice?.quiet){s.voice.aired();const p=out.of(set.kids[floor(Math.random()*set.n)]);if(p.dist<16&&!p.act&&!(p.actor?.y<-.5)){const goal=set.kind==='tv'&&q.t>12&&q.t<14.6,line=set.kind==='tv'?goal?CALLS.play.tv[0]:any(CALLS.play.tv.slice(1)):any(CALLS.play[set.kind]);if(mind.say(p,line,2.8)){set.said=said=clockTime}}}
   }
   // The nearest one who practises his letters.
   let one=null;for(const p of out.people)if(p.leg.clip==='slate'&&!p.act&&!p.easeX&&p.dist<30&&(!one||p.dist<one.dist)&&far(p))one=p
@@ -386,13 +386,13 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  function leather(){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#ece8dd';x.fillRect(0,0,256,128);x.fillStyle='#22201d';for(let j=0;j<4;j++)for(let i=0;i<6;i++){x.beginPath();const X=i*42.7+(j%2)*21,Y0=16+j*32;for(let k=0;k<5;k++)x.lineTo(X+9*cos(k*1.257),Y0+8*sin(k*1.257));x.fill()}const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;return m}
  // ---- voices -----------------------------------------------------------------
  function voices(){
-  if(clockTime-said<1.6||ph.fray?.tense)return
+  if(clockTime-said<1.6||ph.fray?.tense||s.voice&&!s.voice.quiet)return
   let best=null,d=7;for(const p of out.people)if(p.leg.k==='stay'&&p.leg.clip==='scold'&&p.dist<d){best=p;d=p.dist}
-  if(best){if(best.word!==out.day){best.word=out.day;said=clockTime;mind.say(best,any(CALLS.scold),3.2);return}const kid=out.of(best.leg.scold);if(kid.word!==out.day&&kid.leg.scold){kid.word=out.day;said=clockTime;mind.say(kid,any(CALLS.sorry),3)}return}
+  if(best){if(best.word!==out.day){best.word=out.day;said=clockTime;s.voice?.aired();mind.say(best,any(CALLS.scold),3.2);return}const kid=out.of(best.leg.scold);if(kid.word!==out.day&&kid.leg.scold){kid.word=out.day;said=clockTime;mind.say(kid,any(CALLS.sorry),3)}return}
   if(clockTime-said<13)return
   if(ph.brain?.scene)return
-  for(const p of out.sellers)if(p.here&&p.dist<6.5&&clockTime-(p.said||-99)>45){said=p.said=clockTime;mind.say(p,p.a.seller.say,3);return}
-  for(const p of out.people)if(p.dist<3.4&&['talk','chat','ground'].includes(p.clip)&&!p.act&&!p.a.teacher){said=clockTime
+  for(const p of out.sellers)if(p.here&&p.dist<6.5&&clockTime-(p.said||-99)>45){said=p.said=clockTime;s.voice?.aired();mind.say(p,p.a.seller.say,3);return}
+  for(const p of out.people)if(p.dist<3.4&&['talk','chat','ground'].includes(p.clip)&&!p.act&&!p.a.teacher){said=clockTime;s.voice?.aired()
    const pal=out.today.news.find(n=>n.includes(p.a));mind.say(p,(pal?'আজকে নতুন '+(p.a.kind==='girl'?'বান্ধবী':'বন্ধু')+' পাইছি!':any(p.a.kind==='girl'?CALLS.girls:CALLS.boys)));return}
  }
  // ---- every frame --------------------------------------------------------------

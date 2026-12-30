@@ -219,7 +219,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
    if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
    else if(!a.devout?.w){
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
-    if(d<3.4&&clock-a.said>45&&!s.message&&!s.riding){a.said=clock;ph.temper.say(a,calls[a.b.type])}
+    if(d<3.4&&clock-a.said>240&&!s.message&&!s.riding&&(!s.voice||s.voice.quiet)){a.said=clock;s.voice?.aired();ph.temper.say(a,calls[a.b.type])}
     if(!a.steps.length&&!a.acting.id){const l=ph.brain?.shop(a.b);if(l){const q=local(a.b,s.p),x=T.MathUtils.clamp(q.x,-2.1,.5);a.serves=9;if(a.b.type!==9)a.steps=[go(x,-1.02),face(0),run(a=>{if(l!==true)voiced(a,l)}),...Array.from({length:5},()=>(a,dt)=>{const q=local(a.b,s.p);return turn(a,T.MathUtils.clamp(atan2(q.x-a.x,q.z-a.z),-1.1,1.1),dt)}),pause(4)]}}
     if((a.serves=(a.serves??2)-dt)<0&&!a.acting.id&&d>1.4){a.serves=4+Math.random()*7;attend(a)}
     if(!a.steps.length&&a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}

@@ -37,9 +37,10 @@ Passed: controls, camera, places, village rooms and shops, outskirts roads, peop
 | --- | --- | --- | --- |
 | Bazaar | 4.2 / 3.7 ms | 817 / 856 | 1.50 / 1.62 M |
 | Mansion | 3.2 / 3.8 ms | 349 / 434 | 0.94 / 1.31 M |
+| Mansion on its new site | 4.3 ms | 562 | 1.14 M |
 | Rally (new) | 3.7 ms | 595 | 1.80 M |
 
-The frame rate on an iPhone (goal 30 to 60) is **not measured**.
+On the user's iPhone two screenshots showed **23.8** (at the old gate) and **28.8** frames per second (in the living room): the goal of 30 is **not reached yet**.
 
 ## Found and put right while testing
 - A person called away from a walk kept walking.
@@ -47,3 +48,24 @@ The frame rate on an iPhone (goal 30 to 60) is **not measured**.
 - Defenders in the bazaar stood too far off to take part.
 - The driver's place was lost while he drove far away.
 - Chairman late for his own speech; motorcycles all setting off at once.
+
+## Blows against the people of the story (`player/politics/alarm.js`)
+Played through in the real game loop with real punches; seconds are game time.
+
+| Case | What happened |
+| --- | --- |
+| Chairman struck in his study | He protests; the secretary rings the police (17 s), guard there after 13 s, then the driver and the son; player beaten at 47 s, put outside the gate |
+| Chairman struck in the living room | Cries for help by name; both guards, son, workers from the camp, driver and gatekeeper come; daughter rings the police; player beaten at 51 s |
+| Chairman struck outside | Seven come; police arrive at 38 to 50 s if the fight lasts that long, and arrest him |
+| Back in the yard afterwards | Told once to go, 14 s later they come; nobody rings for that |
+| Apology at the gate | Fine of up to 500 taka, then he may come in again |
+| Karim struck at his office | He cries out and hits back, four of his men come |
+
+## Talk without a reason, lines per minute within 30 m (two minutes at each place)
+| Place | Before | After |
+| --- | --- | --- |
+| Bazaar, west | 23.5 | 5.5 |
+| Bazaar, east | 19 | 2.5 |
+| By the tea stall | 8 | 0 |
+
+What is left are mostly cries and help after somebody was knocked over. Answers, warnings and the story itself are not held back.

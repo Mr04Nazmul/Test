@@ -107,7 +107,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
  }
  // ---- who gets which ------------------------------------------------------------------------
  // The two candidates are known from afar: nobody of the crowd can stand in for them.
- const BOSS=['motaleb','karim'],near=m=>m.range-(m.star||0)-(BOSS.includes(m.id)?30:0)
+ const BOSS=['motaleb','karim'],near=m=>m.range-(m.star||0)-(m.has('defend')||m.has('beset')?14:0)-(BOSS.includes(m.id)?30:0)
  let next=0,order=[]
  out.tick=(dt,list)=>{
   if((next-=dt)<0){next=.35;order=list.filter(m=>!m.gone&&!m.inside&&m.spec.figure&&!m.crowd).map(m=>{m.range=hypot(m.x-s.p.x,m.z-s.p.z)+abs(m.y-s.p.y)*2;return m}).filter(m=>m.range<(out.hi.has(m)?26:19)+(BOSS.includes(m.id)?22:0)).sort((a,b)=>near(a)-near(b));const keep=new Set(order.slice(0,HI))

@@ -226,7 +226,7 @@ export function temper(s,ph,residents,cam){
    else if(ph.memory.age(a)<14)a.recalled=clock+3
    else{
     const w=ph.memory.bad(a),sort=lady(a)?'woman':a.brave||(a.i*5+a.id.length)%4?'bold':'timid',l=ph.memory.word(a,sort)
-    a.recalled=clock+75+20*(a.i%3);spoke=clock;a.acting?.stop();a.wave=0
+    a.recalled=clock+180+40*(a.i%3);spoke=clock;a.acting?.stop();a.wave=0
     if(w>=4&&sort==='bold'){a.fearful=0;scold(a,[l,pick(SAY.quarrel)]);return quarrel(a,p,range,dt)}
     if(w>=4||w>=2&&sort!=='bold'&&range<4.5){flee(a,l);a.away.shock=.35;return away(a,p,range,dt)}
     if(say(a,l,3)){a.talk={who:s,until:a.toned+1.6};if(!w)ph.chatter?.met(a,l);if(w>1)a.point=.01}
@@ -238,9 +238,9 @@ export function temper(s,ph,residents,cam){
    if(range<9&&clock-spoke>9&&Math.random()<dt*.4){spoke=clock;say(a,pick(SAY.shy))}
    return null
   }
-  if(range<6.5&&range>1.2&&clock-spoke>13&&clock-(a.aired??-99)>40&&!s.riding&&!s.custody&&!(s.fight>0)&&!a.keeper&&!a.acting?.id&&!s.voice?.talking('me')&&Math.random()<dt*.16){
+  if(range<6.5&&range>1.2&&clock-spoke>13&&clock-(a.aired??-999)>300&&(!s.voice||s.voice.quiet)&&!s.riding&&!s.custody&&!(s.fight>0)&&!a.keeper&&!a.acting?.id&&!s.voice?.talking('me')&&Math.random()<dt*.16){
    const merry=a.mood==='funny'&&Math.random()<.3,l=merry?pick(SAY.happy):spirit(a.id,lady(a),a.mood||'grave',a.brave)
-   spoke=a.aired=clock;if(say(a,l,3)){a.talk={who:s,until:a.toned+2.6};if(range<5)ph.chatter?.met(a,l)}
+   spoke=a.aired=clock;s.voice?.aired();if(say(a,l,3)){a.talk={who:s,until:a.toned+2.6};if(range<5)ph.chatter?.met(a,l)}
   }
   return null
  }

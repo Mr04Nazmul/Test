@@ -15,7 +15,8 @@ Code: `player/politics/mission.js` (story), `vote.js` (the vote), `props.js` (ca
 | 9 Campaign, seven stages | done |
 | 10 After the result | done: two courses, eight endings |
 | 11 Lasting consequences | done |
-| 12 Phone performance | level of detail, instancing and budgets done; **frame rate on a real iPhone not measured** |
+| 12 Phone performance | level of detail, instancing and budgets done; **23.8 to 28.8 frames per second seen on the user's iPhone, below the goal of 30** |
+| Added | whoever strikes the chairman has his guards, son and workers against him, the police are rung, and he is not let in until he apologises |
 
 ## Stages
 1. ঘোষণা (4 min) 2. পোস্টার (8) 3. মাইক (6) 4. ঘরে ঘরে (6) 5. গোপন বৈঠক (about 4) 6. জনসভা (6) 7. ভোট (6) 8. ফলাফলের পরে (4 or more).

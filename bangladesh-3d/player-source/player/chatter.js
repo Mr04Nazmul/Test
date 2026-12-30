@@ -14,7 +14,7 @@ const {hypot,max,random,floor}=Math
 const TOHIM=['কী ভাই, ভালো? চা খাইবেন?','শরীরটা কেমন এখন?','ভালো আছো? বাসার সবাই ভালো?']
 const pick=l=>l[floor(random()*l.length)]
 export function chatter(s,ph,{people,school,shops,tell}){
- const used=new Map(),plan=[];let clock=0,next=3,last='',fight=0,custody=null,stage=null,jailed=0,idle=0,using=null
+ const used=new Map(),plan=[];let clock=0,next=3,last='',fight=0,custody=null,stage=null,jailed=0,using=null
  const mind=()=>ph.temper,me={id:'me',voice:'me',h:1.78,model:{position:s.p}}
  // Not the same words again before others had their turn.
  const fresh=(l,key=x=>x)=>{let best=[],old=1e9;for(const x of l){if(!fits(key(x)))continue;const t=used.get(key(x))??-1;if(t<old){old=t;best=[x]}else if(t===old)best.push(x)}const x=pick(best);used.set(key(x),clock);return x}
@@ -76,16 +76,14 @@ export function chatter(s,ph,{people,school,shops,tell}){
    if(!s.custody&&custody==='cell')own('free',2)
    custody=s.custody
   }
-  if(custody==='cell'&&clock>jailed){jailed=clock+45;own('jail')}
+  if(custody==='cell'&&clock>jailed){jailed=clock+90;own('jail')}
   if(st!==stage){if(st==='chase'&&!s.custody)own('cops',1.4,.8);stage=st}
   if(L&&L.give!==me.give){me.give=L.give;if(L.give)own('give',.2)}
   if(s.using!==using){if(using==='eat'&&!s.custody)own('eat',.5);using=s.using}
   if(s.ouch){s.ouch=false;own('ouch',.7)}
   if(s.fight>0&&fight<=0&&!s.custody)own('hit',.3,.6);fight=s.fight||0
-  if(s.custody||s.sleep||s.visit){idle=0;return}
-  idle=hypot(s.motionX||0,s.motionZ||0)<.2&&!s.using?idle+dt:0
-  if(idle>38){idle=-25;own('idle')}
-  for(const [k,on] of [['tired',s.stamina<9],['hungry',s.hunger>78],['thirsty',s.thirst>78]])if(on&&clock-(used.get(k)??-999)>(k==='tired'?45:150)){used.set(k,clock);own(k,.2);break}
+  if(s.custody||s.sleep||s.visit)return
+  for(const [k,on] of [['tired',s.stamina<9],['hungry',s.hunger>78],['thirsty',s.thirst>78]])if(on&&clock-(used.get(k)??-999)>(k==='tired'?240:600)){used.set(k,clock);own(k,.2);break}
  }
  const kinds=[village,yard,police]
  return {met(a,line){line=ph.said?.last(a.id)??line;answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
@@ -94,9 +92,10 @@ export function chatter(s,ph,{people,school,shops,tell}){
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return
+   if(!s.voice.quiet){next=clock+1;return}
    if(s.visit||mind().mishap||ph.fray?.tense||ph.brain?.scene||s.fight>0||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
    next=clock+1
    // Whoever had no turn last time comes first.
-   for(const f of [...kinds].sort((a,b)=>(a===last)-(b===last))){if(f===yard&&!school.ready)continue;const t=f();if(t){last=f;next=clock+t+1+random()*2.6;return}}
+   for(const f of [...kinds].sort((a,b)=>(a===last)-(b===last))){if(f===yard&&!school.ready)continue;const t=f();if(t){last=f;next=clock+t+2;s.voice.aired(t);return}}
   }}
 }

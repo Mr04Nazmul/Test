@@ -111,7 +111,7 @@ export function society(world){
   police:(m,e)=>({*run(){const d=hypot(e.x-m.x,e.z-m.z);if(d<11&&e.danger>.4)yield*go(m,away(m,e,9),{pace:2.2,most:9});yield*turn(m,look(m,e));out.say(m,any(m,LINES.police));yield*stay(m,{time:4.5,clip:'phone',state:'alert',yaw:look(m,e)});m.remember('called-police',{weight:.5});world.police?.(m,e);yield*stay(m,{time:4,clip:'watch',yaw:look(m,e),state:'watching'})}}),
   help:(m,e)=>({*run(){const o=minds.get(e.whom)||e;yield*go(m,spot(m,o,.9),{pace:2.4,most:25});out.say(m,any(m,LINES.help));yield*stay(m,{time:5,clip:'help',yaw:look(m,o),state:'working'});const w=minds.get(e.whom);if(w){w.health=clamp(w.health+.2);w.relate(m.id,{like:.15,trust:.15});w.remember('helped',{who:m.id,weight:.6,good:1})}m.remember('helped-one',{who:e.whom,weight:.5})}}),
   intervene:(m,e)=>({*run(){yield*go(m,()=>spot(m,e,1.7),{pace:2.2,most:20});out.say(m,any(m,LINES.intervene));yield*stay(m,{time:3.5,clip:'stop',yaw:look(m,e),state:'talking'});for(const id of [e.who,e.whom]){const o=minds.get(id);if(o){o.anger=clamp(o.anger-.25-.25*(o.opinion(m.id)-.3));o.relate(m.id,{trust:.03})}}e.calmed=(e.calmed||0)+1}}),
-  join:(m,e)=>({name:'fight',pri:7,*run(){const foe=[...minds.values()].filter(o=>o!==m&&m.recognise(o)==='enemy'&&hypot(o.x-e.x,o.z-e.z)<14).sort((a,b)=>hypot(a.x-m.x,a.z-m.z)-hypot(b.x-m.x,b.z-m.z))[0]||minds.get(e.who);if(!foe||foe===m)return;if(world.fight)yield*world.fight(m,foe,e);else{m.fsm.to('fighting',now());yield*go(m,()=>spot(m,foe,.9),{pace:2.6,state:'fighting',most:10})}}}),
+  join:(m,e)=>({name:'fight',pri:7,*run(){if(e.who==='player'&&world.defend){yield*world.defend(m,e);return}const foe=[...minds.values()].filter(o=>o!==m&&m.recognise(o)==='enemy'&&hypot(o.x-e.x,o.z-e.z)<14).sort((a,b)=>hypot(a.x-m.x,a.z-m.z)-hypot(b.x-m.x,b.z-m.z))[0]||minds.get(e.who);if(!foe||foe===m)return;if(world.fight)yield*world.fight(m,foe,e);else{m.fsm.to('fighting',now());yield*go(m,()=>spot(m,foe,.9),{pace:2.6,state:'fighting',most:10})}}}),
  }
  Object.assign(out,{go,wait,turn,stay,away,any})
 
@@ -119,7 +119,7 @@ export function society(world){
  // Two who like each other stop for a word, and what one knows the other then knows.
  out.chat=(a,b,time=7)=>{
   if(a.has('chat')||b.has('chat')||a.doing()?.pri>2||b.doing()?.pri>2||a.frozen||b.frozen)return false;const mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2};let turn_=0
-  const part=(m,o)=>({name:'chat',pri:2.5,*run(){if(hypot(o.x-m.x,o.z-m.z)>1.7)yield*go(m,()=>{const y=atan2(m.x-mid.x,m.z-mid.z);return {x:mid.x+sin(y)*.65,z:mid.z+cos(y)*.65}},{pace:1.1,most:7});m.fsm.to('talking',now());let k=0;m.clip='talk';try{while(k<time){m.face=atan2(o.x-m.x,o.z-m.z);if(floor(k/3.4)%2===(m===a?0:1)&&turn_!==floor(k/3.4)+1){turn_=floor(k/3.4)+1;out.say(m,out.topic?.(m,o)||null)}k+=yield}}finally{m.clip=null;m.face=undefined}}})
+  const part=(m,o)=>({name:'chat',pri:2.5,*run(){if(hypot(o.x-m.x,o.z-m.z)>1.7)yield*go(m,()=>{const y=atan2(m.x-mid.x,m.z-mid.z);return {x:mid.x+sin(y)*.65,z:mid.z+cos(y)*.65}},{pace:1.1,most:7});m.fsm.to('talking',now());let k=0;m.clip='talk';try{while(k<time){m.face=atan2(o.x-m.x,o.z-m.z);if(floor(k/3.4)%2===(m===a?0:1)&&turn_!==floor(k/3.4)+1){turn_=floor(k/3.4)+1;/* mostly seen, seldom heard */if(world.quiet?.(m)??true)out.say(m,out.topic?.(m,o)||null)}k+=yield}}finally{m.clip=null;m.face=undefined}}})
   a.order(part(a,b));b.order(part(b,a));a.relate(b.id,{like:.015,trust:.01});b.relate(a.id,{like:.015,trust:.01})
   for(const [x,y] of [[a,b],[b,a]]){const n=[...x.short,...x.long].filter(e=>e.weight>.4&&e.kind!=='told'&&!y.recall(e.kind,e.who)).sort((p,q)=>q.weight-p.weight)[0];if(n&&x.opinion(y.id)>.4)y.remember(n.kind,{...n,weight:n.weight*.7*y.opinion(x.id),note:'heard'})}
   return true
@@ -158,9 +158,9 @@ export function society(world){
   out.stats.thought++;m.ease(dt);m.age_()
   for(const e of out.events)if(now()-e.t<6&&!e.seen.has(m.id)){if(hypot(e.x-m.x,e.z-m.z)>max(e.loud,26)){if(now()-e.t>4)e.seen.add(m.id);continue}notice(m,e)}
   const P=world.player?.()
-  if(P&&m.lod<2){const d=hypot(P.x-m.x,P.z-m.z),was=m.beside;m.beside=d<3.2&&Math.abs((P.y??m.y)-m.y)<1.6;if(m.beside&&!was&&now()>(m.greeted||-1)&&m.fsm.state!=='sleeping'&&(m.doing()?.pri??0)<4){m.greeted=now()+45;m.remember('met',{who:'player',weight:.2});world.greet?.(m,m.recognise(P),m.opinion('player'))}
+  if(P&&m.lod<2){const d=hypot(P.x-m.x,P.z-m.z),was=m.beside;m.beside=d<3.2&&Math.abs((P.y??m.y)-m.y)<1.6;if(m.beside&&!was&&now()>(m.greeted||-1)&&m.fsm.state!=='sleeping'&&(m.doing()?.pri??0)<4){m.greeted=now()+240;m.remember('met',{who:'player',weight:.2});world.greet?.(m,m.recognise(P),m.opinion('player'))}
    if(d<7&&P.fighting&&!m.has('react')&&(m.wary||0)<now()){m.wary=now()+15;notice(m,{kind:'danger',...EVENTS.danger,danger:.6,who:'player',x:P.x,z:P.z,t:now(),seen:new Set()})}}
-  if(m.lod<2&&(m.doing()?.pri??0)<2&&m.fsm.state!=='sleeping'&&now()>(m.social||0)&&!m.frozen){m.social=now()+14+30*m.seed();let b=null,s=.45;grid.near(m.x,m.z,5,o=>{if(o===m||o.lod>1||(o.doing()?.pri??0)>1||o.fsm.state==='sleeping'||Math.abs(o.y-m.y)>1)return;const k=m.recognise(o);const v=(k==='family'?.75:k==='friend'?.7:k==='enemy'?-1:.3)*(.5+m.traits.warmth);if(v>s){s=v;b=o}});if(b&&(m.seat==null)&&(b.seat==null))out.chat(m,b);else if(b)out.say(m,out.topic?.(m,b))}
+  if(m.lod<2&&(m.doing()?.pri??0)<2&&m.fsm.state!=='sleeping'&&now()>(m.social||0)&&!m.frozen){m.social=now()+14+30*m.seed();let b=null,s=.45;grid.near(m.x,m.z,5,o=>{if(o===m||o.lod>1||(o.doing()?.pri??0)>1||o.fsm.state==='sleeping'||Math.abs(o.y-m.y)>1)return;const k=m.recognise(o);const v=(k==='family'?.75:k==='friend'?.7:k==='enemy'?-1:.3)*(.5+m.traits.warmth);if(v>s){s=v;b=o}});if(b&&(m.seat==null)&&(b.seat==null))out.chat(m,b);else if(b&&(world.quiet?.(m)??true))out.say(m,out.topic?.(m,b))}
   m.think?.(dt);if(!m.frozen)plan(m)
  }
  // Nobody walks through another one.

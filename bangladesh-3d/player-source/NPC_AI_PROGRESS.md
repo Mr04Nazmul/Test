@@ -36,3 +36,7 @@ A budget limits how many minds think in one frame (10 to 34 by device).
 - Blows, blocks and staggering are animation. Whoever is knocked down near the player falls as a jointed physical body with muscles (`player/impact.js`) and gets up out of it; in the crowd farther off the fall is simpler.
 - Conversations use recorded lines and small exchanges, not free language.
 - The 5 people with a job at the election and the police of this story (3 + 2) are drawn only when their duty calls them out.
+
+## Added: they stand up for each other, and they talk less
+- `player/politics/alarm.js`: a blow by the player on anyone of the story is noticed each time. Who belongs to him (family, friends, those who work for him) comes from up to 140 m, fights with the village's own brawl logic, the others flee, cry out, and one rings the police. Remembered as `struck`, with lower liking and trust.
+- One shared long pause (45 to 90 s) for all talk without a reason, in `player/voice.js` (`quiet`, `aired`); talks between neighbours are mostly seen, not heard.

@@ -29,7 +29,10 @@ export function voices(s,world){
   return f[1]/r
  }
  const me=()=>{const l=['উফ!','আহ্!','উহ্! মাগো!'].filter(x=>book.me?.[x]);if(l.length)say('me','me',l[Math.random()*l.length|0],()=>({x:s.p.x,y:s.p.y+1.5,z:s.p.z}))}
- return {say,me,mouth,talking:who=>{const l=lips.get(who);return !!l&&clock<l.to},file,get clock(){return clock},get speaking(){return speaking},tick(dt){
+ // What people say just for the sake of it shares one long pause, wherever it
+ // comes from. An answer, a warning or a cry does not wait for it.
+ let air=12
+ return {get quiet(){return clock>=air},aired(long=0){air=clock+long+45+Math.random()*45},say,me,mouth,talking:who=>{const l=lips.get(who);return !!l&&clock<l.to},file,get clock(){return clock},get speaking(){return speaking},tick(dt){
   clock+=dt
   for(const [k,v] of speaking){if(clock>v.until){v.stop();speaking.delete(k);continue}const p=v.at();v.d=hypot(p.x-s.p.x,p.z-s.p.z);world.follow(v.stop,p)}
   // A blow or a fall takes his own breath away.

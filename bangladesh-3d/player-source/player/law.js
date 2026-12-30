@@ -857,6 +857,8 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
  function raise(who,after=0){if(!free()||!due())return;state.ring={t:after}}
  // Not everybody who saw it wants to have to do with them.
  function call(who){if(!free()||!due()||Math.random()<.5)return;state.heat=max(1,state.heat);c.tell((who?.name?who.name:'কেউ একজন')+' পুলিশে ফোন করেছে!');raise(who,.4)}
+ // An attack on a man of standing in his own house: they come for one, too.
+ function summon(who){state.grave=max(state.grave,GRAVE);if(!free()||!due())return false;state.heat=max(1,state.heat);c.tell((who?.name||'কেউ একজন')+' পুলিশে ফোন করেছে!');raise(who,.4);return true}
  ph.struck=(a,name)=>{
   if(a.police)state.grip=max(0,state.grip-.4)
   const down=a.fall||(a.stun||0)>70;crime('blow',a,a.police?2.2:name==='shove'?.6:down?1.6:1)
@@ -948,5 +950,5 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
   const at=state.men.filter(a=>a.model&&!a.aboard).map(a=>{const p=foot(a);return [p.x,p.z]}),q=state.car?.ai?.at;if(q&&state.men.some(a=>a.aboard))at.push([q.x,q.z])
   return {at,red:state.clock%.7<.35,around:state.stage==='chase'&&state.hidden>1?state.last_:null}
  }
- return {tick,theft,touched,crime,call,other,state,get field(){return field},get free(){return free()},get due(){return free()&&due()},get cuffed(){return cuffed},present,desk,guard}
+ return {tick,theft,touched,crime,call,summon,other,state,get field(){return field},get free(){return free()},get due(){return free()&&due()},get cuffed(){return cuffed},present,desk,guard}
 }

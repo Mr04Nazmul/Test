@@ -57,8 +57,8 @@ const jobs={
      const q=n=>man.rge.bones[n].getWorldPosition(new V()).applyMatrix4(f.inverse),h=q('Head'),p=b.p.clone().applyMatrix4(f.inverse),hands=[q('LeftHand'),q('RightHand')]
      out.beds.push([room+bi,!!time,h.y>p.y+.08&&h.y<p.y+.32,Math.abs(h.x-p.x)<.2,hands.every(v=>Math.abs(v.y-p.y)<.2)]);c.act('ground');await until(()=>!s.rest,900)}
     for(const [ci,q] of f.chairs.entries()){at(f.matrix,0,.36,-1,1);await go(12);t.sitOn(q);const ok=await until(()=>s.seated==='sit',900);await go(60);out.beds.push([room+' chair '+ci,!!ok,Math.cos(s.angle-q.a)>.98]);c.act('ground');await until(()=>!s.rest,900)}}
-   // He stands on the yard, not in it.
-   const f=ph.moving.findLast(f=>!f.id.endsWith('.2'));out.yard=[];for(const [x,z] of [[2.6,3.4],[-3,4.6],[3,2.6]]){at(f.matrix,x,.3,z,0);await go(40);out.yard.push(+(s.p.y-2).toFixed(3))}
+   // He stands on the yard, not in it. (The chairman's garden is flat ground, without a raised yard.)
+   const f=ph.moving.findLast(f=>!f.id.endsWith('.2')&&!f.id.includes('manor'));out.yard=[];for(const [x,z] of [[2.6,3.4],[-3,4.6],[3,2.6]]){at(f.matrix,x,.3,z,0);await go(40);out.yard.push(+(s.p.y-2).toFixed(3))}
    return out})
   console.log(JSON.stringify(r))
   for(const b of r.beds)assert.ok(b.slice(1).every(Boolean),'bed or chair '+b)

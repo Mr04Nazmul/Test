@@ -317,7 +317,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){
           if(!a.police&&a.i%3===0&&!a.greeted&&a.actions.Wave)a.wave=a.actions.Wave.getClip().duration
           a.greeted=true;a.cooldown=32
-          const hello=a.police||s.fight>0||mind.mishap||s.visit?'':greeting(a);tell(a.name+' · '+a.role);if(hello&&mind.say(a,hello)){ph.chatter?.met(a,hello);if(!s.riding)a.talk={who:s,until:a.toned+1.6}}
+          const hello=a.police||s.fight>0||mind.mishap||s.visit||s.voice&&!s.voice.quiet?'':greeting(a);if(hello)s.voice?.aired();tell(a.name+' · '+a.role);if(hello&&mind.say(a,hello)){ph.chatter?.met(a,hello);if(!s.riding)a.talk={who:s,until:a.toned+1.6}}
         }
       }
       // A word with him, and then he has his work to go on with.
