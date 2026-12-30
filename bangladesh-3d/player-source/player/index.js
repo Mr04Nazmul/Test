@@ -29,6 +29,7 @@ import {height,bank} from '../world.js'
 import {sight} from '../sight.js'
 import {blocking} from './blocking.js'
 import {roadLevel} from './school/road.js'
+import {mansion} from './politics/mansion.js'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.66})
@@ -86,7 +87,7 @@ const crate=new T.Group();scene.add(crate)
  }
 }
 export async function start({scene,cam,canvas,bank}){
- const s=state()
+ const s=state(),manor=mansion(scene)
  const ph=await physics(scene,s.p)
  const man=await actor(scene,ph,s)
  scene.add(man.root)
@@ -117,6 +118,7 @@ export async function start({scene,cam,canvas,bank}){
  const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village
  const visit=ph.visit=(await import('./village/visit.js')).visits({scene,ph,s,cam,man,village,school,now:second,tell:c.tell})
  const fares_=ph.fares=(await import('./village/fares.js')).fares({scene,ph,s,cam,school,height,road:roadLevel,night:()=>c.life.night(),tier:window.terrainQuality?.current??1})
+ const politics=ph.politics=await (await import('./politics/index.js')).politics({scene,ph,s,c,cam,ui,man,people,school,village,fares:fares_,manor,now:second,setNow:setSecond,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z)),tier:window.terrainQuality?.current??1})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Only a wall, a
@@ -153,7 +155,7 @@ export async function start({scene,cam,canvas,bank}){
  let seated=null
  function update(dt,manual=false){
   if(s.stop){s.stop.t-=dt;const k=s.stop.k;if(s.stop.t<=0)s.stop=null;dt*=k}
-  if(orbit(dt)){sight.value.x=0;school.update(dt);village.update(dt);return}
+  if(orbit(dt)){sight.value.x=0;politics.update(dt);school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
   ph.danger.tick(dt)
   // Drawn between the last two steps of the world, so that it glides.
@@ -302,9 +304,9 @@ export async function start({scene,cam,canvas,bank}){
   // a back that fills the picture is no use to anybody.
   cut=near;sight.value.x=s.first||s.boating||s.swim?0:d;hides(d)
   veiling=!s.first&&!manual&&d>1.2&&!s.visit
-  visit.tick(dt);visit.film(dt)
+  visit.tick(dt);visit.film(dt);politics.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||!s.first)){const p=a.model.position,k=veils(p.x,p.y,p.z)||leans(a);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
-  ph.brain.tick(dt);fares_.update(dt);school.update(dt);village.update(dt)
+  ph.brain.tick(dt);fares_.update(dt);politics.update(dt);school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt);self.tick(dt)
   ui.paint()
   c.glass.hide()
@@ -313,5 +315,5 @@ export async function start({scene,cam,canvas,bank}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)c.save()})
  for(let j=0;j<24;j++){c.update(1/60);man.update(s,1/60,ph.floor)}
  man.syncAppearance?.(s,1/60)
- return {update,s,man,c,ph,ui,people,school,village,visit}
+ return {update,s,man,c,ph,ui,people,school,village,visit,politics}
 }

@@ -2,6 +2,7 @@
 // a face does by itself in face/feel.js; here a face is put on a figure.
 import * as T from 'three'
 import {chart,plate,hold,free,marks,faceUniforms,FACE,JAW,WETS,FLAT} from './face/shader.js'
+import {faceOf} from './figures.js'
 import {createFeeling} from './face/feel.js'
 export {chart,plate,hold,free,marks,faceUniforms,FACE,JAW,WETS,FLAT}
 const HEAD=['mixamorigHead','mixamorig:Head','Head']
@@ -35,7 +36,7 @@ export function facedMaterial(m,id,picture,own,down){
 // One figure of its own. `value` is how far he has his mouth open as he speaks.
 // `drop()` when he is taken away.
 export function speakingFace(model,kind){
- const id=String(kind);if(!marks(id))return null
+ const id=String(faceOf[kind]||kind);if(!marks(id))return null
  // More than one model may be the same man: they share what is felt.
  const parts=[];for(const m of [model].flat())m.traverse(o=>{if(o.isSkinnedMesh&&!Array.isArray(o.material))parts.push(o)})
  // Of the new people the head is a piece of its own; hats and glasses are others.
