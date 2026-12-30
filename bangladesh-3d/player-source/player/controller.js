@@ -34,10 +34,18 @@ export function state(){
  if(cartMode&&!data.pos&&vehicle!=="handcart")p.z=97.11
  if(cartMode&&new URLSearchParams(location.search).has("ghat"))p.set(239.92,.69,87.28)
  if(new URLSearchParams(location.search).has("precinct")){p.set(102,2.2,99.6);data.yaw=Math.PI;data.angle=Math.PI}
- return {health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,cigs:0,hygiene:89,mood:86,injury:0,money:500,level:1,
+ return purse({health:100,energy:100,stamina:100,hunger:16,thirst:19,fatigue:0,cigs:0,hygiene:89,mood:86,injury:0,money:500,level:1,
  bag:{hoe:1,seed:5,can:3,rice:2,water:3,fruit:2,tea:1,rod:1,broom:1,phone:1,book:1,crop:0,fish:0},slots:['hoe','seed','can','rice','water'],slot:0,
  yaw:PI/2,pitch:.129,zoom:3.82,angle:PI/2,sensitivity:1,size:1,opacity:1,left:false,first:false,volume:.45,mapScale:1,plot:0,done:0,doors:{},lights:{},crate:[-30,2.48,101.52],
- ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,level:0,message:'',action:null,expression:null}
+ ...data,p,t:0,phase:0,stride:1.38,lookYaw:0,short:false,ground:false,land:0,fall:0,swim:false,seat:null,seatHeight:0,sleep:false,speed:0,lateral:0,forward:1,pulse:0,level:0,message:'',action:null,expression:null})
+}
+// Money never runs out: whatever is paid, as much is left. What he had is kept
+// in the saved game. With `?purse` it is counted again, for the checks.
+function purse(s){
+ if(new URLSearchParams(location.search).has('purse'))return s
+ const had=Number.isFinite(s.money)?s.money:500
+ Object.defineProperty(s,'money',{get:()=>Infinity,set(){},enumerable:true});s.had=had;s.due=0
+ return s
 }
 export function controller(s,ph,bank){
  const a=sound(s),p=s.p,v=new V(),input={x:0,y:0,run:false,slow:false},facing=new V()
@@ -70,6 +78,7 @@ export function controller(s,ph,bank){
   // A fall, a bed or a wall being climbed is no place to begin from next time.
   const out={pos:(s.fall||s.rest||s.vault||s.jumpStage||!s.ground||ph.sunk(p)?stood[1]:p).toArray(),crate:cratePos().toArray()}
   for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept minds lived freed'.split(' '))out[k]=s[k]
+  out.money=s.had??s.money
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }

@@ -316,7 +316,7 @@ export function hud(s,c,canvas){
   if(!review)say(aimed,'□  '+tasks[s.plot]+' · 🌱 '+Math.round(Math.hypot(c.patch.x-s.p.x,c.patch.z-s.p.z))+' m')
   const change=JSON.stringify([s.slot,s.slots,s.bag,s.money,s.plot,Math.round(s.health),Math.round(s.energy),Math.round(s.stamina)])
   if(change===summary)return;summary=change
-  $('.coins b').textContent='৳ '+s.money;$('[data-k=resources] b').textContent=s.bag.crop
+  $('.coins b').textContent='৳ '+(s.money===Infinity?'∞':s.money);$('[data-k=resources] b').textContent=s.bag.crop
   root.querySelectorAll('.status i').forEach((e,i)=>{let n=Math.round(i?s.energy:s.health);e.style.width=n+'%';e.nextElementSibling.textContent=n+'/100'})
   $('[data-k=run]').style.setProperty('--st',s.stamina*3.6+'deg');$('[data-k=run]').classList.toggle('lit',keep)
   $('.tasks span').textContent='('+(s.plot+1)+'/4)'
