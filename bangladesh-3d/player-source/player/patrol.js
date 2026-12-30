@@ -5,14 +5,14 @@
 import * as T from 'three'
 import {showing} from './between.js'
 import {polyline,sample,byRoad,smooth} from './school/plan.js'
-const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,abs,min,max,PI,sqrt,tan}=Math,clamp=T.MathUtils.clamp
+const V=T.Vector3,Q=T.Quaternion,{floor,ceil,sin,cos,hypot,atan2,abs,min,max,PI,sqrt,tan}=Math,clamp=T.MathUtils.clamp
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),LOCK=.62
 export const YARD={x:102,z:87,gate:96}
 // `front` and `rear`: where its axles are.
-export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
+export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}){
  const BASE=A-B
  const {world,R}=ph,body=a.car.body,at={x:0,y:0,z:0,yaw:0,pitch:0},q=new Q(),e=new T.Euler(0,0,0,'YXZ')
- let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0
+ let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0,trail=null,plan=null,joins=null,shut=false
  const level=(x,z)=>abs(x-YARD.x)<7.6&&z>82&&z<YARD.gate+.1?2.056:ground(x,z)
  function take(){
   if(on)return;on=true;a.ai=api
@@ -20,22 +20,86 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
   body.setEnabled(true);body.setBodyType(R.RigidBodyType.KinematicPositionBased,true);v=0;steer=0
  }
  function free(){
-  if(!on)return;on=false;a.ai=null;ramp(false);line=turns=null
+  if(!on)return;on=false;a.ai=null;ramp(false);halt()
   body.setBodyType(R.RigidBodyType.Dynamic,true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
  }
- function put(x,z,yaw){at.x=x;at.z=z;at.yaw=yaw;at.y=level(x,z);line=turns=null;v=0;steer=0;move(1/60);body.setTranslation(at,true);body.setRotation(q,true)}
+ function put(x,z,yaw){at.x=x;at.z=z;at.yaw=yaw;at.y=level(x,z);halt();v=0;steer=0;move(1/60);body.setTranslation(at,true);body.setRotation(q,true)}
  function move(dt){
   const fx=sin(at.yaw),fz=cos(at.yaw),front=level(at.x+fx*A,at.z+fz*A),back=level(at.x+fx*B,at.z+fz*B),k=min(1,dt*9)
   at.y+=(back+(front-back)*(-B/BASE)-at.y)*k;at.pitch+=(atan2(back-front,BASE)-at.pitch)*k
   q.setFromEuler(e.set(at.pitch,at.yaw,0));body.setNextKinematicTranslation({x:at.x,y:at.y,z:at.z});body.setNextKinematicRotation(q)
  }
+ const halt=()=>{line=turns=trail=joins=null;shut=false;if(plan){plan.dead=true;plan=null}}
  // `points` as [x, z]; ends standing at the last of them.
  function follow(points,{speed=13,done=null,straight=false}={}){
+  halt()
   line=polyline(straight?points:smooth(points));s=0;limit=speed;then=done;wait=0
   // Where on it the car is by now.
   let best=1e9;for(let d=0;d<min(25,line.length);d+=.5){const o=sample(line,d,{}),l=hypot(o.x-at.x,o.z-at.z);if(l<best){best=l;s=d}}
-  const o=sample(line,min(line.length,s+4),{});if(abs(diff(atan2(o.x-at.x,o.z-at.z),at.yaw))>1.75)about(atan2(o.x-at.x,o.z-at.z))
+  const o=sample(line,min(line.length,s+4),{}),to=atan2(o.x-at.x,o.z-at.z),back=abs(diff(to,at.yaw))>1.75
+  if(!around||inYard(at.x,at.z)){if(back)about(to);else if(around)arrive();return}
+  // Where it stands and where it has to go in the end there may be walls and
+  // hedges close by. There it is worked out how a real car would do it.
+  const h=sample(line,s,{}),beyond=hypot(h.x-at.x,h.z-at.z)>.9||abs(diff(headingAt(s),at.yaw))>.4
+  if(back||beyond||!clearLine(s,min(line.length,s+16),true))return manage(at,s,()=>{if(back){shut=true;about(to)}})
+  arrive()
  }
+ const inYard=(x,z)=>abs(x-YARD.x)<8.2&&z>78&&z<YARD.gate+5
+ const headingAt=d=>{const a=sample(line,max(0,d-.6),{}),b=sample(line,min(line.length,d+.6),{});return atan2(b.x-a.x,b.z-a.z)}
+ // Free along the line? `lead`: the car gets onto it from where it is.
+ function clearLine(a,b,lead=false){for(let d=a;d<=b;d+=.7){const p=sample(line,d,{}),w=lead?max(0,1-(d-a)/6):0;if(inYard(p.x,p.z))return true;const x=p.x+(at.x-sample(line,a,{}).x)*w,z=p.z+(at.z-sample(line,a,{}).z)*w,y=headingAt(d);if(!ph.ways.room(x,z,y+diff(at.yaw,y)*w))return false}return true}
+ // From `pose` onto the line again somewhere past `d`, or as near its end as it gets.
+ function manage(pose,d,otherwise,ending=false,past=d+1.5,again=false){
+  const l=line,from={x:pose.x,z:pose.z,yaw:pose.yaw},all=[];for(let e=past;e<=min(l.length,past+46);e+=.75){const p=sample(l,e,{}),yaw=headingAt(e);all.push([p.x,p.z,yaw,e,inYard(p.x,p.z)||ph.ways.room(p.x,p.z,yaw)])}
+  // Best where the road is free for a while from there on.
+  let goals=[];for(const n of [20,8,1])if(!goals.length)goals=all.filter((g,i)=>g[4]&&all.slice(i,i+n).every(q=>q[4]))
+  const end=sample(l,l.length,{}),last=l.length-d<46
+  let hit=null
+  const goal=(x,z,yaw)=>{for(const g of goals)if(hypot(x-g[0],z-g[1])<.5&&abs(diff(yaw,g[2]))<.22){hit=g[3];return true}if(ending&&last&&hypot(x-end.x,z-end.z)<3.6){hit=l.length;return true}return false}
+  const near=(x,z)=>{let b=ending&&last?max(0,hypot(x-end.x,z-end.z)-3.6):1e9;for(const g of goals)b=min(b,hypot(x-g[0],z-g[1]));return b}
+  const job=ph.ways.run(ph.ways.steer(from,goal,{more:around(from),guess:near,most:again?75:48,limit:again?26000:9000}));job.found=way=>{
+   if(line!==l)return
+   // Nothing near by: looked for farther off, once.
+   if(!way&&!ending&&!again)return manage(pose,d,otherwise,false,past,true)
+   if(!way)return otherwise?.()
+   if(!way.length){s=max(s,min(hit,l.length));return}
+   const u=ending?d:null;trail={way,i:0,to:hit,at:u,lag:null,pause:0}
+   if(u!==null){joins=trail;trail=null}else start()
+  };if(ending)job.later=true;plan=job
+ }
+ // The last stretch leaves the road: what of it would go through something is driven another way.
+ function arrive(){
+  const seek=(a,b)=>{for(let d=a;d<b;d+=.7){const p=sample(line,d,{});if(inYard(p.x,p.z))return -1;if(!ph.ways.room(p.x,p.z,headingAt(d)))return d}return -1}
+  // The first stretch as well, as long as it is close to where it stood.
+  const tail=max(s,line.length-60);let d=seek(s+1,min(tail,s+45)),first=d>=0;if(!first)d=seek(tail,line.length)
+  if(d<0)return
+  const e=max(s,d-7);const p=sample(line,e,{});let free=e;while(free<d&&!ph.ways.room(p.x,p.z,headingAt(e)))free+=1
+  const L=line,cut=()=>{if(line===L&&!first)joins={cut:max(s,d-1)}}
+  manage({x:p.x,z:p.z,yaw:headingAt(e)},e,cut,true,d+.7)
+ }
+ function start(){const w=trail.way[0];trail.lag=[at.x-w[0],at.z-w[1],diff(at.yaw,w[2])];trail.i=0;v=0}
+ // Along what was worked out, exactly, and not over anybody who is in the way.
+ function manoeuvre(dt){
+  const t=trail,w=t.way,i=min(w.length-1,floor(t.i)),dir=w[i][3];let j=i;while(j<w.length-1&&w[j+1][3]===dir)j++
+  const left=max(0,(j-t.i)*.15),there=!!ahead(at,v,0,dir,4.2)
+  // Somebody who does not move out of the way is waited for, but not for ever.
+  t.wait=there?(t.wait||0)+dt:max(0,(t.wait||0)-dt*.5);const shut=there&&t.wait<7
+  const lock=clamp(Math.atan(BASE*w[i][4]),-LOCK,LOCK);steer+=clamp(lock-steer,-2.8*dt,2.8*dt)
+  // It stands while the wheels are turned over.
+  const over=abs(lock-steer)>.3&&abs(v)<.5,want=shut||over?0:min(4.2,sqrt(2*2.6*left)+.35),go=abs(v)+clamp(want-abs(v),-9*dt,3.4*dt);v=go*dir
+  t.i+=go*dt/.15;spin=v*dt;for(const q of a.car.axles){const r=q.r||.35;q.spin+=spin/r;q.y=r}
+  const k=min(w.length-1,floor(t.i)),n=w[min(w.length-1,k+1)],f=clamp(t.i-k,0,1),o=w[k],b=max(0,1-t.i/16),e=b*b*(3-2*b)
+  if(k!==i&&w[k][3]!==dir){v=0;t.i=k}
+  at.x=o[0]+(n[0]-o[0])*f+t.lag[0]*e;at.z=o[1]+(n[1]-o[1])*f+t.lag[1]*e;at.yaw=o[2]+diff(n[2],o[2])*f+t.lag[2]*e
+  if(t.i>=w.length-1){trail=null;const back=dir<0;if(back)v=0
+   if(t.only){const f=then;then=null;v=0;f?.()}
+   else if(line){s=max(s,t.to);if(line.length-s<.5){line=null;v=0;const f=then;then=null;f?.()}else arrive()}}
+ }
+ // To drive a way that was worked out already.
+ function play(way,done=null){halt();then=done;if(!way.length){then=null;done?.();return}trail={way,i:0,only:true,lag:null};start()}
+ const cutAt=d=>polyline(Array.from({length:max(2,ceil(d/.8)+1)},(_,i,)=>{const o=sample(line,min(d,i*.8),{});return [o.x,o.z]}))
+ // Room to go past somebody on the right?
+ const beside=()=>{if(!around)return true;for(let d=2;d<16;d+=2){const p=sample(line,min(line.length,s+d),{}),h=headingAt(min(line.length,s+d));if(!ph.ways.room(p.x-cos(h)*1.9,p.z+sin(h)*1.9,h))return false}return true}
  // Forwards, back and forwards again, to face the other way.
  function about(yaw){turns={yaw,k:1,n:0,left:.95};v=0}
  function drive(o,want,dt){
@@ -48,7 +112,11 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
  }
  function tick(dt){
   if(!on)return
-  if(turns){
+  if(plan?.done){const p=plan;plan=null;p.found(p.way)}
+  if(trail)manoeuvre(dt)
+  // It is still being thought about: it stands, or rolls on if it is not there yet.
+  else if(plan&&!plan.later)drive(steer,0,dt)
+  else if(turns){
    const d=diff(turns.yaw,at.yaw)
    if(abs(d)<.5||turns.n>7){turns=null}
    else{
@@ -59,15 +127,17 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
     if(turns.left<0){turns.k*=-1;turns.n++;turns.left=1.0}
    }
   }else if(line){
-   const look=2.6+v*.42;let gap=1e9,near=s
+   const fresh=!!around&&s-(line.from??=s)<18,narrow=!!around&&(fresh||line.length-s<45)&&!inYard(at.x,at.z)&&!inYard(line.x[line.n-1],line.z[line.n-1]),look=narrow?1.9+v*.22:2.6+v*.42;let gap=1e9,near=s
    for(let d=max(0,s-1);d<min(line.length,s+3+v*.2);d+=.25){const o=sample(line,d,{}),l=hypot(o.x-at.x,o.z-at.z);if(l<gap){gap=l;near=d}}
-   s=max(s,near);const left=line.length-s,o=sample(line,min(line.length,s+look),{}),far=sample(line,min(line.length,s+look+v*1.1),{}),here=sample(line,s,{})
+   s=max(s,near)
+   if(joins){const j=joins;if(j.cut!==undefined){if(s>=j.cut-4){line=cutAt(j.cut);joins=null}}else if(s>=j.at-.35){trail=j;joins=null;const keep=v;start();v=j.way[0][3]>0?keep:0;move(dt);return}}
+   const stop=joins?joins.at??joins.cut:plan?.later?max(s,line.length-60):line.length,left=min(line.length,stop+(joins?.way?joins.way[0][3]>0?1.2:.2:0))-s,o=sample(line,min(line.length,s+look),{}),far=sample(line,min(line.length,s+look+v*1.1),{}),here=sample(line,s,{})
    // Round whoever is slower, on the right of him, if there is nobody there.
-   const block=ahead(at,v,0),room=block&&!block.stop&&block.d<14?!ahead(at,v,1.9):false
+   const block=ahead(at,v,0),room=block&&!block.stop&&block.d<14?!ahead(at,v,1.9)&&beside():false
    off+=clamp((room?1.9:block?off:0)-off,-1.6*dt,1.6*dt)
    const h=o.yaw??atan2(o.x-here.x,o.z-here.z),tx=o.x-cos(h)*off,tz=o.z+sin(h)*off
    const ang=diff(atan2(tx-at.x,tz-at.z),at.yaw),bend=abs(diff(atan2(far.x-o.x,far.z-o.z),at.yaw))
-   let want=min(limit,sqrt(2*5.2*max(0,left-.1))+.25,bend>.12?max(3.4,limit*(1-bend*.8)):limit)
+   let want=min(narrow?min(limit,max(5.5,min(fresh?7:99,(line.length-s)*.32))):limit,sqrt(2*5.2*max(0,left-.1))+.25,bend>.12?max(3.4,limit*(1-bend*.8)):limit)
    if(block){
     wait+=dt;const gapTo=block.d-(block.stop?2.1:1.2)
     if(!room||block.stop)want=min(want,gapTo<=.2?0:sqrt(2*4*gapTo));else want=min(want,6.5,sqrt(2*4*max(0,gapTo))+max(0,off-1)*3)
@@ -76,7 +146,9 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
    }else wait=max(0,wait-dt*2)
    api.blocked=wait
    drive(atan2(2*BASE*sin(ang),max(1.5,hypot(tx-at.x,tz-at.z))),want,dt)
-   if(left<.35||left<1.2&&v<.3&&!block){line=null;v=0;const f=then;then=null;f?.()}
+   // Cutting a corner it does not go through the hedge: there it keeps to the line.
+   if(narrow&&off<.1&&!ph.ways.room(at.x,at.z,at.yaw)){const h=headingAt(s);if(ph.ways.room(here.x,here.z,h)){const k=min(1,dt*7);at.x+=(here.x-at.x)*k;at.z+=(here.z-at.z)*k;at.yaw+=diff(h,at.yaw)*k}}
+   if(!joins&&!plan&&(left<.35||left<1.2&&v<.3&&!block)){line=null;v=0;const f=then;then=null;f?.()}
   }else drive(steer*.9,0,dt)
   move(dt)
  }
@@ -95,6 +167,6 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
  }
  const glass=new Q(),now=()=>showing()&&on?glass.copy(body.rotation()):q
  const local=(x,y,z)=>new V(x,y,z).applyQuaternion(now()).add(showing()&&on?body.translation():at)
- const api={at,take,free,put,follow,about,tick,ramp,local,level,blocked:0,get q(){return now()},get on(){return on},get speed(){return v},get steer(){return steer},get busy(){return !!(line||turns)},get left(){return line?line.length-s:0},get turning(){return !!turns},stop(){line=turns=null;then=null},byRoad}
+ const api={at,take,play,free,put,follow,about,tick,ramp,local,level,blocked:0,get q(){return now()},get on(){return on},get speed(){return v},get steer(){return steer},get busy(){return !!(line||turns||trail||plan)},get left(){return line?line.length-s:0},get shut(){return shut},get turning(){return !!(turns||trail||plan&&!plan.later)},stop(){halt();then=null},byRoad}
  return api
 }
