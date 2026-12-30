@@ -74,7 +74,12 @@ export function hud(s,c,canvas){
  else root.querySelector('.avatar').style.backgroundImage="url('./hero-face.jpg')"
  if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=guard],[data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=talk],[data-k=strafe],[data-k=board]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let offered='',jid=null,jx=0,jy=0,run=null,runAt=0,keep=false,steered=false,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
+ // A phone being turned may tell its new size only some time after it said that
+ // it has changed: the size is looked at again and again.
+ let wide=0,high=0
+ const fit=()=>{if(innerWidth!==wide||innerHeight!==high)config()}
  function config(){
+  wide=innerWidth;high=innerHeight
   const portrait=innerWidth<innerHeight
   scale=min(innerWidth/(portrait?610:1280),innerHeight/(portrait?1000:720))
   root.classList.toggle('portrait',portrait)
@@ -280,6 +285,7 @@ export function hud(s,c,canvas){
  // The whole compass once; turning only slides it.
  compass.innerHTML=Array.from({length:49},(_,i)=>{const j=i-12,n=(j%24+24)%24;return '<span style="left:'+(50+j*15*.59)+'%">'+(['N','NE','E','SE','S','SW','W','NW'][n/3]||n*15)+'</span>'}).join('')
  function paint(){
+  fit()
   // They stay a moment after the last chance, so they do not flicker.
   if(c.canStrike())close=s.t+.8
   const nearby=!s.custody&&s.t<close

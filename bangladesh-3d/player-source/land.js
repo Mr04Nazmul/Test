@@ -13,6 +13,8 @@ const cut=new Set(further.cut)
 export const outer={}
 for(const k of ['roads','bridges','ponds','fields','sites','trees','zones','folk'])outer[k]=[...nearer[k],...further[k]]
 export const roads=[...layout.roads,...outer.roads],bridges=[...layout.bridges,...outer.bridges]
+// Farms with half their land bare.
+export const fallow=s=>s.kind==='farm'&&Number(s.id.split('-')[1])%2===0
 export const ponds=[...layout.ponds,...outer.ponds],fields=[...layout.fields,...outer.fields]
 export const sites=[...parcels.sites,...outer.sites]
 export const line=r=>alignments[r.id]||r.points

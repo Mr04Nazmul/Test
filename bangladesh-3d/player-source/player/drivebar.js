@@ -50,7 +50,7 @@ export function driveBar(root, s, input) {
       document.body.classList.toggle('at-wheel', d?.kind === 'car')
       input.brake = 0; input.horn = input.hand = false
       if (!d) return
-      zones.hand.hidden = d.kind === 'cycle'
+      zones.hand.hidden = d.kind === 'cycle' || d.kind === 'tiller'; zones.horn.hidden = d.kind === 'tiller'
       const word = d.kind === 'cycle' ? 'প্যাডেল' : 'গ্যাস'
       if (gasText.textContent !== word) gasText.textContent = word
       // The faster it goes the calmer the hand.

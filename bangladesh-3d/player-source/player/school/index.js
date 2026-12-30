@@ -98,7 +98,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  // ---- who is there, second by second ---------------------------------------
  const me={x:0,z:0,y:0,vx:0,vz:0,on:false},was=new V(NaN),grid=new Map(),hits=[]
- const mind=nature({out,me,s,ph,cam,level:(x,z)=>level(x,z),now:()=>clockTime,sound}),lanes=traffic({out,me,s,ph,mind,level:(x,z)=>level(x,z),now:()=>clockTime,person:(a,k)=>person(a,k)});out.mind=mind;out.lanes=lanes
+ const mind=nature({out,me,s,ph,cam,level:(x,z)=>level(x,z),now:()=>clockTime,sound}),lanes=traffic({out,me,s,ph,mind,level:(x,z)=>level(x,z),now:()=>clockTime,person:(a,k)=>person(a,k)});out.lanes=lanes;out.mind=mind;out.lanes=lanes
  function carrier(k){const x=k.px??k.o.x,z=k.pz??k.o.z,yaw=k.yaw??k.o.yaw;return [x-1.2*sin(yaw),z-1.2*cos(yaw),(k.o.y===k.o.y?k.o.y:level(x,z))+.81,yaw]}
  function where(p,dt){
   const T1=t-p.lag,i=p.hint=find(p.legs,max(0,T1),p.hint),g=p.legs[i];p.leg=g;p.T=T1

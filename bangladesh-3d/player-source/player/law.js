@@ -487,6 +487,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
     continue}
    if(police.driving){if(abs(police.seat.car.car.speed)<.6&&police.seat.ready)police.seat.leave();continue}
    if(s.riding){if(abs(ph.transport?.cart?.speed||0)<1.4)ph.transport.ride.toggle();continue}
+   if(s.pushing&&ph.transport?.id==='tiller'){ph.transport.ride.toggle();continue}
    if(s.rest){if(s.rest==='down'&&s.seated)s.rest='up';continue}
    if(s.boating||s.swim||s.vault||s.jumpStage||s.pushing||!s.ground)continue
    if(s.fall>0){near=.5;continue}

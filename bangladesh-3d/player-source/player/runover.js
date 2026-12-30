@@ -6,7 +6,7 @@
 import * as T from 'three'
 const {sin,cos,min,max,abs,hypot,atan2}=Math,V=T.Vector3,Q=T.Quaternion,Y=new V(0,1,0)
 const HALF=[.20,.80,.12],MID=.86
-const WEIGHT={roadster:95,rickshaw:185,van:190,cng:430,commuter:200,naked:220,sport:220,easybike:400,porag:300,tractor:2000}
+const WEIGHT={roadster:95,rickshaw:185,van:190,cng:430,commuter:200,naked:220,sport:220,easybike:400,porag:300,tractor:2000,tiller:390}
 export function runover(s,ph,level){
  // The floor he fell on, not the table or the sill above it.
  const under=(x,z,y0)=>{const f=ph.floor(a2.set(x,y0,z),.42,1.6)?.y;return f===undefined?level(x,z):f},a2=new V()

@@ -17,7 +17,7 @@ const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,abs,min,max,PI,random}=Mat
 export const LINES={
  hail:['ওই খালি? যাইবা?','এই যে ভাই, একটু থামেন!'],
  where:['কই যাইবেন?','আসেন, কই যাইবেন?'],
- bazaar:['বাজারে যামু, কত নিবা?'],bus:['বাসস্ট্যান্ডে যামু, কত নিবেন?'],clinic:['হাসপাতালের সামনে নামাইয়া দিয়েন'],
+ bazaar:['বাজারে যামু, কত নিবা?'],clinic:['হাসপাতালের সামনে নামাইয়া দিয়েন'],
  school:['স্কুলের গেটে যাবো, ভাড়া কত?'],mosque:['মসজিদের সামনে নামায়ে দিয়েন'],union:['ইউনিয়ন পরিষদে যাবো, কত নিবেন?'],home:['বাড়ি যামু ভাই, পাড়ার রাস্তায় নামাইয়া দিয়েন'],
  price20:['বিশ ট্যাকা দিয়েন, উঠেন'],price30:['ত্রিশ ট্যাকা দিয়েন'],price40:['চল্লিশ ট্যাকা লাগবো'],
  deal:['আচ্ছা চলেন','ঠিক আছে, একটু তাড়াতাড়ি যাইয়েন'],
@@ -33,7 +33,7 @@ const PRICE=['price20','price30','price40'],PAID=['pay20','pay30','pay40']
 // The places people ride to, by the road before them, and the gate they go in at.
 const put=(k,line,b)=>b?.access?[{k,line,at:b.access[1]||b.access[0],gate:b.access[0]}]:[]
 const every=[...parcels.sites,...outer.sites],by=(k,line,kinds,list=every)=>list.filter(b=>kinds.includes(b.kind||b.type)).flatMap(b=>put(k,line,b))
-const PLACES=[{k:'bazaar',line:'bazaar',at:[-24,100],gate:[-24,95.5]},{k:'bazaar',line:'bazaar',at:[46,100],gate:null},...by('bus','bus',['bus','stand']),...by('clinic','clinic',['clinic'],layout.buildings),...by('school','school',['secondary','primary'],layout.buildings),...by('mosque','mosque',['mosque'],layout.buildings),...by('mosque','mosque',['masjid']),...by('union','union',['council'],layout.buildings)]
+const PLACES=[{k:'bazaar',line:'bazaar',at:[-24,100],gate:[-24,95.5]},{k:'bazaar',line:'bazaar',at:[46,100],gate:null},...by('clinic','clinic',['clinic'],layout.buildings),...by('school','school',['secondary','primary'],layout.buildings),...by('mosque','mosque',['mosque'],layout.buildings),...by('mosque','mosque',['masjid']),...by('union','union',['council'],layout.buildings)]
 const HOMES=[...by('home','home',['home'],layout.buildings),...by('home','home',['home'])]
 // Half its width, its length before and behind; where the driver and those he
 // carries sit; how fast it is driven for hire.
@@ -51,7 +51,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  // ---- the people --------------------------------------------------------------
  let n=0
  function someone(kind,role,old){
-  const i=old?.i??900+n++*7,p=school.guest({i,build:1,teacher:true,role,phase:old?.phase??random(),look:kind},kind);p.nature=pick(['grumpy','afraid','tough','kindly']);p.sat=0;p.guest=true
+  const i=old?.i??900+n++*7,p=school.guest({i,build:1,teacher:true,role,phase:old?.phase??random(),look:kind},kind);p.nature=pick(['grumpy','afraid','tough','kindly']);p.sat=0;p.guest=true;p.o.y=NaN // out in the open, free to run
   if(role==='driver')p.stray={guest:true};else p.par={guest:true};p.leg={k:'stay',clip:'idle'};return p
  }
  const rider=()=>random()<.35?someone(pick(['02','04']),'woman'):someone(pick(['05','06','03']),'man')
@@ -147,7 +147,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
    say(f.driver,'where');yield*rest(1.5);say(p,trip.to.line);p.leg.clip='talk';yield*rest(2.5);say(f.driver,PRICE[f.fee]);p.leg.clip='idle';yield*rest(1.8);say(p,'deal');yield*rest(.7)
    if(w.some(p=>p.act||p.down)){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}
   }
-  f.waits=null;yield*both(...w.map((p,i)=>on(f,p,i)));yield*rest(.5)
+  f.waits=null;f.loose=[...w];yield*both(...w.map((p,i)=>on(f,p,i)));f.loose=null;yield*rest(.5)
   f.dest=trip.to;f.r=trip.r;f.stop=trip.stop;f.d=0;f.fresh=true;f.homeward=null
  }
  // To where they want to go, and not anywhere else.
@@ -155,10 +155,10 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   if(!f.fresh){const o=car(f).body.translation(),w=f.dest&&plan([o.x,o.z],f.dest)||whither(f);if(!w){f.dest=null;yield*rest(1)}else{f.dest=w.to||f.dest;f.r=w.r;f.stop=w.stop;f.d=0}}
   f.fresh=false;const q=f.stop,all=[...f.riders];if(!q){f.riders=[];all.forEach(drop);return}
   yield*both(go(f,f.d||0,q.d),(function*(){yield*until(()=>clearOf(f,q,11),200);say(all[0],'here')})())
-  yield*rest(.35);yield*both(...all.map(p=>off(f,p)));const p=all[0]
-  if(f.id==='family'){yield*visit(f,all);return}
+  yield*rest(.35);f.loose=all;yield*both(...all.map(p=>off(f,p)));const p=all[0]
+  if(f.id==='family'){yield*visit(f,all);f.loose=null;return}
   if(!p.act&&!p.down){face(p,f.driver||p);p.leg.clip='pay';say(p,random()<.5?PAID[f.fee||0]:'pay');yield*rest(1.9);p.leg.clip='idle';say(f.driver,'thanks');yield*rest(.9)}
-  arrive(f,all);out.done++;out.log.push([f.id,f.dest?.k,...q.d?[q.x|0,q.z|0]:[]]);if(out.log.length>20)out.log.shift();f.dest=null;f.stop=null
+  f.loose=null;arrive(f,all);out.done++;out.log.push([f.id,f.dest?.k,...q.d?[q.x|0,q.z|0]:[]]);if(out.log.length>20)out.log.shift();f.dest=null;f.stop=null
  }
  // Through the gate he came for, till nobody sees him any more.
  function arrive(f,all){const d=f.dest,r=f.r,e=f.stop.d;all.forEach((p,i)=>{if(!d||hypot(d.at[0]-p.px,d.at[1]-p.pz)>16)return stroll(p,r,e+i*.9);p.job=(function*(){yield*walk(p,d.at[0]+i*.6,d.at[1],1.25,.5);if(d.gate)yield*walk(p,d.gate[0]+i*.5,d.gate[1],1.25,.5);for(;;)yield})();walkers.push(p)})}
@@ -252,6 +252,83 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
 if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=null;f.fresh=false;f.d=0;f.run=life(f);f.run.next()
   }
  }
+ // ---- his fists on it, or on those who sit in it ------------------------------------
+ // Some back off and drive for their lives, some jump down and leave it standing
+ // there, and now and then one gets down and hits back.
+ const shriek=p=>school.mind.say(p,p.a.role==='woman'?'বাঁচান! বাঁচান!':pick(['ও মাগো!','পালা! পালা!','ভাই, মাইরেন না!']),2.4)
+ function scatter(p,r,d,loud){if(p.gone||p.down)return;if(!walkers.includes(p))stroll(p,r,min(r.line.length-4,max(4,d)));if(p.act)return;const a=school.mind.flee(p,null);if(a)a.shock=.2+.4*random();if(loud)shriek(p)}
+ // Those who were just getting on or off stand beside it.
+ function strand(f){const l=(f.loose||[]).filter(p=>!f.riders.includes(p)&&!walkers.includes(p));f.loose=null;for(const p of l){if(p.sat>.05){const q={x:p.px,z:p.pz};q.y=level(q.x,q.z);place(p,q,p.yaw,0,'idle')}p.seat=null}return l}
+ // What stands within reach of his arm: a passenger on foot, or a vehicle.
+ function mark(reach=1.35,cone=.3){
+  let best=null;const fx=sin(s.angle),fz=cos(s.angle)
+  const test=(x,z,what,far_=reach)=>{const dx=x-s.p.x,dz=z-s.p.z,d=hypot(dx,dz)||.01;if(d<far_&&(dx*fx+dz*fz)/d>cone&&(!best||d<best.d))best={...what,d,x:dx/d,z:dz/d}}
+  for(const p of school.guests)if(p.px===p.px&&!p.down&&p.sat<.05&&p.leg?.clip!=='ride'&&abs(p.py-s.p.y)<1)test(p.px,p.pz,{p})
+  for(const f of list){
+   const o=car(f).body.translation(),K=KINDS[f.id];if(abs(o.y-s.p.y)>1.4||far(o)>5)continue
+   const c=cos(f.yaw||0),n=sin(f.yaw||0),dx=s.p.x-o.x,dz=s.p.z-o.z,l=min(K.w,max(-K.w,dx*c-dz*n)),g=min(K.f,max(-K.b,dx*n+dz*c))
+   test(o.x+l*c+g*n,o.z-l*n+g*c,{f},reach-.25)
+  }
+  const k=school.lanes?.reachable(reach-.25);if(k)test(k.x,k.z,{k:k.k})
+  return best
+ }
+ function strike(name,turned){
+  const m=mark(1.5)||turned&&mark(1.5,-.5);if(!m)return false
+  ph.law?.other('blow',name==='shove'?.4:1)
+  if(m.k)return school.lanes.attacked(m.k)
+  if(m.p){
+   const p=m.p,f=list.find(f=>f.waits?.includes(p)||f.loose?.includes(p)||f.driver===p)
+   if(!p.act){ph.memory?.wrong('hit',p);school.mind.begin(p,'reel',{dx:m.x,dz:m.z,push:name==='shove'?.8:1,next:()=>school.mind.flee(p,null)});shriek(p)}
+   if(f&&f.driver!==p)startle(f);return true
+  }
+  startle(m.f);return true
+ }
+ function startle(f){
+  if(f.hit){if(f.driver&&!(f.cried>t)){f.cried=t+3;shriek(f.driver)}return}
+  if(!f.v.ai||!f.driver||f.fear>t-1.4)return
+  const again=!!f.fear;f.fear=t;f.stopped=0
+  const group=[...f.waits||[],...strand(f)],d=f.stop?.d??f.d??0;f.waits=null;group.forEach((p,i)=>scatter(p,f.r,d+i,i<1))
+  f.v.ai.stop();ph.memory?.wrong('hit',f.driver)
+  const n=f.driver.nature,u=random(),how=again?(n==='tough'&&u<.4?'fight':'leave'):n==='tough'&&u<.6?'fight':n==='afraid'?u<.75?'leave':'drive':u<.75?'drive':'leave'
+  f.run=how==='drive'?escape(f):quit(f,how);out.fled=(out.fled||0)+1;(out.how??={})[how]=(out.how[how]||0)+1
+ }
+ // He is out of his seat before one can count to three, and gone.
+ function*quit(f,how){if(how!=='fight')shriek(f.driver);yield*rest(how==='fight'?.35:.5);f.quit=how;for(;;)yield}
+ function leaveIt(f,how){
+  const o=car(f).body.translation(),side=((s.p.x-o.x)*cos(f.yaw)-(s.p.z-o.z)*sin(f.yaw))>0?-1:1,{r,yaw}=f,at={x:o.x,y:o.y+.03,z:o.z},rich=f.id==='family',bent=ph.wreck?.wounds.get(f.v.car)?.save(),d=max(4,f.d||r.at)
+  if(!rich){f.v.ai?.free();car(f).body.setEnabled(false);if(!ph.transport?.deliver?.(f.id,at,yaw,bent,true)){car(f).body.setEnabled(true);patrol(f.v,ph,{ground:level,ahead:ahead(f),front:isMotor(f.id)?make(f.id).front:.55,rear:isMotor(f.id)?make(f.id).rear:-1.28}).take();f.run=escape(f);return false}}
+  const p=f.driver;out_(f,p,how==='fight'?-side:side)
+  f.riders.forEach((q,i)=>{out_(f,q,side);q.px-=i*.7*sin(yaw);q.pz-=i*.7*cos(yaw);scatter(q,r,d+i,i<1)})
+  drop(p);const thing={stray:p,taken:true,nature:p.nature,car:true,px:p.px,pz:p.pz,yaw};p.stray=thing;p.guest=false;p.born=school.mindClock();p.act={k:'idle',t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',still:false};school.strays.push(p)
+  if(how==='fight'){school.mind.say(p,pick(['আয় দেখি!','আজকে তোর খবর আছে!','বেশি বাড়ছস!']));const a=ph.fray?.enlist(p)&&ph.fray.actor(p);if(a){a.brave=true;a.angry=10}}
+  else{const a=school.mind.flee(p,null);if(a)a.shock=.12}
+  f.driver=null;f.riders=[];f.waits=null;vanish(f,rich)
+  if(rich){f.v.car.running=true;f.v.car.body.setLinvel({x:0,y:0,z:0},true)}
+  return true
+ }
+ // The way that takes him furthest from here soonest.
+ function away(f){
+  const o=car(f).body.translation(),from=[o.x,o.z],a=atan2(o.x-s.p.x,o.z-s.p.z);let best=null,most=-1e9
+  for(let i=0;i<9;i++){
+   const b=i<2?f.yaw+(i?PI:0):a+(random()-.5)*(i<6?1.8:4),way=byRoad(from,[o.x+150*sin(b),o.z+150*cos(b)]);if(!way||way.length<2||way.some(p=>p[2]<2.4))continue
+   const pts=leftSide(way),line=polyline(pts.map(p=>[p[0],p[1]]));if(line.length<55)continue
+   const q=sample(line,14,{}),w=sample(line,45,{}),k=far(q)*1.5+far(w)+(cos(atan2(q.x-o.x,q.z-o.z)-f.yaw)>0?7:0);if(k>most){most=k;best={pts,line,at:line.length/2,wide:3}}
+  }
+  return best
+ }
+ function*escape(f){
+  if(f.riders[0])shriek(f.riders[0]);shriek(f.driver);yield*rest(.3)
+  for(let i=0;i<4;i++){
+   const o=car(f).body.translation(),dx=s.p.x-o.x,dz=s.p.z-o.z,g=dx*sin(f.yaw)+dz*cos(f.yaw),l=abs(dx*cos(f.yaw)-dz*sin(f.yaw)),K=KINDS[f.id]
+   if(g>0&&g<K.f+7&&l<K.w+1.3){f.v.ai.back(i?4:7,4.4);yield*until(()=>!f.v.ai?.busy,7)}
+   const r=away(f);if(!r)break
+   f.r=r;f.stop=null;f.fresh=false;f.dest=null;f.v.ai.blocked=0
+   f.v.ai.follow(part(r,0,r.line.length),{speed:K.speed*1.45})
+   yield*until(()=>!f.v.ai?.busy||f.v.ai.blocked>1.3&&far(car(f).body.translation())<6||f.v.ai.blocked>7,90)
+   if(far(car(f).body.translation())>26){if(!f.v.ai?.busy)return;yield*until(()=>!f.v.ai?.busy,60);return}
+  }
+  yield*quit(f,'leave')
+ }
  // ---- taken from him ---------------------------------------------------------------
  const DELIVER=new Set(['cng','easybike','porag','rickshaw'])
  function out_(f,p,k){const o=car(f).body.translation(),w=KINDS[f.id].w+.6,z=p===f.driver?.3:-.7,q={x:o.x+k*w*cos(f.yaw)+z*sin(f.yaw),z:o.z-k*w*sin(f.yaw)+z*cos(f.yaw)};q.y=level(q.x,q.z);p.seat=null;p.leg.k='stay';place(p,q,atan2(s.p.x-q.x,s.p.z-q.z),0,'idle')}
@@ -269,7 +346,7 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
  const able=()=>!s.riding&&!s.boating&&!s.pushing&&!s.swim&&!s.fall&&!s.carry&&s.ground&&!s.rest&&!s.vault&&!s.custody&&!ph.police?.driving
  const close=()=>able()?list.filter(f=>DELIVER.has(f.id)&&!f.hit&&(f.v.ai?.speed??9)<3.2).map(f=>[far(car(f).body.translation()),f]).filter(a=>a[0]<2.7).sort((a,b)=>a[0]-b[0])[0]:null
  const board={on:false,going:false,far:9,get door(){return near_?.id!=='rickshaw'},go(){const c=close();return c?rob(c[1]):false}};let near_=null
- out.board=board
+ out.board=board;out.mark=mark;out.strike=strike;out.startle=startle
  // The rich man's car driven off by him.
  const his=a=>list.find(f=>f.v===a)
  out.halted=a=>{const f=his(a);return !!f&&!f.hit&&!f.waits&&f.v.ai?.speed<2.6}
@@ -287,7 +364,7 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
    const o=car(f).body.translation()
    if(far(o)>(f.riders.length?122:104)||!Number.isFinite(o.x)){vanish(f);continue}
    f.t+=dt;struck(f,dt)
-   if(!f.hit&&f.v.ai){f.v.ai.tick(dt);if(f.run.next(dt).done&&(far(o)>50||f.over||!f.v.ai.busy&&!seen(o.x,o.z))){vanish(f);continue}}
+   if(!f.hit&&f.v.ai){f.v.ai.tick(dt);const over=f.run.next(dt).done;if(f.quit){const how=f.quit;f.quit=null;if(leaveIt(f,how))continue}if(over&&(far(o)>50||f.over||!f.v.ai.busy&&!seen(o.x,o.z))){vanish(f);continue}}
    // Held up for long by something that does not move: he turns off, unseen.
    if(f.v.ai?.blocked>25&&!seen(o.x,o.z)){vanish(f);continue}
    ride(f)

@@ -7,7 +7,7 @@ const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7
 import * as T from "three";
 import plan from "./parcels.json";
 import owners from "./televisions.json";
-import { sites, outer } from "./land.js";
+import { sites, fallow, outer } from "./land.js";
 import { measured } from "./film.js";
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
 import { saf, front, musalla } from "./civic.js";
@@ -28,7 +28,7 @@ const civic = {
   hall: "সমাজ কল্যাণ কেন্দ্র",
   eidgah: "ঈদগাহ মাঠ",
   graves: "কবরস্থান",
-  bus: "বাস স্টপ",
+  bus: "সিএনজি স্ট্যান্ড",
   stand: "রিকশা স্ট্যান্ড",
   masjid: "পাড়া জামে মসজিদ",
 };
@@ -78,7 +78,7 @@ function put(
     // The slim collision rails represent full visible bamboo and picket runs.
     const fence=m===plank&&((w===5.64&&d===.05)||(w===.055&&d===16))
     if(fence){size.y=w===5.64?1.25:1.19;pos.y=2+size.y/2}
-    solid?.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
+    solid?.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : m === soil ? "soil" : "concrete" });
   }
   // Sheets overhead stop nobody but the camera (player/physics.js).
   else if (g === cube && y - h / 2 > 1.5 && [w, h, d].sort((a, b) => a - b)[1] > 0.8) {
@@ -301,23 +301,7 @@ function facility(s) {
     if (k === "stand") for (let j = 0; j < 3; j++) cycle(-3 + j * 3, -1, true);
     else {
       bench(-3, -1, 3);
-      block(iron, 0xd36136, 1, 1.22, 2.62, 8.47, 1.42, 2.26);
-      box(iron, white, 1, 2.38, 2.62, 8.42, 1.04, 2.23);
-      for (let a of [-1, 1]) {
-        for (let j = 0; j < 8; j++)
-          box(
-            iron,
-            0x253f4c,
-            -2.53 + j,
-            2.37,
-            2.62 + a * 1.13,
-            0.85,
-            0.83,
-            0.05,
-          );
-        for (let b of [-1, 1]) wheel(1 + a * 2.76, 0.55, 2.62 + b * 1.11, 1.13);
-      }
-      box(iron, ink, 5.23, 2.34, 2.62, 0.06, 0.93, 2.12);
+      bench(1.5, -1, 3);
     }
     return;
   }
@@ -450,86 +434,33 @@ function crop(type) {
 }
 const crops = Array.from({ length: 6 }, (_, i) => crop(i));
 
-function farmVehicle(i) {
-  const tractor = i % 2 === 0,
-    x = -4.57,
-    z = 15.87,
-    c = tractor ? red : 0x24818d;
-  block(iron, ink, x, 0.58, z, 3.62, 0.37, 1.3);
-  for (let side of [-1, 1])
-    for (let end of [-1, 1]) {
-      const r = tractor && end < 0 ? 0.67 : 0.434,
-        u = x + end * 1.17,
-        v = z + side * 0.72;
-      put(tube, plain, ink, u, r, v, 2 * r, 0.32, 2 * r, PI / 2);
-      put(
-        tube,
-        iron,
-        tractor ? 0xf4ac35 : 0xb4c1be,
-        u,
-        r,
-        v + side * 0.16,
-        1.19 * r,
-        0.07,
-        1.19 * r,
-        PI / 2,
-      );
-      put(
-        tube,
-        iron,
-        ink,
-        u,
-        r,
-        v + side * 0.21,
-        0.38 * r,
-        0.09,
-        0.38 * r,
-        PI / 2,
-      );
-      for (let j = 0; j < 16; j++) {
-        let a = (j * PI) / 8;
-        box(
-          plain,
-          0x222221,
-          u + r * cos(a),
-          r + r * sin(a),
-          v,
-          0.048,
-          0.106,
-          0.35,
-          0,
-          0.22,
-          a,
-        );
-      }
-    }
-  if (tractor) {
-    block(iron, c, x + 0.91, 1.11, z, 1.67, 0.76, 0.97);
-    post(iron, ink, x + 0.49, 1.83, z + 0.36, 0.082, 1.39);
-    box(iron, ink, x + 1.76, 1.07, z, 0.04, 0.55, 0.75);
-    box(plain, ink, x - 0.8, 1.09, z, 0.51, 0.15, 0.6);
-    box(plain, ink, x - 1.04, 1.36, z, 0.13, 0.54, 0.6);
-    for (let j of [-1, 1])
-      post(iron, ink, x - 1.26, 1.68, z + j * 0.53, 0.068, 1.67);
-    box(sheet, c, x - 0.71, 2.48, z, 1.66, 0.084, 1.59);
-    put(ring, iron, ink, x - 0.09, 1.44, z, 0.55, 0.55, 0.55, 1.14, 0, 1.16);
-  } else {
-    block(iron, c, x + 1.19, 1.43, z, 1.3, 1.55, 1.52);
-    box(iron, 0x244156, x + 1.19, 1.76, z, 1.32, 0.62, 1.55);
-    for (let a of [-1, 1])
-      box(iron, c, x - 0.68, 1.12, z + a * 0.72, 2.38, 0.69, 0.07);
-    for (let j = 0; j < 5; j++)
-      put(ball, straw, white, x - 1.56 + j * 0.43, 1.15, z, 0.52, 0.88, 0.69);
+// Broken earth in worn furrows, 13 by 28 metres.
+const tilth = (() => {
+  const nx = 52, nz = 64, p = [], uv = [], colors = [], c = new T.Color();
+  const n = (i, j) => { const a = sin(i * 127.1 + j * 311.7) * 43758.5; return a - Math.floor(a); };
+  const h = (i, j) => (i % nx && j % nz ? 0.035 + 0.03 * sin((i / nx) * 13 * PI * 2.5) + 0.05 * n(i, j) : -0.03);
+  const at = (i, j) => [(i / nx - 0.5) * 12.6 + (n(j, i) - 0.5) * 0.1, h(i, j), (j / nz - 0.5) * 28 + (n(i + 9, j) - 0.5) * 0.2];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const t of [[[0, 0], [0, 1], [1, 0]], [[1, 0], [0, 1], [1, 1]]]) {
+    const l = 0.75 + 0.35 * n(i * 3 + t[1][0], j * 7 + t[2][1]) + h(i, j) * 2.4;
+    for (const [a, b] of t) { p.push(...at(i + a, j + b)); uv.push(0, 0); colors.push(...c.set(0x7a5134).multiplyScalar(l).toArray()); }
   }
-  for (let a of [-1, 1])
-    box(plain, white, x + 1.84, 0.89, z + a * 0.34, 0.075, 0.16, 0.26);
-}
+  const g = new T.BufferGeometry();
+  for (const [k, v, m] of [["position", p, 3], ["color", colors, 3], ["uv", uv, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m));
+  g.computeVertexNormals();
+  return g;
+})();
 
 function farm(s, i) {
-  if (i % 3 !== 2) farmVehicle(i);
-
   block(soil, 0x916443, 0, 0, 0, 29, 0.1, 32);
-  for (let a of [-1, 1])
+  // Every second farmer has half his land bare, waiting for the plough: there the
+  // tiller and the tractor stand (transport/parking.js).
+  const bare = fallow(s);
+  if (bare) {
+    range = 1;
+    put(tilth, foliage, 0xffffff, 7.9, 0.05, -1, 1, 1, 1);
+    range = 0;
+  }
+  for (let a of bare ? [-1] : [-1, 1])
     for (let j = 0; j < 9; j++) {
       const x = a * (1.58 + j * 1.41);
       box(soil, 0x796134, x, 0.11, -1, 1.19, 0.18, 28);

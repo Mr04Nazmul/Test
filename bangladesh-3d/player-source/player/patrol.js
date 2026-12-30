@@ -12,7 +12,7 @@ export const YARD={x:102,z:87,gate:96}
 export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
  const BASE=A-B
  const {world,R}=ph,body=a.car.body,at={x:0,y:0,z:0,yaw:0,pitch:0},q=new Q(),e=new T.Euler(0,0,0,'YXZ')
- let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0
+ let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0,retreat=null
  const level=(x,z)=>abs(x-YARD.x)<7.6&&z>82&&z<YARD.gate+.1?2.056:ground(x,z)
  function take(){
   if(on)return;on=true;a.ai=api
@@ -20,10 +20,10 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
   body.setEnabled(true);body.setBodyType(R.RigidBodyType.KinematicPositionBased,true);v=0;steer=0
  }
  function free(){
-  if(!on)return;on=false;a.ai=null;ramp(false);line=turns=null
+  if(!on)return;on=false;a.ai=null;ramp(false);line=turns=retreat=null
   body.setBodyType(R.RigidBodyType.Dynamic,true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true)
  }
- function put(x,z,yaw){at.x=x;at.z=z;at.yaw=yaw;at.y=level(x,z);line=turns=null;v=0;steer=0;move(1/60);body.setTranslation(at,true);body.setRotation(q,true)}
+ function put(x,z,yaw){at.x=x;at.z=z;at.yaw=yaw;at.y=level(x,z);line=turns=retreat=null;v=0;steer=0;move(1/60);body.setTranslation(at,true);body.setRotation(q,true)}
  function move(dt){
   const fx=sin(at.yaw),fz=cos(at.yaw),front=level(at.x+fx*A,at.z+fz*A),back=level(at.x+fx*B,at.z+fz*B),k=min(1,dt*9)
   at.y+=(back+(front-back)*(-B/BASE)-at.y)*k;at.pitch+=(atan2(back-front,BASE)-at.pitch)*k
@@ -36,6 +36,8 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
   let best=1e9;for(let d=0;d<min(25,line.length);d+=.5){const o=sample(line,d,{}),l=hypot(o.x-at.x,o.z-at.z);if(l<best){best=l;s=d}}
   const o=sample(line,min(line.length,s+4),{});if(abs(diff(atan2(o.x-at.x,o.z-at.z),at.yaw))>1.75)about(atan2(o.x-at.x,o.z-at.z))
  }
+ // Straight back, away from what is before it, as far as there is room.
+ function back(far,speed=4){line=turns=null;then=null;retreat={left:far,speed,t:0}}
  // Forwards, back and forwards again, to face the other way.
  function about(yaw){turns={yaw,k:1,n:0,left:.95};v=0}
  function drive(o,want,dt){
@@ -48,7 +50,12 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
  }
  function tick(dt){
   if(!on)return
-  if(turns){
+  if(retreat){
+   const shut=ahead(at,abs(v),0,-1,2.2+abs(v)*.5);retreat.t+=dt
+   const o={x:at.x+sin(at.yaw)*(B-1.4),z:at.z+cos(at.yaw)*(B-1.4)},sunk=abs(level(o.x,o.z)-at.y)>.45||ph.danger?.over?.(o.x,at.y,o.z,.9)
+   if(shut||sunk||retreat.left<=0||retreat.t>6){drive(0,0,dt);if(abs(v)<.15){v=0;retreat=null}}
+   else{const u=v;drive(.12*retreat.speed/4,max(-retreat.speed,u-3.6*dt),dt);retreat.left-=abs(v)*dt}
+  }else if(turns){
    const d=diff(turns.yaw,at.yaw)
    if(abs(d)<.5||turns.n>7){turns=null}
    else{
@@ -95,6 +102,6 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
  }
  const glass=new Q(),now=()=>showing()&&on?glass.copy(body.rotation()):q
  const local=(x,y,z)=>new V(x,y,z).applyQuaternion(now()).add(showing()&&on?body.translation():at)
- const api={at,take,free,put,follow,about,tick,ramp,local,level,blocked:0,get q(){return now()},get on(){return on},get speed(){return v},get steer(){return steer},get busy(){return !!(line||turns)},get left(){return line?line.length-s:0},get turning(){return !!turns},stop(){line=turns=null;then=null},byRoad}
+ const api={at,take,free,put,follow,back,about,tick,ramp,local,level,blocked:0,get q(){return now()},get on(){return on},get speed(){return v},get steer(){return steer},get busy(){return !!(line||turns||retreat)},get left(){return line?line.length-s:0},get turning(){return !!turns},stop(){line=turns=retreat=null;then=null},byRoad}
  return api
 }
