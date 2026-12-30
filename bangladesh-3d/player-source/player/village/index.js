@@ -8,7 +8,7 @@ import {frame} from '../school/poses.js'
 import {crowd} from '../school/crowd.js'
 import {colours} from '../school/students.js'
 import {bank,river} from '../../world.js'
-import {homes} from '../../structures.js'
+import {homes,stores} from '../../structures.js'
 import {wardrobe} from './dress.js'
 import {props} from './props.js'
 import {survey} from './places.js'
@@ -23,6 +23,7 @@ import {register} from '../said.js'
 import {fray as frays,FRAY} from './fray.js'
 import {ROOM} from '../recall.js'
 import {farms,goesTo,hands as crewOf,rig} from './fields.js'
+import {clusters,open as openShops,market,ORDERS,HAGGLE,KEEPER,answerOf} from './shoppers.js'
 import {loadModel} from '../../transport/models.js'
 import {furrow} from '../../transport/motor/tiller.js'
 import {now as finish,MOSQUES,PRAYERS,START,BREAK,turn,dayOf,parish,village,weekday,friday,shelf,shelves} from './plan.js'
@@ -51,7 +52,8 @@ const LINES={
  sermon:['সত্য কথা বলবেন, কারও হক নষ্ট করবেন না','প্রতিবেশীর খোঁজ রাখবেন, সে যেন না খেয়ে না থাকে','মা-বাবার খেদমত করবেন','গরিবের পাশে দাঁড়াবেন, এটাই আমাদের শিক্ষা'],
 }
 {const {sermon,...rest}=LINES;register(rest)}
-register(FRAY)
+register(FRAY);register([ORDERS,{HAGGLE},KEEPER])
+const linesOf=g=>g.work==='buy'?(Math.random()<.22&&![9,10,1].includes(g.type)?HAGGLE:ORDERS[g.type]):LINES[g.work]
 register({ask:['জি ভাই, কিছু কইবেন?',...LINES.salam]})
 export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1}){
  const {world,R}=ph,out={ready:false,live:[],people:[],cost:{},errors:[]},draw=crowd(scene,tier>0);draw.group.name='Village people'
@@ -103,7 +105,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const wives=[];return {woman:k=>wives[k]??=make({role:'woman',look:n%2?'04':'02'},q,k),man:make({role:'man',look:['05','06','03'][n%3],lungi:rnd(9)<.7,coat:'#ffffff',shirt:['#8fa9b8','#9aa67e','#c9a67a','#a88f8a','#c2b8a6'][n%5]},up?inner(b,up.room.at(-1),false,up.y-f.y):q,up?0:1)}
  }
  // On the land near him somebody is at work: two or three to a plot.
- const crews=new Map(),hats=/^(05|06)$/;let ours=[];out.hands=[];out.farms=farms
+ const crews=new Map(),hats=/^(05|06)$/;let ours=[];out.hands=[];out.farms=farms;out.stores=stores
  function fields(){
   const d=b=>hypot(b.x-me.x,b.z-me.z)-(ours.includes(b)?14:0);ours=farms.filter(b=>d(b)<(far>100?112:84)).sort((a,b)=>d(a)-d(b)).slice(0,5);out.hands=[]
   // Who has gone from his field to the mosque is seen there too.
@@ -115,6 +117,20 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    out.hands.push(...ours.includes(b)?l:l.filter(p=>p.goes))
   }
  }
+ // Customers of the shops near him. The shops that lie together are opened one
+ // group at a time, and their day is worked out a little in each frame.
+ const groups=clusters(stores);let shopwork=null;out.shoppers=[];out.markets=groups
+ function*trade(g,day){if(!g.open){yield*openShops(g,{ways:ph.ways,level});g.days=new Map();g.crowd=g.people.map(a=>{const p=person({i:60000+g.i*40+a.k,id:'shopper-'+g.i+'-'+a.k,phase:a.phase,shade:a.shade,own:a.own,pious:0,pace:a.pace,home:{id:a.home.id},role:a.woman?'woman':'man',look:a.look,lungi:!a.woman&&a.own<.6,coat:'#ffffff',shirt:['#8fa9b8','#9aa67e','#c9a67a','#a88f8a','#c2b8a6','#b56f5a','#6f8f86'][a.shirt]},NOBODY);p.lodger=p.worker=p.shopper=true;p.daily=d=>g.days.get(d)?.get(a.k)||g.days.values().next().value?.get(a.k);return p})}
+  if(!g.days.has(day)){const v=yield*market(g,day,tier?3:2);for(const k of g.days.keys())if(k<day-1)g.days.delete(k);g.days.set(day,v)}}
+ function shopping(day){
+  out.shoppers=[];const d=g=>max(0,...[hypot(g.x-me.x,g.z-me.z)]),l=groups.filter(g=>d(g)<(g.near?125:108)).sort((a,b)=>d(a)-d(b)).slice(0,tier?4:3)
+  for(const g of groups)if(g.near&&!l.includes(g)){g.near=false;for(const p of g.crowd||[])p.px=undefined}
+  for(const g of l){if(g.days?.has(day)){g.near=true;out.shoppers.push(...g.crowd)}else if(!shopwork)shopwork=trade(g,day)}
+  const next=turn(t)>BREAK-160&&l.find(g=>g.days?.has(day)&&!g.days.has(day+1));if(next&&!shopwork)shopwork=trade(next,day+1)
+ }
+ function shopwork_(){const from=performance.now();while(shopwork&&performance.now()-from<.8){let n;try{n=shopwork.next()}catch(e){console.warn('No customers',e);out.errors.push(String(e));shopwork={next:()=>({value:'wait'})};return}if(n.done)shopwork=null;else if(n.value==='wait')return}}
+ // Who stands at this counter, or sits in the barber's chair.
+ out.keeper=id=>ph.keeperAt?.(id);out.buyers=id=>out.shoppers.filter(p=>p.leg?.shop===id&&p.leg.k==='stay'&&!p.hid&&!p.down&&!p.fray&&(p.leg.counter||p.leg.chair))
  // The tillers they plough with, a few of them, standing where he left it or going before him.
  const tillers=[]
  function ploughs(dt){
@@ -183,7 +199,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   // The rows are filling: a word over the shoulder is all he has time for.
   if(bound_){p.heeds=clockTime+60;speak(p,p.a.student?LINES.late[0]:'নামাজটা পইড়া আসি ভাই, তারপর কথা কই');return null}
   p.heed={t:0,long:g.k==='move'?3.6:5.2,salam:first||p.greeted};p.greeted=false
-  if(clockTime-spoke>1.1){const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
+  if(clockTime-spoke>1.1){const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&g.work!=='buy'&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
   return p.heed
  }
  const fight=frays({out,s,ph,me,cam,level,now:()=>clockTime})
@@ -336,7 +352,10 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   // What he has in his hands.
   if(p.hat&&!white){part(p,f,'Head');tools.hat.put(n0.copy(m).multiply(HAND).multiply(CROWN))}
   if(g.load&&!p.fray){part(p,f,'Head');const w=g.lift?T.MathUtils.smoothstep(g.down?1-p.o.f:p.o.f,0,.85):1;pos.set(0,p.hat?2.0:1.93,0).applyMatrix4(HAND).applyMatrix4(m);h1.set(p.px+sin(p.yaw)*.55,p.py+.05,p.pz+cos(p.yaw)*.55);if(w<1){h1.lerp(pos,w);h1.x+=sin(p.yaw)*.30*sin(PI*w);h1.z+=cos(p.yaw)*.30*sin(PI*w);pos.copy(h1)}tools.sheaf.put(n.compose(pos,q2.setFromAxisAngle(Y,p.yaw+.12),size.set(1,1,1)))}
-  if(g.tool==='rod'){
+  if(g.cup&&p.fade>.6){hand(p,f,'Right',h1);tools.glass.put(n.compose(h1.setY(h1.y+.01),q,size.set(1,1,1)))}
+  if(g.plate&&p.fade>.6){hand(p,f,'Right',h1);hand(p,f,'Left',h2);pos.addVectors(h1,h2).multiplyScalar(.5);pos.y+=.02;tools.plate.put(n.compose(pos,q,size.set(1,1,1)))}
+  if(g.tool==='bag'){hand(p,f,'Left',h1);tools.bag.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw+PI/2),size.set(1,1,1)),FABRIC[p.a.i%6])}
+  else if(g.tool==='rod'){
    hand(p,f,'Right',h1);const fx=sin(p.yaw),fz=cos(p.yaw)
    if(g.k==='stay'){q2.setFromUnitVectors(Y,dir.set(fx*.80,.60,fz*.80).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)));h2.copy(h1).addScaledVector(dir,2.68);const w=g.water,b=.012*sin(clockTime*2.1+p.a.i),pull=max(0,sin(clockTime*.37+p.a.i*2))**24;pos.set(h2.x+(w[0]-h2.x)*.55,b-.08*pull,h2.z+(w[1]-h2.z)*.55);bar(tools.line,h2,pos);tools.float.put(n.makeTranslation(pos.x,pos.y,pos.z))}
    else{q2.setFromUnitVectors(Y,dir.set(fx*-.5,.86,fz*-.5).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)))}
@@ -411,21 +430,21 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  // On his way to a prayer that is still to come, or home from one.
  const bound=(p,g)=>{const m=p.par.m,w=g.path,n=w.n-1;return !!m&&hypot(w.x[n]-m.x,w.z[n]-m.z)<17}
  function words(){
-  if(pending&&clockTime>pending.at){const {p,line}=pending;pending=null;if(p.dist<14&&!p.hid)school.mind.say(p,line,3);spoke=clockTime;return}
+  if(pending&&clockTime>pending.at){const {p,line,say}=pending;pending=null;if(say)say();else if(p.dist<14&&!p.hid)school.mind.say(p,line,3);spoke=clockTime;return}
   if(pending||clockTime-spoke<2.4||!school.mind||s.fight>0||ph.fray?.tense)return
   let best=null,line='';for(const p of out.people){if(p.dist>11||clockTime-(p.said??-99)<38)continue;const g=p.leg,d=hypot(p.px-me.x,p.pz-me.z)
    if(p.fray||p.stranger&&!(p.guest>clockTime)||p.dread>clockTime||!g.sermon&&!g.bathing&&d<6&&(ph.memory?.bad(p)||0)>3)continue
    if(g.bathing&&d<4.2&&me.on){best=p;line=any(LINES.curtain);break}
    if(p.hid||g.pray||g.recite||g.listens==='quran'||p.a.role==='woman'&&g.clip!=='ground'&&g.clip!=='chat'&&!g.work)continue
    if(g.sermon&&d<16){best=p;line=any(LINES.sermon);p.said=clockTime-31;break}
-   if(d>4.5||best||s.visit)continue
+   if(d>(g.shop?6.5:4.5)||best||s.visit)continue
    // At home: the guest is greeted, if there is nobody asleep.
    if(g.room){if(!g.bed&&d<3.6&&abs(me.y-p.ground)<.9&&g.k==='stay'&&!(p.clock0>clockTime)){best=p;p.clock0=clockTime+(p.hosted?70:28);if(p.hosted&&!p.a.student){told(p);return}p.hosted=true;line=any(p.a.role==='woman'?LINES.hostess:p.a.student?['ভাইয়া, কেমন আছেন?']:LINES.host)}continue}
-   if(g.work){best=p;line=any(LINES[g.work])}else if(g.clip==='angle'){best=p;line=any(LINES.fish)}else if(g.tool==='net'&&g.k==='stay'){best=p;line=any(LINES.net)}else if(g.wet){best=p;line=any(LINES.bath)}
+   if(g.work||g.shop&&g.k==='stay'&&p.said===undefined){best=p;line=any(g.shop?linesOf({...g,work:'buy'}):linesOf(g))}else if(g.clip==='angle'){best=p;line=any(LINES.fish)}else if(g.tool==='net'&&g.k==='stay'){best=p;line=any(LINES.net)}else if(g.wet){best=p;line=any(LINES.bath)}
    else if(g.k==='move'&&g.dress==='white'&&!g.tool){const v=p.par.days?.get(p.day0),u=turn(t),c=v?.calls.find(c=>u>c.azan&&u<c.jamaat);if(bound(p,g)){if(c){best=p;line=c.jamaat-u<45?LINES.late[0]:any(c.jumuah?LINES.friday:LINES.going)}}else if(v?.calls.some(c=>u>c.end&&u<c.end+150)){best=p;line=any(LINES.after)}}
    else if(g.sociable&&!p.a.student){const mate=out.people.find(q=>q!==p&&!q.hid&&q.leg?.sociable&&!q.a.student&&hypot(q.px-p.px,q.pz-p.pz)<2.6);best=p
     if(mate){const [q,a]=talk.V[pairs++%talk.V.length];line=q;mate.said=clockTime;pending={p:mate,line:a,at:clockTime+max(2.2,q.length*.1)}}else if(Math.random()<.7){told(p);return}else line=any(p.a.role==='woman'?LINES.hostess:LINES.salam)}}
-  if(best){best.said=clockTime;spoke=clockTime;if(school.mind.say(best,line,3)&&hypot(best.px-me.x,best.pz-me.z)<4.6)ph.chatter?.met({id:best},line)}
+  if(best){best.said=clockTime;spoke=clockTime;const said=school.mind.say(best,line,3);if(said&&best.leg.shop){const l=answerOf(line),id=best.leg.shop;pending={at:clockTime+max(1.8,line.length*.1),say:()=>ph.shopSay?.(id,any(l))}}if(said&&!best.leg.shop&&hypot(best.px-me.x,best.pz-me.z)<4.6)ph.chatter?.met({id:best},line)}
  }
  out.splash=(x,z,gain=.5)=>call?.world.once('splash',{at:{x,y:0,z},gain,rate:.9+.2*Math.random(),near:5})
  function water(dt){splashed-=dt;if(splashed>0)return;splashed=.9+Math.random()*1.2;const p=out.people.filter(p=>p.dist<26&&(p.leg.wet||p.leg.bathing));if(p.length){const a=any(p);out.splash(a.px,a.pz,a.leg.bathing?.35:.28)}}
@@ -436,10 +455,11 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   clockTime+=dt;if(!out.ready){if(!school.ready||!school.kit||!ph.ways)return;if((out.wait=(out.wait||0)+1)<30)return;try{make()}catch(e){console.warn('No village',e);out.errors.push(String(e));out.ready=null}if(out.ready===null){update.off=true;return}call=azan({s,cam,world:sound});reading=tilawat({s,world:sound});out.ready=true}
   const from=performance.now();t=now();const u=turn(t),day=dayOf(school.day,t),jump=last===null||abs(t-last)>5&&!(last>DAY-4&&t<4);last=t
   if(was.x===was.x&&dt>0)me.speed=hypot(s.p.x-was.x,s.p.z-was.z)/dt;was.copy(s.p);me.x=s.p.x;me.y=s.p.y;me.z=s.p.z;me.on=!s.boating&&!s.swim;me.wide=s.riding||ph.police?.driving?.8:.3
-  if(clockTime-looked>.5||jump){looked=clockTime;neighbours();lodgers();fields()}work()
+  if(clockTime-looked>.5||jump){looked=clockTime;neighbours();lodgers();fields();shopping(day)}work();shopwork_()
   out.people=[];for(const l of out.live){let v=l.days.get(day);if(!v)continue;for(const p of l.group){if(p.src.role==='friday'&&!v.friday){p.hid=true;p.dist=999;continue}p.day0=day;out.people.push(p)}}
   for(const p of out.lodgers){p.day0=day;out.people.push(p)}
   for(const p of out.hands){p.day0=day;out.people.push(p)}
+  for(const p of out.shoppers){p.day0=day;out.people.push(p)}
   grid.clear();for(const p of out.people)if(p.near&&!p.hid&&p.px!==undefined){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.people)move(p,dt,jump||p.px===undefined,u,p.daily?day:p.par.days.get(day))
   ploughs(dt);fight.tick();bodies();show();words();water(dt)

@@ -59,6 +59,9 @@ export function props(draw){
  O.mat=draw.things(at(tint(new T.BoxGeometry(.80,.014,1.85),'#c9a35a'),0,.007,0),solid,10,false)
  // Open shelves for sandals, for the mosques that have none.
  O.rack=draw.things(join([...[-1,1].flatMap(a=>[-1,1].map(b=>at(tint(new T.BoxGeometry(.05,1.02,.05),'#6d4a2b'),a*.93,.51,b*.15))),...[0,1,2].flatMap(j=>[-1,0,1].map(k=>at(tint(new T.BoxGeometry(1.86,.026,.098),['#8a6239','#7f5932','#94693e'][(j+k+3)%3]),0,.117+.29*j,k*.108))),at(tint(new T.BoxGeometry(1.94,.03,.37),'#7a5430'),0,1.03,0)]),solid,8)
+ // A bag from the shop, by its handles; a glass of tea.
+ O.bag=draw.things(soft([tint(new T.BoxGeometry(.25,.27,.11),'#ffffff').translate(0,-.30,0),tint(new T.BoxGeometry(.19,.06,.07),'#e8e2cf').translate(0,-.15,0),...[-1,1].map(s=>tint(new T.TorusGeometry(.065,.007,5,12,PI),'#d9d2bd').scale(1,1.7,1).translate(0,-.125,s*.03))]),solid,40)
+ O.glass=draw.things(soft([tint(cyl(.029,.023,.075,10),'#8a4a1e').translate(0,.04,0),tint(cyl(.031,.030,.018,10,true),'#e9f0f0').translate(0,.083,0)]),solid,24,false)
  O.staff=draw.things(at(tint(cyl(.013,.016,1.15,6),'#6b4726'),0,.575,0),solid,2)
  // The Quran, lying open, and the folding stand for it.
  const leaf=s=>join([tint(new T.BoxGeometry(.150,.014,.215),'#f6efda').rotateZ(s*.16).translate(s*.075,.022,0),tint(new T.BoxGeometry(.158,.007,.228),'#1d5a3c').rotateZ(s*.16).translate(s*.078,.011,0),...[...Array(9).keys()].map(i=>tint(new T.BoxGeometry(.112,.001,.006),'#4a4438').rotateZ(s*.16).translate(s*.075,.0298,-.08+i*.02)),...[-1,1].map(k=>tint(new T.BoxGeometry(.126,.001,.003),'#b28a3c').rotateZ(s*.16).translate(s*.075,.0298,k*.096))])

@@ -107,10 +107,20 @@ const beside=(s,x,z)=>{const t=max(0,min(1,((x-s[0])*s[2]+(z-s[1])*s[3])/(s[2]*s
 export function offRoad(x,z){const {nodes,links}=all();let d=1e9;links.forEach((l,i)=>{for(const [j,,w] of l)if(j>i){const a=nodes[i],b=nodes[j];d=min(d,beside([a[0],a[1],b[0]-a[0],b[1]-a[1]],x,z)-w/2)}});return d}
 // Well on a road.
 export function onRoad(x,z){all();return (lanes.get(Math.floor(x/16)*4096+Math.floor(z/16))||[]).some(s=>beside(s,x,z)<=max(.5,s[4]/2-.4))}
+// The nearest place on any road. All stretches lie in one row of numbers, and
+// what was asked before is remembered: the gates and doors are always the same.
+let row=null;const asked=new Map()
+function nearRoad([x,z]){
+ const id=x+','+z,old=asked.get(id);if(old!==undefined)return old
+ if(!row){const l=[];land.links.forEach((e,i)=>{for(const [j,len,w] of e)if(j>i){const a=land.nodes[i],b=land.nodes[j],dx=b[0]-a[0],dz=b[1]-a[1];l.push(a[0],a[1],dx,dz,dx*dx+dz*dz||1,min(w,4)*.2,i,j,len,w)}});row=new Float64Array(l)}
+ let k=-1,d=Infinity
+ for(let n=0;n<row.length;n+=10){const X=x-row[n],Z=z-row[n+1],dx=row[n+2],dz=row[n+3];let t=(X*dx+Z*dz)/row[n+4];t=t<0?0:t>1?1:t;const u=X-dx*t,v=Z-dz*t,m=d+row[n+5];if(m>0&&u*u+v*v<m*m*1.000001){const e=hypot(x-(row[n]+dx*t),z-(row[n+1]+dz*t))-row[n+5];if(e<d){d=e;k=n}}}
+ let best=null;if(k>=0){const a0=row[k],a1=row[k+1],dx=row[k+2],dz=row[k+3],t=max(0,min(1,((x-a0)*dx+(z-a1)*dz)/row[k+4]));best={d,i:row[k+6],j:row[k+7],t,len:row[k+8],w:row[k+9],p:[a0+dx*t,a1+dz*t]}}
+ if(asked.size>3000)asked.clear();asked.set(id,best);return best
+}
 export function byRoad(from,to){
  const {nodes,links}=all()
- const near=([x,z])=>{let best=null;links.forEach((l,i)=>{for(const [j,len,w] of l)if(j>i){const a=nodes[i],b=nodes[j],dx=b[0]-a[0],dz=b[1]-a[1],t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),p=[a[0]+dx*t,a[1]+dz*t],d=hypot(x-p[0],z-p[1])-min(w,4)*.2;if(!best||d<best.d)best={d,i,j,t,len,w,p}}});return best}
- const a=near(from),b=near(to);if(!a||!b)return null
+ const a=nearRoad(from),b=nearRoad(to);if(!a||!b)return null
  if(a.i===b.i&&a.j===b.j)return [[...a.p,a.w],[...b.p,b.w]]
  // Nearest first, from a heap: every step of the search costs next to nothing.
  const cost=new Float64Array(nodes.length).fill(Infinity),prev=[],K=[],F=[]

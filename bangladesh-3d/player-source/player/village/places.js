@@ -65,7 +65,7 @@ export function*survey(par,{ways,bank,river,level,kids}){
  for(const b of stores.map(b=>({b,d:hypot(b.matrix.elements[12]-mid[0],b.matrix.elements[14]-mid[1])-(b.type===1?45:0)})).sort((p,q)=>p.d-q.d).map(e=>e.b)){
   if(out.tea.length>=9)break;const e=b.matrix.elements;if(hypot(e[12]-m.x,e[14]-m.z)>170||!b.benches.length)continue;yield
   const at=(x,z)=>[e[0]*x+e[8]*z+e[12],e[2]*x+e[10]*z+e[14]],w=byRoad(at(0,5),at(0,5.1))?.[0],front=at(0,3.4);if(!w||hypot(w[0]-front[0],w[1]-front[1])>16)continue
-  for(const q of b.benches.slice(0,4)){const step=[q.x+.62*sin(q.a),q.z+.62*cos(q.a)];if(!free(step[0],step[1],level(...step),.15))continue;const way=yield*route(step,[w[0],w[1]],26);if(!way)continue;out.tea.push({key:b.id,p:[q.x,q.z,q.y-.445,q.a],out:[step,...way.slice(1)],shop:b.id})}
+  for(const q of b.benches.slice(0,4)){if(q.chair)continue;const step=[q.x+.62*sin(q.a),q.z+.62*cos(q.a)];if(!free(step[0],step[1],level(...step),.15))continue;const way=yield*route(step,[w[0],w[1]],26);if(!way)continue;const k=q.clone().applyMatrix4(b.inverse).z<0?-.3:-.36;out.tea.push({key:b.id,p:[q.x+k*cos(q.a),q.z-k*sin(q.a),q.y-.445,q.a],out:[step,...way.slice(1)],shop:b.id})}
  }
  // The bench on the veranda, where the neighbours look in.
  for(const b of homes){

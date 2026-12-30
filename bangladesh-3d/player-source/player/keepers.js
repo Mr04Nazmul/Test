@@ -91,6 +91,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   p.y+=a.floor;a.model.position.copy(p);a.model.rotation.y=a.yaw+a.b.a
   a.hull.setNextKinematicTranslation({x:p.x,y:p.y+.81,z:p.z})
  }
+ ph.keeperAt=id=>staff.get(id);ph.shopSay=(id,line)=>{const a=staff.get(id);if(a&&!a.order&&!a.devout?.w)voiced(a,line)}
  // One step of a job at a time. Every step says when it is done.
  function walk(a,x,z,dt){
   const dx=x-a.x,dz=z-a.z,d=hypot(dx,dz);if(d<.05){a.want=0;return true}
@@ -189,6 +190,20 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   const a=staff.get(b.id);if(!a||a.order||a.devout?.w>.2)return false
   a.acting.cancel();a.order={done,back,kind};a.steps=[...jobs[kind](...args),...home(b)];return true
  }
+ // A customer of his, one of the village: he goes over to him, brings what he
+ // wants from the shelf and weighs or packs it; the barber cuts his hair.
+ function attend(a){
+  const l=ph.village?.buyers?.(a.b.id)||[];if(!l.length)return
+  const p=l[Math.floor(Math.random()*l.length)],b=a.b,q=local(b,new V(p.px,p.py,p.pz)),here=()=>p.leg?.shop===b.id&&p.leg.k==='stay'&&!p.hid&&!p.down&&!p.fray
+  if(p.leg.chair){
+   if(b.type!==9)return
+   const f=[sin(p.yaw-b.a),cos(p.yaw-b.a)],k=-.90,w=.40,x=q.x+f[0]*k-f[1]*w,z=q.z+f[1]*k+f[0]*w,cut=act('trim',()=>({until:16+Math.random()*10,scalp:()=>new V(p.px,p.py+1.36,p.pz)}))
+   a.steps=[go(x,z),face(atan2(q.x-x,q.z-z)),(a,dt)=>{if(!here()){a.acting.cancel();return true}return cut(a,dt)},...home(b)];return
+  }
+  if(b.type===9)return
+  const x=T.MathUtils.clamp(q.x,-2.1,.5),X=T.MathUtils.clamp(x+(Math.random()-.5)*1.2,-2.0,.4)
+  a.steps=[go(x,-1.02),face(0),pause(1+Math.random()),go(X,-1.15),face(PI),act('work',a=>({point:at(b,X,1.25,-1.7),until:1.6+Math.random(),pace:.7})),go(x,-1.02),face(0),busy(x,-.5,2+Math.random()*2),pause(1.5)]
+ }
  function update(dt){
   clock+=dt
   if((look-=dt)<0){
@@ -204,7 +219,8 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
    else if(!a.devout?.w){
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
     if(d<3.4&&clock-a.said>45&&!s.message&&!s.riding){a.said=clock;ph.temper.say(a,calls[a.b.type])}
-    if(a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
+    if((a.serves=(a.serves??2)-dt)<0&&!a.acting.id&&d>1.4){a.serves=4+Math.random()*7;attend(a)}
+    if(!a.steps.length&&a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
    }
    a.speed=T.MathUtils.damp(a.speed,a.want,9,dt);a.mix=T.MathUtils.damp(a.mix,min(1,a.speed/.55),10,dt)
    a.walk.setEffectiveWeight(a.mix);a.idle.setEffectiveWeight(1-a.mix);a.walk.timeScale=max(.3,a.speed/a.pace)
