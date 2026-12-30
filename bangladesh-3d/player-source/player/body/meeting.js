@@ -19,13 +19,14 @@ export function createMeeting(s,ph,residents,tell){
     if(!now)return
     now.a.meet=false;now.a.pause=Math.max(now.a.pause,.8);now=s.meet=null
   }
-  ph.greet=()=>{
+  // `chosen`: he does it by himself. Then he can be called away from it.
+  ph.greet=chosen=>{
     if(now)return false
-    const a=nearest()
+    const a=chosen||nearest();if(chosen&&!a.acting)return false
     if(!a){s.use='salam';ph.temper?.say({id:'me',voice:'me',h:1.78,model:{position:s.p}},'আসসালামু আলাইকুম!');setTimeout(()=>ph.salute?.(),900);return true}
     const p=place(a),salam=women.includes(a.appearance)
     a.meet=true;a.wave=0
-    now=s.meet={a,salam,stage:'come',time:0,go:new V(),face:s.angle}
+    now=s.meet={a,salam,own:!!chosen,stage:'come',time:0,go:new V(),face:s.angle}
     if(!salam&&flat(p,s.p).length()<.2){end();return false}
     tell(a.name+' · '+a.role)
     return true
@@ -33,7 +34,7 @@ export function createMeeting(s,ph,residents,tell){
   ph.meetingTick=(dt,human,interrupted)=>{
     if(!now)return
     const {a}=now,p=a.model&&place(a)
-    if(!p||a.fall||s.fall||s.swim||interrupted&&now.stage==='come'){
+    if(!p||a.fall||s.fall||s.swim||interrupted&&(now.stage==='come'||now.own)){
       a.acting?.stop();human.acting.stop();return end()
     }
     now.time+=dt

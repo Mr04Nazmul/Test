@@ -1,3 +1,4 @@
+import {instinct} from './instinct.js'
 import {melee} from './melee.js'
 import {danger} from './danger'
 import {wrecks} from '../transport/wreck.js'
@@ -105,7 +106,7 @@ export async function start({scene,cam,canvas,bank}){
  // The school: its students, their homes and the way between them.
  const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
- ph.chatter=chatter(s,ph,{people,school,shops:c.life.tasks.shop})
+ ph.chatter=chatter(s,ph,{people,school,shops:c.life.tasks.shop});const self=instinct(s,ph,c)
  school.load().catch(e=>console.warn('No school today',e))
  // The map for all who have to find their way. What the station and other places
  // put up by themselves is on it too, but for doors and gates, which move.
@@ -307,7 +308,7 @@ export async function start({scene,cam,canvas,bank}){
   visit.tick(dt);visit.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||!s.first)){const p=a.model.position,k=veils(p.x,p.y,p.z)||leans(a);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   ph.brain.tick(dt);fares_.update(dt);school.update(dt);village.update(dt)
-  s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt)
+  s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt);self.tick(dt)
   ui.paint()
   c.glass.hide()
  }

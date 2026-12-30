@@ -72,7 +72,7 @@ export function trades({scene,ph,s,residents,floor}){
    }
    // As good as there, and something in the way: here will do.
    const c=a.body.translation();if(a.toward&&a.pause<-3&&hypot(c.x-a.bx,c.z-a.bz-(a.offset||0))<.9){a.toward=false;a.pause=0}
-   if(a.pause>3&&!a.devout?.w&&free(a)&&at)a.pause=1.5
+   if(a.pause>3&&!a.calls&&!a.devout?.w&&free(a)&&at)a.pause=1.5
    if(t.was===a.toward)continue
    t.was=a.toward;if(a.toward||!free(a)||!at||a.acting?.id||a.nosit)continue
    const lib=ph.village?.lib?.['03'];if(!lib||job.thing==='rickshaw'&&!t.rick?.at)continue

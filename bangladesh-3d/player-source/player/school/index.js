@@ -1,4 +1,5 @@
 import {skinnedLips} from '../lips.js'
+import {showPupil} from '../face/mind.js'
 // The school in the village: 150 students, 13 teachers and the rickshaw pullers,
 // living through the day that plan.js lays out. Everybody has a place at every
 // moment; only those near enough are drawn, and only the nearest have a body
@@ -61,11 +62,11 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,blows:/3|5|6/.test(n)?blows:null,extra:/3|5|6/.test(n)?h=>({...folkPoses(h),...chores(h),...falls(h)}):h=>({...chores(h),...falls(h)})});await pause()}
   draw=crowd(scene,tier>0);parts={};play=toys(draw);out.toys=play
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
-  const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
+  const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,face:!i&&k.id?String(+k.id):null,shadow:!i})})
   for(const k of ['boy','girl']){
    parts[k]=pair(base[k],k,lib[k],'skin',80,{wear:true})
    for(const b of ['pack','satchel','sling']){const m=mesh(base[k],b+'2');m.geometry.computeBoundingBox();parts[k+b]=draw.batch(m.geometry,m.material.map,lib[k],60,'dye',{shadow:false});parts[k+b].box=m.geometry.boundingBox}
-   for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index,id),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j,drop:new T.Vector3(0,1,0)})})}
+   for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index,id),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j,face:j?null:id,drop:new T.Vector3(0,1,0)})})}
   }
   grown.forEach((n,i)=>{lib[n].id=n;parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?60:12)})
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18}),thing=(name,n,sh)=>draw.things(mesh(cyc,name).geometry,paint,n,sh)
@@ -247,7 +248,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(!act&&(p.easeX||p.easeZ)&&g.k==='stay'){c='walk';v=1.1}
   if(c==='watch'&&out.cheer>clockTime+(p.a.i%5)*.15)c='cheer'
   if(c==='wait'||c==='roll')c='seat'
-  const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk'
+  const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk';showPupil(p,s,dt)
   if(act?.k==='fray'&&!p.down&&p.fray)return
   if(!L[c])c='idle'
   if(c!==p.clip){p.old={...frame(L[p.clip],p.phase,{})};p.clip=c;p.fade=0;if(c==='walk'||c==='run')p.phase=p.a.i*.17%1;else if(c==='jab'||c==='push'||c==='cheer'||c==='cheersit')p.phase=0;if(!act&&g.set&&p.actor?.phase!==undefined)p.phase=p.actor.phase}
@@ -268,7 +269,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   // In the distance a change of pose is one short glide between two frames.
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
-  f.lip=p.lip||0;place(p);const l=p.dist<(tier?26:15)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;place(p);const l=p.dist<(tier?26:15)?0:1
   if(p.a.teacher||p.a.seller||p.kind==='05'){parts[p.kind][l].put(m,f,p.cloth,one);return}
   parts[p.kind][l].put(m,f,p.tone.skin,black,p.leg.home&&!(p.leg.clip==='change'&&p.act)?outfit(p.a):null);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
   if(g.carry&&p.dist<70){
@@ -348,7 +349,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   }
   const c=g.c,ride=p.leg.cycle==='with'||p.leg.k==='aboard'&&p.a.kind==='girl';g.used=clockTime;c.model.visible=true;c.detail(p.dist<3.2&&tier>0?0:1);c.dress(!!p.leg.home);c.carry(!!p.leg.carry&&!(ride&&p.a.carry==='books'))
   if(p.leg.k==='aboard'&&p.a.carry==='books')c.carry(true)
-  c.lip.value=p.lip||0;place(p);c.model.position.copy(pos);c.model.quaternion.copy(q);const b=p.a.build
+  c.mien(p.pulls);place(p);c.model.position.copy(pos);c.model.quaternion.copy(q);const b=p.a.build
   frame(p.lib.clips[p.clip],p.phase,f1);strike(p.lib,c.joints,c.bones.Hips,f1,p.old,p.fade*p.fade*(3-2*p.fade))
   // All eyes on him.
   p.look=T.MathUtils.damp(p.look||0,p.gaze?T.MathUtils.clamp(diff(atan2(me.x-p.px,me.z-p.pz),p.yaw),-1.05,1.05):0,5,.033)
