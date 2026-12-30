@@ -77,14 +77,19 @@ export function createMind(spec,now=()=>0){
  m.order=(task,again=false)=>{
   if(!again&&task.name&&m.tasks.some(t=>t.name===task.name))return null
   const top=m.tasks[0],t={pri:3,...task,it:null,runs:0};let i=0;while(i<m.tasks.length&&m.tasks[i].pri>=t.pri)i++
-  m.tasks.splice(i,0,t);if(i===0&&top?.it){top.halted=(top.halted||0)+1;top.pause?.(m)}return t
+  m.tasks.splice(i,0,t);if(i===0&&top?.it){top.halted=(top.halted||0)+1;top.pause?.(m)
+   // What he was about is laid down with it: where he was going, what his hands did, his chair.
+   m.want=null;m.vx=m.vz=0;if(!m.inCar){top.kept={clip:m.clip,seat:m.seat,face:m.face,x:m.x,z:m.z};m.clip=m.seat=null;m.face=undefined}}return t
  }
  m.drop=name=>{const gone=m.tasks.filter(t=>t.name===name||name===undefined&&!t.fixed);m.tasks=m.tasks.filter(t=>!gone.includes(t));for(const t of gone){t.it?.return?.();t.end?.(m,false)}return gone.length}
  m.doing=()=>m.tasks[0]||null
  m.has=name=>m.tasks.some(t=>t.name===name)
  m.run=dt=>{
   const t=m.tasks[0];if(!t)return false
-  if(m.top!==t){m.top=t;if(t.it)t.resume?.(m)}
+  if(m.top!==t){m.top=t;const k=t.kept;t.kept=null
+   // Taken up again. Whoever has left his chair behind begins anew and walks back to it.
+   if(k&&t.it&&!m.inCar){if(k.seat&&Math.hypot(k.x-m.x,k.z-m.z)>2){const it=t.it;t.it=null;it.return?.()}else{m.clip=k.clip;m.seat=k.seat;m.face=k.face}}
+   if(t.it)t.resume?.(m)}
   try{t.it??=t.run(m,t);const r=t.it.next(dt);if(r.done){m.tasks=m.tasks.filter(o=>o!==t);t.end?.(m,true)}}
   catch(e){m.tasks=m.tasks.filter(o=>o!==t);t.end?.(m,false);m.error=e;m.trouble?.(e,t)}
   return true

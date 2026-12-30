@@ -11,9 +11,9 @@ export function fights({G,S,B,out}){
  const out_=m=>m.health<.32||m.fear>.82||m.fsm.state==='arrested'||m.gone||m.inside||m.inCar
  function*fight(m,foe,e){
   let t=0,rest=.4*random();m.fsm.to('fighting');foe.anger=min(1,foe.anger+.3);if(!foe.has('fight')&&!foe.voter&&!foe.roles.has('police')&&!out_(foe))foe.order({name:'fight',pri:7,run:()=>fight(foe,m,e)})
-  try{while(t<26&&!F.stop){
+  try{while(t<40&&!F.stop){
    if(out_(m)){F.yields++;m.anger=.1;m.clip='surrender';yield*S.wait(.8);m.clip=null;m.feel({fear:.3});yield*S.go(m,S.away(m,foe,22),{pace:2.6,state:'fleeing',most:12});return}
-   if(out_(foe)||dist(m,foe)>18){const n=S.list.filter(o=>o!==m&&!o.inside&&!o.gone&&!o.voter&&o.party&&o.party!==m.party&&!out_(o)&&dist(o,m)<9).sort((a,b)=>dist(a,m)-dist(b,m))[0];if(!n||m.anger<.25)return;foe=n;continue}
+   if(out_(foe)||dist(m,foe)>28){const n=S.list.filter(o=>o!==m&&!o.inside&&!o.gone&&!o.voter&&o.party&&o.party!==m.party&&!out_(o)&&dist(o,m)<26).sort((a,b)=>dist(a,m)-dist(b,m))[0];if(!n||m.anger<.25)return;foe=n;continue}
    if(isDown(m)){t+=yield;continue}
    if(isDown(foe)){m.anger=max(0,m.anger-.10);m.want=null;m.face=look(m,foe);m.clip='angry';const w=.6+random();yield*S.wait(w);t+=w;continue}
    const d=dist(m,foe);m.face=look(m,foe)
@@ -22,7 +22,7 @@ export function fights({G,S,B,out}){
    rest-=yield;t+=.03;if(rest>0)continue
    // The blow, and what the other one makes of it.
    m.clip='jab';m.blow=.42;yield*S.wait(.20);F.blows++;const skill=foe.traits.courage*.35+foe.stamina*.25-(foe.clip==='sore'?.4:0),r=random(),ux=sin(m.face),uz=cos(m.face)
-   if(dist(m,foe)<1.35){if(r<skill*.55){foe.clip='block';foe.shield=.4;F.blocks++;m.stamina=max(0,m.stamina-.03)}else if(r<skill){foe.want={x:-ux*2.4+uz*1.2,z:-uz*2.4-ux*1.2};F.dodges++}else{const k=.09+.07*m.traits.aggression;foe.health=max(.2,foe.health-k);foe.clip='sore';foe.want={x:ux*1.5,z:uz*1.5};foe.feel({fear:.10*(1.2-foe.traits.courage),anger:.12});G.c.a?.world?.once?.('hit'+(1+random()*3|0),{at:{x:foe.x,y:foe.y+1.3,z:foe.z},gain:.5,rate:.95+.1*random()});if(foe.health<.55&&random()<.38+m.traits.aggression*.2)down(foe,ux,uz);foe.remember('struck',{who:m.id,weight:.9,good:-1});foe.relate(m.id,{like:-.25,trust:-.2})}}
+   if(dist(m,foe)<1.35){if(r<skill*.55){foe.clip='block';foe.shield=.4;F.blocks++;m.stamina=max(0,m.stamina-.03)}else if(r<skill){foe.want={x:-ux*2.4+uz*1.2,z:-uz*2.4-ux*1.2};F.dodges++}else{const k=.055+.05*m.traits.aggression;foe.health=max(.2,foe.health-k);foe.clip='sore';foe.want={x:ux*1.5,z:uz*1.5};foe.feel({fear:.10*(1.2-foe.traits.courage),anger:.12});G.c.a?.world?.once?.('hit'+(1+random()*3|0),{at:{x:foe.x,y:foe.y+1.3,z:foe.z},gain:.5,rate:.95+.1*random()});if(foe.health<.55&&random()<.38+m.traits.aggression*.2)down(foe,ux,uz);foe.remember('struck',{who:m.id,weight:.9,good:-1});foe.relate(m.id,{like:-.25,trust:-.2})}}
    m.stamina=max(0,m.stamina-.05);yield*S.wait(.28);m.clip='block';rest=.35+.9*random()+(1-m.stamina)*.8;t+=.5
   }}finally{m.clip=null;m.want=null;m.face=undefined;m.fsm.to('idle')}
  }

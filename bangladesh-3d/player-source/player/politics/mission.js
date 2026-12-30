@@ -31,7 +31,7 @@ export function mission({G,S,out,P}){
  function survey(){
   walls=[];const V=T.Vector3,o=new V(),d=new V(),shops=layout.buildings.filter(b=>/^shop-/.test(b.id))
   for(const b of shops){const front=b.z<100?1:-1
-   for(const side of [-1,1])for(let k=0;k<3;k++){const z=b.z+front*(4.6-k*.75),x=b.x+side*5.2;o.set(x,ground(x,z)+1.65,z);d.set(-side,0,0);const h=ph.cast(o,d,3.2);if(!h)continue;const n=h.normal||{x:side,y:0,z:0},t=h.timeOfImpact;d.set(-side,0,0);o.z+=.2;const e=ph.cast(o,d,3.2);if(!e||abs(e.timeOfImpact-t)>.06||t<.45)continue;walls.push({x:x-side*(t-.03),y:o.y,z,yaw:side*PI/2,sx:x-side*(t-.55),sz:z})}
+   for(const side of [-1,1])for(let k=0;k<3;k++){const z=b.z+front*(2.1-k*.8),x=b.x+side*5.1;o.set(x,ground(x,z)+1.65,z);d.set(-side,0,0);const h=ph.cast(o,d,3.2);if(!h)continue;const n=h.normal||{x:side,y:0,z:0},t=h.timeOfImpact;d.set(-side,0,0);o.z+=.2;const e=ph.cast(o,d,3.2);if(!e||abs(e.timeOfImpact-t)>.06||t<.45||t>2.6)continue;walls.push({x:x-side*(t-.03),y:o.y,z,yaw:side*PI/2,sx:x-side*(t-.55),sz:z})}
    for(const e of [-3.4,-3.0,3.0,3.4]){const x=b.x+e,z=b.z+front*8.2;o.set(x,ground(x,z)+1.6,z);d.set(0,0,-front);const h=ph.cast(o,d,4.2);if(!h)continue;const t=h.timeOfImpact;o.x+=.18;const q=ph.cast(o,d,4.2);if(!q||abs(q.timeOfImpact-t)>.06||t<.5)continue;walls.push({x,y:o.y,z:z-front*(t-.03),yaw:front>0?0:PI,sx:x,sz:z-front*(t-.55)})}}
   return walls
  }
@@ -60,15 +60,18 @@ export function mission({G,S,out,P}){
   })());M.next=1
  }
  // To the other side: Karim takes his hand.
- function*join(){const k=of('karim');yield*film((function*(){k.order({name:'scene',pri:5,*run(){for(;;){k.face=atan2(s.p.x-k.x,s.p.z-k.z);yield}}});const d=max(.01,me(k)),ux=(s.p.x-k.x)/d,uz=(s.p.z-k.z)/d;X.cut({x:s.p.x+ux*.9+uz*.7,y:s.p.y+1.65,z:s.p.z+uz*.9-ux*.7},{x:k.x,y:k.y+1.4,z:k.z},{fov:42});yield*X.turn(k,.6);yield*X.say(k,'k1');yield*wait(.3)})());E.side='ana';rep('karim',.35,.3,'joined');rep('motaleb',-.4,-.35,'betrayed');rep('rashed',-.3,-.3,'betrayed');c.tell('আপনি করিম সাহেবের পক্ষে যোগ দিলেন');c.save()}
+ function*join(){const k=of('karim');yield*film((function*(){k.order({name:'scene',pri:5,*run(){for(;;){k.face=atan2(s.p.x-k.x,s.p.z-k.z);yield}}});const d=max(.01,me(k)),ux=(s.p.x-k.x)/d,uz=(s.p.z-k.z)/d;yield*wait(.35);X.cut({x:s.p.x+ux*.55+uz*.62,y:s.p.y+1.62,z:s.p.z+uz*.55-ux*.62},{x:k.x,y:k.y+1.35,z:k.z},{fov:44,follow:()=>({x:k.x,y:k.y+1.35,z:k.z})});yield*X.turn(k,.6);yield*X.say(k,'k1');yield*wait(.3)})());E.side='ana';rep('karim',.35,.3,'joined');rep('motaleb',-.4,-.35,'betrayed');rep('rashed',-.3,-.3,'betrayed');c.tell('আপনি করিম সাহেবের পক্ষে যোগ দিলেন');c.save()}
  // ---- the stages -----------------------------------------------------------------------------------
  const hourTo=(sec,line)=>U.dark(line,()=>setNow(sec)),hour=()=>out.hour()
- const loops=(m,name,g,pri=3)=>m&&!m.held&&m.order({name,pri,run:()=>g(m)})
+ const loops=(m,name,g,pri=3)=>m&&!m.held&&m.order({name,pri,*run(){m.inside=false;yield*g(m)}})
  const end=name=>{for(const m of S.list)m.drop(name)}
  const D={}
+ // Karim is to be found among his people.
+ const atCamp=()=>{const k=of('karim');if(!k.inCar)loops(k,'campaign',function*(m){for(;;){yield*S.go(m,P.off(P.KCAMP,.2,-2.0),{pace:1.4});yield*S.stay(m,{time:14,clip:any(['talk','talk','watch']),yaw:P.KCAMP[2]+PI,state:'working'})}},2.6)}
  // 1. The word goes round.
  D.news={*run(){
   K.camp('tal',camp('tal'));K.camp('ana',camp('ana'));for(const k of ['tal','ana'])for(const m of [...men(k),of(k==='tal'?'rashed':'anis')])loops(m,'campaign',function*(m){for(;;){yield*S.go(m,P.camp(camp(k),1+floor(m.seed()*7)),{pace:1.5});yield*S.stay(m,{time:10+10*random(),clip:any(['work','talk','poster','talk']),state:'working'})}})
+  atCamp()
   // People come together over tea and at the stalls, and they have one thing to talk of.
   const l=voters().filter(m=>+m.id.slice(1)%8<2);l.forEach((m,i)=>loops(m,'news',function*(m){const a=i/12*2*PI,C=i<12?[-13,97.3]:i<18?[16,102.4]:[46,97.6],r=i<12?1.6+.5*(i%2):1.3,p=W(C[0]+r*sin(a)*1.35,C[1]+r*cos(a)*.75);yield*S.go(m,p,{pace:1.35});for(;;){yield*S.stay(m,{time:9+6*random(),clip:any(['talk','talk','watch','idle']),yaw:atan2(C[0]-p.x,C[1]-p.z),state:'talking'});if(random()<.3&&me(m)<14)X.shout(m,m.woman?'v2':any(['v5','v6','v6']),false);sway(m,random()<.5?'tal':'ana',.02)}}))
   S.emit('gathering',{x:-13,z:97,loud:40})
@@ -89,7 +92,7 @@ export function mission({G,S,out,P}){
    m.clip='carry'}
   drop(m);m.clip=null;if(E.pasted[k]>=44)break}}finally{drop(m);m.clip=null}}
  const near=(p,r,f)=>{for(const m of voters())if(hypot(m.x-p.x,m.z-p.z)<r)f(m)}
- D.posters={*run(){survey();for(const k of ['tal','ana'])for(const m of men(k))loops(m,'campaign',m=>hanging(m,k));for(;;)yield},
+ D.posters={*run(){survey();atCamp();for(const k of ['tal','ana'])for(const m of men(k))loops(m,'campaign',m=>hanging(m,k));for(;;)yield},
   line:()=>E.side==='free'||!E.side?'কর্মীরা পোস্টার লাগাচ্ছে। চাইলে যেকোনো কার্যালয় থেকে কাজ নিতে পারেন (৳২০/পোস্টার)':E.hold?'দেয়ালের সামনে গিয়ে পোস্টার লাগান · হাতে '+bn(E.hold)+'টি · মোট '+bn(E.own)+'/১০':'কার্যালয় থেকে পোস্টার নিন · '+bn(E.own)+'/১০',
   mark:()=>E.hold?(w=>w&&W(w.sx,w.sz))(M.free().sort((a,b)=>me(a)-me(b))[0]):W(...camp(E.side==='ana'?'ana':'tal')),done:()=>E.own>=10&&E.t>150,
   finish(){for(const k of ['tal','ana']){let i=0;while(E.pasted[k]<26&&i++<60){const w=M.free()[0],r=K.ropes.find(r=>r.free.length&&r.who===k)||(K.ropes.length<ROPES.length&&(l=>{const r=K.rope([l[0],l[1]],[l[2],l[3]]);r.who=k;return r})(ROPES.find(l=>!K.ropes.some(r=>r.a[0]===l[0]&&r.a[1]===l[1]))));if(r&&K.hang(k,r)){E.pasted[k]++;continue}if(!w)break;w.by=k;K.paste(k,w.x,w.y,w.z,w.yaw);E.pasted[k]++}swayAll(k,.0016*E.pasted[k])}E.hold=0;drop('me')}}
@@ -99,14 +102,14 @@ export function mission({G,S,out,P}){
   f.dress(K.rig(k||'tal',id==='cng'?{y:1.80,z:-.35,w:.70,side:1,sideY:1.02,len:1.5}:id==='easybike'?{y:1.83,z:-.35,w:.70,sideY:1.02,len:1.6}:{}));return f}
  const mic=(f,id,k,gap=17)=>run((function*(){yield*wait(2);while(f.on){const v=X.loud(id,()=>{const p=f.at();return {x:p.x,y:p.y+2.2,z:p.z}},2.8),p=f.at();S.emit('loudspeaker',{who:f.riders.driver?.id,x:p.x,z:p.z,loud:62});if(me(p)<24)U.say('মাইক',v.line,v.t);let t=0;while(t<v.t+.5){v.follow();t+=yield}if(k)near(f.at(),58,m=>sway(m,k,.022));yield*wait(gap-10+4*random())}})(),'mic')
  const ROUND=[[-60,100],[26.5,150],[84,172],[126,166],[100,100],[60,100],[-24,100]]
- D.mics={*run(){for(const k of ['tal','ana'])loops(of(k==='tal'?'mintu':'tara'),'campaign',function*(m){for(;;)yield});
+ D.mics={*run(){atCamp();for(const k of ['tal','ana'])loops(of(k==='tal'?'mintu':'tara'),'campaign',function*(m){for(;;)yield});
   const go=function*(k){const f=yield*hire(k==='tal'?'easybike':'cng',k==='tal'?[74,100]:[-40,100],k==='tal'?[20,100]:[10,100],k==='tal'?'sohel':'lokman',k);if(!f)return;const op=of(k==='tal'?'mintu':'tara');f.sit(op,'back');op.clip='phone';(M.cars??={})[k]=f;const g=mic(f,k==='tal'?'a1':'a2',k);try{let i=k==='tal'?0:3;while(E.stage===3){yield*f.drive(ROUND[i%ROUND.length],5.2);yield*wait(1+2*random());i++}}finally{g.dead=true;f.end();op.clip=null;M.cars[k]=null}}
   run(go('tal'),'car');run(go('ana'),'car');for(const k of ['tal','ana'])for(const m of men(k).slice(k==='tal'?0:0).filter(m=>!['sohel','mintu','tara'].includes(m.id)))loops(m,'campaign',m=>hanging(m,k));for(;;)yield},
   line:()=>'মাইকের গাড়ি গ্রামে ঘুরছে। '+(E.side==='free'||!E.side?'দুই পক্ষের কথা শুনুন':'নিজের পক্ষের গাড়ির কাছে থাকুন')+' · '+bn(min(45,floor(E.withMic||0)))+'/৪৫ সে.',mark:()=>{const f=M.cars?.[E.side==='ana'?'ana':'tal'];return f&&(p=>({x:p.x,z:p.z,y:p.y}))(f.at())},
   tick(dt){const f=M.cars?.[E.side==='ana'?'ana':'tal'];if(f&&me(f.at())<26){const was=E.withMic||0;E.withMic=was+dt;if(was<45&&E.withMic>=45&&E.side&&E.side!=='free'){pay(100,'প্রচারে সাহায্য');rep(boss(E.side).id,.08,.08,'helped')}}},done:()=>(E.withMic||0)>=45&&E.t>120,finish(){swayAll('tal',.05);swayAll('ana',.05);E.withMic=0}}
  // 4. From door to door.
  const answer=(m,k)=>{const l=m.lean*(k==='tal'?1:-1),H=m.traits;return l>.35?'v3':H.honesty>.62&&H.courage>.5&&k==='tal'?(m.woman?'v2':'v6'):m.woman?(m.age>45?'v10':'v2'):'v1'}
- function*doors(k,houses){const b=boss(k),crew=men(k).slice(0,2);b.order({name:'campaign',pri:3,*run(){
+ function*doors(k,houses){const b=boss(k),crew=men(k).slice(0,2);b.order({name:'campaign',pri:3,*run(){b.inside=false;for(const q of crew)q.inside=false;
   const g=S.group('canvass-'+k,b,crew);g.follow(1e6,3);try{for(const h of houses){
    const d=P.door(h),n=atan2(h.x-d.x,h.z-d.z),f={x:d.x+sin(n)*.2,z:d.z+cos(n)*.2,y:d.y};b.visiting=h;yield*S.go(b,f,{pace:1.45,stop:.5,most:240});yield*S.turn(b,n)
    for(let i=0;i<3;i++){b.clip='show';out.sound('wood1',b,.7);yield*wait(.45)}b.clip=null;S.say(b,'আসসালামু আলাইকুম!');yield*wait(1.5+random()*1.5)
@@ -141,11 +144,11 @@ export function mission({G,S,out,P}){
   yield*hourTo(935,'পরদিন বিকাল');const k=E.side==='ana'?'ana':'tal',o=other(k),Gd=P.GROUND,b=boss(k);K.stage(k,Gd);const up=(x,z)=>{const p=P.off(Gd,x,z);p.y+=.87;return p}
   // Seats fill, the rest stand at the back.
   const all=voters().filter(m=>!m.inCar).sort((a,b_)=>(b_.lean-a.lean)*(k==='tal'?1:-1)).slice(0,58);all.forEach((m,i)=>loops(m,'rally',function*(m){const st=i<42?K.stageSeat(Gd,i%8,i/8|0):null,p=st?{x:st.x,z:st.z,y:st.floor}:P.off(Gd,-5+((i-42)%16)*.68,12.2+(i%3)*.8);m.inside=false;if(m.lod===2||me(m)>70){const q=P.off(Gd,(i%2?1:-1)*(10+i%5),14+i%7);m.x=q.x;m.z=q.z;m.y=q.y}yield*S.go(m,p,{pace:1.5,stop:.55,most:80});for(;;)yield*S.stay(m,{time:5+4*random(),clip:M.cheer>0?'cheer':'watch',yaw:Gd[2]+PI,at:M.cheer>0?null:st,state:st?'seated':'watching'})}))
-  b.inCar||(b.tasks=[],b.inside=false);loops(b,'campaign',function*(m){const q=P.off(Gd,5.6,1);if(dist(m,q)>45){m.x=q.x+6;m.z=q.z+3;m.y=ground(m.x,m.z);B.clear(m)}yield*S.go(m,q,{pace:1.3});yield*S.go(m,up(-1.0,.95),{pace:1,stop:.5,most:10});if(dist(m,up(-1,.95))>1){const p=up(-1,.95);m.x=p.x;m.z=p.z;m.y=p.y}for(let n=0;n<14;n++){m.face=Gd[2];m.clip='speech';const id=k==='tal'?'c7':'k2';if(n%2===0){if(me(m)<30)yield*X.say(m,id,{clip:'speech'});else{const v=X.loud(id,()=>B.at(m),2.2);yield*wait(v.t)}near(m,40,v=>sway(v,k,.02));M.cheer=4;if(me(m)<60)X.loud(k==='tal'?'x3':'x2',()=>P.off(Gd,0,8),1.6)}m.clip='speech';yield*wait(8)}m.clip=null})
+  b.inCar||(b.tasks=[],b.inside=false);loops(b,'campaign',function*(m){const q=P.off(Gd,5.6,1);if(dist(m,q)>18){m.x=q.x+4;m.z=q.z+2;m.y=ground(m.x,m.z);B.clear(m)}yield*S.go(m,q,{pace:1.3});yield*S.go(m,up(-1.0,.95),{pace:1,stop:.5,most:10});{const p=up(-1,.95);B.clear(m);m.x=p.x;m.z=p.z;m.y=p.y}for(let n=0;n<14;n++){m.face=Gd[2];m.clip='speech';const id=k==='tal'?'c7':'k2';if(n%2===0){if(me(m)<30)yield*X.say(m,id,{clip:'speech'});else{const v=X.loud(id,()=>B.at(m),2.2);yield*wait(v.t)}near(m,40,v=>sway(v,k,.02));M.cheer=4;if(me(m)<60)X.loud(k==='tal'?'x3':'x2',()=>P.off(Gd,0,8),1.6)}m.clip='speech';yield*wait(8)}m.clip=null})
   for(const [i,m] of men(k).slice(1).entries())loops(m,'campaign',function*(m){yield*S.go(m,P.off(Gd,-5.2+i*5,2.8),{pace:1.6});for(;;)yield*S.stay(m,{time:6,clip:any(['chant','cheer','guard']),yaw:Gd[2]})})
   // The motorcycles, one behind the other, from the west end through the bazaar.
   yield*wait(14);const riders=[men(k)[0],...all.slice(-6).filter(m=>!m.woman)].slice(0,4),bikes=[];for(const [i,m] of riders.entries()){let f=null;fleet.call('commuter',[-60-i*7,100],[20,100]).then(x=>f=x).catch(e=>out.errors.push(String(e)));while(!f)yield;m.tasks.forEach(t=>t.it?.return?.());m.tasks=[];m.inside=false;m.order({name:'riding',pri:5,*run(){try{while(f.on){if(!m.inCar)f.sit(m,'driver');yield}}finally{if(m.inCar)f.off('driver')}}});const fl=K.flag(k);fl.position.set(.18,.7,-.75);f.v.model.add(fl);f.gear=fl;bikes.push(f)}
-  M.bikes=bikes;for(const f of bikes)run((function*(){for(const p of [[20,100],[74,100],[60,100],[-60,100],[70,100]]){yield*f.drive(p,5.5);if(E.stage!==6)break}f.end()})(),'bike')
+  M.bikes=bikes;bikes.forEach((f,i)=>run((function*(){yield*wait(i*2.4);for(const p of [[80-i*6,100],[-62+i*6,100],[78-i*6,100]]){yield*f.drive(p,5.5);if(E.stage!==6)break;yield*wait(1+i*1.6)}f.end()})(),'bike'))
   run((function*(){while(bikes.some(f=>f.on)){const f=bikes.find(f=>f.on);X.loud(k==='tal'?'x1':'x2',()=>f.at(),2);S.emit('gathering',{who:riders[0].id,x:f.at().x,z:f.at().z,loud:45});yield*wait(9)}})(),'chant')
   // The others come by on foot, chanting; one word gives another.
   yield*wait(24);const ob=boss(o),om=men(o),gr=S.group('march',ob,om,'follow');ob.inside=false;if(!ob.inCar)loops(ob,'campaign',function*(m){gr.follow(1e6,3);for(const q of om)q.clip='chant';if(dist(m,W(40,100))>60){m.x=-20;m.z=100;m.y=2;for(const q of om){q.x=-22-random()*4;q.z=99+random()*2;B.clear(q)}}yield*S.go(m,W(68,101.5),{pace:1.15});for(const q of om)q.face=PI*0;yield*wait(30);gr.end()})
@@ -181,10 +184,10 @@ export function mission({G,S,out,P}){
   line:()=>{const p=M.poll;return p?'ভোট পড়েছে '+bn(p.in)+' · লাইনে '+bn(p.line.length)+(E.voted?' · আপনার ভোট দেওয়া হয়েছে':' · প্রাইমারি স্কুলে গিয়ে নিজের ভোট দিন'):'ভোটকেন্দ্র তৈরি হচ্ছে'},mark:()=>E.voted?null:P.off(POLL,-.7,3.4),done:()=>M.poll?.over&&(E.voted||E.t>200),
   finish(){const p=M.poll;if(!p)return;end('voting');for(const id of p.left.splice(0)){const m=of(id);if(!m||m.voted)continue;if(wish(m,E)){const v=choice(m,E);M.tally[v]++;m.voted=v;p.in++}else M.tally.none++}for(const id of ['officer1','officer2','police1','police2','police3']){end('duty');of(id).inside=true}}}
  function*count(){
-  const v=E.votes=tally(M.tally,E);E.winner=v.tal===v.ana?(random()<.5?'tal':'ana'):v.tal>v.ana?'tal':'ana';let a=0,b=0;const n=v.tal+v.ana,seq=[...Array(v.tal).fill(0),...Array(v.ana).fill(1)];for(let i=seq.length;i>1;){const j=random()*i--|0;[seq[i],seq[j]]=[seq[j],seq[i]]}
+  const v=tally(M.tally,E),won=v.tal===v.ana?(random()<.5?'tal':'ana'):v.tal>v.ana?'tal':'ana';let a=0,b=0;const n=v.tal+v.ana,seq=[...Array(v.tal).fill(0),...Array(v.ana).fill(1)];for(let i=seq.length;i>1;){const j=random()*i--|0;[seq[i],seq[j]]=[seq[j],seq[i]]}
   const show=(note,close)=>U.board('ভোট গণনা',[['মোতালেব · তালগাছ',a,'#2ea35f'],['আব্দুল করিম · আনারস',b,'#f0b32c']],note,close);show('ব্যালট বাক্স খোলা হচ্ছে…');yield*wait(1.6)
   for(let i=0;i<seq.length;i++){seq[i]?b++:a++;if(i%3===2||i===seq.length-1){show('গণনা চলছে · '+bn(i+1)+'/'+bn(n));yield*wait(.14)}}
-  const id=E.winner==='tal'?'a5':'a6';X.loud(id,()=>({x:s.p.x+6,y:s.p.y+4,z:s.p.z}),2);show(said[id][1]+' ব্যবধান '+bn(abs(a-b))+' ভোট।');yield*wait(6.5);U.board(null)
+  E.votes=v;E.winner=won;const id=won==='tal'?'a5':'a6';X.loud(id,()=>({x:s.p.x+6,y:s.p.y+4,z:s.p.z}),2);show(said[id][1]+' ব্যবধান '+bn(abs(a-b))+' ভোট।');yield*wait(6.5);U.board(null)
  }
  // 8. What comes of it.
  const slotsOf=()=>layout.buildings.filter(b=>/^shop-/.test(b.id)).map(b=>{const f=b.z<100?1:-1,z=b.z+f*3.35;return {x:b.x,z,y:ground(b.x,z)+.12,yaw:f>0?0:PI,w:5.4,h:2.35}})
@@ -199,10 +202,10 @@ export function mission({G,S,out,P}){
    mota.anger=.9;mota.order({name:'angry',pri:5,*run(){for(;;){mota.face=manor.at([0,0,0]).yaw;mota.clip='angry';yield*wait(3)}}});yield*wait(1)
    if(me(mota)<60)yield*film((function*(){X.cut(L(.6,-3.6,1.9),L(-3,-9,1.3),{fov:44,drift:[-.08,0,-.03]});yield*wait(.6);yield*X.say(mota,'c9',{clip:'angry'})})());else{U.say('খবর','হেরে গিয়ে মোতালেব চেয়ারম্যান লোক জড়ো করছেন!',5);yield*wait(5)}
    K.shutters(slotsOf(),true);const keep=voters().filter(m=>!m.inside)[0];if(keep)X.shout(keep,'v9');const place_=W(24,100);end('angry');M.fightAt={...place_,t:0}
-   const foes=RUHUL.map(of).filter(m=>!m.held);foes.forEach((m,i)=>{m.inside=false;loops(m,'stand',function*(m){yield*S.go(m,W(20-i*1.2,99+i*.7),{pace:2,most:60});for(;;)yield*S.stay(m,{time:4,clip:any(['guard','watch','chant']),yaw:PI/2})},5)});loops(kar,'stand',function*(m){m.inside=false;yield*S.go(m,W(12,101),{pace:1.6,most:90});for(;;)yield*S.stay(m,{time:4,clip:'stop',yaw:PI/2})},5)
+   const foes=[...RUHUL,'anis','lokman'].map(of).filter(m=>!m.held);foes.forEach((m,i)=>{m.inside=false;loops(m,'stand',function*(m){yield*S.go(m,W(31-(i%3)*1.6,98.6+(i/3|0)*2.2+(i%3)*.5),{pace:2,most:60});for(;;)yield*S.stay(m,{time:4,clip:any(['guard','watch','chant']),yaw:PI/2})},5)});loops(kar,'stand',function*(m){m.inside=false;yield*S.go(m,W(20,101),{pace:1.6,most:90});for(;;)yield*S.stay(m,{time:4,clip:'stop',yaw:PI/2})},5)
    // Two by two on motorcycles, the rest run.
    const bk=[];for(let i=0;i<3&&l[i*2];i++){let f=null;fleet.call('commuter',[92-i*7,172],[60,172]).then(x=>f=x).catch(e=>out.errors.push(String(e)));let t=0;while(!f&&t<8)t+=yield;if(!f)break;for(const [m,k] of [[l[i*2],'driver'],[l[i*2+1],'back']])if(m){m.tasks.forEach(t=>t.it?.return?.());m.tasks=[];m.order({name:'riding',pri:5,*run(){try{while(f.on){if(!m.inCar)f.sit(m,k);yield}}finally{if(m.inCar)f.off(k)}}})}bk.push(f)}
-   M.bikes=bk;let there=0;bk.forEach((f,i)=>run((function*(){yield*f.drive([34+i*3,100],8);f.end();there++})(),'bike'));let t=0;while(there<bk.length&&t<75)t+=yield;for(const f of bk)f.on&&f.end();const G_=l.filter(m=>!m.held);G_.forEach((m,i)=>{if(dist(m,place_)>25){m.x=36+i;m.z=100+i%3;m.y=ground(m.x,m.z);B.clear(m)}m.anger=.85;m.fear=0})
+   M.bikes=bk;let there=0;bk.forEach((f,i)=>run((function*(){yield*wait(i*1.8);yield*f.drive([32+i*5,100],8);f.end();there++})(),'bike'));let t=0;while(there<bk.length&&t<75)t+=yield;for(const f of bk)f.on&&f.end();const G_=l.filter(m=>!m.held);G_.forEach((m,i)=>{if(dist(m,place_)>25){m.x=36+i;m.z=100+i%3;m.y=ground(m.x,m.z);B.clear(m)}m.anger=.85;m.fear=0})
    S.emit('fight',{who:G_[0].id,whom:foes[0]?.id,x:24,z:100,loud:70,danger:.8});scatter(place_);M.fightAt.on=true;foes.forEach(m=>{m.drop('stand');m.anger=.55});G_.forEach((m,i)=>{const o=foes[i%foes.length];if(o)m.order({name:'fight',pri:7,run:()=>F.fight(m,o,{x:24,z:100})})})
    // The police come when somebody has called them, or when the noise is long enough.
    let w=0;const late=E.called?14:38;while(w<late&&!E.called){w+=yield;if(E.called&&w<14)continue}if(E.called)yield*wait(10);const ps=['police1','police2','police3'].map(of);ps.forEach((m,i)=>{m.inside=false;m.x=88+i;m.z=99+i;m.y=ground(m.x,m.z);B.clear(m);m.order({name:'riot',pri:8,run:()=>F.police(m,W(26+i*2,100))})});out.sound('siren',{x:80,z:99},.8);S.emit('police',{who:'police1',x:60,z:100,loud:80});for(const m of G_)if(m.traits.aggression>.75)m.wanted=true
@@ -253,7 +256,7 @@ export function mission({G,S,out,P}){
   if(!E.stage){const p=start();if(me(p)<2.2&&!car.trip)add('mission','মিশন শুরু করুন — ক্ষমতার লড়াই',()=>run(meeting(),'meeting'));return}
   if(E.stage<8&&(!k||k==='free')&&me(kar)<3&&!kar.inside&&!kar.inCar)add('karim','করিম সাহেবের পক্ষে কাজ করব',()=>run(join(),'join'))
   if(E.stage<7&&!k&&me(start())<2.5)add('mota','চেয়ারম্যানের প্রস্তাবে রাজি',()=>{E.side='tal';rep('motaleb',.25,.2,'joined');rep('karim',-.1,-.1);c.tell('আপনি এখন তালগাছ মার্কার কর্মী');c.save()})
-  if(E.stage===2||E.stage===3){for(const q of ['tal','ana'])if(!E.hold&&me(P.off(camp(q),1.2,1.2))<3.2&&(!k||k==='free'||k===q))add('take','পোস্টার নিন ('+(q==='tal'?'তালগাছ':'আনারস')+')',()=>{E.hold=5;E.holdOf=q;carried.set('me',K.bundle(q));c.tell('৫টি পোস্টার নিলেন')})
+  if(E.stage===2||E.stage===3){for(const q of ['tal','ana'])if(!E.hold&&me(P.off(camp(q),1.0,-.4))<3.4&&(!k||k==='free'||k===q))add('take','পোস্টার নিন ('+(q==='tal'?'তালগাছ':'আনারস')+')',()=>{E.hold=5;E.holdOf=q;carried.set('me',K.bundle(q));c.tell('৫টি পোস্টার নিলেন')})
    if(E.hold){const w=M.free().find(w=>hypot(w.sx-s.p.x,w.sz-s.p.z)<1.6);if(w)add('paste','পোস্টার লাগান',()=>{if(M.pasting)return;M.pasting=true;run((function*(){s.meet={go:new T.Vector3(),face:w.yaw+PI,visit:true};try{yield*wait(1.5)}finally{s.meet=null;M.pasting=false}w.by=E.holdOf;if(K.paste(E.holdOf,w.x,w.y,w.z,w.yaw)){E.pasted[E.holdOf]++;E.own++;E.hold--;out.sound('grass1',w,.4);near(w,30,m=>sway(m,E.holdOf,.05));pay(20);if(!E.hold)drop('me');if(E.own%5===0)rep(boss(E.holdOf).id,.05,.06,'helped')}})(),'paste')})}}
   if(E.stage===5){const mota=of('motaleb');if((life.private&&me(mota)<11||M.deal?.t>0&&me(M.deal)<12)&&E.ev<3&&(M.filmed||0)<E.t-9)add('film','ভিডিও করে প্রমাণ রাখুন',()=>{M.filmed=E.t;E.ev++;c.tell('প্রমাণ পাওয়া গেল · '+bn(E.ev)+'/৩');const w=S.list.find(m=>['badol','mintu','jewel','habib','alom'].includes(m.id)&&!m.inside&&me(m)<9&&S.sees(m,{x:s.p.x,y:s.p.y,z:s.p.z,id:'player'}));if(w){w.feel({anger:.5});w.clip='angry';rep(w.id,-.3,-.4,'filmed-me',.9);rep('motaleb',-.2,-.4,'filmed-me',.9);c.tell(w.name+' আপনাকে দেখে ফেলেছে!')}})}
   if(E.stage>=5&&E.ev&&E.stage<9){if(!E.told&&me(kar)<3.4&&!kar.inside)add('tell','করিম সাহেবকে প্রমাণ দিন',()=>{E.told=true;rep('karim',.3,.35,'evidence',1);swayAll('ana',.05*E.ev,m=>m.traits.honesty>.45);rep('motaleb',-.4,-.4);run(X.say(kar,'k3'),'k3');c.save()});if(!E.reported&&(E.stage!==8||M.over))add('report','থানায় ফোন করে জানান',()=>{E.reported=true;swayAll('ana',.03*E.ev);rep('motaleb',-.3,-.4);for(const m of voters())if(m.traits.honesty>.6)m.relate('player',{trust:.06});c.tell('থানা অভিযোগ নিয়েছে, নির্বাচন কর্মকর্তাকে জানানো হবে');c.save()})}
@@ -277,6 +280,7 @@ export function mission({G,S,out,P}){
   for(const j of [...jobs]){if(j.dead){const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1);try{j.g.return()}catch(e){out.errors.push('end '+j.name+' '+e)}continue}let r;try{r=j.g.next(j.on?dt:undefined);j.on=true}catch(e){out.errors.push(j.name+': '+(e.stack||e));console.error(e);r={done:true}}if(r.done){const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1)}}
   for(const [m,b] of carried){if(m==='me'){const y=PI-s.angle,a=s.angle??0;b.position.set(s.p.x+sin(a)*.36,s.p.y+1.02,s.p.z+cos(a)*.36);b.rotation.set(0,a,0);continue}const y=(B.actor(m)?.model.position.y??m.y);b.position.set(m.x+sin(m.yaw)*.36,y+1.02,m.z+cos(m.yaw)*.36);b.rotation.set(0,m.yaw,0);b.visible=m.shown!==false&&!m.inside}
   for(const [m,f] of M.flags||[]){f.position.set(m.x+sin(m.yaw+.6)*.3,m.y+.75,m.z+cos(m.yaw+.6)*.3);f.rotation.y=m.yaw}
+  if(M.fightAt?.on){const l=S.list.filter(m=>m.has('fight')&&!m.inside);let x=0,z=0,n=0;/* where most of them are */for(const a of l){const c=l.filter(b=>hypot(a.x-b.x,a.z-b.z)<6);if(c.length>n){n=c.length;x=z=0;for(const b of c){x+=b.x;z+=b.z}}}if(n){M.fightAt.x+=(x/n-M.fightAt.x)*min(1,dt*2);M.fightAt.z+=(z/n-M.fightAt.z)*min(1,dt*2)}}
   mark=null
   if(!E.stage){K.sign(start(),!M.scene);mark=start();U.goal();return}
   if(M.on){

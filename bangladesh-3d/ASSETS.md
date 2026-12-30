@@ -83,3 +83,10 @@ The source GLTF downloads for offline mesh reduction are external. Runtime GLBs 
 
 - Walking and running: motion capture data from the ACCAD Open Motion Project, The Ohio State University (Male 1 and Male 2), adapted. CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
 - Other body movements (crouching, sitting, climbing, jumping, getting up, fighting): the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Subjects and takes are listed in player-source/HUMAN-MOVEMENT.md.
+
+## Election story
+- `politics/bangla.woff2`: Bengali display font, SIL Open Font License; the licence text is beside it.
+- `politics/motaleb.webp`, `politics/karim.webp`: pictures taken of the game's own two figures. No real person.
+- `voice/e-*.mp3`: 35 lines spoken by synthetic ElevenLabs voices, made with `people-tools/election-voices.py`.
+- `characters/gram/motaleb.glb`, `karim.glb`: made from the game's existing figures with `people-tools/leaders.mjs`.
+- Persons, parties and symbols (তালগাছ, আনারস) are invented for this story.

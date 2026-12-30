@@ -26,4 +26,10 @@ test('memory, bonds and feelings are kept from one game to the next',()=>{const 
 test('small things are forgotten, great ones stay',()=>{const S=make(),m=S.add(man('f',0,0));m.remember('met',{who:'a',weight:.2});m.remember('beaten',{who:'b',weight:.9,good:-1});T+=300;m.age_();assert.ok(!m.recall('met','a'));assert.ok(m.recall('beaten','b'));for(let i=0;i<30;i++)m.digest();assert.ok(m.recall('beaten','b'))})
 test('300 minds cost little',()=>{const S=make();for(let i=0;i<300;i++)S.add(man('z'+i,(i%20)*14-140,(i/20|0)*18-140,{schedule:[{from:0,what:'a',at:[(i%7)*20,(i%5)*20,0]}]}));const t=performance.now();run(S,20);const ms=(performance.now()-t)/600;console.log('      '+ms.toFixed(3)+' ms a step');assert.ok(ms<2.5)})
 test('no errors swallowed',()=>{const S=make(),m=S.add(man('err',0,0));m.order({name:'boom',pri:3,*run(){throw Error('x')}});run(S,.5);assert.equal(S.errors.length,1);assert.ok(!m.has('boom'))})
+// Called away on the way somewhere, he stops; called out of his chair, he comes back to it.
+{const w=society({now:()=>0,hour:()=>9,ground:()=>0}),m=w.add({id:'chair',name:'x',age:30,x:0,z:0});m.want={x:1,z:0};m.clip='work'
+ let begun=0;m.tasks=[];m.order({name:'low',pri:1,*run(){begun++;try{for(;;)yield}finally{}}});m.run(.1);m.want={x:1,z:0};m.clip='work';m.seat={x:0,y:0,z:0}
+ let n=0;m.order({name:'high',pri:5,*run(){while(n++<2)yield}});assert.equal(m.want,null);assert.equal(m.clip,null);assert.equal(m.seat,null)
+ m.run(.1);m.run(.1);m.run(.1);m.run(.1);assert.equal(m.clip,'work');assert.ok(m.seat);assert.equal(begun,1)
+ n=0;m.order({name:'high',pri:5,*run(){while(n++<2)yield}});m.x=9;for(let i=0;i<5;i++)m.run(.1);assert.equal(begun,2)}
 console.log(bad?bad+' failed':'all good');process.exit(bad?1:0)

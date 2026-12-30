@@ -35,6 +35,8 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
  function hi(m){
   const spec=m.spec,a=people.officer('npc-'+m.id,m.x,m.z,{police:!!spec.police,rank:spec.rank,figure:spec.figure,appearance:spec.appearance??5,h:spec.h||1.68,i:10,facing:m.yaw,y:m.y+.02,name:m.name,role:m.job,far:true,mind_:m,brave:m.traits.courage>.6})
   a.duty=(a,p,range,dt)=>{
+   // He has walked on while his figure was on its way: it joins him where he is now.
+   if(!a.joined_){a.joined_=true;const y=m.y+a.h/2+.03;if(hypot(p.x-m.x,p.z-m.z)>.05){a.body.setTranslation({x:m.x,y,z:m.z},true);p.x=m.x;p.y=y;p.z=m.z;a.model.position.set(m.x,m.y,m.z);a.vx=a.vz=0}}
    m.x=p.x;m.z=p.z;m.y=p.y-a.h/2;m.yaw=a.model.rotation.y;m.turned=true
    if(a.fall){if(!m.fell){m.fell=true;m.halted?.('struck');m.health=Math.max(.15,m.health-.12)}return null}m.fell=false
    if(a.angry>0||a.quarrel||a.away||a.fearful>people.mind.clock){m.vexed=true;return null}m.vexed=false
@@ -42,7 +44,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
    if(v>.12)return {dx:vx/v,dz:vz/v,go:true,face:false,pace:v}
    return {dx:0,dz:0,go:false,face:false,yaw:m.face??m.yaw}
   }
-  a.after=(a,dt)=>gesture(m,a,dt);out.hi.set(m,a);return a
+  a.fresh_=0;a.after=(a,dt)=>{a.fresh_+=dt;gesture(m,a,dt)};out.hi.set(m,a);return a
  }
  function dropHi(m){const a=out.hi.get(m);if(!a)return;out.hi.delete(m);m.turned=false;people.dismiss(a)}
  // Sitting down as people do: over from where they stood, hands on the knees or
@@ -64,7 +66,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
     if(m.clip==='phone'&&side==='Right')g=pos(b.Head).add(l(-.11,.02,.05));if(m.clip==='eat'&&side==='Right'){const u=ease(.5+.5*sin(t*2.1));g=p.clone().add(l(-.10,.24,.42)).lerp(pos(b.Head).add(l(-.02,-.02,.12)),u)}
     reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],g,l(k*.8,-1,-.4))
    }
-   const k=ease(t,0,w.time||.7);if(k<1){model.position.lerpVectors(from.p,v2.copy(model.position),k);model.position.y+=.05*sin(PI*k);model.quaternion.slerpQuaternions(from.q,q2.copy(model.quaternion),k)}
+   const k=a.fresh_>.4?ease(t,0,w.time||.7):1;if(k<1){model.position.lerpVectors(from.p,v2.copy(model.position),k);model.position.y+=.05*sin(PI*k);model.quaternion.slerpQuaternions(from.q,q2.copy(model.quaternion),k)}
    m.x=w.x;m.z=w.z;m.yaw=w.yaw??m.yaw;a.lip&&(a.lip.value=s.voice?.talking(a.id)?s.voice.mouth(a.id):0);a.blend?.apply(dt);model.updateMatrixWorld(true)
   }
  }
@@ -104,9 +106,11 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
   a.model.updateMatrixWorld(true)
  }
  // ---- who gets which ------------------------------------------------------------------------
+ // The two candidates are known from afar: nobody of the crowd can stand in for them.
+ const BOSS=['motaleb','karim'],near=m=>m.range-(m.star||0)-(BOSS.includes(m.id)?30:0)
  let next=0,order=[]
  out.tick=(dt,list)=>{
-  if((next-=dt)<0){next=.35;order=list.filter(m=>!m.gone&&!m.inside&&m.spec.figure&&!m.crowd).map(m=>{m.range=hypot(m.x-s.p.x,m.z-s.p.z)+abs(m.y-s.p.y)*2;return m}).filter(m=>m.range<(out.hi.has(m)?26:19)).sort((a,b)=>(a.range-(a.star||0))-(b.range-(b.star||0)));const keep=new Set(order.slice(0,HI))
+  if((next-=dt)<0){next=.35;order=list.filter(m=>!m.gone&&!m.inside&&m.spec.figure&&!m.crowd).map(m=>{m.range=hypot(m.x-s.p.x,m.z-s.p.z)+abs(m.y-s.p.y)*2;return m}).filter(m=>m.range<(out.hi.has(m)?26:19)+(BOSS.includes(m.id)?22:0)).sort((a,b)=>near(a)-near(b));const keep=new Set(order.slice(0,HI))
    for(const m of [...out.hi.keys()])if(!keep.has(m)&&!m.fell)dropHi(m);let made=0;for(const m of keep)if(!out.hi.has(m)&&made++<2)hi(m)}
   for(const m of list){
    const a=out.hi.get(m),hid=m.gone||m.inside;if(hid){if(a)dropHi(m);const p=out.lo.get(m);if(p&&!p.down)dropLo(m);m.shown=false;continue}

@@ -9,7 +9,7 @@ const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,PI,min,abs}=Math
 export function vehicles({G,S,out}){
  const {ph,s,fares,ground}=G,list=out.traffic,F={list},K=fares.kinds
  K.commuter??={w:.36,f:1.0,b:1.0,seats:[[0,.92,-.42]],drives:[0,.90,.02],speed:8}
- const SEATS={easybike:{driver:[0,.76,.3],back:[.27,.78,-.9],back2:[-.27,.78,-.9]},cng:{driver:[0,.76,.16],back:[.27,.78,-.76],back2:[-.27,.78,-.76]},commuter:{driver:[0,.86,-.08],back:[0,.92,-.52]}}
+ const SEATS={easybike:{driver:[0,.76,.3],back:[.27,.78,-.9],back2:[-.27,.78,-.9]},cng:{driver:[0,.76,.16],back:[.27,.78,-.76],back2:[-.27,.78,-.76]},commuter:{driver:[0,.86,-.06],back:[0,.90,-.48]}}
  F.call=async(id,from,to,{speed}={})=>{
   const v=await fares.vehicle(id),b=v.car.body,f={id,v,on:true,yaw:0,riders:{},hit:null};b.setEnabled(true);v.car.running=true
   const {ahead,clash}=fares.sense(f),m=make(id);v.ai||patrol(v,ph,{ground,ahead,clash,front:m.front,rear:m.rear}).take()
@@ -28,6 +28,6 @@ export function vehicles({G,S,out}){
   const line=byRoad(from,to),a=line?.[0]||from,n=line?.[1]||to;v.model.visible=true;f.put(a[0],a[1],atan2(n[0]-a[0],n[1]-a[1]));list.push(f);return f
  }
  const q=new Q()
- F.tick=dt=>{for(const f of [...list]){if(!f.v.ai)continue;f.v.ai.tick(dt);const r=f.v.car.body.rotation();f.yaw=atan2(2*(r.x*r.z+r.w*r.y),1-2*(r.x*r.x+r.y*r.y));if(hypot(f.at().x-s.p.x,f.at().z-s.p.z)<160){f.v.model.visible=true;f.v.car.sync(f.v.model);const k=(n,v)=>{const L=f.v.lamps[n];if(L)L.emissiveIntensity=v},dark=out.dark();k('LampHead',dark?3.5:0);k('LampBrake',abs(f.v.ai.speed)<.5?2.4:dark?.6:0)}else f.v.model.visible=false}}
+ F.tick=dt=>{for(const f of [...list]){if(!f.v.ai)continue;f.v.ai.tick(dt);for(const m of Object.values(f.riders))if(m.seat){m.x=m.seat.x;m.z=m.seat.z}const r=f.v.car.body.rotation();f.yaw=atan2(2*(r.x*r.z+r.w*r.y),1-2*(r.x*r.x+r.y*r.y));if(hypot(f.at().x-s.p.x,f.at().z-s.p.z)<160){f.v.model.visible=true;f.v.car.sync(f.v.model);const k=(n,v)=>{const L=f.v.lamps[n];if(L)L.emissiveIntensity=v},dark=out.dark();k('LampHead',dark?3.5:0);k('LampBrake',abs(f.v.ai.speed)<.5?2.4:dark?.6:0)}else f.v.model.visible=false}}
  return F
 }
