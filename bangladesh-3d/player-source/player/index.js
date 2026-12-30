@@ -241,7 +241,7 @@ export async function start({scene,cam,canvas,bank}){
    // A post or a trunk passing through the view is no wall. One that stays
    // between him and the camera is.
    const arm=(from,size)=>{
-    let l=ph.sweep(from,dir,range,size,own);if(l>range-.01||l<.45||cell||d<l+.25)return [l,false]
+    let l=ph.sweep(from,dir,range,size,own);if(l>range-.01||l<.45||cell||d<l+.25||ph.aloft(from,dir,range,size)<range-.01)return [l,false]
     for(const x of [-.46,.46])if(ph.sweep(tip.copy(from).addScaledVector(side,x),dir,range,.1,own)<range-.01)return [l,false]
     if(ph.inside(tip.copy(from).addScaledVector(dir,range),size,own))return [l,true]
     return veil>.35?[l,true,l]:[range,true,l]
@@ -263,7 +263,10 @@ export async function start({scene,cam,canvas,bank}){
    }else shoulder.set(0,0,0)
    focus.add(shoulder)
    // In at once, before anything gets between; out again without haste.
-   const [most,,post]=arm(focus,.15),[goal]=arm(focus,.21)
+   // Past the edge of a wall that stands close behind him the shoulder is free,
+   // but from out there the wall would hide him.
+   const reach=slim||free>range-.01?range:free+.15
+   let [most,,post]=arm(focus,.15),[goal]=arm(focus,.21);most=Math.min(most,reach);goal=Math.min(goal,reach)
    d=Math.max(.02,Math.min(most,T.MathUtils.damp(d,Math.min(goal,most),goal<d?16:3.6,dt)))
    if(post<d&&ph.inside(tip.copy(focus).addScaledVector(dir,d),.15,own))d=post
   }

@@ -27,8 +27,8 @@ export async function physics(scene,p){
  const sky=new R.World({x:0,y:0,z:0}),roofs=new Map(),overhead=new Map(),none=new V();let under=[]
  function shade(o){const k=key(o.pos.x,o.pos.z);if(!roofs.has(k))roofs.set(k,[]);roofs.get(k).push(o)}
  function shades(keys){
-  for(const k of keys)if(!overhead.has(k)&&roofs.has(k))overhead.set(k,roofs.get(k).map(({pos:v,size:s,q,cover})=>{
-   const c=sky.createCollider((cover===true?R.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2):R.ColliderDesc.trimesh(cover,Uint32Array.from({length:cover.length/3},(_,i)=>i))).setTranslation(v.x,v.y,v.z).setRotation(q))
+  for(const k of keys)if(!overhead.has(k)&&roofs.has(k))overhead.set(k,roofs.get(k).map(({pos:v,size:s,q,cover,round})=>{
+   const c=sky.createCollider((round==='ball'?R.ColliderDesc.ball(Math.min(s.x,s.y,s.z)/2):round?R.ColliderDesc.cylinder(s.y/2,Math.max(s.x,s.z)/2):cover===true?R.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2):R.ColliderDesc.trimesh(cover,Uint32Array.from({length:cover.length/3},(_,i)=>i))).setTranslation(v.x,v.y,v.z).setRotation(q))
    let r=0;if(cover===true)r=Math.hypot(s.x,s.y,s.z)/2;else for(let i=0;i<cover.length;i+=3)r=Math.max(r,Math.hypot(cover[i],cover[i+1],cover[i+2]))
    return {c,at:v,r}
   }))
@@ -206,7 +206,10 @@ export async function physics(scene,p){
  function sweep(origin,dir,length,size,through){
   const open=c=>{if(!excludePuppet(c)||c.isSensor())return false;const b=c.parent();return !b||b.handle!==through?.handle&&!b.userData?.vehicle&&!b.isDynamic()}
   const hit=world.castShape(origin,still,dir,ball(size),0,length,false,undefined,undefined,capsule,mounted||body,open)
-  let far=hit?Math.min(length,hit.time_of_impact):length
+  return aloft(origin,dir,hit?Math.min(length,hit.time_of_impact):length,size)
+ }
+ // The same with roofs and awnings alone.
+ function aloft(origin,dir,far,size){
   for(const {c,at,r} of under){
    if(Math.hypot(at.x-origin.x,at.z-origin.z)>r+far+size)continue
    const over=c.castShape(none,ball(size),origin,still,dir,0,far,false);if(over)far=Math.min(far,over.time_of_impact)
@@ -277,7 +280,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,inside,crate(pos){
+ const simulation={R,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b
