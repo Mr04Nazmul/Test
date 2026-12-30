@@ -20,6 +20,7 @@ export function places(manor,ground){
   let k;if((k=/^chair(\d+)$/.exec(name))){const i=+k[1]-1,r=i/5|0,c=i%5;const l=[.2+c*1.1,-10.5-r*.92],p=manor.at([l[0],l[1]+.5,0]);p.seat=manor.seat([l[0],.50,l[1],0]);return p}
   if(APPROACH[name]){const [x,z]=APPROACH[name],p=manor.at([x,z,0]);p.seat=manor.seat(name);return p}
   if(name==='garden')return manor.at([[4,6.2,PI/2],[6.6,6.2,-PI/2],[5.3,4.9,0]][n%3])
+  if(name==='bath'&&who?.id==='motaleb')return manor.at([-9.6,-20.4,PI])
   if(name==='bed'||name==='bath'||name==='bedroom')return Object.assign(manor.at([4.5,-3,PI]),{inside:true})
   if(name==='servant'||name==='sleep')return Object.assign(manor.at('servant'),{sleep:true})
   if(name==='meeting')return manor.at([4.6,-8.9,PI+.5])

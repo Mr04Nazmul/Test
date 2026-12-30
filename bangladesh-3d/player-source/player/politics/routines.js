@@ -15,7 +15,7 @@ export function routines({S,P,car,manor,s}){
   sleep:function*(m){yield*be(m,this.at,{time:60})},
   station:function*(m){yield*be(m,this.at,{time:60})},
   away:function*(m){yield*be(m,this.at,{time:60})},
-  wash:function*(m){yield*be(m,'bath',{time:40})},
+  wash:function*(m){yield*be(m,'bath',{time:40,clip:'work'})},
   eat:function*(m){yield*be(m,this.at,{clip:P.at(this.at,m).seat?'eat':'idle',time:45})},
   kitchen:function*(m){for(const c of ['cook','dishes','cook','idle'])yield*be(m,'kitchen',{clip:c,time:14})},
   sweep:function*(m){const l=this.at==='court'?[[-3,-9.6],[-4.6,-7.4],[-2,-6.2],[1,-6.4]]:this.at==='porch'?[[-3.2,-13.7],[-1.4,-13.6],[-5,-13.7]]:[[-.3,-15.4],[.6,-16.9],[-1.2,-17.5]];for(const [x,z] of l){yield*S.go(m,manor.at([x,z,0]),{pace:.9});yield*S.stay(m,{time:9,clip:'sweep'})}},

@@ -93,6 +93,8 @@ export async function props({scene,ph,ground}){
  // What they carry: a bundle of posters, a leaflet, a flag for the procession.
  const bundle=new T.BoxGeometry(.36,.11,.50),free=[]
  out.bundle=k=>{const m=free.pop()||new T.Mesh(bundle,[0,1,2,3,4,5].map(i=>new T.MeshStandardMaterial({color:0xf0ead8,roughness:.9})));m.material[2].map=tex[k].poster;m.material[2].needsUpdate=true;m.castShadow=true;m.userData.preserve=true;scene.add(m);return m};out.drop=m=>{scene.remove(m);m.material?.length&&free.push(m)}
+ // The one sheet that is in his hands while it goes up.
+ const loose={},spare=[];out.sheet=k=>{const m=spare.pop()||new T.Mesh(sheet);m.material=loose[k]??=new T.MeshStandardMaterial({map:tex[k].poster,roughness:.85,side:T.DoubleSide});m.userData.preserve=true;scene.add(m);return m};out.lay=m=>{scene.remove(m);spare.push(m)}
  out.flag=k=>{const g=new T.Group(),p=new T.Mesh(new T.CylinderGeometry(.012,.016,2.1,6),bamboo),f=flag(.9,.42,tex[k].banner);p.position.y=.55;f.position.set(.46,1.35,0);g.add(p,f);g.traverse(o=>o.userData.preserve=true);scene.add(g);return g}
  // ---- the shutters of the bazaar, down when there is trouble ---------------------------------------
  const steel=picture(64,256,(g,w,h)=>{for(let i=0;i<32;i++){const l=g.createLinearGradient(0,i*8,0,i*8+8);l.addColorStop(0,'#9aa3a6');l.addColorStop(.45,'#cfd6d8');l.addColorStop(1,'#6d7678');g.fillStyle=l;g.fillRect(0,i*8,w,8)}}),shut=new T.InstancedMesh(new T.PlaneGeometry(1,1).translate(0,-.5,0),new T.MeshStandardMaterial({map:steel,roughness:.5,metalness:.55,side:T.DoubleSide}),24);shut.count=0;shut.frustumCulled=false;shut.visible=false;shut.userData.preserve=true;scene.add(shut);let slots=[],down=0,want=0

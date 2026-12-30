@@ -92,7 +92,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
    case'stop':R(-.04,.08,.46);L(-.04,.04,.44);break
    case'salam':{const u=ease(sin(min(PI,m.gt*1.9)));R(-.08,.18*u-.30*(1-u),.22,k*u);b.Head.rotateX(.18*u*k);break}
    case'shake':{const u=sin(t*9)*.035;R(.0,-.22+u,.46);b.Spine.rotateX(.08*k);break}
-   case'poster':{const u=.5+.5*sin(t*1.4);R(-.03+.06*u,.10+.12*u,.44);L(-.03,.14,.43);break}
+   case'poster':{const u=.5+.5*sin(t*1.4);R(-.03+.04*u,.18+.06*u,.44);L(-.03,.20,.43);break}
    case'carry':R(-.06,-.24,.33);L(-.06,-.24,.33);break
    case'show':case'pay':R(.0,-.16,.45);break
    case'cower':case'surrender':R(-.03,.26,.10);L(-.03,.26,.10);b.Spine.rotateX(.28*k);b.Head.rotateX(.2*k);break

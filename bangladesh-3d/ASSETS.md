@@ -87,6 +87,6 @@ The source GLTF downloads for offline mesh reduction are external. Runtime GLBs 
 ## Election story
 - `politics/bangla.woff2`: Bengali display font, SIL Open Font License; the licence text is beside it.
 - `politics/motaleb.webp`, `politics/karim.webp`: pictures taken of the game's own two figures. No real person.
-- `voice/e-*.mp3`: 35 lines spoken by synthetic ElevenLabs voices, made with `people-tools/election-voices.py`.
+- `voice/e-*.mp3`: 45 lines spoken by synthetic ElevenLabs voices, made with `people-tools/election-voices.py`.
 - `characters/gram/motaleb.glb`, `karim.glb`: made from the game's existing figures with `people-tools/leaders.mjs`.
 - Persons, parties and symbols (তালগাছ, আনারস) are invented for this story.

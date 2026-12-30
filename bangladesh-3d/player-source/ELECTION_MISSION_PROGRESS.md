@@ -19,7 +19,7 @@ Code: `player/politics/mission.js` (story), `vote.js` (the vote), `props.js` (ca
 
 ## Stages
 1. ঘোষণা (4 min) 2. পোস্টার (8) 3. মাইক (6) 4. ঘরে ঘরে (6) 5. গোপন বৈঠক (about 4) 6. জনসভা (6) 7. ভোট (6) 8. ফলাফলের পরে (4 or more).
-Left to itself the whole takes about 45 minutes. A stage ends sooner when its goal is met, and "এগিয়ে যান" skips on: the remaining effect of that stage is then calculated, not dropped. Each stage is a checkpoint; loading starts the stage he was in again.
+Left to itself the whole takes about 45 minutes, and with every goal met at once still more than half an hour. A stage ends sooner when its goal is met, and "এগিয়ে যান" skips on: the remaining effect of that stage is then calculated, not dropped. Each stage is a checkpoint; loading starts the stage he was in again.
 
 ## The result
 Every voter has a leaning. Posters seen, loudspeakers heard, visits, promises, bribes, insults, evidence and the player's own standing move it. On the day each decides alone whether to go and whom to choose, with some chance in it. Nothing says beforehand who wins. The player has one vote.
@@ -30,7 +30,9 @@ justice (evidence leads to an investigation), shield (people brought to safety),
 ## Afterwards
 Winner takes the office; memories and relations stay; arrests; a damaged campaign office stays damaged until mended (by the player, or after 15 min); posters fade over about 25 min; camps close after some minutes; small repeatable jobs from the chairman.
 
-## Simplified
-- Posters are carried as a bundle and pasted or hung by hand; the hand does not hold each single sheet.
-- Resident answers come from 10 recorded lines, chosen by leaning and character.
-- Inner doors of the new rooms and the furniture are solid; bathrooms are small rooms without use of their own.
+## Details
+- Posters: a bundle is carried; while pasting it lies at his feet and the single sheet is in his hands.
+- Residents answer from 20 recorded village lines, chosen by leaning, character, sex and age, not the same twice running.
+- After the night of the envelopes the rumour goes round by day.
+- The bathroom is used by the chairman in the morning, and the player can wash there.
+- Inner doors of the new rooms and the furniture are solid.

@@ -3,7 +3,10 @@ import json,subprocess,sys,os,concurrent.futures as cf
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=os.path.join(ROOT,'..','voice');TMP=sys.argv[1]
 WHO=dict(mota='VizHiwkPO7hXc967v4tE',karim='AyRPttdqoCVGu6Ae3lPx',mictal='50KSbSdmSbR3dtUvrfHJ',micana='OHhJ32z5ulznaiTfV1cI',micoff='zWUZkhydcumZrgSKghm5',m1='pQGRPxzOWSYYd5hldquE',m2='GuSivqtqi1qfWxEuGhqa',w1='50KSbSdmSbR3dtUvrfHJ',wf='VixjjTLMa0rgjbAS8LTX')
 L=json.load(open(os.path.join(ROOT,'player/politics/lines.json')));dur={}
+OLD=json.load(open(os.path.join(ROOT,'player/politics/said.json'))) if os.path.exists(os.path.join(ROOT,'player/politics/said.json')) else {}
 def one(k):
+ # What is recorded already with the same words stays.
+ if k in OLD and OLD[k][:2]==L[k][:2] and os.path.exists(f'{OUT}/e-{k}.mp3'):return k,OLD[k][2]
  w,t,mood=L[k];raw=f'{TMP}/{k}.mp3'
  if not os.path.exists(raw):
   b=json.dumps({'text':f'[{mood}] {t}','model_id':'eleven_v3','voice_settings':{'stability':.5}})
