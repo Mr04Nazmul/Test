@@ -10,6 +10,8 @@ import {colours} from '../school/students.js'
 import {bank,river} from '../../world.js'
 import {homes} from '../../structures.js'
 import {wardrobe} from './dress.js'
+import {skinnedLips} from '../lips.js'
+import {showPupil} from '../face/mind.js'
 import {props} from './props.js'
 import {survey} from './places.js'
 import {azan} from './azan.js'
@@ -62,7 +64,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const {lib,adult,kids,tones}=school.kit;let boy;kids.boy.scene.traverse(o=>{if(o.isMesh&&o.name==='boy2')boy=o})
   const heads=Object.fromEntries(['03','05','06'].map(n=>[n,{scene:adult[n],mesh:'a',limit:64}]));for(const n of ['b1','b2','b3','b4'])heads[n]={scene:kids[n].scene,mesh:n,skin:boy,kid:true,scale:1.2,limit:24}
   coats=wardrobe(draw,adult['03'],lib['03'],heads,110)
-  const mesh=(g,n)=>{let m;g.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m},pair=(n,l)=>['a2','a3'].map((k,i)=>{const m=mesh(adult[n],k);return draw.batch(m.geometry,m.material.map,lib[n],l,'cloth',{shadow:!i})})
+  const mesh=(g,n)=>{let m;g.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m},pair=(n,l)=>['a2','a3'].map((k,i)=>{const m=mesh(adult[n],k);return draw.batch(m.geometry,m.material.map,lib[n],l,'cloth',{shadow:!i,face:i?null:String(+n),drop:skinnedLips(m)})})
   women={'02':pair('02',26),'04':pair('04',26)};shirts={'05':pair('05',16),'06':pair('06',16),'03':null}
   tools=props(draw);out.lib=lib;out.tones=tones
  }
@@ -222,7 +224,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const up=ph.runover.drive(p,dt,k=>{speak(p,kidly(p)?'ও মাগো!':p.fray?any(FRAY.downed):any(HURT[k]))
    if(k==='sit'&&!p.fray){let n=0;for(const q of out.people)if(q!==p&&!q.down&&!q.hid&&!q.leg?.pray&&!q.leg?.bed&&!q.leg?.room&&q.px!==undefined&&hypot(q.px-p.px,q.pz-p.pz)<9&&n++<1&&!kidly(q))pending={p:q,line:any(SHOCK),at:clockTime+1.6}}})
   p.dist=hypot(p.px-cam.position.x,p.pz-cam.position.z,p.py+1-cam.position.y);if(up){if(p.fray)fight.up(p);else p.astray=[p.px-o.x,p.pz-o.z];p.side=0;p.evX=p.evZ=0}
-  const L=(p.lib=lib(p,p.leg)).clips,c=p.clip_;p.lip=0;if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
+  const L=(p.lib=lib(p,p.leg)).clips,c=p.clip_;p.lip=0;showPupil(p,s,dt);if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(c!==p.clip){p.old={...frame(L[p.clip]||L.idle,p.phase,{})};p.fade=0;p.pace=c==='flail'?.12:c==='limp'?.3:1;p.clip=c;p.phase=0}
   p.fade=min(1,p.fade+dt/(p.pace||.4));p.phase+=dt/L[c].dur;p.sand=p.sand==='rack'?'rack':'foot'
  }
@@ -288,7 +290,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    else if(c==='sweep'||c==='hoe'||c==='sow'||c==='stack'||g.k==='move'&&c==='idle')c=h.salam&&h.t<1.9?'salam':'idle'
    else if(h.salam&&h.t<1.9&&(c==='talk'||c==='chat'))c='salam'
   }
-  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(talk&&(c==='idle'||p.airs&&(c==='talk'||c==='chat')))c=out.lib[p.day||'03']?.clips[p.airs]?p.airs:'talk'
+  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;showPupil(p,s,dt);if(talk&&(c==='idle'||p.airs&&(c==='talk'||c==='chat')))c=out.lib[p.day||'03']?.clips[p.airs]?p.airs:'talk'
   const L=(p.lib=lib(p,g)).clips;if(!L[c])c='idle'
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(c!==p.clip||g.cut&&p.cut!==g){const low=!g.pray&&/sujud|jalsa|mat|ground|dua|wudu|angle|cook|dishes|weed|cut|bench|meal|quilt|basket|linen|book|lie|seen|shrink/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:g.pray?.22:.4}p.clip=c;p.phase=g.cut||c==='shelf'?0:p.a.phase;p.cut=g}
@@ -324,7 +326,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function paint(p){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
-  f.lip=p.lip||0;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
   if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y,low:p.low,beard:p.beard})
   else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)

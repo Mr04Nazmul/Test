@@ -1,3 +1,5 @@
+import {speakingFace} from './lips.js'
+import {createSelf} from './face/mind.js'
 import {release} from '../transport/accident.js'
 import {strikePose,aimAt} from './contact.js'
 import {createFighter,createFlinch} from './body/fight.js'
@@ -35,6 +37,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   human.bareFeet=feet(human.model)
   human.poses=(make,options)=>{const g=clone(template);g.position.y+=.85;return make(g,captures,options)}
   const cloth=shirt(skin),figure=createRig(skin,captures),folds=createAnatomy(figure)
+  // One face for both of them: he walks as the one and rides as the other.
+  const face=speakingFace([human.model,skin],'player'),self=face&&createSelf(face,s,ph,()=>human.living.active)
   const interact=attachDrivePlayer(root,bones,skin,animations,solve,ph.runtime.world)
   const player={model:human.group,body:ph.actor.body,player:true,h:1.7,cfg:{mass:68,skinWidth:.015},rig:human.rig,stand:.85,
     setYaw:y=>{human.model.rotation.y=y},
@@ -151,6 +155,8 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     c.winded=!!s.winded
     if(s.stumble){human.stagger(s.stumble.x,s.stumble.z,s.stumble.k);s.stumble=null}
     if(s.gesture){human.living.play(s.gesture);s.gesture=null}
+    // Nobody stretches or yawns while he weeps or is in a rage.
+    if(['Stretch','Yawn'].includes(human.living.active)&&['cry','sad','pain','angry','rage','afraid'].includes(s.shows?.name))human.living.stop()
     if(s.use){
       if(s.use==='stop')human.acting.stop()
       else if(!human.acting.id||s.with){human.living.stop();human.acting.start(s.use,s.with)}
@@ -196,6 +202,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   }
   human.model.rotation.y=s.angle
   return {rge:human,grasping:interact.hands,syncAppearance(state,dt){
+    self?.tick(dt)
     skin.visible=!player.fall&&!!special()
     human.group.visible=root.visible&&!skin.visible
     if(!skin.visible)entry=carried=null

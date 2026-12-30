@@ -10,6 +10,17 @@ import {residentMotion} from './resident-motion.js'
 import {createManner,manners} from './body/manner.js'
 import {softBody} from './body/flesh.js'
 import {speakingFace} from './lips.js'
+import {showResident} from './face/mind.js'
+import {now as air} from './sense.js'
+import {MEALS,TEATIME} from './instinct.js'
+// Why somebody stops for a while: by the hour a meal, tea or water, else a call or a smoke.
+function pastime(a,lady){
+ const t=air.t,r=Math.random()
+ if(MEALS.some(([b,e])=>t>=b&&t<e)&&a.pause>9&&r<.55)return 'eat'
+ if(TEATIME()&&r<.5)return 'tea'
+ if(t>660&&t<960&&r<.45)return 'water'
+ return !lady&&a.figure!=='hujur'&&a.pause>9&&Math.random()<.35?'smoke':'phone'
+}
 import {bodies,figureOf} from './figures.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
@@ -115,6 +126,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
     a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
+    a.lip?.drop();a.lip=null
     a.mixer.stopAllAction()
     a.mixer.uncacheRoot(a.model)
     release(a.model,a.shared)
@@ -245,7 +257,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       if(next)load(next)
     }
     for(const a of residents)if(a.model){
-      if(a.lip)a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*Math.min(1,dt*22)
+      showResident(a,s,ph,dt)
       if(a.fall){a.fall.pose();a.flesh?.update(dt);continue}
       // On a seat, of a car or behind a desk, and on the way there or back.
       if(a.aboard){a.aboard(a,dt);a.flesh?.update(dt);continue}
@@ -289,8 +301,13 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       if(struck(a,p))continue
       const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
       // A stop has a reason: a call. Whoever is spoken to puts the thing away.
-      if(a.calls){if(!(a.pause>0)||near||a.fall||a.away||a.quarrel||a.angry>0){a.calls=false;if(a.acting?.id==='phone')a.acting.stop()}}
-      else if(a.pause>6&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper){a.calls=true;a.acting.start('phone')}
+      if(a.calls){if(!(a.pause>0)||near||a.fall||a.away||a.quarrel||a.angry>0){a.calls=false;if(a.acting?.id===a.does)a.acting.stop()}}
+      else if(a.pause>6&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper){a.calls=true;a.does=pastime(a,mind.lady(a));a.acting.start(a.does)}
+      // At work or on the way, everybody takes a breather now and then.
+      if(a.calls&&!a.acting?.id){a.calls=false;a.pause=Math.min(a.pause,1)}
+      else if(!a.calls&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper&&!a.fall&&!a.away&&!a.quarrel&&!(a.angry>0)&&!a.meet&&!a.duty&&!a.goal&&!a.talk&&!a.calling&&!a.devout?.busy&&!(a.fearful>mind.clock)&&!mind.mishap&&mind.clock>(a.breather??=mind.clock+8+Math.random()*70)){
+        a.breather=mind.clock+80+Math.random()*110;a.pause=24;a.does=pastime(a,mind.lady(a));a.calls=true;if(a.does==='smoke')a.pause=42;a.acting.start(a.does)
+      }
       if(near&&a.cooldown<=0&&!s.action&&!s.message&&!a.duty&&!a.away&&!a.quarrel&&!(a.fearful>mind.clock)&&!a.keeper&&!a.devout?.busy){
         const dir=new T.Vector3(s.p.x-p.x,0,s.p.z-p.z).normalize()
         if(!ph.cast(s.p.clone().setY(p.y+.36),dir.negate(),range-.42)){

@@ -4,6 +4,7 @@
 // those who stand there with a skeleton of their own (brawl.js, temper.js): he
 // feels the blow, puts his fists up, strikes back, calls the others, falls, gets
 // up, has had enough or runs - and walks back to what he was doing.
+import {showPupil} from '../face/mind.js'
 import * as T from 'three'
 import {frame} from '../school/poses.js'
 import {moves} from '../body/fight.js'
@@ -160,7 +161,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
   else if(a.sore>0)clip='f-sore'
   else if(a.fearful>mind().clock&&d<4)clip='cower'
   if(!a.quarrel)a.calls_=false
-  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0
+  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;showPupil(p,s,dt)
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(!L[clip])clip='idle'
   if(clip!==p.clip||a.strike&&f.blow!==a.strike){p.old={...frame(L[p.clip]||L.idle,p.phase,{})};p.fade=0;p.pace=/^f-(?!guard|step|sore|stop)/.test(clip)?.085:.2;p.clip=clip;p.phase=0;f.blow=a.strike}

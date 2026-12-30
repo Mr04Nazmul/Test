@@ -12,6 +12,7 @@ import {bodies} from './figures.js'
 import {createManner,manners} from './body/manner.js'
 import {product} from './goods'
 import {speakingFace} from './lips.js'
+import {showResident} from './face/mind.js'
 import {stores} from '../structures.js'
 import {devotion} from './devotion.js'
 const V=T.Vector3,Y=new V(0,1,0),{atan2,sin,cos,abs,min,max,hypot,PI}=Math,near=(a,b)=>atan2(sin(a-b),cos(a-b))
@@ -74,7 +75,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
  function dismiss(a){
   if(a.order)settle(a,false)
   a.b.kettle&&(a.b.kettle.hidden=false)
-  a.mixer.stopAllAction();a.model.removeFromParent();world.removeRigidBody(a.hull);staff.delete(a.b.id)
+  a.lip?.drop();a.mixer.stopAllAction();a.model.removeFromParent();world.removeRigidBody(a.hull);staff.delete(a.b.id)
  }
  // At night he sits down behind his counter until somebody comes. He does not
  // pray there: that is done in the mosque only.
@@ -213,7 +214,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
    a.devout?.undo();if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
    a.manner.before();a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
    a.model.updateMatrixWorld(true);a.free=T.MathUtils.damp(a.free,a.acting.id||a.devout?.w?0:1,7,dt);a.manner.update(dt,{still:a.want<.05&&a.speed<.12,speed:a.speed,free:a.free});a.manner.fingers()
-   a.acting.update(dt,1);a.lip.value+=(s.voice.mouth(a.id)-a.lip.value)*min(1,dt*22);if(!a.order)ph.temper.gesture(a,dt);a.devout?.update(dt);a.model.updateMatrixWorld(true);a.acting.seat()
+   a.acting.update(dt,1);showResident(a,s,ph,dt);if(!a.order)ph.temper.gesture(a,dt);a.devout?.update(dt);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
  return {update,order,staff,stores,evict,at:b=>staff.get(b.id),jobs}

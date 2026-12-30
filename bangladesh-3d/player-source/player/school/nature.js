@@ -79,7 +79,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   if(ph.said&&!(line=ph.said.choose(p,kindOf(p),line)))return false
   let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
   {const l=s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0;if(l)ph.said?.done(p,line);time=max(time,.3+l)}
-  p.airs=p.par?POSE[moodIn(line)]||null:null;b.p=p;b.until=now()+time;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
+  p.airs=p.par?POSE[moodIn(line)]||null:null;b.p=p;b.until=now()+time;p.toned=moodIn(line);p.feels=time;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
  }
  // Girls and the women who teach do not quarrel with him: they are afraid.
  const lady=p=>p.a.kind==='girl'||!!p.a.teacher&&['02','04'].includes(p.a.look)
