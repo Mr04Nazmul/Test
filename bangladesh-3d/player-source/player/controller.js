@@ -69,7 +69,7 @@ export function controller(s,ph,bank){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   // A fall, a bed or a wall being climbed is no place to begin from next time.
   const out={pos:(s.fall||s.rest||s.vault||s.jumpStage||!s.ground||ph.sunk(p)?stood[1]:p).toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept minds lived freed'.split(' '))out[k]=s[k]
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}
  }
@@ -393,7 +393,7 @@ export function controller(s,ph,bank){
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek.floor?null:s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
-  const most=s.dodge?4.4:close?2.3:s.strike?.hold?2.6:pace
+  const most=s.dodge?4.4:s.meet?.law?max(pace,2.9):close?2.3:s.strike?.hold?2.6:pace
   const intent=push||s.swim?null:{x:desired.x/most,z:desired.z/most,limit:most,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:s.cast?Math.atan2(s.cast.dir.x,s.cast.dir.z):face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)

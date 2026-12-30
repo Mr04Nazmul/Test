@@ -20,7 +20,12 @@ export function danger(s,ph){
   if(car){
    const b=ph.police.seat.car.car.body,p=b.translation(),q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=(hypot(x,z)||1)*(x*was.vx+z*was.vz<0?-1:1)
    list.push({who:s,own:true,x:p.x,y:p.y,z:p.z,ux:x/l,uz:z/l,v,live:v>.8,half:.96,len:2.55})
-  }else if(s.riding&&v>1.5){const auto=ph.transport?.id==='cng';list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?.72:.6,len:auto?1.6:1.1})}
+  }else if(s.riding){
+   // Slow or standing it lies as its frame does; driving, it goes where it goes.
+   const id=ph.transport?.id,auto=id==='cng',b=ph.transport?.cart?.body
+   if(v>1.5)list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?.72:.6,len:auto?1.6:1.1})
+   else if(b){const p=b.translation(),q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1,[half,len,back]=SIZE[id]||SIZE.naked;list.push({who:s,mine:true,x:p.x+x/l*back,y:s.p.y,z:p.z+z/l*back,ux:x/l,uz:z/l,v,live:false,half,len})}
+  }
   // What stands parked is walked round, not through.
   for(const u of ph.transport?.all||[]){
    if(!u.slot||s.riding&&ph.transport.cart===u.cart)continue
@@ -53,11 +58,16 @@ export function danger(s,ph){
  // Where one would be inside of it: the shortest way out to the side.
  function inside(x,y,z,r=.3){
   for(const c of list){
-   if(c.mine||c.live&&c.v>2.1||abs(y-c.y)>1.5)continue
+   if(c.live&&c.v>2.1||abs(y-c.y)>1.5)continue
    const dx=x-c.x,dz=z-c.z,f=dx*c.ux+dz*c.uz,l=dx*c.uz-dz*c.ux,a=c.half+r-abs(l),b=c.len+r-abs(f);if(a<=0||b<=0)continue
    if(b<a&&b<.5){const n=f<0?-1:1;return {x:c.ux*n*b,z:c.uz*n*b}}
    const n=l<0?-1:1;return {x:c.uz*n*a,z:-c.ux*n*a}
   }
+  return null
+ }
+ // Which vehicle stands or drives over this spot, and how far from its middle.
+ function over(x,y,z,r=.2){
+  for(const c of list){if(abs(y-c.y)>1.3)continue;const dx=x-c.x,dz=z-c.z,f=dx*c.ux+dz*c.uz,l=dx*c.uz-dz*c.ux;if(abs(l)<c.half+r&&abs(f)<c.len+r)return {car:c,v:c.live?c.v:0,l,f}}
   return null
  }
  // The one that drives into him who stands here, if it is fast enough to throw
@@ -76,5 +86,19 @@ export function danger(s,ph){
   const v=Math.min(c.v,9);s.rest=null;s.fall=1.62;s.ground=false;s.speed=0;s.tumble={kind:'hit',x:c.ux*v*.85,z:c.uz*v*.85,force:v}
   s.injury=Math.min(100,(s.injury||0)+v*1.8);s.health=Math.max(1,s.health-v*1.8);s.peace=6;s.crashed=Math.max(2,v);s.limp=Math.min(1,v*.13);s.hobble=Math.max(s.hobble||0,6+v*1.7)
  }
- return {list,tick:dt=>{tick(dt);run()},threat,near,inside,hit}
+ // A man weighs little against a vehicle, and it is not his body that lifts or
+ // turns it over: what he does to it is reckoned in runover.js. The shapes of
+ // people (whose forces are of group 0x0010) and of what drives (0x0020) let
+ // each other through; everything else is as solid to both as ever.
+ const DRIVES=0x0020ffff,held=new Map()
+ function firm(dt){
+  const b=ph.police?.driving?ph.police.seat.car.car.body:s.riding?ph.transport?.cart?.body:null
+  if(b)held.set(b,1.6)
+  for(const [o,t] of held){
+   if(!o.isValid()){held.delete(o);continue}
+   const on=o===b||t>0;for(let i=0;i<o.numColliders();i++){const c=o.collider(i),want=on?DRIVES:0xffffffff;if(c.solverGroups()>>>0!==want>>>0)c.setSolverGroups(want>>>0)}
+   if(o!==b){if(!on)held.delete(o);else held.set(o,t-dt)}
+  }
+ }
+ return {list,tick:dt=>{tick(dt);firm(dt);run()},threat,near,inside,hit,over}
 }

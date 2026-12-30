@@ -12,7 +12,7 @@ export function runover(s,ph,level){
  // What the blow costs the vehicle, and him who sits in it.
  function slow(c,mass){
   if(!c.mine&&!c.own)return
-  const body=c.own?ph.police.seat.car.car.body:ph.transport.cart.body,M=c.own?1500:WEIGHT[ph.transport.id]||200,k=M/(M+mass*.8),v=body.linvel()
+  const body=c.own?ph.police.seat.car.car.body:ph.transport.cart.body,M=c.own?1500:WEIGHT[ph.transport.id]||200,v=body.linvel(),n=hypot(v.x,v.z)||1,k=max(M/(M+mass*.8),1-(c.own?1.2:1.5)/n)
   body.setLinvel({x:v.x*k,y:v.y,z:v.z*k},true)
   if(c.mine)s.jolted={at:s.t,k:min(1,.2+c.v*(1-k)/3),hold:0}
   s.jar={at:s.t,k:min(1,.3+c.v*.08)}
@@ -25,7 +25,7 @@ export function runover(s,ph,level){
   const kid=p.k<.86||!!p.a.student,mass=kid?36:62,k=p.k||1,x=p.px,z=p.pz,y=p.ground??level(x,z),yaw=p.yaw||0
   const l=((x-c.x)*c.uz-(z-c.z)*c.ux)/(c.half||.5),v=min(c.v,9.5),fast=v*(kid?.72:.88)
   const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x+c.ux*.12,y+MID*k+.05,z+c.uz*.12).setRotation(q0.setFromAxisAngle(Y,yaw)).setLinearDamping(.25).setAngularDamping(1.2).setCcdEnabled(true))
-  world.createCollider(R.ColliderDesc.roundCuboid(HALF[0]*k-.04,HALF[1]*k-.04,HALF[2]*k-.04,.04).setMass(mass).setFriction(.85).setRestitution(.02).setCollisionGroups(0x0010ffef),body)
+  world.createCollider(R.ColliderDesc.roundCuboid(HALF[0]*k-.04,HALF[1]*k-.04,HALF[2]*k-.04,.04).setMass(mass).setFriction(.85).setRestitution(.02).setCollisionGroups(0x0010ffef).setSolverGroups(0x0010ffdf),body)
   // Over the bonnet or off to the side, the feet left behind.
   const side=l*min(2.2,.5+v*.22);body.setLinvel({x:c.ux*fast+c.uz*side,y:min(2.4,.5+v*.2),z:c.uz*fast-c.ux*side},true)
   const w=min(3.6,1.2+v*.32);body.setAngvel({x:c.uz*w,y:l*1.3,z:-c.ux*w},true)
@@ -43,12 +43,16 @@ export function runover(s,ph,level){
   if(d.k==='fly'||d.k==='lie'){
    const b_=d.body,t=b_.translation(),v=b_.linvel();d.q.copy(b_.rotation());a.set(0,-MID*k,0).applyQuaternion(d.q);d.pos.set(t.x+a.x,t.y+a.y,t.z+a.z)
    p.px=t.x;p.pz=t.z;p.py=p.ground=max(level(t.x,t.z),-.4)
+   // Under the wheels or against the side of it: it shoves him along and out to
+   // the side, he does not lift it.
+   {const c=ph.danger.over(t.x,t.y-.3,t.z,.22);if(c&&c.v>.6){const side=c.l<0?-1:1,o=1.4+c.v*.22,f=c.v*.55;b_.setLinvel({x:c.car.ux*f+c.car.uz*side*o,y:min(v.y,.2),z:c.car.uz*f-c.car.ux*side*o},true);b_.setAngvel({x:c.car.ux*side*2.2,y:side*1.2,z:c.car.uz*side*2.2},true)
+    if(!d.under){d.under=true;if(c.car.mine||c.car.own)s.jar={at:s.t,k:.5};if(d.k==='lie'){d.t=0;say('hit')}}}else if(!c)d.under=false}
    const n=hypot(v.x,v.y,v.z);if(n>11)b_.setLinvel({x:v.x*11/n,y:v.y*11/n,z:v.z*11/n},true)
    if(d.k==='fly'){p.clip_='flail';d.quiet=n<.35?d.quiet+dt:0;if(d.t>.35&&!d.cried){d.cried=true;say('hit')}if(d.t>.5&&n<2.2)p.clip_='limp';if(d.quiet>.3||d.t>5){d.k='lie';d.t=0;d.at={x:t.x,z:t.z}}}
    else{p.clip_='limp';
     // Something pushes on him or drives over him while he lies there.
     if(n>1.1&&hypot(t.x-d.at.x,t.z-d.at.z)>.12){d.at={x:t.x,z:t.z};d.t=max(0,min(d.t,d.rest)-1.2);if(!(d.again>0)){d.again=2.5;say('hit')}}d.again=(d.again||0)-dt
-    if(d.t>d.rest&&!ph.danger.near(t.x,p.py,t.z)){
+    if(d.t>d.rest&&(!ph.danger.near(t.x,p.py,t.z)||d.t>d.rest+9)&&!ph.danger.over(t.x,t.y-.3,t.z,.3)){
      // Up from the hips, his face to where the feet are.
      b.set(0,1,0).applyQuaternion(d.q);const yaw=hypot(b.x,b.z)>.3?atan2(-b.x,-b.z):atan2(2*(d.q.x*d.q.z+d.q.w*d.q.y),1-2*(d.q.x**2+d.q.y**2))
      a.set(t.x,0,t.z).addScaledVector(b,.10*k);d.from={p:d.pos.clone(),q:d.q.clone()};d.to={p:new V(a.x,level(a.x,a.z),a.z),q:new Q().setFromAxisAngle(Y,yaw)};d.yaw=yaw

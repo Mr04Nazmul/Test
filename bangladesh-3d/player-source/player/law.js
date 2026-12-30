@@ -4,6 +4,7 @@
 // run after him, and may lose him. Caught, he is handcuffed behind his back, led
 // by the arm to the car, put on the bench in its back, driven to the station,
 // asked what he did and locked in the cell until his time is over or bail paid.
+import {register} from './said.js'
 import * as T from 'three'
 import {reach,pos,setRot} from './body/reach.js'
 import {patrol,YARD} from './patrol.js'
@@ -32,6 +33,7 @@ const LINES={
 }
 // The cell, its door and the office, in the world.
 const CELL={x:106.15,z:81.7},DOOR={x:105.92,z:84.75},DESK={x:102.35,z:84.45}
+{const {desk,cell,...rest}=LINES;register(rest)}
 export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  const {mind}=people,walk=mind.walk,human=()=>man.rge
  const state={grip:0,heat:0,play:null,stage:null,car:null,men:[],lost:0,said:-9,clock:0,calls:0}
@@ -67,11 +69,11 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // The right one first, then the left one to it.
  const taken=side=>side==='Right'?ease(cuffed,0,.42):ease(cuffed,.5,.93)
  ph.custodyPose=(h,dt)=>{
-  cuffed=T.MathUtils.clamp(cuffed+Math.sign(want-cuffed)*dt/2.5,0,1);if(abs(want-cuffed)<dt/2.5)cuffed=want
+  cuffed=T.MathUtils.clamp(cuffed+Math.sign(want-cuffed)*dt/1.05,0,1);if(abs(want-cuffed)<dt/1.05)cuffed=want
   up=T.MathUtils.damp(up,wantUp,6,dt)
   const b=h.bones,q=h.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q)
   // He pulls and twists for a moment when they lay hands on him.
-  if(state.pull>0){state.pull=max(0,state.pull-dt);const w=ease(state.pull,0,.5)*ease(1.5-state.pull,0,.2),t=state.pull*9.5;b.Spine.rotateX(.10*w);b.Spine1.rotateY(.17*w*sin(t));b.Spine2.rotateY(.13*w*sin(t+.5));b.Spine2.rotateZ(.06*w*sin(t*.7));b.Head.rotateY(-.24*w*sin(t+.3));h.model.updateMatrixWorld(true)}
+  if(state.pull>0){state.pull=max(0,state.pull-dt);const w=ease(state.pull,0,.5)*ease(.8-state.pull,0,.12),t=state.pull*9.5;b.Spine.rotateX(.10*w);b.Spine1.rotateY(.17*w*sin(t));b.Spine2.rotateY(.13*w*sin(t+.5));b.Spine2.rotateZ(.06*w*sin(t*.7));b.Head.rotateY(-.24*w*sin(t+.3));h.model.updateMatrixWorld(true)}
   if(up>.01&&cuffed<1){
    for(const [side,k] of [['Left',1],['Right',-1]]){const w=up*(1-taken(side));const goal=pos(b[side+'Arm']).add(l(k*.17,.36,.10));reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],goal,l(k,-.35,-.1),w)}
    h.model.updateMatrixWorld(true)
@@ -105,12 +107,12 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // from the middle of the car, up, forward]; the foot next to the car goes in
  // over the sill while the other one stands on the running board.
  const mark=(list,u)=>{let i=0;while(i<list.length-2&&u>list[i+1][0])i++;const a=list[i],b=list[i+1],w=ease(u,a[0],b[0]);return [1,2,3].map(j=>a[j]+(b[j]-a[j])*w)}
- const FRONT={time:1.55,hips:[[0,1.40,.93,-.14],[.26,1.26,.95,-.10],[.50,.98,1.12,-.08],[.72,.62,1.10,-.17],[1,.401,1.04,-.24]],
+ const FRONT={time:.85,hips:[[0,1.40,.93,-.14],[.26,1.26,.95,-.10],[.50,.98,1.12,-.08],[.72,.62,1.10,-.17],[1,.401,1.04,-.24]],
   outer:[[0,1.52,.09,-.10],[.14,1.52,.09,-.10],[.24,1.16,.56,-.02],[.32,.95,.56,0],[.68,.95,.56,0],[.84,.76,.95,.20],[1,.52,.76,.36]],
   inner:[[0,1.32,.09,-.14],[.34,1.32,.09,-.14],[.48,1.02,.66,.02],[.60,.62,.92,.22],[.76,.30,.76,.36],[1,.28,.76,.36]],
   hold:{outer:[.88,1.52,.36],inner:[.42,1.32,.34]}}
  // Up the two steps at the back, bent under the hoops, and round onto the bench.
- const REAR={time:2.3,rear:true,hips:[[0,.12,.93,-4.35],[.22,.12,1.02,-3.95],[.44,.10,1.34,-3.40],[.64,.08,1.52,-2.86],[.82,.22,1.42,-2.58],[1,.57,1.195,-2.52]],
+ const REAR={time:1.35,rear:true,hips:[[0,.12,.93,-4.35],[.22,.12,1.02,-3.95],[.44,.10,1.34,-3.40],[.64,.08,1.52,-2.86],[.82,.22,1.42,-2.58],[1,.57,1.195,-2.52]],
   outer:[[0,.24,.09,-4.32],[.08,.24,.09,-4.32],[.22,.22,.45,-3.78],[.40,.22,.45,-3.78],[.56,.18,.86,-2.95],[.80,.14,.84,-2.72],[1,.16,.79,-2.64]],
   inner:[[0,.02,.09,-4.32],[.24,.02,.09,-4.32],[.40,.02,.68,-3.42],[.56,.02,.68,-3.42],[.72,.06,.86,-2.66],[1,.16,.79,-2.40]],hold:{outer:[.82,1.62,-2.95],inner:[-.4,1.4,-2.9]}}
  function climb(a,c,u){
@@ -174,7 +176,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(d<1.02)return {face:true,go:false,dx:0,dz:0,free:false}
    // One lays hold of him; the other bars the way from a step off.
    if(d<1.8&&s.speed<1.2&&state.men.some(b=>b!==a&&b.model&&!b.fall&&b.task?.k==='chase'&&far(b)<d))return {face:true,go:false,dx:0,dz:0,free:false}
-   const m=mind.go(a,p,x,z,dt,state.give&&d<7?1.75:d>2?4.5-.2*(a.rank||0)-1.15*ease(k.run,7,24):2.4,.85,s.p.y);if(m){m.face=m.face||d<2.2;return m}
+   const m=mind.go(a,p,x,z,dt,state.give&&d<7?2.4:d>2?5-.2*(a.rank||0)-1.3*ease(k.run,8,26):2.9,.85,s.p.y);if(m){m.face=m.face||d<2.2;return m}
    return {face:true,go:false,dx:0,dz:0,free:false}
   }
   if(k.k==='go'){
@@ -198,8 +200,8 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(k.second&&(k.tight=l>.55?(k.tight||0)+dt:0)>.9){k.off=[-.15,-1.05];k.grip=k.second=null}
    if(k.late>3.2){k.late=0;a.nav={};for(const [e,g] of [[u,w],[-u,w],[0,-.8],[.7,-.7],[-.7,-.7]]){const q={x:s.p.x+cos(f)*e+sin(f)*g,z:s.p.z-sin(f)*e+cos(f)*g},y=ph.floor(new V(q.x,s.p.y+.3,q.z),.6,2)?.y
     if(y!==undefined&&abs(y-s.p.y)<.7){const o=a.model.position.clone();a.body.setTranslation({x:q.x,y:y+a.h/2+.03,z:q.z},true);p.x=q.x;p.y=y+a.h/2+.03;p.z=q.z;a.shift=o.sub(new V(q.x,y,q.z));if(a.shift.length()>4)a.shift=null;a.vx=a.vz=a.vy=0;state.helped=(state.helped||0)+1;break}}}
-   if(l>1.6){const m=mind.go(a,p,x,z,dt,3,.3);if(m)return m}
-   return {yaw:k.off&&!k.beside?atan2(s.p.x-p.x,s.p.z-p.z):f,go:l>.04,dx,dz,free:true,pace:min(2.4,l*5)}
+   if(l>1.6){const m=mind.go(a,p,x,z,dt,4.2,.3);if(m)return m}
+   return {yaw:k.off&&!k.beside?atan2(s.p.x-p.x,s.p.z-p.z):f,go:l>.04,dx,dz,free:true,pace:min(3.6,l*6)}
   }
   if(k.k==='look'){const t=k.t=(k.t||0)+dt;if(!k.goal||hypot(k.goal.x-p.x,k.goal.z-p.z)<1||t>k.next){k.goal=walk.refuge(mind.foot(a,p),{x:p.x+sin(t*9)*3,z:p.z+cos(t*7)*3},a.body,5,11);k.next=t+6}
    return mind.go(a,p,k.goal.x,k.goal.z,dt,2.1,.8)||{face:false,go:false,dx:0,dz:0,free:false}}
@@ -265,18 +267,18 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  }
  const beside=(k,z=-.12)=>state.car.ai.local(k*1.42,0,z)
  function*getOut(a,k){
-  const car=state.car;car.want[k]=true;yield*rest(.45)
+  const car=state.car;car.want[k]=true;yield*rest(.16)
   const p=beside(k),yaw=car.ai.at.yaw+k*PI/3
   if(ph.standing({x:p.x,y:car.ai.at.y+.05,z:p.z})){yield*climbOut(a,FRONT,k,yaw);rise(a,p.x,p.z,yaw)}
   else{const q=beside(k,-1.2);rise(a,q.x,q.z,yaw)}
-  yield*rest(.3);car.want[k]=false
+  yield*rest(.1);car.want[k]=false
  }
  // Two things at once.
  function*both(...g){let live=g.map(x=>[x,x.next()]);while(live.some(([,r])=>!r.done)){const dt=yield;live=live.map(([x,r])=>[x,r.done?r:x.next(dt)])}}
  function*getIn(a,k){
   if(!a.model||a.aboard)return
-  const p=beside(k);a.task={k:'go',x:p.x,z:p.z,pace:2.1,yaw:state.car.ai.at.yaw};yield*until(()=>a.task.done||far(a,p)<.5||a.fall,9)
-  state.car.want[k]=true;yield*rest(.45);seatIn(a,k);yield*rest(1.6);state.car.want[k]=false;yield*rest(.25)
+  const p=beside(k);a.task={k:'go',x:p.x,z:p.z,pace:3.8,yaw:state.car.ai.at.yaw};{const n=far(a,p);yield*until(()=>a.task.done||far(a,p)<.6||a.fall,1.4+n*.55)}
+  state.car.want[k]=true;yield*rest(.2);seatIn(a,k);yield*rest(.85);state.car.want[k]=false;yield*rest(.1)
  }
  const others=[]
  // Who is in front of the car: him, those of the village, those of the school.
@@ -343,10 +345,10 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
     const way=route(car,x,z);if(!way)return false
     goal={x,z,field};t=0;const long=length(way)
     // From far away it is on the way already: he sees it come round the corner.
-    if(first&&long>175&&hypot(a.at.x-x,a.at.z-z)>120){let cut=long-160;while(way.length>2){const l=hypot(way[1][0]-way[0][0],way[1][1]-way[0][1]);if(l>cut)break;cut-=l;way.shift()}
+    if(first&&long>130&&hypot(a.at.x-x,a.at.z-z)>95){let cut=long-112;while(way.length>2){const l=hypot(way[1][0]-way[0][0],way[1][1]-way[0][1]);if(l>cut)break;cut-=l;way.shift()}
      const l=hypot(way[1][0]-way[0][0],way[1][1]-way[0][1]),k=min(1,cut/l),p=[way[0][0]+(way[1][0]-way[0][0])*k,way[0][1]+(way[1][1]-way[0][1])*k]
-     if(hypot(p[0]-x,p[1]-z)>75){way[0]=p;a.put(p[0],p[1],atan2(way[1][0]-p[0],way[1][1]-p[1]))}}
-    first=false;a.follow(way,{speed:wheels()?17.5:14})
+     if(hypot(p[0]-x,p[1]-z)>62){way[0]=p;a.put(p[0],p[1],atan2(way[1][0]-p[0],way[1][1]-p[1]))}}
+    first=false;a.follow(way,{speed:wheels()?21:18.5})
    }
    const d=hypot(a.at.x-s.p.x,a.at.z-s.p.z);if(d<95&&state.men.length<2)crew()
    police.gate(a.at.z<YARD.gate+5&&abs(a.at.x-YARD.x)<8||police.gateOpen&&hypot(a.at.x-YARD.x,a.at.z-YARD.gate)<9)
@@ -389,7 +391,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // Not found: it is not forgotten, but they look for him no more.
  const pardon=()=>{state.heat*=.3;hurt.clear();state.grave=0;state.witness=null}
  function*pursuit(){
-  state.stage='called';yield*rest(2.2)
+  state.stage='called';yield*rest(1)
   // Here at their own door: they come out and run, no car is needed for that.
   if(!wheels()&&!state.stolen&&hypot(s.p.x-YARD.x,s.p.z-YARD.z-6)<NEAR){const end=yield*sally();if(end!=='car')return end}
   const car=police.cars.filter(a=>!(police.driving&&police.seat.car===a)&&(!police.seat.car||police.seat.state==='out'||police.seat.car!==a)).sort((a,b)=>hypot(a.g.position.x-YARD.x,a.g.position.z-91)-hypot(b.g.position.x-YARD.x,b.g.position.z-91))[0]
@@ -407,8 +409,8 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    yield*until(()=>state.men.every(a=>a.model),30);if(!state.men.every(a=>a.model))break
    if(s.custody)break
    const men=state.men,out=men.every(a=>!a.aboard);men[B].task={k:'chase',side:1.1};men[A].task={k:'chase',side:-1.1}
-   yield*until(()=>car.ai.speed<.3,3)
-   if(!out)yield*both(getOut(men[A],-1),(function*(){yield*rest(.3);yield*getOut(men[B],1)})())
+   yield*until(()=>car.ai.speed<.5,3)
+   if(!out)yield*both(getOut(men[A],-1),(function*(){yield*rest(.12);yield*getOut(men[B],1)})())
    // The way on foot is known already from looking for the way of the car.
    if(field?.foot?.length&&hypot(s.p.x-field.x,s.p.z-field.z)<4)for(const a of men)a.nav={way:field.foot.map(p=>({...p})),whole:true,rest:1,see:.3}
    state.stage='chase';say(men[A],LINES.seen,2.4)
@@ -491,13 +493,13 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(state.grip>=1){s.strike=null;if(a!==men[0])men.reverse();return 'caught'}
    if(s.strike&&!state.give){near=max(0,near-dt);continue}
    near+=dt*(state.give?3:s.speed<2?1.7:.75)*(up.length>1&&up.every(b=>far(b)<1.6)?1.4:1)
-   if(near>.8){if(a!==men[0]){men.reverse()}return 'caught'}
+   if(near>.55){if(a!==men[0]){men.reverse()}return 'caught'}
   }
  }
  // ---- taken -----------------------------------------------------------------------------
  const halt=()=>{s.meet={go:new V(),face:s.angle,law:true}}
  // He is walked somewhere, not carried: along the ground, round what is there.
- function*lead(x,z,{pace=1.4,stop=.22,face=null,most=8+hypot(x-s.p.x,z-s.p.z)/pace*1.7,direct=false}={}){
+ function*lead(x,z,{pace=2.5,stop=.22,face=null,most=8+hypot(x-s.p.x,z-s.p.z)/pace*1.7,direct=false}={}){
   const n={},go=new V();let t=0,stuck=0,wait=0;s.meet={go,face:null,law:true}
   for(;;){
    const l=hypot(x-s.p.x,z-s.p.z);if(l<stop)break
@@ -506,12 +508,18 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    // He does not go without the one who holds him.
    const A=state.men.find(a=>a.model&&a.task?.k==='escort'&&a.task.grip),slack=!direct&&A&&far(A)>1.9&&wait<5;if(slack)wait+=1/60
    if(q.waiting)stuck=0
-   go.set(q.x,0,q.z).multiplyScalar(slack||q.waiting?0:min(pace,.35+l*1.4));if(slack)stuck=0
+   go.set(q.x,0,q.z).multiplyScalar(slack||q.waiting?0:min(pace,.6+l*2.2));if(slack)stuck=0
    s.meet.face=null
    const dt=yield;t+=dt;stuck=s.speed<.18?stuck+dt:max(0,stuck-dt*2)
    if(t>most||stuck>(direct?3:5)){yield*fade(()=>{s.p.set(x,(ph.floor(new V(x,s.p.y+.3,z),1,3)?.y??s.p.y)+.02,z);ph.place()});break}
   }
   go.set(0,0,0);if(face!==null){s.meet.face=face;yield*until(()=>abs(diff(face,s.angle))<.12,2)}else s.meet.face=s.angle
+ }
+ // Up into the back of the car and down from it, with their hands under his
+ // arms: along the steps, not against them.
+ function*lift(points,face,time){
+  halt();s.meet.face=face;const at=[s.p.clone(),...points],l=at.slice(1).map((p,i)=>p.distanceTo(at[i])),all=l.reduce((a,b)=>a+b,0)||1
+  for(let t=0;t<1;){t=min(1,t+(yield)/time);let d=ease(t,0,1)*all,i=0;while(i<l.length-1&&d>l[i])d-=l[i++];s.p.lerpVectors(at[i],at[i+1],min(1,d/(l[i]||1)));s.ground=true;s.verticalSpeed=0;ph.place()}
  }
  const click=()=>{c.a.play('door');c.a.play('pickup')}
  function stopAll(){if(s.using)s.use='stop';s.strike=null;s.seek=null;s.strafe=false;s.fight=0;s.lay=false;s.carry&&c.act('drop')}
@@ -519,19 +527,19 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   // From behind: he is turned round, both hands are taken back, one ring, then the other.
   // Taken down from what he stands on, or out from behind it.
   {const f=foot(A),l=far(A);if(l>1.35||abs(s.p.y-f.y)>.4&&l<2.9){const k=.62/(l||1),a=s.p.clone(),b=new V(f.x+(s.p.x-f.x)*k,0,f.z+(s.p.z-f.z)*k);b.y=(ph.floor(new V(b.x,f.y+.3,b.z),1,2)?.y??f.y)+.02
-   halt();for(let t=0;t<1;){t=min(1,t+(yield)/.55);const e=ease(t,0,1);s.p.lerpVectors(a,b,e);s.p.y+=sin(PI*e)*.12;ph.place()}}}
+   halt();for(let t=0;t<1;){t=min(1,t+(yield)/.4);const e=ease(t,0,1);s.p.lerpVectors(a,b,e);s.p.y+=sin(PI*e)*.12;ph.place()}}}
   const f=foot(A),face=atan2(s.p.x-f.x,s.p.z-f.z);halt();s.meet.face=face;A.task={k:'escort',off:[0,-.56],grip:'wrists'};A.after=hands
-  if(A.model)say(A,LINES.grab,2.2);state.pull=1.5
+  if(A.model)say(A,LINES.grab,2.2);state.pull=.8
   // The other one comes round to where he would run to.
   let side=1;if(B?.model){const q=foot(B);side=sin(atan2(q.x-s.p.x,q.z-s.p.z)-face)<0?-1:1;B.task={k:'post',face,side}}
   film(()=>-(face-side*.95),.95)
-  yield*until(()=>abs(diff(face,s.angle))<.15&&far(A)<.75,3)
-  yield*rest(.75);want=1;yield*until(()=>cuffed>=.45,2.5);click();yield*until(()=>cuffed>=.98,3);yield*rest(.15);click();wantUp=0;yield*rest(.55)
+  yield*until(()=>abs(diff(face,s.angle))<.25&&far(A)<.8,1.6)
+  yield*rest(.12);want=1;yield*until(()=>cuffed>=.45,1.5);click();yield*until(()=>cuffed>=.98,1.5);click();wantUp=0;yield*rest(.15)
  }
  // One hand stays on the cuffs, the other goes down his sides and his pockets.
  function*search(A){
   A.task={k:'escort',off:[0,-.50],grip:'search',u:0};c.a.play('cloth')
-  for(let t=0;t<2.6;){t+=yield;A.task.u=t/2.6}
+  for(let t=0;t<1.3;){t+=yield;A.task.u=t/1.3}
  }
  // From in front and to one side, or from wherever there is room for the view.
  let picked=0,pickedAt=-9
@@ -566,26 +574,26 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(s.p.z>YARD.gate-.6||abs(s.p.x-YARD.x)>7.6){yield*lead(YARD.x+1.7,YARD.gate+2.4);yield*lead(YARD.x+1.7,YARD.gate-1.6)}
    return yield*inside(A,B)
   }
-  const tail=car.ai.local(1.8,0,-3.7),toTail=()=>B.task={k:'go',x:tail.x,z:tail.z,pace:2.6,yaw:car.ai.at.yaw}
+  const tail=car.ai.local(-1.7,0,-3.9),toTail=()=>B.task={k:'go',x:tail.x,z:tail.z,pace:4,yaw:car.ai.at.yaw}
   // Between the two of them as far as the car; the second one opens it.
   if(hypot(tail.x-s.p.x,tail.z-s.p.z)>7.5)B.task={k:'escort',off:[-.50,-.16],grip:'right',second:true,beside:true};else toTail()
   car.tailWant=0
   const spot=car.ai.local(0,0,-4.65);let open=false
-  yield*both((function*(){yield*lead(spot.x,spot.z,{pace:1.55,stop:.3});open=true})(),(function*(){if(B.task.k==='escort'){yield*until(()=>open||hypot(spot.x-s.p.x,spot.z-s.p.z)<5.5,40);toTail()}yield*until(()=>B.task.done||far(B,tail)<.7||open,40);car.tailWant=1;car.ai.ramp(true);c.a.play('door');yield*rest(2);if(Math.random()<.7)say(A,LINES.walk)})())
+  yield*both((function*(){yield*lead(spot.x,spot.z,{pace:2.7,stop:.35});open=true})(),(function*(){if(B.task.k==='escort'){yield*until(()=>open||hypot(spot.x-s.p.x,spot.z-s.p.z)<5.5,40);toTail()}yield*until(()=>B.task.done||far(B,tail)<.7||open,40);car.tailWant=1;car.ai.ramp(true);c.a.play('door');yield*rest(.35);if(Math.random()<.7)say(A,LINES.walk)})())
   car.tailWant=1;car.ai.ramp(true);yield*board(A,B)
   yield*home(A,B)
  }
  const deck=(x,z)=>state.car.ai.local(x,.745,z)
  function*board(A,B){
-  const car=state.car,a=car.ai;yield*lead(...xz(a.local(0,0,-4.42)),{stop:.18,face:a.at.yaw,most:6})
-  A.task={k:'escort',off:[.1,-.62],grip:null};s.stoop=true;yield*rest(.35)
-  const seat=deck(-.05,-1.95);yield*lead(seat.x,seat.z,{pace:.85,stop:.10,direct:true,most:7})
+  const car=state.car,a=car.ai;yield*lead(...xz(a.local(0,0,-4.42)),{stop:.25,face:a.at.yaw,most:4})
+  A.task={k:'escort',off:[.1,-.62],grip:null};s.stoop=true;yield*rest(.08)
+  c.a.play('cloth');yield*lift([a.local(0,.30,-3.95),a.local(0,.62,-3.35),deck(-.02,-2.8),deck(-.05,-1.95)],a.at.yaw,1.15)
   // Turned round with his back to the bench at the left side, and down.
-  s.meet.face=a.at.yaw+PI/2;yield*until(()=>abs(diff(s.meet.face,s.angle))<.14,2.5)
+  s.meet.face=a.at.yaw+PI/2;yield*until(()=>abs(diff(s.meet.face,s.angle))<.3,1.2)
   s.meet=null;s.bench={back:.50,top:.36,angle:s.angle};s.rest='down';yield*until(()=>s.seated==='sit',4)
-  s.stoop=false;s.custody='ride';ride();
-  const p=a.local(.4,0,-4.3);A.task={k:'go',x:p.x,z:p.z,pace:1.4,yaw:a.at.yaw,stop:.3};yield*until(()=>A.task.done,3);inBack(A);yield*rest(2.3)
-  car.tailWant=0;c.a.play('door');a.ramp(false);yield*getIn(B,-1)
+  s.stoop=false;s.custody='ride';ride();{const d=beside(-1);B.task={k:'go',x:d.x,z:d.z,pace:3.4,yaw:a.at.yaw}}
+  const p=a.local(.4,0,-4.3);A.task={k:'go',x:p.x,z:p.z,pace:2.6,yaw:a.at.yaw,stop:.35};yield*until(()=>A.task.done,1.6);inBack(A);yield*rest(1)
+  car.tailWant=0;c.a.play('door');yield*getIn(B,-1);a.ramp(false)
  }
  const xz=v=>[v.x,v.z]
  // While he is on the bench he goes where the car goes.
@@ -597,39 +605,39 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  }
  function*home(A,B){
   const car=state.car,a=car.ai;state.stage='ride';state.skip=false
-  let way=route(car,0,0,true);a.follow(way,{speed:12.5});let t=0,cut=false
+  let way=route(car,0,0,true);a.follow(way,{speed:17});let t=0,cut=false
   while(a.busy){
    t+=yield;police.gate(hypot(a.at.x-YARD.x,a.at.z-YARD.gate)<17)
    // A long way is not driven to the end before his eyes.
-   if(!cut&&a.left>95&&!a.turning&&(state.skip||t>26)){cut=true;state.skip=false
-    yield*fade(()=>{const west=way.at(-5)?.[0]<YARD.x||true,x=YARD.x-(way.length>5&&way[way.length-6][0]>YARD.x?-62:62);a.put(x,101,x<YARD.x?PI/2:-PI/2);way=route(car,0,0,true);a.follow(way,{speed:11})})}
+   if(!cut&&a.left>70&&!a.turning&&(state.skip||t>4.5)){cut=true;state.skip=false
+    yield*fade(()=>{const west=way.at(-5)?.[0]<YARD.x||true,x=YARD.x-(way.length>5&&way[way.length-6][0]>YARD.x?-30:30);a.put(x,101,x<YARD.x?PI/2:-PI/2);way=route(car,0,0,true);a.follow(way,{speed:15})})}
    if(t>140){a.put(YARD.x,YARD.z+3.6,PI);break}
   }
   a.stop();state.stage='held';police.gate(true)
-  yield*until(()=>a.speed<.1,2);yield*rest(.4)
-  yield*getOut(B,-1);const at=a.local(-1.35,0,-4.0);B.task={k:'go',x:at.x,z:at.z,pace:1.9,yaw:a.at.yaw};yield*until(()=>B.task.done,9)
-  car.tailWant=1;c.a.play('door');a.ramp(true);yield*rest(.8)
-  const down=a.local(.12,0,-4.45);yield*climbOut(A,REAR,1,a.at.yaw+PI);rise(A,down.x,down.z,a.at.yaw+PI)
-  yield*rest(.4);say(A,'নাম!');s.stoop=true
+  yield*until(()=>a.speed<.3,1.5)
+  yield*both((function*(){yield*getOut(B,-1);const at=a.local(-1.35,0,-4.0);B.task={k:'go',x:at.x,z:at.z,pace:3.6,yaw:a.at.yaw}})(),(function*(){yield*rest(.5)
+  car.tailWant=1;c.a.play('door');a.ramp(true);yield*rest(.2)
+  const down=a.local(.12,0,-4.45);yield*climbOut(A,REAR,1,a.at.yaw+PI);rise(A,down.x,down.z,a.at.yaw+PI)})())
+  yield*rest(.05);say(A,'নাম!');s.stoop=true
   s.rest='up';yield*until(()=>!s.rest,4)
   riding=false;s.custody='held';ph.offBoard();ph.place();halt()
   A.task={k:'escort',off:[.55,.9]}
-  const out=a.local(0,0,-4.42);yield*lead(out.x,out.z,{pace:.9,stop:.2,direct:true,most:6});s.stoop=false
+  const out=a.local(0,0,-4.42);c.a.play('cloth');yield*lift([deck(-.02,-2.8),a.local(0,.62,-3.35),a.local(0,.30,-3.95),new V(out.x,(ph.floor(new V(out.x,a.at.y+.5,out.z),.5,2)?.y??a.at.y)+.02,out.z)],a.at.yaw+PI,1.05);s.stoop=false
   A.task={k:'escort',grip:'arm'};B.task={k:'go',x:100.7,z:84.6,pace:1.6}
   car.tailWant=0;a.ramp(false)
   yield*inside(A,B)
  }
  function*inside(A,B){
   police.gate(false);const side=104.0
-  if(s.p.z>89.5){yield*lead(side,94.2);yield*lead(side,88.2)}yield*lead(YARD.x+.2,86.9);B.task={k:'go',x:100.7,z:84.6,pace:1.6}
+  if(s.p.z>89.5){yield*lead(side,94.2);yield*lead(side,88.2)}yield*lead(YARD.x+.2,86.9);B.task={k:'go',x:100.7,z:84.6,pace:3}
   yield*lead(DESK.x,DESK.z,{face:PI,stop:.16});A.task={k:'escort',grip:'arm'}
-  yield*rest(.6);say(A,LINES.desk[0],2.8);yield*rest(3);if(desk.model)say(desk,LINES.desk[1],4);yield*rest(3.6)
+  yield*rest(.15);say(A,LINES.desk[0],2.8);yield*rest(2);if(desk.model)say(desk,LINES.desk[1],4);yield*rest(2.2)
   yield*lead(104.6,85.05);police.cell(0);state.cell=1;c.a.play('door')
   yield*lead(DOOR.x,DOOR.z,{stop:.18});say(A,LINES.cell[0]);yield*lead(DOOR.x+.02,82.9,{stop:.2,direct:true});yield*lead(CELL.x,CELL.z,{stop:.2,face:PI})
   yield*until(()=>far(A)<1.1,2.5)
-  A.task={k:'escort',off:[0,-.56],grip:'wrists'};yield*until(()=>far(A)<.72,3);yield*rest(.5);click();want=0;yield*until(()=>cuffed<.5,2);click();yield*until(()=>cuffed<=.02,2)
-  A.task={k:'go',x:DOOR.x+.05,z:84.55,pace:1.2,yaw:PI};yield*until(()=>A.task.done&&foot(A).z>84.0,8)
-  state.cell=0;yield*rest(.9);click();s.meet=null;s.custody='cell'
+  A.task={k:'escort',off:[0,-.56],grip:'wrists'};yield*until(()=>far(A)<.8,1.5);yield*rest(.1);click();want=0;yield*until(()=>cuffed<.5,2);click();yield*until(()=>cuffed<=.02,2)
+  A.task={k:'go',x:DOOR.x+.05,z:84.55,pace:2.4,yaw:PI};yield*until(()=>A.task.done&&foot(A).z>84.0,6)
+  state.cell=0;yield*rest(.3);click();s.meet=null;s.custody='cell'
   say(A,LINES.cell[1]);s.jail.from='cell';s.jail.left=max(s.jail.left,20);state.heat=0;hurt.clear();state.grave=0;c.save()
   yield*rest(1.5);A.task={k:'go',x:104.4,z:84.9,pace:1.1,yaw:PI*.9}
   yield*jail(A)
@@ -646,7 +654,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   }
   state.sleep=false;dim.style.opacity=0;const paid=state.bail;state.bail=false
   if(A?.model){A.task={k:'go',x:DOOR.x+.75,z:84.75,pace:1.3,yaw:PI};yield*until(()=>A.task.done,7)}
-  click();state.cell=1;s.custody=null;s.jail=null;state.stage='free';state.heat=0
+  click();state.cell=1;s.custody=null;s.jail=null;s.freed=s.lived;state.stage='free';state.heat=0
   if(A?.model)say(A,LINES.free,3.5);c.tell(paid?'জামিনে ছাড়া পেলেন':'সাজা শেষ, আপনি মুক্ত');c.save()
   yield*until(()=>s.p.z>84.2,40);yield*until(()=>hypot(s.p.x-DOOR.x,s.p.z-83.6)>2.2,30);state.cell=0
   yield*until(()=>hypot(s.p.x-YARD.x,s.p.z-YARD.z)>16,60);clear();state.stage=null
@@ -659,7 +667,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // ---- what counts --------------------------------------------------------------------------
  function crime(kind,who,weight=1){
   if(s.custody||s.jail)return
-  state.heat=min(12,state.heat+weight);state.last=state.clock
+  state.heat=min(12,state.heat+weight);state.last=state.clock;if(kind!=='rob'||who)ph.memory?.wrong({hit:'run',blow:'hit',evict:'hit',rob:'rob'}[kind]||'seen',who?.police?null:who)
   if(['theft','rob','trespass'].includes(kind)||who?.police)state.grave=min(9,state.grave+(who?.police?1:weight))
   else{
    // The fifth one: now somebody has had enough of it, and rings them.

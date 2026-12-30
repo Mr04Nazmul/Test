@@ -48,6 +48,17 @@ export function gardens(ctx, kit) {
       );
     clearView(s);
   };
+  // The body of a field as seen from afar. Close by the plants themselves stand
+  // there: it sinks away under them, or it would hide his legs like a blanket.
+  const mass = mat.clone();
+  mass.onBeforeCompile = (s) => {
+    mat.onBeforeCompile(s);
+    s.vertexShader = s.vertexShader.replace("#include <project_vertex>", `#ifdef USE_INSTANCING
+      {vec3 at=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;transformed.y*=smoothstep(13.,30.,distance(at.xz,cameraPosition.xz));}
+      #endif
+      #include <project_vertex>`);
+  };
+  mass.customProgramCacheKey = () => "field from afar";
   const leaves = grid(4, 7, (u, v) => [
     (u - 0.5) * Math.pow(sin(PI * v), 0.74),
     v * 0.54 - 0.84 * v * v + 0.16 * Math.abs(u - 0.5) * sin(v * PI),
@@ -385,8 +396,8 @@ export function gardens(ctx, kit) {
         const baseCount=scene.children.length
                 put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xd4b849:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
         if(!flood && !mud){
-          const mass=mustard?0xd3b12a:garden?0x618837:ripe?0xb69b39:0x6c9238
-          put(crop,mat,mass,x-.26+width*.46,2.05,z-.25+depth*.48,width*.92,garden?.19:mustard?.6:ripe?.69:.55,depth*.96)
+          const tint=mustard?0xd3b12a:garden?0x618837:ripe?0xb69b39:0x6c9238
+          put(crop,mass,tint,x-.26+width*.46,2.05,z-.25+depth*.48,width*.92,garden?.19:mustard?.6:ripe?.69:.55,depth*.96)
         }
         // Out in the country a whole field is a few draws, not two to every bed.
         if(!far)finish(baseCount,2400)

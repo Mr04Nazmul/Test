@@ -22,6 +22,8 @@ const surfaces = {
 };
 const clamp = (a, b) => Math.max(-b, Math.min(a, b));
 const up = new V(0, 1, 0);
+// The wheels stand on the ground, not on somebody lying or standing there.
+const people = new Set([0x2, 0x4, 0x10]), bare = (c) => !people.has(c.collisionGroups() >>> 16) && c.solverGroups() >>> 16 !== 0x10;
 export function running(
   world,
   id,
@@ -182,6 +184,7 @@ export function running(
         undefined,
         undefined,
         body,
+        bare,
       );
       w.ground = !!hit && hit.normal.y > 0.45 && normal.y > 0.32;
       w.y = w.ground ? clamp(0.63 - hit.timeOfImpact, 0.085) + 0.35 : 0.278;

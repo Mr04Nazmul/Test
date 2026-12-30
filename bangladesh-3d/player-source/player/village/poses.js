@@ -29,6 +29,10 @@ export const chores=({u,hipY,stand,wave})=>{
   basket:[18,1.7,(h,f)=>{const a=wave(f),b=wave(f,1,.25);floor(h,.34+.02*b);h.head(.36,.06*a);h.hold(1,[(-.09+.04*a)*u,(.27+.035*b)*u,(.36+.02*a)*u],[1,-.5,-.3]);h.hold(0,[(.10+.03*b)*u,(.26-.03*a)*u,.36*u],[1,-.5,-.3])}],
   linen:[20,3.6,(h,f)=>{const a=part(f,.05,.35)*(1-part(f,.55,.85));floor(h,.30-.06*a);h.head(.32-.05*a);for(const s of [0,1])h.hold(s,[S(s)*(.07+.15*a)*u,(.17+.20*a)*u,(.36-.04*a)*u],[1,-.4,-.3])}],
   book:[12,5,(h,f)=>{floor(h,.28+.012*wave(f));h.head(.40+.02*wave(f,2),.07*wave(f));for(const s of [0,1])h.hold(s,[S(s)*.075*u,.235*u,.30*u],[1,-.5,-.4])}],
+  // Somebody stands in the room: the work rests in the lap, she looks up at him,
+  // straight ahead or to either side; or shrinks back when he comes too close.
+  ...Object.fromEntries([['seen',0],['seen-l',.85],['seen-r',-.85]].map(([n,side])=>[n,[16,3.2,(h,f)=>{const a=.5+.5*wave(f,2),w=wave(f);floor(h,.14+.02*w);h.head(-.34+.05*wave(f,3),side+.05*w);h.hold(0,[.12*u,.22*u,.27*u],[1,-.4,-.3]);h.hold(1,[(-.15+.04*a)*u,(.24+.16*a)*u,(.27+.08*a)*u],[1,-.5,-.3])}]])),
+  shrink:[14,1.3,(h,f)=>{const w=wave(f,2);floor(h,-.12+.02*w);h.head(-.12,.38+.04*w);h.hold(0,[.10*u,(.62+.02*w)*u,.26*u],[1,-.6,-.2]);h.hold(1,[-.09*u,(.57-.02*w)*u,.29*u],[1,-.6,-.2])}],
   weed:[18,2.8,(h,f)=>{const a=part(f,.10,.30)*(1-part(f,.55,.80)),w=wave(f,3)*a;low(h,.55+.14*a);h.head(.34,.10*wave(f));h.hold(1,[(-.07+.02*w)*u,mix(.34,.10,a)*u,mix(.30,.46,a)*u],[1,-.3,-.3]);h.hold(0,[.12*u,mix(.36,.16,a)*u,mix(.26,.40,a)*u],[1,-.3,-.3])}],
  }
 }

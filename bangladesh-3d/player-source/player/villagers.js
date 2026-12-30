@@ -221,7 +221,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       a.lip=a.appearance?speakingFace(model,a.figure||a.appearance):null
       a.pose=residentMotion(model,world,()=>manner?.reset())
       const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x,pos.y,pos.z))
-      const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass),body)
+      const collider=world.createCollider(R.ColliderDesc.capsule(a.h/2-a.cfg.capsuleRadius,a.cfg.capsuleRadius).setMass(a.cfg.mass).setSolverGroups(0x0010ffdf),body)
       const control=world.createCharacterController(a.cfg.skinWidth)
       control.enableSnapToGround(a.cfg.footSnapDistance)
       control.enableAutostep(a.cfg.stepHeight,a.cfg.stepMinWidth,false)

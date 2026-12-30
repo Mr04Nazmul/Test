@@ -37,8 +37,8 @@ export function patrol(a,ph,{ground,ahead}){
  // Forwards, back and forwards again, to face the other way.
  function about(yaw){turns={yaw,k:1,n:0,left:.95};v=0}
  function drive(o,want,dt){
-  const acc=want>v?3.2:7;v+=clamp(want-v,-acc*dt,acc*dt)
-  steer+=clamp(clamp(o,-LOCK,LOCK)-steer,-1.9*dt,1.9*dt)
+  const acc=want>v?5.4:11;v+=clamp(want-v,-acc*dt,acc*dt)
+  steer+=clamp(clamp(o,-LOCK,LOCK)-steer,-2.8*dt,2.8*dt)
   at.yaw+=v*tan(steer)/BASE*dt
   // It runs on its rear axle.
   const rx=at.x-sin(at.yaw)*0,rz=at.z-cos(at.yaw)*0;at.x=rx+sin(at.yaw)*v*dt;at.z=rz+cos(at.yaw)*v*dt;spin=v*dt/.385
@@ -53,7 +53,7 @@ export function patrol(a,ph,{ground,ahead}){
     turns.side??=d>0?1:-1;turns.left-=abs(v*tan(steer)/BASE)*dt
     // Not over anybody who is still in the way of its nose or its tail.
     const shut=ahead(at,v,0,turns.k,4.2)&&(turns.wait=(turns.wait||0)+dt)<7
-    if(shut)drive(steer,0,dt);else drive(turns.side*turns.k*LOCK,abs(steer-turns.side*turns.k*LOCK)>.25&&abs(v)>.4?0:2.3*turns.k,dt)
+    if(shut)drive(steer,0,dt);else drive(turns.side*turns.k*LOCK,abs(steer-turns.side*turns.k*LOCK)>.25&&abs(v)>.4?0:3.6*turns.k,dt)
     if(turns.left<0){turns.k*=-1;turns.n++;turns.left=1.0}
    }
   }else if(line){
@@ -65,7 +65,7 @@ export function patrol(a,ph,{ground,ahead}){
    off+=clamp((room?1.9:block?off:0)-off,-1.6*dt,1.6*dt)
    const h=o.yaw??atan2(o.x-here.x,o.z-here.z),tx=o.x-cos(h)*off,tz=o.z+sin(h)*off
    const ang=diff(atan2(tx-at.x,tz-at.z),at.yaw),bend=abs(diff(atan2(far.x-o.x,far.z-o.z),at.yaw))
-   let want=min(limit,sqrt(2*2.4*max(0,left-.1))+.25,bend>.12?max(2.6,limit*(1-bend*.85)):limit)
+   let want=min(limit,sqrt(2*5.2*max(0,left-.1))+.25,bend>.12?max(3.4,limit*(1-bend*.8)):limit)
    if(block){
     wait+=dt;const gapTo=block.d-(block.stop?2.1:1.2)
     if(!room||block.stop)want=min(want,gapTo<=.2?0:sqrt(2*4*gapTo));else want=min(want,6.5,sqrt(2*4*max(0,gapTo))+max(0,off-1)*3)
