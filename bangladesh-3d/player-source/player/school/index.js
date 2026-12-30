@@ -256,7 +256,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(!act&&g.set&&p.actor?.phase!==undefined);else if(x.stride)p.phase+=(g.k==='game'||act?v:v*(p.lag>0&&p.near&&!p.stop?1.32:1))*dt/(x.stride*p.k);else if(c==='ride')p.phase+=v*dt/(p.kind==='05'?3.2:2.6);else if(c!=='kick')p.phase+=dt/x.dur
   if(c==='ride')p.roll+=v*dt
  }
- const far=(p)=>{pos.set(p.px,p.py+.8,p.pz);ball.center.copy(pos);return p.dist<limits.far&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz))&&(p.dist<4||frustum.intersectsSphere(ball))}
+ const far=(p)=>{pos.set(p.px,p.py+.8,p.pz);ball.center.copy(pos);return p.dist<limits.far&&!s.unseen?.has(p)&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz))&&(p.dist<4||frustum.intersectsSphere(ball))}
  let place=p=>{ // figure to world
   const g=p.leg,sit=p.sat;let y=p.py;if(p.down){q.copy(p.down.q);pos.copy(p.down.pos);const b=p.a.build||1;size.set(p.k*b,p.k,p.k*b);return m.compose(pos,q,size)}
   q.setFromAxisAngle(Y,p.yaw)

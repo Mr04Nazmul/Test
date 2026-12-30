@@ -27,6 +27,7 @@ import {second,setSecond} from '../sky.js'
 import {height,bank} from '../world.js'
 import {sight} from '../sight.js'
 import {blocking} from './blocking.js'
+import {arms} from './sidearms.js'
 import {roadLevel} from './school/road.js'
 const V=T.Vector3,Y=new V(0,1,0)
 function props(scene,man,s,c){
@@ -127,6 +128,7 @@ export async function start({scene,cam,canvas,bank}){
  let d=BACK,tall=1.02,stand,veil=0,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
  let veiling=false,cut=0,bob=null;const hides=blocking(ph,s,cam)
  const look_=new V()
+ const armed=arms(scene)
  const veils=(x,y,z)=>{
   const c=cam.position
   // The lens is not to be in anybody, however near it is to him.
@@ -159,6 +161,7 @@ export async function start({scene,cam,canvas,bank}){
   seated?.();seated=null
   const part=c.update(dt);c.glass.show(manual?1:part)
   people.update(dt);duel(dt)
+  {const L=ph.law,l=L?[[L.guard,'rifle'],...[...new Set([...L.state.men||[],...L.state.spare||[]])].map(a=>[a,'pistol'])]:[];armed.paint(l,s.p)}
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);seated=ph.law.present();air(dt)
   ph.transport?.paint();ph.boats?.paint();fares_.paint();ph.wreck.tick(dt)
