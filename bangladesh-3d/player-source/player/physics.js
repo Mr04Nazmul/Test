@@ -85,9 +85,15 @@ export async function physics(scene,p){
  }
  let prior=''
  let known=null
+ // Others who are on their way to him from afar need ground under them too.
+ let since=0,others=[],afield=()=>[]
+ const reached=b=>others.some(o=>b.distanceToPoint(o)<9)
  function region(force=false){
   const id=key(p.x,p.z)
-  if(!force&&prior===id)return
+  if(!force&&prior===id){
+   if((since+=1)<20)return
+   since=0;const had=others.length;others=afield();if(had||others.length)lay();return
+  }
   prior=id
   const fresh=[];scene.userData.nearSolids?.(p.x,p.z,o=>{if(o.cover)return shade(o);const {pos,size,q,type}=o;add(pos,size,q,type);fresh.push({pos,size,q})});known?.ways?.add(fresh)
   const keys=new Set()
@@ -97,13 +103,18 @@ export async function physics(scene,p){
   }
   shades(keys)
   for(let [k,cs] of active)if(!keys.has(k)){cs.forEach(remove);active.delete(k)}
+  others=afield();lay()
+ }
+ function lay(){
   for(let t of tiles){
-   let near=t.b.distanceToPoint(p)<32
+   let near=t.b.distanceToPoint(p)<32||reached(t.b)
    if(near&&!t.c)t.c=solid(R.ColliderDesc.trimesh(t.g.attributes.position.array,new Uint32Array(t.g.index.array)),t.type)
    if(near&&t.c&&t.surface)roadType.set(t.c.handle,t.surface)
    if(!near&&t.c){remove(t.c);t.c=null}
   }
  }
+ // Land that is there, but not solid as long as he is far from it.
+ const unlaid=(x,z)=>tiles.some(t=>!t.c&&x>=t.b.min.x&&x<=t.b.max.x&&z>=t.b.min.z&&z<=t.b.max.z)
  // Two leaves to a door. One that swings lets him be, and is solid again
  // where it comes to rest as soon as he is out of its way.
  const LEAF=new V(.25,1.03,0),turned=new T.Quaternion(),spot=new V()
@@ -296,7 +307,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,get carrier(){return bearer},advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
+ const simulation={R,unlaid,set afield(f){afield=f},near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,get carrier(){return bearer},advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b

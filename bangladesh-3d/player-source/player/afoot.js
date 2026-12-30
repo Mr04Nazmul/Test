@@ -22,7 +22,9 @@ export function afoot(ph){
   const kept=collider?.collisionGroups();collider?.setCollisionGroups(0)
   const way=ph.route(new V(p.x,p.y,p.z),new V(x,p.y,z));if(collider)collider.setCollisionGroups(kept);return way
  }
- const deep=(x,y,z)=>{const f=ph.floor(new V(x,y+.5,z),.3,4);return !f||f.y<-.5}
+ // The ground is solid only round the player. Where it is not there yet nobody can
+ // tell water by it: the map, which the way comes from, has none in the way.
+ const deep=(x,y,z)=>{const f=ph.floor(new V(x,y+.5,z),.3,4);return f?f.y<-.5:!ph.unlaid(x,z)}
  // ---- the way ----------------------------------------------------------------
  // At the police station the doors and gates move: there it is felt out on the
  // spot. Everywhere else the map of the village knows.
