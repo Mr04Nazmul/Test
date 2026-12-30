@@ -118,6 +118,7 @@ export function running(
     steer = 0,
     crank = 0,
     hold = 0.68,
+    climb = 0, // what held it back on its way up, in the step before
     speed = 0;
   function load(kg) {
     if (!Number.isFinite(kg) || kg < 0 || kg > 200)
@@ -173,7 +174,8 @@ export function running(
       v.z *= k;
     }
     let contacts = 0,
-      grips = 0;
+      grips = 0,
+      rise = 0;
     for (const w of axles) {
       const start = new V(w.x, 0.63, w.z).applyQuaternion(rot).add(p);
       const hit = world.castRayAndGetNormal(
@@ -238,7 +240,10 @@ export function running(
         // Three wheels parked on the grass of the verge: he stands on the pedals to
         // get them on to the road. Faster than a walk that does not help.
         if (track && !cart && !walking && drive > 0)
-          drive += 1.5 * Math.max(0, roll - 0.021) * spring * 0.9 * motor * Math.max(0, 1 - (speed / 3.4) ** 2);
+          drive += 1.5 * Math.max(0, roll - 0.021) * spring * 0.9 * motor * Math.max(0, 1 - (speed / 3.4) ** 2)
+            // The edge of the road is a hand high and steep: slowly, with all his weight.
+            + 0.45 * climb * motor * Math.max(0, 1 - (speed / 2) ** 2);
+        if (track) rise += spring * Math.max(0, forward.y);
         resistance =
           clamp(long * 16, 1) *
             (roll * spring +
@@ -265,6 +270,7 @@ export function running(
       );
       w.spin += (long * dt) / 0.35;
     }
+    climb = rise;
     if (contacts) hold = grips / contacts;
     // On its side in the mud it stays where it is.
     if (deep > 0.62 && !contacts) {

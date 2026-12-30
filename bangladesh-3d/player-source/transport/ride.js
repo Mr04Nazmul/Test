@@ -55,7 +55,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   // Down beside the saddle, on the side he got on from if there is room.
   const exit = () => {
     for (const k of [sides.k, -sides.k]) {
-      const stand = ph.footing(local(k * 0.555, 0, -0.12), cart.body);
+      const stand = ph.foothold(local(k * 0.555, 0, -0.12), cart.body);
       if (stand) return { k, stand };
     }
   };
@@ -94,7 +94,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   function toggle() {
     if (state === "walk") {
       if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35) return false;
-      if (!ph.footing(sides.stand(sides.k), cart.body)) return false;
+      if (!ph.foothold(sides.stand(sides.k), cart.body)) return false;
       const k = sides.k,
         at = inside(s.p),
         turn = -k * wrap(s.angle - yawOf());

@@ -24,7 +24,7 @@ export function wayRound(ph, model, body, here, there, solid, round) {
   const spots = [from, goal];
   for (const [x, z] of round) {
     const p = new V(x, 0, z);
-    if (ph.footing(model.localToWorld(p.clone()).setY(here.y), body)) spots.push(p);
+    if (ph.foothold(model.localToWorld(p.clone()).setY(here.y), body)) spots.push(p);
   }
   const far = spots.map((_, i) => (i ? Infinity : 0)),
     via = [],

@@ -96,7 +96,7 @@ async function unit(scene, s, ph, man, id, offset) {
       if (pushing || s.riding || s.pushing) return;
       const x = s.p.clone().sub(cart.body.translation()).applyQuaternion(new T.Quaternion().copy(cart.body.rotation()).invert()).x;
       if (Math.abs(x) > 0.12) sides.k = Math.sign(x);
-      if (!ph.footing(sides.stand(sides.k), cart.body) && ph.footing(sides.stand(-sides.k), cart.body)) sides.k *= -1;
+      if (!ph.foothold(sides.stand(sides.k), cart.body) && ph.foothold(sides.stand(-sides.k), cart.body)) sides.k *= -1;
     },
   };
   const target = () =>

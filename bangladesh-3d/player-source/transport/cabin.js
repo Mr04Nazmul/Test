@@ -361,7 +361,7 @@ export function cabin(s, ph, man) {
   // Room for him to stand, and for the door to swing.
   const room = (a, side, wide) => {
     const p = (u, y, z) => new V(side * u, y, z).applyQuaternion(a.car.body.rotation()).add(a.car.body.translation());
-    if (![[STAND.u, STAND.z], [1.28, -0.12]].every(([u, z]) => ph.footing(p(u, 0.12, z), a.car.body))) return false;
+    if (![[STAND.u, STAND.z], [1.28, -0.12]].every(([u, z]) => ph.foothold(p(u, 0.12, z), a.car.body))) return false;
     if (!wide) return true;
     const from = p(0.98, 1, -0.1),
       dir = p(2.05, 1, 0.1).sub(from),
@@ -555,7 +555,7 @@ export function cabin(s, ph, man) {
       } else if (state === "leaving" && t >= clip.time) {
         const { u, z, turn } = clip.end,
           spot = at(u, 0.12, z);
-        s.p.copy(ph.footing(spot, body()) || spot);
+        s.p.copy(ph.foothold(spot, body()) || spot);
         s.angle = yaw() - k * turn * rad;
         s.riding = false;
         s.ground = true;

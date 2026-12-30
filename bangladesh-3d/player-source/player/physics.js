@@ -142,15 +142,18 @@ export async function physics(scene,p){
  // Nor the shape of someone who has fallen, left where they last stood.
  // Nor the students of the school, who come and go in dozens (group 16).
  const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0&&g!==16}
- function footing(pos,vehicle){
+ function footing(pos,vehicle,over=0){
   const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
   const hit=world.castRayAndGetNormal(ray,.75,true,undefined,undefined,capsule,vehicle,excludePuppet)
   if(!hit||hit.normal.y<.87||hit.collider.parent())return null
   const y=pos.y+.42-hit.timeOfImpact+.028
-  const dest=new V(pos.x,y+cfg.height/2,pos.z)
-  const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
+  const dest=new V(pos.x,y+(cfg.height+over)/2,pos.z)
+  const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule((cfg.height-over)/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
   return block||simulation.taken?.(pos.x,y,pos.z,vehicle)?null:new V(pos.x,y,pos.z)
  }
+ // Beside a vehicle. The edge of the road is a hand high: he can stand with a
+ // foot against it, it is no wall.
+ const foothold=(pos,vehicle)=>simulation.footing(pos,vehicle)||simulation.footing(pos,vehicle,.16)
  // The way on foot over a few metres, round furniture: corners to walk to, the
  // last of them `to`. Null if there is none.
  function route(from,to,far=4.6){
@@ -291,7 +294,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
+ const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b

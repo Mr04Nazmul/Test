@@ -94,19 +94,19 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   const out = auto ? [m.side, m.at] : [0.52, seat[2] + 0.1];
   const active = () => state !== "walk";
   const away = () => {
-    for (const k of [sides.k, -sides.k]) { const stand = ph.footing(local(k * out[0], 0, out[1]), cart.body); if (stand) return { k, stand }; }
+    for (const k of [sides.k, -sides.k]) { const stand = ph.foothold(local(k * out[0], 0, out[1]), cart.body); if (stand) return { k, stand }; }
   };
   // Wedged where there is no room beside the seat: any clear ground close by.
   const anywhere = () => {
     for (const far of [0.25, 0.6, 1, 1.5]) for (const z of [out[1], -0.8, 1.3, -1.9]) for (const k of [sides.k, -sides.k]) for (const y of [0, 0.35, -0.35]) {
       const p = local(k * (out[0] + far), 0, z); p.y = cart.body.translation().y + y;
-      const stand = ph.footing(p, cart.body);
+      const stand = ph.foothold(p, cart.body);
       if (stand) return stand;
     }
   };
   const movement = (start) => (auto ? aboard : astride)({ start, floor, seat, peg, lean, out });
   function begin() {
-    if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35 || !ph.footing(sides.stand(sides.k), cart.body)) return false;
+    if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35 || !ph.foothold(sides.stand(sides.k), cart.body)) return false;
     clip = movement(figure.stance(s, inside, yawOf(), sides.k));
     state = "mount"; t = 0; blocked = false; down = 0;
     s.riding = true;
