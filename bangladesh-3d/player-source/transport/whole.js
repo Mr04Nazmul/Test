@@ -8,7 +8,7 @@ const plain = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, 
 for (const o of [shade, plain]) o.userData.preserve = true;
 // `calm`: whether nothing on it moves or shines just now that one would miss.
 export const whole = (scene, calm) => { list.push({ scene, calm, wait: 90 }); return scene; };
-const coat = (e) => { let n = 0; for (const o of e.own) if (o.material.color) n = (n * 31 + o.material.color.getHex()) | 0; return n; };
+const coat = (e) => { let n = 0; for (const o of e.own) if (o.material.color) n = (n * 31 + o.material.color.getHex()) | 0; return n + (e.scene.userData.bent || 0) * 7919; };
 function build(e) {
   const { scene } = e, parts = [], own = [];
   scene.updateMatrixWorld(true);

@@ -10,9 +10,10 @@ body:has(#game .panel:not([hidden])) #game .drive{display:none}
 .drive .steer svg{width:62%;fill:#fff;stroke:#fff;stroke-width:7;stroke-linejoin:round;transform:translateX(-5%)}
 .drive .steer i:last-child svg{transform:translateX(5%) scaleX(-1)}
 .drive .steer i.down{background:#d9a636b8;border-color:var(--gold)}
-.drive .hoot{left:50%;transform:translateX(-50%)}
+.drive .hoot{left:50%;transform:translateX(-50%);gap:calc(var(--b)*.25)}
+.drive i[hidden]{display:none}
 .drive .hoot i{width:calc(var(--b)*1.4);height:calc(var(--b)*1.4);border-radius:50%;background:#121515a8;border:3px solid #fffc}
-.drive .hoot svg{width:62%;fill:#fff}.drive .hoot .ring{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;opacity:.35}
+.drive .hoot svg{width:62%;fill:#fff;color:#fff}.drive .hoot .ring{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;opacity:.35}
 .drive .hoot i.down{background:#d9a636b8;border-color:var(--gold)}.drive .hoot i.down .ring{opacity:1}
 .drive .pedals{right:var(--pad);gap:calc(var(--b)*.22);align-items:flex-end;padding-left:calc(var(--b)*.2)}
 .drive .pedals i{width:calc(var(--b)*1.35);transform-origin:50% 0;transition:transform .1s,filter .1s}

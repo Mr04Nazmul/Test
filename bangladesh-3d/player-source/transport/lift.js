@@ -14,7 +14,9 @@ const V = T.Vector3,
   STEP = 0.02,
   TIME = 2.2;
 export const upright = (body) => up.clone().applyQuaternion(body.rotation()).y;
-export const lying = (body) => upright(body) < 0.62;
+// Half over and quite still, propped on its bars or its bed, is as good as lying.
+const still = (v, w) => Math.hypot(v.x, v.y, v.z) < 0.08 && Math.hypot(w.x, w.y, w.z) < 0.08;
+export const lying = (body) => { const u = upright(body); return u < 0.62 || (u < 0.8 && still(body.linvel(), body.angvel())); };
 
 // `back`: how far it reaches behind.
 export function lifting(s, ph, man, cart, model, back = 0.95) {

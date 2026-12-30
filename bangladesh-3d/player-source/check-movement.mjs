@@ -362,7 +362,7 @@ async function measure(name){
  await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
  await page.evaluate(()=>{
   const g=test.game,{s,c,ph,man}=g,h=man.rge,V=s.p.constructor,R=ph.R
-  g.people.residents.length=0
+  g.people.residents.length=0;if(g.ph.fares)g.ph.fares.off=true
   const go=(n,y=0,x=0,run=false,analog=0,each)=>{Object.assign(c.input,{y,x,run,analog:!!analog});for(let i=0;i<n;i++){g.update(1/60,true);each?.(i)}}
   // An open stretch of the bazaar road, facing east.
   const reset=()=>{Object.assign(s,{limp:0,injury:0,energy:100,fatigue:0,hunger:0,stamina:100,winded:false,damp:0,health:100,yaw:0,unsteady:0,skid:0})

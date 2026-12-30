@@ -2,16 +2,24 @@
 // coming at somebody, and to which side he had better jump.
 const {sin,cos,abs,hypot}=Math
 // Half the width, half the length, and how far its middle lies before the origin.
-const SIZE={roadster:[.2,.92,0],rickshaw:[.56,1.3,-.35],van:[.6,1.4,-.4],handcart:[.6,1.1,0],cng:[.66,1.42,0],commuter:[.32,1,0],naked:[.32,1,0],sport:[.32,1,0]}
+const SIZE={roadster:[.2,.92,0],rickshaw:[.56,1.3,-.35],van:[.6,1.4,-.4],handcart:[.6,1.1,0],cng:[.66,1.42,0],commuter:[.32,1,0],naked:[.32,1,0],sport:[.32,1,0],easybike:[.64,1.32,0],porag:[.56,1.16,0],tractor:[.86,1.95,-.2],tiller:[.42,1,0]}
+const WIDE={cng:.72,easybike:.7,porag:.64,tractor:.92}
 export function danger(s,ph){
  const list=[],was={x:NaN,z:0,vx:0,vz:0}
  function tick(dt){
   list.length=0
   for(const a of ph.police?.cars||[]){
+   if(a.away)continue
    if(ph.police.driving&&ph.police.seat.car===a)continue
    const p=a.g.position;if(hypot(p.x-s.p.x,p.z-s.p.z)>130)continue
-   if(a.ai){const {at,speed}=a.ai;list.push({who:a,police:true,x:at.x,y:at.y,z:at.z,ux:sin(at.yaw),uz:cos(at.yaw),v:speed,live:a.ai.busy,turning:a.ai.turning,half:.96,len:2.55})}
+   if(a.ai){const {at,speed}=a.ai;list.push({who:a,police:!a.civil,drives:true,x:at.x,y:at.y,z:at.z,ux:sin(at.yaw),uz:cos(at.yaw),v:speed,live:a.ai.busy,turning:a.ai.turning,half:.96,len:2.55})}
    else{const q=a.g.quaternion,x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1;list.push({who:a,x:p.x,y:p.y,z:p.z,ux:x/l,uz:z/l,v:0,live:false,half:.96,len:2.55})}
+  }
+  // Those who drive for hire.
+  for(const f of ph.fares?.list||[]){
+   if(f.id==='family')continue
+   const p=f.v.car.body.translation(),[half,len,back]=SIZE[f.id];if(hypot(p.x-s.p.x,p.z-s.p.z)>110)continue
+   const x=sin(f.yaw),z=cos(f.yaw),v=abs(f.v.ai?.speed||0);list.push({who:f,drives:true,x:p.x+x*back,y:p.y,z:p.z+z*back,ux:x,uz:z,v,live:v>.6,half,len})
   }
   // His own: it goes where it moves to.
   if(dt>0&&was.x===was.x){const x=(s.p.x-was.x)/dt,z=(s.p.z-was.z)/dt;if(hypot(x,z)<45){was.vx+=(x-was.vx)*.35;was.vz+=(z-was.vz)*.35}}
@@ -22,8 +30,8 @@ export function danger(s,ph){
    list.push({who:s,own:true,x:p.x,y:p.y,z:p.z,ux:x/l,uz:z/l,v,live:v>.8,half:.96,len:2.55})
   }else if(s.riding){
    // Slow or standing it lies as its frame does; driving, it goes where it goes.
-   const id=ph.transport?.id,auto=id==='cng',b=ph.transport?.cart?.body
-   if(v>1.5)list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?.72:.6,len:auto?1.6:1.1})
+   const id=ph.transport?.id,auto=!!WIDE[id],b=ph.transport?.cart?.body
+   if(v>1.5)list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?WIDE[id]:.6,len:auto?SIZE[id][1]+.18:1.1})
    else if(b){const p=b.translation(),q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1,[half,len,back]=SIZE[id]||SIZE.naked;list.push({who:s,mine:true,x:p.x+x/l*back,y:s.p.y,z:p.z+z/l*back,ux:x/l,uz:z/l,v,live:false,half,len})}
   }
   // What stands parked is walked round, not through.
@@ -82,7 +90,7 @@ export function danger(s,ph){
  // He himself on foot, before a car that somebody else drives.
  function run(){
   if(s.riding||ph.police?.driving||s.fall||s.boating||s.swim||s.visit||s.custody||s.sleep)return
-  const c=list.find(c=>c.police&&c.live)&&hit(s.p.x,s.p.y,s.p.z);if(!c||!c.police)return
+  const c=list.find(c=>c.drives&&c.live)&&hit(s.p.x,s.p.y,s.p.z);if(!c||!c.drives)return
   const v=Math.min(c.v,9);s.rest=null;s.fall=1.62;s.ground=false;s.speed=0;s.tumble={kind:'hit',x:c.ux*v*.85,z:c.uz*v*.85,force:v}
   s.injury=Math.min(100,(s.injury||0)+v*1.8);s.health=Math.max(1,s.health-v*1.8);s.peace=6;s.crashed=Math.max(2,v);s.limp=Math.min(1,v*.13);s.hobble=Math.max(s.hobble||0,6+v*1.7)
  }

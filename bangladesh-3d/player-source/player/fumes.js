@@ -3,7 +3,7 @@ import {wind} from '../wind.js'
 import * as T from 'three'
 import {dark} from '../structures.js'
 const V=T.Vector3,N=150
-export function fumes(scene){
+export function fumes(scene,tint){
  const at=new Float32Array(N*3),look=new Float32Array(N*3),bits=Array.from({length:N},()=>({age:9,life:1,p:new V(),v:new V(),size:0,grow:0,alpha:0,turn:0}))
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(at,3).setUsage(T.DynamicDrawUsage));g.setAttribute('look',new T.BufferAttribute(look,3).setUsage(T.DynamicDrawUsage))
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{high:{value:400},tone:{value:new T.Color(1,1,1)}},
@@ -24,7 +24,7 @@ void main(){vec2 c=gl_PointCoord-.5;float r=length(c)*2.;float w=n(c*5.+k.y)*.6+
   },
   update(dt){
    time+=dt;let n=0
-   m.uniforms.tone.value.setScalar(dark()?.20:.86)
+   if(tint)m.uniforms.tone.value.setRGB(...tint).multiplyScalar(dark()?.25:1);else m.uniforms.tone.value.setScalar(dark()?.20:.86)
    for(const b of bits){
     if(b.age>=b.life)continue
     b.age+=dt;const k=b.age/b.life

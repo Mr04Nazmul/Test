@@ -12,6 +12,9 @@ import { lay } from "../../player/body/grip.js";
 import { track } from "../mount.js";
 import { createFigure } from "../figure.js";
 import { lifting, lying } from "../lift.js";
+import { make as built } from "./drive.js";
+// How much quicker than at leisure he gets on and off: he knows his vehicle.
+const QUICK = 1.75;
 const V = T.Vector3, Q = T.Quaternion, up = new V(0, 1, 0), rad = Math.PI / 180, { smoothstep, clamp, lerp, damp } = T.MathUtils;
 const RIDER = 72;
 let figure;
@@ -38,13 +41,14 @@ function astride({ start, floor, seat, peg, lean }) {
     kick: (t) => [smoothstep(t, 1.74, 2.0) * (1 - smoothstep(t, 2.4, 2.72)), smoothstep(t, 2.04, 2.36)],
   };
 }
-function aboard({ start, floor, seat }) {
-  const g = (u, z) => floor(u, z) + 0.1, { inner, outer } = start, [, sy, sz] = seat, F = 0.437;
+// `peg` is where his ankles rest, `out` where he stands beside it.
+function aboard({ start, floor, seat, peg, out }) {
+  const g = (u, z) => floor(u, z) + 0.1, { inner, outer } = start, [, sy, sz] = seat, F = peg[1], h = F - 0.437, w = out[0] - 0.98, d = out[1] - 0.36, f = peg[2] - 0.47;
   return {
     time: 2.15,
-    hips: track([[0, ...start.hips], [0.36, 0.95, 0.895 + floor(0.95, 0.38), 0.36], [0.62, 0.82, 0.9, 0.38], [0.86, 0.58, 0.985, 0.37], [1.08, 0.33, 1.0, 0.33], [1.32, 0.1, 0.93, 0.24], [1.54, 0, sy + 0.075, sz - 0.01], [2.15, 0, sy + 0.085, sz]]),
-    inner: track([[0.1, ...inner.at], [0.26, inner.at[0] - 0.05, g(0.8, 0.4) + 0.16, 0.38], [0.42, 0.66, 0.56, 0.4], [0.58, 0.36, F, 0.38], [1.12, 0.36, F, 0.38], [1.26, 0.1, F + 0.08, 0.44], [1.42, -0.16, F, 0.47]]),
-    outer: track([[0.84, ...outer.at], [0.96, outer.at[0] - 0.03, g(0.95, 0.4) + 0.14, 0.3], [1.12, 0.72, 0.58, 0.38], [1.3, 0.44, 0.56, 0.45], [1.52, 0.17, F, 0.47]]),
+    hips: track([[0, ...start.hips], [0.36, 0.95 + w, 0.895 + floor(0.95, 0.38), 0.36 + d], [0.62, 0.82 + w, 0.9 + h * 0.35, 0.38 + d], [0.86, 0.58 + w * 0.6, 0.985 + h, 0.37 + d], [1.08, 0.33, 1.0 + h, 0.33 + (d + f) / 2], [1.32, 0.1, Math.max(0.93 + h, sy + 0.11), (0.24 + f + sz) / 2], [1.54, 0, sy + 0.075, sz - 0.01], [2.15, 0, sy + 0.085, sz]]),
+    inner: track([[0.1, ...inner.at], [0.26, inner.at[0] - 0.05, g(0.8, 0.4) + 0.16, 0.38 + d], [0.42, 0.66 + w * 0.7, F + 0.123, 0.4 + d], [0.58, 0.36, F, 0.38 + f], [1.12, 0.36, F, 0.38 + f], [1.26, 0.1, F + 0.08, 0.44 + f], [1.42, -0.16, F, 0.47 + f]]),
+    outer: track([[0.84, ...outer.at], [0.96, outer.at[0] - 0.03, g(0.95, 0.4) + 0.14, 0.3 + d], [1.12, 0.72 + w * 0.7, F + 0.143, 0.38 + d], [1.3, 0.44, F + 0.123, 0.45 + f], [1.52, 0.17, F, 0.47 + f]]),
     pelvis: track([[0, start.turn, 0, 0], [0.4, 40, 10, 0], [0.7, 34, 22, 5], [1, 20, 30, 5], [1.3, 5, 20, 0], [1.6, 0, -6, 0], [2.15, 0, -4, 0]]),
     chest: track([[0, start.turn, 0, 0], [0.4, 36, 22, 0], [0.7, 28, 46, 4], [1, 14, 52, 6], [1.3, 2, 32, 2], [1.6, 0, 10, 0], [2.15, 0, 7, 0]]),
     look: track([[0, start.turn, 0, 0], [0.3, 40, 30, 0], [0.9, 22, 40, 0], [1.4, 2, 18, 0], [1.9, 0, 2, 0]]),
@@ -58,11 +62,11 @@ function aboard({ start, floor, seat }) {
 
 export async function motoring(s, ph, man, cart, model, id, local, near, panel, sides, scene) {
   figure ??= createFigure(man);
-  const auto = id === "cng", part = (n) => model.getObjectByName(n);
+  const m = built(id), auto = m.wheels > 2, tractor = id === "tractor", shell = auto, part = (n) => model.getObjectByName(n);
   const place = (o) => { model.updateMatrixWorld(true); return model.worldToLocal(o.getWorldPosition(new V())); };
   const seat = place(part("Seat")).toArray(), grips = { L: part("GripL"), R: part("GripR") }, fork = part("Fork"), lamp = part("Lamp");
-  const rest = place(part("PegL")).toArray(), peg = auto ? [0.165, 0.437, 0.47] : [rest[0] - 0.015, rest[1] + 0.085, rest[2] - 0.075];
-  const lean = { commuter: 7, naked: 12, sport: 27, cng: 7 }[id], sweep = { commuter: [-0.28, 0], naked: [-0.24, 0], sport: [-0.3, -0.18], cng: [-0.24, 0] }[id];
+  const rest = place(part("PegL")).toArray(), peg = auto ? [0.165, rest[1] + 0.04, rest[2] - 0.06] : [rest[0] - 0.015, rest[1] + 0.085, rest[2] - 0.075];
+  const lean = { commuter: 7, naked: 12, sport: 27 }[id] ?? 7, sweep = { commuter: [-0.28, 0], naked: [-0.24, 0], sport: [-0.3, -0.18], tractor: [-0.75, 0.1] }[id] ?? [-0.24, 0];
   const lights = {};
   model.traverse((o) => {
     if (!o.isMesh) return;
@@ -79,7 +83,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   const readout = panel.querySelector("output"), stop = make("ride-brake", "ব্রেক"), horn = make("ride-bell", "হর্ন" + key("N")), lampKey = make("ride-lamp", "আলো" + key("L"));
   panel.firstElementChild.after(button);
   panel.append(stop, horn, lampKey);
-  let state = "walk", t = 0, clip = null, brake = false, held = false, down = 0, blocked = false, on = false, blink = 0, applied = false, breath = 0, lift, roll = 0, crash = 0, over = 0;
+  let state = "walk", t = 0, clip = null, brake = false, pull = false, held = false, down = 0, blocked = false, on = false, blink = 0, applied = false, breath = 0, lift, roll = 0, crash = 0, over = 0, stalled = 0;
   const lifter = lifting(s, ph, man, cart, model, 1.05), eyes = new V();
   const forward = () => new V(0, 0, 1).applyQuaternion(cart.body.rotation());
   const yawOf = () => { const f = forward(); return Math.atan2(f.x, f.z); };
@@ -87,7 +91,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   const floor = (u, z) => { const p = local(sides.k * u, 0, z), hit = ph.floor(p, 0.3, 0.7); return hit ? clamp(hit.y - p.y, -0.16, 0.16) : 0; };
   const wet = () => -cart.body.translation().y;
   const atRest = () => { const v = cart.body.linvel(); return Math.abs(cart.speed) < 0.2 && (cart.axles.every((w) => w.ground) || Math.hypot(v.x, v.y, v.z) < 0.12); };
-  const out = auto ? [0.98, 0.36] : [0.52, seat[2] + 0.1];
+  const out = auto ? [m.side, m.at] : [0.52, seat[2] + 0.1];
   const active = () => state !== "walk";
   const away = () => {
     for (const k of [sides.k, -sides.k]) { const stand = ph.footing(local(k * out[0], 0, out[1]), cart.body); if (stand) return { k, stand }; }
@@ -100,7 +104,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
       if (stand) return stand;
     }
   };
-  const movement = (start) => (auto ? aboard : astride)({ start, floor, seat, peg, lean });
+  const movement = (start) => (auto ? aboard : astride)({ start, floor, seat, peg, lean, out });
   function begin() {
     if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35 || !ph.footing(sides.stand(sides.k), cart.body)) return false;
     clip = movement(figure.stance(s, inside, yawOf(), sides.k));
@@ -135,7 +139,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     cart.load(0);
     cart.running = false;
     state = "walk"; t = 0; down = 0;
-    brake = held = s.riding = false;
+    brake = held = pull = s.riding = false;
     s.speed = 0;
     s.poles = s.elbows = null;
   }
@@ -152,14 +156,14 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   press(stop, (a) => (brake = a));
   press(horn, (a) => (held = a));
   lampKey.onclick = () => (on = !on);
-  addEventListener("blur", () => (brake = held = false));
+  addEventListener("blur", () => (brake = held = pull = false));
   addEventListener("keydown", (e) => {
     if (!active()) return;
-    if (e.code === "Space") brake = true;
+    if (e.code === "Space") pull = true;
     if (e.code === "KeyN") held = true;
     if (e.code === "KeyL" && !e.repeat) on = !on;
   });
-  addEventListener("keyup", (e) => { if (e.code === "Space") brake = false; if (e.code === "KeyN") held = false; });
+  addEventListener("keyup", (e) => { if (e.code === "Space") pull = false; if (e.code === "KeyN") held = false; });
 
   function tick(dt, input) {
     if (!active()) return false;
@@ -180,18 +184,25 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     // Pulling the stick back brakes, and from a standstill backs up.
     const y = pilot ? clamp(input.y, -1, 1) : 0, moving = cart.speed > 0.45;
     const hard = brake || input.brake > 0;
+    const slide = pilot && (pull || !!input.hand);
     const slow = !pilot || hard || (y < -0.1 && moving) || (y > 0.1 && cart.speed < -0.4);
     const power = slow || Math.abs(y) < 0.08 ? 0 : y;
     if (power || input.x) blocked = false;
     const before = new V().copy(cart.body.linvel());
-    cart.step(dt, { power, turn: pilot ? -input.x : 0, brake: !slow ? (Math.abs(cart.speed) < 0.5 && !power ? 0.6 : 0) : pilot && !hard ? Math.min(1, Math.abs(y) + 0.15) : 1, wet: !!s.wetGround });
+    cart.step(dt, { power, turn: pilot ? -input.x : 0, brake: !slow ? (Math.abs(cart.speed) < 0.5 && !power && !slide ? 0.6 : 0) : pilot && !hard ? Math.min(1, Math.abs(y) + 0.15) : 1, hand: slide ? (auto ? 1 : 0.55) : 0, wet: !!s.wetGround });
+    const broke = ph.wreck?.through(cart, dt) || 0;
+    ph.wreck?.tyres(cart, dt);
     ph.advanceRide();
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0).length(), fast = before.length();
     crash = Math.max(0, crash - dt);
     if (state === "ride" || state === "braking") {
-      const most = auto ? 9 : ph.yields?.(cart.body.translation()) ? 4.6 : 3.2;
-      if (!auto && fast > 3.6 && jolt > most) return thrown(before.clampLength(0, 13)), true;
-      if (jolt > 1.2 && !crash) { crash = 0.8; shaken(s, jolt); }
+      // First the machine is dented and broken; it takes a real crash to throw him off it.
+      const most = ph.yields?.(cart.body.translation()) ? 9.5 : 7.8;
+      if (jolt > 1.6 && !crash) { ph.wreck?.blow(cart, model, before); if (cart.whole < 0.1 && cart.running) { cart.running = false; stalled = 2.6; } }
+      if (!auto && fast > 7 && jolt > most) return thrown(before.clampLength(0, 13)), true;
+      if (jolt > 1.2 && !crash) { crash = 0.45; shaken(s, jolt, shell); }
+      if (broke > 0.8) s.jar = { at: s.t, k: Math.min(1, 0.3 + broke * 0.2) };
+      if (stalled > 0 && (stalled -= dt) <= 0) { cart.running = true; s.ignition = true; }
       // The auto has a roof and sides: whatever it hits, he stays at the wheel.
       // On its side he hangs on till it lies still, and climbs out.
       if (auto && lying(cart.body)) {
@@ -222,11 +233,11 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
       }
     }
     if (state === "mount") {
-      t = Math.min(clip.time, t + dt);
+      t = Math.min(clip.time, t + dt * QUICK);
       if (!cart.running && t > clip.free) cart.running = true, (s.ignition = true);
       if (t === clip.time) { state = "ride"; cart.load(RIDER); down = auto ? 0 : 1; }
     } else if (state === "dismount") {
-      t = Math.max(0, t - dt);
+      t = Math.max(0, t - dt * QUICK);
       if (t === 0) {
         const way = away();
         s.p.copy(way && way.k === sides.k ? way.stand : local(sides.k * out[0], 0.03, out[1]));
@@ -262,7 +273,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   };
   function shine() {
     const now = active() && state !== "righting" && state !== "lift";
-    const set = (n, a) => lights[n] && (lights[n].emissiveIntensity = a);
+    const set = (n, a) => lights[n] && (lights[n].emissiveIntensity = lights[n].userData.broken ? 0 : a);
     set("LampHead", on && now ? 4 : cart.running ? 0.5 : 0);
     set("LampBrake", now && cart.braking > 0.1 ? 3.4 : on && now ? 0.7 : 0);
     const tick = Math.sin(s.t * 9) > 0 ? 3 : 0;

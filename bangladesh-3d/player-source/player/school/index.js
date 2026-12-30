@@ -43,7 +43,7 @@ const CALLS={
 }
 const any=a=>a[floor(Math.random()*a.length)]
 export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
- const {world,R}=ph,out={ready:false,noise:[],people:[],ricks:[],sellers:[],strays:[],day:0,get second(){return t},bell:'',cost:{},
+ const {world,R}=ph,out={ready:false,noise:[],people:[],ricks:[],sellers:[],strays:[],guests:[],mindClock:()=>clockTime,guest(a,kind){const p=Object.assign(person(a,kind),{lib:lib[kind],k:ADULT*(a.role==='woman'?.95:.97+.05*a.phase),half:.27,cloth:new T.Color().setHSL(a.i*.317%1,.32,.8)});p.nature='';out.guests.push(p);return p},day:0,get second(){return t},bell:'',cost:{},
   // How loud the voices of a full school are at this hour.
   get hum(){return t<TIME.bell-120||t>TIME.close+50?0:t>TIME.tiffin&&t<TIME.back?1:.45}}
  let t=0,last=null,today=null,tomorrow=null,play,roll,lib,draw,parts,tones,base,match=null,tag=null,step=0,clockTime=0,said=0,busy=false,person
@@ -361,6 +361,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const p of out.people)if(!p.shown&&p.leg.cycle)cycleOf(p)
   for(const p of out.sellers)if(p.here&&far(p))order.push(p)
   for(const p of out.strays)if(far(p))order.push(p)
+  for(const p of out.guests)if(p.px===p.px&&p.px!==undefined&&far(p))order.push(p)
   order.sort((a,b)=>a.dist-b.dist);let near=0
   for(const p of order)if(p.clip==='eat'&&p.dist<45)snack(p)
   for(const p of order){if(!p.a.teacher&&!p.a.seller&&!p.stray&&near<limits.near&&p.dist<limits.close&&figure(p)){near++;continue}paint(p)}
@@ -468,6 +469,15 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   }
   for(const p of out.sellers){p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);const on=t>OPEN[0]&&t<OPEN[1];if(on!==p.here&&(jump||p.dist>22||p.here===undefined))p.here=on;if(p.act){const a=mind.drive(p,dt,p.px,p.pz);if(p.act)p.yaw=a.yaw}if(p.here&&p.dist<limits.far){p.o.v=0;const d=hypot(me.x-p.px,me.z-p.pz),w=d<3&&p.a.seller.clip!=='ground'?T.MathUtils.clamp(atan2(me.x-p.px,me.z-p.pz),-.6,.6):0;if(!p.act)p.yaw=T.MathUtils.damp(p.yaw,w,4,dt);p.near=d<18;p.ground=p.py;p.shown=true;cadence(p,dt)}}
   for(const p of out.strays){const a=mind.drive(p,dt,p.px,p.pz);p.px=a.x;p.pz=a.z;p.yaw=a.yaw;p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);p.near=true;p.ground=level(p.px,p.pz,true);p.py=T.MathUtils.damp(p.py,p.ground,16,dt);cadence(p,dt)}
+  // Those with a fare: village/fares.js says where they are; struck or run over they are as everybody.
+  for(const p of out.guests){
+   if(p.px===undefined)continue
+   if(p.down){const e=ph.runover.drive(p,dt,k=>mind.say(p,mind.pick(HURT[k]),2.4));p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);if(e)p.act=null;cadence(p,dt);continue}
+   if(p.act){const a=mind.drive(p,dt,p.px,p.pz);p.px=a.x;p.pz=a.z;p.yaw=a.yaw;p.py=level(p.px,p.pz)}
+   p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);p.near=p.dist<18;p.ground=p.sat>.5?p.py-.6:p.py
+   if(!p.act&&p.sat<.05&&p.leg.clip!=='ride'&&p.dist<60){const c=ph.runover.hit(p.px,p.py,p.pz);if(c&&(c.mine||c.own)&&ph.runover.strike(p,c)){out.crash=clockTime;mind.alarm(7,p);continue}}
+   if(p.dist<limits.far)cadence(p,dt)
+  }
   for(const p of out.people)if(p.a.seat){const g=p.leg;p.inClass=g.t0>TIME.bell-1&&!g.carry||g.seat&&!g.carry&&t>TIME.out+30&&t<TIME.close+30}
   // Pullers who wait sit on their own passenger seat.
   for(const k of out.ricks)if(k.clip==='seat')k.resting=true;else k.resting=false

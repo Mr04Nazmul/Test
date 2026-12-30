@@ -17,15 +17,23 @@ import pushURL from "./push.glb?url";
 import { solve } from "../player/pose.js";
 const V = T.Vector3,
   Y = new V(0, 1, 0);
+// Driven from inside; the cars belong to player/police.js.
+const CARS = new Set(["pickup", "family"]), LATE = new Set(["easybike", "porag", "tractor"]);
+const wide = (id) => isMotor(id) && make(id).wheels > 2;
+// Half the width, front and back, and how far from it he walks round.
+const AROUND = { cng: [0.72, 1.4, -1.42, 0.36], easybike: [0.7, 1.35, -1.32, 0.36], porag: [0.62, 1.2, -1.16, 0.36], tractor: [0.86, 2.0, -2.45, 0.36] };
 let pushPack;
 async function unit(scene, s, ph, man, id, offset) {
-  const pushing = id === "handcart", motor = isMotor(id), auto = id === "cng";
+  const pushing = id === "handcart", motor = isMotor(id), auto = motor && make(id).wheels > 2;
   const label = {
     roadster: "সাইকেল",
     rickshaw: "রিকশা",
     van: "ভ্যান",
     handcart: "ঠেলাগাড়ি",
     cng: "সিএনজি",
+    easybike: "ইজিবাইক",
+    porag: "অটোরিকশা",
+    tractor: "ট্রাক্টর",
     commuter: "মোটরসাইকেল",
     naked: "মোটরসাইকেল",
     sport: "মোটরসাইকেল",
@@ -83,7 +91,7 @@ async function unit(scene, s, ph, man, id, offset) {
   // Only where there is no room to stand does he go to the other one.
   const sides = {
     k: -1,
-    stand: (k) => (auto ? local(k * 0.98, 0.01, 0.36) : motor ? local(k * 0.6, 0.01, -0.12) : local(k * 0.63, 0.01, 0.01)),
+    stand: (k) => (auto ? local(k * make(id).side, 0.01, make(id).at) : motor ? local(k * 0.6, 0.01, -0.12) : local(k * 0.63, 0.01, 0.01)),
     choose() {
       if (pushing || s.riding || s.pushing) return;
       const x = s.p.clone().sub(cart.body.translation()).applyQuaternion(new T.Quaternion().copy(cart.body.rotation()).invert()).x;
@@ -325,11 +333,23 @@ export async function manual(scene, s, ph, man, id) {
   const list = parking(id);
   standSign(scene, ph);
   const all = await Promise.all(
-    ["roadster", "rickshaw", "van", ...motors.filter((k) => k !== "pickup")].flatMap((k) =>
+    ["roadster", "rickshaw", "van", ...motors.filter((k) => !CARS.has(k) && !LATE.has(k))].flatMap((k) =>
       Array.from({ length: k === "sport" ? 2 : isMotor(k) ? 3 : 5 }, () => unit(scene, s, ph, man, k, 0)),
     ),
   );
   const stream = streamParking(all, list, s, ph);
+  // These come when the game already runs: nobody waits for them.
+  const late = (async () => {
+    for (const id of LATE) for (let i = 0; i < (id === "tractor" ? 1 : 2); i++) {
+      try {
+        const u = await unit(scene, s, ph, man, id, 0);
+        u.cart.body.setEnabled(false); u.model.visible = false; u.panel.hidden = true;
+        u.panel.querySelector(".mount").onclick = mount;
+        all.push(u); stream.look();
+      } catch (e) { console.warn("No " + id, e); }
+      await new Promise((go) => setTimeout(go, 60));
+    }
+  })();
   let current = all[0],
     approach = 0;
   stream(current, false);
@@ -348,11 +368,11 @@ export async function manual(scene, s, ph, man, id) {
     !s.boating &&
     !s.riding;
   // A vehicle put down here for him, whose it was before: he gets on it.
-  function deliver(id, at, yaw) {
+  function deliver(id, at, yaw, bent) {
     const u = all.filter((u) => u.id === id && (u !== current || !(s.riding || s.pushing)))
       .sort((a, b) => !!a.slot - !!b.slot || distance(b) - distance(a))[0];
     if (!u) return false;
-    stream.put(u, { id, place: "taken", p: new V(at.x, at.y, at.z), q: new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), yaw), used: true });
+    stream.put(u, { id, bent, place: "taken", p: new V(at.x, at.y, at.z), q: new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), yaw), used: true });
     current = u;
     path = route(u);
     approach = 9;
@@ -363,7 +383,7 @@ export async function manual(scene, s, ph, man, id) {
     current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
   // One that lies there is reached from its ends too, which are further from the saddle.
-  const reach = (u) => (u.id === "cng" || lying(u.cart.body) ? 2.8 : 2.15);
+  const reach = (u) => (wide(u.id) || lying(u.cart.body) ? 2.8 : 2.15);
   function mount() {
     if (s.riding) return current.ride.toggle();
     if (approach) {
@@ -389,7 +409,7 @@ export async function manual(scene, s, ph, man, id) {
       return wayRound(ph, model, u.cart.body, s.p, p, solid, round);
     }
     if (isMotor(u.id)) {
-      const [w, front, back, m] = u.id === "cng" ? [0.72, 1.4, -1.42, 0.36] : [0.42, 1.05, -1.08, 0.34];
+      const [w, front, back, m] = AROUND[u.id] ? AROUND[u.id] : [0.42, 1.05, -1.08, 0.34];
       return wayRound(ph, u.model, u.cart.body, s.p, u.target(), [[-w, w, back, front]],
         [1, -1].flatMap((k) => [[k * (w + m), front + 0.4], [k * (w + m), 0], [k * (w + m), back - 0.4]]));
     }
@@ -435,7 +455,12 @@ export async function manual(scene, s, ph, man, id) {
       return speed;
     }
     // An auto on its side is not walked round: they heave it up from where they stand.
-    if (current.id === "cng" && lying(current.cart.body) && distance(current) < 3 && current.ride.setUp(again)) {
+    if (wide(current.id) && lying(current.cart.body) && distance(current) < 3 && current.ride.setUp(again)) {
+      approach = 0;
+      return speed;
+    }
+    // He cannot get round to the place meant for it: from where he has got to.
+    if (approach < 6 && lying(current.cart.body) && s.p.distanceTo(current.ride.lift.spot().p) < 1.4 && current.ride.setUp(again)) {
       approach = 0;
       return speed;
     }
@@ -453,8 +478,10 @@ export async function manual(scene, s, ph, man, id) {
       return speed;
     }
     // On his own legs: the walk he always has, steered from here.
+    // Round one that lies there he goes with care, or he shoves it about.
+    const pace = down ? 1.35 : 2.6;
     s.walkTo = {
-      go: d.multiplyScalar((last ? T.MathUtils.clamp(l * 2.6, l > 0.05 ? 0.26 : 0, 1.35) : 1.35) / Math.max(0.01, l)),
+      go: d.multiplyScalar((last ? T.MathUtils.clamp(l * 3.2, l > 0.05 ? 0.3 : 0, pace) : pace) / Math.max(0.01, l)),
       face: last && l < 0.55 ? face : null,
     };
     return speed;
@@ -463,6 +490,7 @@ export async function manual(scene, s, ph, man, id) {
   return {
     all,
     list,
+    late,
     deliver,
     park(dt, input) {
       stream(current, false);
@@ -484,7 +512,7 @@ export async function manual(scene, s, ph, man, id) {
         return distance(current);
       },
       get door() {
-        return current.id === "cng";
+        return wide(current.id);
       },
       go: mount,
     },
@@ -542,7 +570,7 @@ export async function manual(scene, s, ph, man, id) {
           approach ? "বাতিল" : current.label + " চালান" + key("R"),
         );
         current.panel.querySelector(".mount").hidden = true;
-        current.button.hidden = !!approach || !current.near() || current.id === "cng";
+        current.button.hidden = !!approach || !current.near() || wide(current.id);
       }
     },
   };

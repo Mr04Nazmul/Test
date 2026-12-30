@@ -19,7 +19,7 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
   return list
  }
  // Does one stand in the other, as they are turned? Beside it is not in it.
- const HALF={roadster:[.25,.9],commuter:[.38,1],naked:[.38,1],sport:[.38,1],cng:[.7,1.45]}
+ const HALF={roadster:[.25,.9],commuter:[.38,1],naked:[.38,1],sport:[.38,1],cng:[.7,1.45],easybike:[.68,1.36],porag:[.6,1.2],tractor:[.88,2.1]}
  function within(u,p,w,spare){
   const q=u.cart.body.translation(),dx=q.x-p.x,dz=q.z-p.z;if(hypot(dx,dz)>3.4)return false
   const r=u.cart.body.rotation(),a=atan2(2*(r.x*r.z+r.w*r.y),1-2*(r.x*r.x+r.y*r.y))-w,c=abs(cos(a)),n=abs(sin(a)),[half,len]=HALF[u.id]||[.62,1.45]

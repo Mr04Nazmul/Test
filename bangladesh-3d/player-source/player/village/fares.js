@@ -1,0 +1,305 @@
+// Rickshaws, autos and CNGs that carry people for money, and the car of the
+// rich house. Somebody stands at the edge of the road with a raised hand; one
+// stops, they agree on the price, he gets on, is driven, gets off and pays. All
+// of it only round the player: further off nobody drives.
+import * as T from 'three'
+import {byRoad,polyline,sample} from '../school/plan.js'
+import {patrol} from '../patrol.js'
+import {driving,make,isMotor} from '../../transport/motor/drive.js'
+import {running} from '../../transport/running.js'
+import {loadModel} from '../../transport/models.js'
+import layout from '../../layout.json'
+import parcels from '../../parcels.json'
+import outer from '../../outskirts.json'
+import {glide} from '../between.js'
+import {register} from '../said.js'
+const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,abs,min,max,PI,random}=Math,pick=a=>a[random()*a.length|0]
+export const LINES={
+ hail:['ওই খালি? যাইবা?','এই যে ভাই, একটু থামেন!'],
+ where:['কই যাইবেন?','আসেন, কই যাইবেন?'],
+ bazaar:['বাজারে যামু, কত নিবা?'],bus:['বাসস্ট্যান্ডে যামু, কত নিবেন?'],clinic:['হাসপাতালের সামনে নামাইয়া দিয়েন'],
+ school:['স্কুলের গেটে যাবো, ভাড়া কত?'],mosque:['মসজিদের সামনে নামায়ে দিয়েন'],union:['ইউনিয়ন পরিষদে যাবো, কত নিবেন?'],home:['বাড়ি যামু ভাই, পাড়ার রাস্তায় নামাইয়া দিয়েন'],
+ price20:['বিশ ট্যাকা দিয়েন, উঠেন'],price30:['ত্রিশ ট্যাকা দিয়েন'],price40:['চল্লিশ ট্যাকা লাগবো'],
+ deal:['আচ্ছা চলেন','ঠিক আছে, একটু তাড়াতাড়ি যাইয়েন'],
+ here:['এইখানেই নামমু, থামান','এই সামনে রাখেন ভাই'],
+ pay:['এই নেন ভাড়া'],pay20:['এই যে, বিশ ট্যাকা রাখেন'],pay30:['এই যে, ত্রিশ ট্যাকা রাখেন'],pay40:['চল্লিশ ট্যাকা, গুইনা নেন'],
+ thanks:['আল্লাহ ভরসা, আসি ভাই','আচ্ছা ভাই, সাবধানে যাইয়েন'],
+ ram:['আরে ভাই! আমার গাড়িডা তো ভাইঙ্গা দিলেন!','চোখে দেখেন না? ক্ষতিপূরণ দিব কেডা!'],
+ scare:['ও মা গো! কী চালায় রে!','আল্লাহ বাঁচাইছে!'],
+ rob:['চোর! চোর! আমার গাড়ি নিয়া গেল!','ওই খাড়া! আমার গাড়ি দে!'],
+}
+register(LINES)
+const PRICE=['price20','price30','price40'],PAID=['pay20','pay30','pay40']
+// The places people ride to, by the road before them, and the gate they go in at.
+const put=(k,line,b)=>b?.access?[{k,line,at:b.access[1]||b.access[0],gate:b.access[0]}]:[]
+const every=[...parcels.sites,...outer.sites],by=(k,line,kinds,list=every)=>list.filter(b=>kinds.includes(b.kind||b.type)).flatMap(b=>put(k,line,b))
+const PLACES=[{k:'bazaar',line:'bazaar',at:[-24,100],gate:[-24,95.5]},{k:'bazaar',line:'bazaar',at:[46,100],gate:null},...by('bus','bus',['bus','stand']),...by('clinic','clinic',['clinic'],layout.buildings),...by('school','school',['secondary','primary'],layout.buildings),...by('mosque','mosque',['mosque'],layout.buildings),...by('mosque','mosque',['masjid']),...by('union','union',['council'],layout.buildings)]
+const HOMES=[...by('home','home',['home'],layout.buildings),...by('home','home',['home'])]
+// Half its width, its length before and behind; where the driver and those he
+// carries sit; how fast it is driven for hire.
+const KINDS={
+ cng:{w:.7,f:1.4,b:1.45,seats:[[.27,.78,-.76],[-.27,.78,-.76]],drives:[0,.76,.16],speed:9},
+ easybike:{w:.68,f:1.34,b:1.32,seats:[[.27,.78,-.9],[-.27,.78,-.9]],drives:[0,.76,.3],speed:7},
+ porag:{w:.6,f:1.2,b:1.16,seats:[[.23,.76,-.7],[-.23,.76,-.7]],drives:[0,.76,.13],speed:6.4},
+ rickshaw:{w:.62,f:1,b:1.75,seats:[[.2,.81,-1.2],[-.2,.81,-1.2]],drives:null,speed:4.2},
+ family:{w:.96,f:2.4,b:3,seats:[[.4,.98,-.2],[.4,.98,-1.0],[-.4,.98,-1.0]],drives:[-.4,.98,-.2],speed:10.5},
+}
+export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
+ const {world}=ph,list=[],out={list,errors:[],made:0,done:0,log:[],trips:null,board:null,LINES},level=(x,z)=>max(height(x,z),road(x,z)),most=[1,2,3,3,4][tier]
+ const say=(p,k)=>p&&school.mind.say(p,Array.isArray(k)?pick(k):pick(LINES[k]),3)
+ const far=p=>hypot(p.x-s.p.x,p.z-s.p.z),to=new V(),mine=()=>s.riding?ph.transport?.cart?.body:ph.police?.driving?ph.police.seat.car?.car.body:null
+ // ---- the people --------------------------------------------------------------
+ let n=0
+ function someone(kind,role,old){
+  const i=old?.i??900+n++*7,p=school.guest({i,build:1,teacher:true,role,phase:old?.phase??random(),look:kind},kind);p.nature=pick(['grumpy','afraid','tough','kindly']);p.sat=0;p.guest=true
+  if(role==='driver')p.stray={guest:true};else p.par={guest:true};p.leg={k:'stay',clip:'idle'};return p
+ }
+ const rider=()=>random()<.35?someone(pick(['02','04']),'woman'):someone(pick(['05','06','03']),'man')
+ const drop=p=>{const i=school.guests.indexOf(p);if(i>=0)school.guests.splice(i,1);if(p.down)ph.runover.free(p)}
+ const place=(p,q,yaw,sat,clip)=>{p.px=q.x;p.py=q.y;p.pz=q.z;p.yaw=yaw;p.sat=sat;p.leg.clip=clip;p.leg.seat=sat>.5}
+ // ---- the vehicles ------------------------------------------------------------
+ const stock=new Map(),busy=new Set()
+ async function vehicle(id){
+  const model=await loadModel(id);scene.add(model);model.visible=false
+  const cart=(isMotor(id)?driving:running)(world,id,[0,-80-6*stock.size,0],0,ph.surface);glide(cart.body);cart.body.setEnabled(false);cart.stand=0
+  const lamps={};model.traverse(o=>{if(o.isMesh&&/^Lamp/.test(o.material.name)){const m=lamps[o.material.name]??=o.material.clone();if(!m.emissive.getHex())m.emissive.copy(m.color);m.emissiveIntensity=0;o.material=m}})
+  return {id,car:cart,model,g:model,lamps}
+ }
+ const car=f=>f.v.car,local=(f,x,y,z)=>new V(x,y,z).applyQuaternion(car(f).body.rotation()).add(car(f).body.translation())
+ const yawOf=f=>{const v=to.set(0,0,1).applyQuaternion(car(f).body.rotation());return atan2(v.x,v.z)}
+ // Who is in front of it: him, those on foot, whatever else stands or drives.
+ function ahead(f){return (at,v,shift,dir=1,near=0)=>{
+  let best=null;const K=KINDS[f.id],fx=sin(at.yaw)*dir,fz=cos(at.yaw)*dir,look=near||4+v*1.5
+  const test=(x,z,stop,wide=.35)=>{const dx=x-at.x,dz=z-at.z,g=dx*fx+dz*fz,l=(dx*fz-dz*fx)*dir;if(g>.6&&g<look+K.f&&abs(l+shift)<K.w+.12+wide&&(!best||g-K.f<best.d))best={d:g-K.f,stop}}
+  if(!s.custody)test(s.p.x,s.p.z,true,s.riding?.55:.3)
+  for(const a of ph.residents||[])if(a.model&&!a.aboard){const p=a.body.translation();test(p.x,p.z,false,.2)}
+  for(const set of [school.people,school.ricks,school.strays,school.guests])for(const p of set)if(p.dist<100&&p.px===p.px&&!(p.sat>.5&&p.guest)&&!(p.leg?.k==='aboard'))test(p.px,p.pz,false,p.half>.4?.6:.22)
+  for(const g of list)if(g!==f&&g.on){const p=car(g).body.translation();for(const z of [-.8,.8])test(p.x+z*sin(g.yaw||0),p.z+z*cos(g.yaw||0),true,KINDS[g.id].w)}
+  for(const a of ph.police?.cars||[])if(!a.away&&a!==f.v){const p=a.g.position,w=to.set(0,0,1).applyQuaternion(a.g.quaternion);for(const z of [-2,0,1.6])test(p.x+z*w.x,p.z+z*w.z,true,.9)}
+  for(const u of ph.transport?.all||[])if(u.slot&&!(s.riding&&u.cart===ph.transport.cart)){const p=u.cart.body.translation();test(p.x,p.z,true,.3)}
+  return best}}
+ // ---- where to ----------------------------------------------------------------
+ const seen=(x,z)=>{to.set(x-cam.position.x,0,z-cam.position.z);const l=to.length();cam.getWorldDirection(ahead_);return l<9||l<74&&(to.x*ahead_.x+to.z*ahead_.z)/l>.35},ahead_=new V()
+ // Down the left side of the road, as one drives here.
+ function leftSide(way){return way.map((p,i)=>{const q=way[min(way.length-1,i+1)],o=way[max(0,i-1)],dx=q[0]-o[0],dz=q[1]-o[1],l=hypot(dx,dz)||1,k=min(1.15,max(0,(p[2]||3)/2-1.15));return [p[0]+dz/l*k,p[1]-dx/l*k,p[2]||3]})}
+ function route(from,yawFrom){
+  for(let i=0;i<7;i++){
+   const a=yawFrom??random()*2*PI,A=from||[s.p.x+66*sin(a),s.p.z+66*cos(a)],b=(from?atan2(s.p.x-A[0],s.p.z-A[1]):a+PI)+(random()-.5)*1.5,B=[s.p.x+150*sin(b),s.p.z+150*cos(b)]
+   const way=byRoad(A,B);if(!way||way.length<2||way.some(p=>p[2]<2.4))continue
+   const pts=leftSide(way),line=polyline(pts.map(p=>[p[0],p[1]]));if(line.length<70)continue
+   const o=sample(line,0,{});if(!from&&(far(o)<42||far(o)>96||seen(o.x,o.z)))continue
+   let near=1e9,at=0;for(let d=0;d<line.length;d+=3){const l=far(sample(line,d,o));if(l<near){near=l;at=d}}
+   if(near>34)continue
+   return {pts,line,at,wide:pts[0][2]}
+  }
+  return null
+ }
+ // The points between two marks of the way.
+ function part(r,a,b){const p=[],o={};sample(r.line,a,o);p.push([o.x,o.z]);for(let i=0;i<r.line.n;i++)if(r.line.s[i]>a+.6&&r.line.s[i]<b-.6)p.push([r.line.x[i],r.line.z[i]]);sample(r.line,b,o);p.push([o.x,o.z]);return p}
+ // Off the road on its left, with room to stand.
+ function verge(r,d,k=0){const a=sample(r.line,max(0,d-1.2),{}),b=sample(r.line,min(r.line.length,d+1.2),{}),dx=b.x-a.x,dz=b.z-a.z,l=hypot(dx,dz)||1,m=sample(r.line,d,{});for(const o of [1.75,1.5,2.1,1.3]){const x=m.x+dz/l*(o+k),z=m.z-dx/l*(o+k),y=level(x,z);if(y>.3&&!ph.danger.over(x,y,z,.4)&&(far({x,z})>30||ph.standing?.({x,y:y+.05,z})!==false))return {x,z,y,yaw:atan2(-dz,dx),fx:dx/l,fz:dz/l}}return null}
+ function stopAt(r,most=32){for(let i=0;i<12;i++){const d=r.at+(random()-.45)*44;if(d<26||d>r.line.length-24)continue;const o=sample(r.line,d,{}),q=sample(r.line,d-7,{}),w=sample(r.line,d+7,{});if(far(o)<5||far(o)>most)continue;const e=atan2(o.x-q.x,o.z-q.z)-atan2(w.x-o.x,w.z-o.z);if(abs(atan2(sin(e),cos(e)))>.3)continue;const v=verge(r,d);if(v)return {d,...v}}return null}
+ // ---- one of them, from the time he comes to the time he is gone ------------------
+ const until=function*(f,most=1e9){let t=0;while(!f()&&t<most)t+=yield;return t<most},rest=t=>until(()=>false,t)
+ function*both(...g){let live=g.map(x=>[x,x.next()]);while(live.some(([,r])=>!r.done)){const dt=yield;live=live.map(([x,r])=>[x,r.done?r:x.next(dt)])}}
+ function*go(f,a,b){f.v.ai.follow(part(f.r,a,b),{speed:KINDS[f.id].speed*(.9+.2*random())});yield*until(()=>!f.v.ai?.busy,120);f.d=b}
+ // Up to it, on to the seat; or down from it.
+ const beside=(f,i)=>{const [x,,z]=KINDS[f.id].seats[i],k=x>0||f.id!=='family'?1:-1,p=local(f,k*(KINDS[f.id].w+.42),0,z+(f.id==='rickshaw'?.35:.1));p.y=level(p.x,p.z);return p}
+ function*walk(p,x,z,v=1.35,near=.12){let t=0;while(t<14){const dx=x-p.px,dz=z-p.pz,l=hypot(dx,dz);if(l<near||p.gone)break;const dt=yield;t+=dt;if(p.act||p.down)continue;const k=min(1,v*dt/l),q={x:p.px+dx*k,z:p.pz+dz*k};q.y=level(q.x,q.z);p.o.v=v;p.leg.k='move';place(p,q,p.yaw+turn(atan2(dx,dz)-p.yaw)*min(1,dt*9),0,'walk')}p.o.v=0;p.leg.k='stay';p.leg.clip='idle'}
+ const turn=a=>atan2(sin(a),cos(a))
+ function*on(f,p,i){const b=beside(f,i);yield*walk(p,b.x,b.z,1.7,.2);const from=new V(p.px,p.py,p.pz),w=p.yaw;let t=0;while(t<.8){t+=yield;const u=min(1,t/.8),e=u*u*(3-2*u),[x,y,z]=KINDS[f.id].seats[i],q=from.clone().lerp(local(f,x,y,z),e);q.y+=.12*sin(u*PI);place(p,q,w+turn(yawOf(f)-w)*e,e,e>.35?'seat':'idle')}p.seat=i;f.riders.push(p)}
+ function*off(f,p){const i=p.seat,b=beside(f,i),y0=yawOf(f),w=y0+(b?PI/2:0);f.riders.splice(f.riders.indexOf(p),1);p.seat=null;const [x,y,z]=KINDS[f.id].seats[i],from=local(f,x,y,z);let t=0;while(t<.8){t+=yield;const u=min(1,t/.8),e=u*u*(3-2*u),q=from.clone().lerp(b,e);q.y+=.1*sin(u*PI);place(p,q,y0+turn(w-y0)*e,1-e,e<.55?'seat':'idle')}}
+ const face=(p,q)=>{if(!p.act&&!p.down)p.yaw=atan2(q.px-p.px,q.pz-p.pz)}
+ // Along the edge of the road and away, till nobody sees him any more.
+ function stroll(p,r,d,way=1){p.job=(function*(){for(let i=1;i<12;i++){const e=d+way*i*7;if(e<2||e>r.line.length-2)break;const v=verge(r,e,-.2);if(!v)break;yield*walk(p,v.x,v.z,1.25,.4)}for(;;){yield}})();walkers.push(p)}
+ const walkers=[]
+ // ---- where they want to go, and the way there ------------------------------------
+ const isHome=d=>d.k==='home'
+ // As the road goes to that place; where it gets too narrow he is let off.
+ function plan(from,d){
+  let way=byRoad(from,d.at);if(!way||way.length<2)return null
+  const n=way.findIndex((p,i)=>i&&p[2]<2.4);if(n>1)way=way.slice(0,n);else if(n===1)return null
+  const pts=leftSide(way),line=polyline(pts.map(p=>[p[0],p[1]]));if(line.length<34)return null
+  const r={pts,line,at:line.length,wide:3};for(let b=line.length-1.5;b>max(20,line.length-26);b-=2){const v=verge(r,b);if(v)return {r,stop:{d:b,...v}}}
+  return null
+ }
+ // Not round the corner and not to the end of the world, and rather ahead than back.
+ function whither(f,home){
+  const o=car(f).body.translation(),from=[o.x,o.z],yaw=yawOf(f),l=d=>hypot(d.at[0]-o.x,d.at[1]-o.z)
+  let all=home?[home]:[...PLACES.filter(d=>l(d)>75&&l(d)<460),...Array.from({length:4},()=>pick(HOMES)).filter(d=>l(d)>75&&l(d)<340)]
+  if(f.id==='family')all=all.filter(d=>home||!isHome(d));if(f.id==='rickshaw')all=all.filter(d=>l(d)<260)
+  const near=HOMES.filter(d=>l(d)>75&&l(d)<240);if(!home&&near.length&&f.id!=='family')all.push(pick(near))
+  all=all.map(d=>[(cos(atan2(d.at[0]-o.x,d.at[1]-o.z)-yaw)>0?0:.6)+random(),d]).sort((a,b)=>a[0]-b[0])
+  for(const [,d] of all.slice(0,5)){const w=plan(from,d);if(w&&w.r.line.length>(home?0:70)&&w.r.line.length<900)return {to:d,...w}}
+  return null
+ }
+ const fee=(f,m)=>f.id==='rickshaw'?m>260?1:0:m>420?2:m>230?1:0
+ const clearOf=(f,q,l)=>{const o=car(f).body.translation();return hypot(o.x-q.x,o.z-q.z)<l}
+ // To the one who waits: a word about where to and how much, and he gets on.
+ function*fetch(f){
+  const q=f.stop,w=f.waits;f.dest=null
+  yield*both(go(f,f.d||0,q.d),(function*(){yield*until(()=>clearOf(f,q,22),120);w[0].leg.clip='hail';if(f.id!=='family')say(w[0],'hail')})())
+  yield*rest(.35)
+  const p=w[0],trip=whither(f,f.homeward?f.homeward:null),well=!!trip&&w.every(p=>!p.gone&&!p.act&&!p.down);p.leg.clip='idle'
+  if(!well){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}
+  face(p,f.driver||p);f.fee=fee(f,trip.r.line.length)
+  if(f.id!=='family'){
+   say(f.driver,'where');yield*rest(1.5);say(p,trip.to.line);p.leg.clip='talk';yield*rest(2.5);say(f.driver,PRICE[f.fee]);p.leg.clip='idle';yield*rest(1.8);say(p,'deal');yield*rest(.7)
+   if(w.some(p=>p.act||p.down)){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}
+  }
+  f.waits=null;yield*both(...w.map((p,i)=>on(f,p,i)));yield*rest(.5)
+  f.dest=trip.to;f.r=trip.r;f.stop=trip.stop;f.d=0;f.fresh=true;f.homeward=null
+ }
+ // To where they want to go, and not anywhere else.
+ function*carry(f){
+  if(!f.fresh){const o=car(f).body.translation(),w=f.dest&&plan([o.x,o.z],f.dest)||whither(f);if(!w){f.dest=null;yield*rest(1)}else{f.dest=w.to||f.dest;f.r=w.r;f.stop=w.stop;f.d=0}}
+  f.fresh=false;const q=f.stop,all=[...f.riders];if(!q){f.riders=[];all.forEach(drop);return}
+  yield*both(go(f,f.d||0,q.d),(function*(){yield*until(()=>clearOf(f,q,11),200);say(all[0],'here')})())
+  yield*rest(.35);yield*both(...all.map(p=>off(f,p)));const p=all[0]
+  if(f.id==='family'){yield*visit(f,all);return}
+  if(!p.act&&!p.down){face(p,f.driver||p);p.leg.clip='pay';say(p,random()<.5?PAID[f.fee||0]:'pay');yield*rest(1.9);p.leg.clip='idle';say(f.driver,'thanks');yield*rest(.9)}
+  arrive(f,all);out.done++;out.log.push([f.id,f.dest?.k,...q.d?[q.x|0,q.z|0]:[]]);if(out.log.length>20)out.log.shift();f.dest=null;f.stop=null
+ }
+ // Through the gate he came for, till nobody sees him any more.
+ function arrive(f,all){const d=f.dest,r=f.r,e=f.stop.d;all.forEach((p,i)=>{if(!d||hypot(d.at[0]-p.px,d.at[1]-p.pz)>16)return stroll(p,r,e+i*.9);p.job=(function*(){yield*walk(p,d.at[0]+i*.6,d.at[1],1.25,.5);if(d.gate)yield*walk(p,d.gate[0]+i*.5,d.gate[1],1.25,.5);for(;;)yield})();walkers.push(p)})}
+ // The family looks to its affairs while the driver waits, and is taken home again.
+ function*visit(f,all){
+  const d=f.dest,back=all.map(p=>[p.px,p.pz]);if(!d||d===f.home){arrive(f,all);f.dest=null;f.stop=null;f.over=true;return}
+  yield*both(...all.map((p,i)=>(function*(){yield*rest(i*.5);yield*walk(p,d.at[0]+(i-1)*.8,d.at[1]+.3*i,1.2,.6);p.leg.clip='talk'})()));yield*rest(16+14*random())
+  yield*both(...all.map((p,i)=>(function*(){p.leg.clip='idle';yield*walk(p,...back[i],1.2,.3)})()));yield*both(...all.map((p,i)=>on(f,p,i)));f.dest=f.home;f.fresh=false
+ }
+ // Empty: along the road till another one waves to him.
+ function look(f){
+  const o=car(f).body.translation(),r=route([o.x,o.z]);if(!r)return false
+  f.r=r;f.d=0;f.stop=null
+  for(let i=0;i<3&&!f.stop;i++){const q=stopAt(r,60);if(q&&!seen(q.x,q.z)&&q.d>30)f.stop=q}
+  if(f.stop)wait(f,group(f));return true
+ }
+ function*life(f){
+  for(let i=0;i<60&&!f.over;i++){
+   if(f.riders.length)yield*carry(f)
+   else if(f.waits)yield*fetch(f)
+   else if(f.id==='family'||!look(f))break
+   else if(!f.waits)yield*go(f,0,f.r.line.length)
+  }
+  const o=car(f).body.translation(),r=route([o.x,o.z]);if(r){f.r=r;yield*go(f,0,r.line.length)}
+ }
+ const group=f=>Array.from({length:f.id==='family'?3:random()<.4?2:1},(_,i)=>f.id==='family'?someone(['06','04','02'][i],i?'woman':'man'):rider())
+ function wait(f,g){f.waits=g;g.forEach((p,i)=>{const v=i?verge(f.r,f.stop.d-i*.8)||f.stop:f.stop;place(p,{x:v.x,y:v.y,z:v.z},f.stop.yaw,0,'idle')})}
+ // ---- coming and going ----------------------------------------------------------
+ // One on the way to a place near him: from out of sight, along the road there.
+ function inbound(d){
+  for(let i=0;i<6;i++){const a=random()*2*PI,w=plan([s.p.x+72*sin(a),s.p.z+72*cos(a)],d);if(!w)continue;const o=sample(w.r.line,0,{});if(far(o)<42||far(o)>100||seen(o.x,o.z)||w.r.line.length>240)continue;return {to:d,...w}}
+  return null
+ }
+ const trips=[]
+ async function appear(id,due){
+  if(busy.has(id)||list.some(f=>f.id===id))return
+  let got=null;const here=[...PLACES,...HOMES].filter(d=>far({x:d.at[0],z:d.at[1]})<48&&(id!=='family'||!isHome(d)))
+  if(due){got=inbound(due.to);if(!got)return}else if(here.length&&random()<.45)got=inbound(pick(here))
+  const r=got?.r||route();if(!r)return
+  let v
+  if(id==='family'){v=ph.police?.family;if(!v||v.ai||v.taken||ph.police.seat.car===v&&ph.police.seat.state!=='out'||!v.away&&far(v.g.position)<70)return}
+  else{busy.add(id);try{v=stock.get(id)||await vehicle(id);stock.set(id,v)}catch(e){out.errors.push(String(e));return}finally{busy.delete(id)}}
+  const K=KINDS[id],f={id,v,r,on:true,riders:[],waits:null,hit:null,t:0,d:0}
+  const o=sample(r.line,0,{}),q=sample(r.line,2,{}),yaw=atan2(q.x-o.x,q.z-o.z)
+  if(ph.danger.over(o.x,level(o.x,o.z),o.z,2.4))return
+  const m=isMotor(id)?make(id):{front:.55,rear:-1.28}
+  v.away=false;v.car.body.setEnabled(true);v.car.running=true;v.ai||patrol(v,ph,{ground:level,ahead:ahead(f),front:m.front,rear:m.rear}).take();v.ai.put(o.x,o.z,yaw)
+  ph.wreck?.wounds.get(v.car)?.mend();if(id!=='family')v.model.visible=true
+  f.driver=someone('05','driver')
+  f.home=id==='family'?{k:'house',at:v.home,gate:null}:null;f.fee=due?.fee||0
+  // They are in it already, on their way to a place near him; or one waits at the roadside.
+  if(got){f.dest=got.to;f.stop=got.stop;f.fresh=true;const g=due?due.who.map(w=>someone(w.look,w.role,w)):group(f);g.forEach((p,i)=>{p.seat=i;f.riders.push(p)});f.fee=due?due.fee:fee(f,150+random()*300)}
+  else{f.stop=stopAt(r);if(f.stop&&!seen(f.stop.x,f.stop.z))wait(f,group(f));else f.stop=null}
+  ride(f);f.run=life(f);f.run.next();list.push(f);out.made++
+ }
+ function vanish(f,keep=false){
+  const i=list.indexOf(f);if(i>=0)list.splice(i,1);f.on=false
+  // Out of his sight they still get to where they are going: he may meet them there.
+  if(!keep&&f.riders.length&&f.dest&&f.id!=='family'&&!f.hit){const o=car(f).body.translation();trips.push({id:f.id,to:f.dest,fee:f.fee,due:t+hypot(f.dest.at[0]-o.x,f.dest.at[1]-o.z)*1.25/KINDS[f.id].speed,who:f.riders.map(p=>({i:p.a.i,phase:p.a.phase,look:p.a.look,role:p.a.role}))});if(trips.length>5)trips.shift()}
+  for(const p of [f.driver,...f.riders,...f.waits||[]])if(p&&!keep)drop(p)
+  const {v}=f;v.ai?.free();v.car.running=false
+  if(f.id==='family'){if(!keep){v.away=true;v.g.visible=false;v.car.body.setTranslation({x:v.home[0],y:-40,z:v.home[1]},false);v.car.body.setEnabled(false)}}
+  else{v.model.visible=false;v.car.body.setTranslation({x:0,y:-80-6*list.length,z:0},false);v.car.body.setEnabled(false)}
+ }
+ // Everybody in it where his seat is.
+ function ride(f){
+  const K=KINDS[f.id],yaw=f.yaw=yawOf(f),o=car(f).body.translation()
+  if(f.driver&&!f.driver.act&&!f.driver.out){if(K.drives)place(f.driver,local(f,...K.drives),yaw,1,'drive');else{place(f.driver,{x:o.x,y:o.y,z:o.z},yaw,0,'ride');f.driver.o.v=abs(f.v.ai?.speed||0)}}
+  for(const p of f.riders)if(p.seat!=null)place(p,local(f,...K.seats[p.seat]),yaw,1,'seat')
+ }
+ // ---- run into by him: from now on it is a thing with weight ------------------------
+ const was=new V()
+ function struck(f,dt){
+  const b=mine(),o=car(f).body.translation()
+  if(!f.hit){
+   if(!b||!f.v.ai)return
+   const p=b.translation(),v=b.linvel(),d=hypot(p.x-o.x,p.z-o.z),V0=f.v.ai.speed,ux=(o.x-p.x)/(d||1),uz=(o.z-p.z)/(d||1),close=(v.x-V0*sin(f.yaw))*ux+(v.z-V0*cos(f.yaw))*uz
+   if(d<KINDS[f.id].b+(ph.police?.driving?3.3:2)+close*.05&&close>2){f.hit={t:0,over:0};f.v.ai.free();car(f).body.setLinvel({x:V0*sin(f.yaw),y:0,z:V0*cos(f.yaw)},true);was.set(V0*sin(f.yaw),0,V0*cos(f.yaw));f.last=was.clone()}
+   return
+  }
+  const h=f.hit,c=car(f),v=c.body.linvel();h.t+=dt;c.running=false;c.step(dt,{brake:h.felt?.55:.15})
+  const jolt=hypot(v.x-f.last.x,v.z-f.last.z);if(jolt>1.4&&!h.felt){h.felt=true;ph.wreck?.blow(c,f.v.g,f.last);say(f.driver,'ram');say(f.riders[0],'scare')}
+  f.last.set(v.x,0,v.z)
+  const top=to.set(0,1,0).applyQuaternion(c.body.rotation()).y
+  if(top<.45){h.over+=dt;if(!h.out){h.out=true;for(const p of [f.driver,...f.riders]){if(!p)continue;const k=p===f.driver?-1:1,q={x:o.x+k*1.7*cos(f.yaw)+.6*random(),z:o.z-k*1.7*sin(f.yaw)+.6*random()};q.y=level(q.x,q.z);p.out=true;if(p.seat!=null)p.kept=p.seat;p.seat=null;p.leg.k='stay';place(p,q,atan2(o.x-q.x,o.z-q.z),0,'cower')}}}
+  if(h.over>4.5&&top<.96){const n=new V(0,1,0).applyQuaternion(c.body.rotation()).cross(new V(0,1,0));if(n.lengthSq()<1e-3)n.set(sin(f.yaw),0,cos(f.yaw));c.body.setAngvel(n.normalize().multiplyScalar(1.7),true);c.body.setLinvel({x:v.x*.9,y:max(v.y,.35),z:v.z*.9},true)}
+  // It stands on its wheels again: everyone back in, and on.
+  const m=b&&b.translation();if(h.t>3.2&&top>.95&&hypot(v.x,v.z)<.35&&(!m||hypot(m.x-o.x,m.z-o.z)>4.4||h.t>14)&&!(b&&hypot(b.linvel().x,b.linvel().z)>2&&hypot(m.x-o.x,m.z-o.z)<7)){
+   const {x,z}=o,yaw=yawOf(f);for(const p of [f.driver,...f.riders])if(p?.out){p.out=false;if(p.kept!=null){p.seat=p.kept;p.kept=null}}
+   f.hit=null;c.running=true;const K=isMotor(f.id)?make(f.id):{front:.55,rear:-1.28};patrol(f.v,ph,{ground:level,ahead:ahead(f),front:K.front,rear:K.rear}).take();void x,z,yaw
+if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=null;f.fresh=false;f.d=0;f.run=life(f);f.run.next()
+  }
+ }
+ // ---- taken from him ---------------------------------------------------------------
+ const DELIVER=new Set(['cng','easybike','porag','rickshaw'])
+ function out_(f,p,k){const o=car(f).body.translation(),w=KINDS[f.id].w+.6,z=p===f.driver?.3:-.7,q={x:o.x+k*w*cos(f.yaw)+z*sin(f.yaw),z:o.z-k*w*sin(f.yaw)+z*cos(f.yaw)};q.y=level(q.x,q.z);p.seat=null;p.leg.k='stay';place(p,q,atan2(s.p.x-q.x,s.p.z-q.z),0,'idle')}
+ function angry(f,k){
+  const p=f.driver;if(!p)return;drop(p);const thing={stray:p,taken:true,nature:p.nature,car:true};p.stray=thing;p.guest=false;p.born=school.mindClock();p.act={k:'idle',t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',still:false};school.strays.push(p)
+  school.mind.begin(p,'reel',{dx:k*cos(f.yaw),dz:-k*sin(f.yaw),push:.9,next:()=>school.mind.rob(thing,p)})
+ }
+ function rob(f){
+  const o=car(f).body.translation(),side=((s.p.x-o.x)*cos(f.yaw)-(s.p.z-o.z)*sin(f.yaw))>0?-1:1,at={x:o.x,y:o.y+.03,z:o.z},yaw=f.yaw,bent=ph.wreck?.wounds.get(f.v.car)?.save()
+  if(!ph.transport?.deliver)return false
+  const {r}=f;f.v.ai?.free();car(f).body.setEnabled(false);if(!ph.transport.deliver(f.id,at,yaw,bent)){car(f).body.setEnabled(true);return false}
+  out_(f,f.driver,side);for(const p of [...f.riders]){out_(f,p,side);say(p,'scare');stroll(p,r,min(r.line.length-4,max(4,f.d||r.at)))}
+  angry(f,side);f.driver=null;f.riders=[];if(f.waits)for(const p of f.waits)stroll(p,r,f.stop.d);f.waits=null;vanish(f);return true
+ }
+ const able=()=>!s.riding&&!s.boating&&!s.pushing&&!s.swim&&!s.fall&&!s.carry&&s.ground&&!s.rest&&!s.vault&&!s.custody&&!ph.police?.driving
+ const close=()=>able()?list.filter(f=>DELIVER.has(f.id)&&!f.hit&&(f.v.ai?.speed??9)<3.2).map(f=>[far(car(f).body.translation()),f]).filter(a=>a[0]<2.7).sort((a,b)=>a[0]-b[0])[0]:null
+ const board={on:false,going:false,far:9,get door(){return near_?.id!=='rickshaw'},go(){const c=close();return c?rob(c[1]):false}};let near_=null
+ out.board=board
+ // The rich man's car driven off by him.
+ const his=a=>list.find(f=>f.v===a)
+ out.halted=a=>{const f=his(a);return !!f&&!f.hit&&!f.waits&&f.v.ai?.speed<2.6}
+ out.yields=a=>{const f=his(a),{r}=f;out_(f,f.driver,-1);for(const p of [...f.riders]){out_(f,p,1);p.px+=random()*.8-.4;say(p,'scare');stroll(p,r,min(r.line.length-4,max(4,f.d||r.at)))}angry(f,-1);f.driver=null;f.riders=[];vanish(f,true);a.car.running=true;a.car.body.setLinvel({x:0,y:0,z:0},true)}
+ out.robbed=a=>{ph.law?.other('rob',4);a.taken=true}
+ // ---- every frame ----------------------------------------------------------------
+ let next=6,t=0
+ function update(dt){
+  if(!school.ready||!(dt>0))return
+  t+=dt
+  const on=!s.visit&&!s.sleep&&!s.custody&&s.p.y>-1&&!s.boating
+  for(let i=trips.length;i--;){const q=trips[i];if(t<q.due-9)continue;trips.splice(i,1);if(t<q.due+25&&on&&far({x:q.to.at[0],z:q.to.at[1]})<70)appear(q.id,q).catch(e=>out.errors.push(String(e)))}
+  if((next-=dt)<0){next=2.4+random()*2.5;if(on&&!out.off&&list.length<(night()?1:most)){const ids=['cng','easybike','porag','rickshaw','family'].filter(id=>!list.some(f=>f.id===id));appear(out.want||pick(ids)).catch(e=>out.errors.push(String(e)))}}
+  for(const f of [...list]){
+   const o=car(f).body.translation()
+   if(far(o)>(f.riders.length?122:104)||!Number.isFinite(o.x)){vanish(f);continue}
+   f.t+=dt;struck(f,dt)
+   if(!f.hit&&f.v.ai){f.v.ai.tick(dt);if(f.run.next(dt).done&&(far(o)>50||f.over||!f.v.ai.busy&&!seen(o.x,o.z))){vanish(f);continue}}
+   // Held up for long by something that does not move: he turns off, unseen.
+   if(f.v.ai?.blocked>25&&!seen(o.x,o.z)){vanish(f);continue}
+   ride(f)
+  }
+  for(const p of [...walkers]){if(p.act||p.down)continue;p.job.next(dt);if(p.dist>58||p.dist>26&&!seen(p.px,p.pz)){p.gone=true;walkers.splice(walkers.indexOf(p),1);drop(p)}}
+  const c=close();near_=c?.[1]||null;board.on=!!c;board.far=c?c[0]:9
+ }
+ function paint(){
+  const dark=night()
+  for(const f of list){if(f.id==='family'){f.v.head=dark;continue}f.v.car.sync(f.v.model);const L=f.v.lamps,set=(n,k)=>{if(L[n])L[n].emissiveIntensity=L[n].userData.broken?0:k};set('LampHead',dark?3.5:0);set('LampBrake',(f.v.ai?.speed??0)<.5?2.4:dark?.6:0)}
+ }
+ // For the engine that is heard: the nearest that runs.
+ const heard=()=>{let b=null,d=34;for(const f of list){const l=far(car(f).body.translation());if(l<d&&isMotor(f.id)&&!f.hit){d=l;b=f}}return b&&{kind:b.id,at:car(b).body.translation(),speed:abs(b.v.ai?.speed||0),d}}
+ return Object.assign(out,{update,paint,heard,appear,vanish,rob,KINDS})
+}
