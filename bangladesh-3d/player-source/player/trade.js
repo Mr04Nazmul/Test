@@ -49,7 +49,10 @@ export function trades({scene,ph,s,residents,floor}){
   a.beside=true;const o=a.offset||0,y=a.body.translation().y-a.h/2,X=a.bx,Z=a.bz+o;if(good(X,Z)&&cosy(X,Z))return
   const l=[];for(let d=.8;d<17;d+=.7)for(let k=0;k<16;k++){const x=X+sin(k*PI/8)*d,z=Z+cos(k*PI/8)*d,g=good(x,z)?0:good(x,z,true)?4:-1;if(g>=0&&hypot(x-a.x,z-a.z)>2.5)l.push([g+d*.2-3*cosy(x,z),x,z])}
   l.sort((p,q)=>p[0]-q[0]);const Y0=floor(X,Z,y),way=(x0,z0,x,z)=>{const u=x-x0,v=z-z0,n=hypot(u,v);return [-.35,0,.35].every(s=>[.4,1].every(e=>!ph.cast(new V(x0+v/n*s,floor(x0,z0,y)+e,z0-u/n*s),h.set(u/n,0,v/n),n+.4)))}
-  for(const [,x,z] of l.slice(0,140)){
+  // With no yard and no tree about, beside a wall rather than out in the open.
+  const wall=(x,z)=>[0,1,2,3,4,5,6,7].some(i=>ph.cast(new V(x,floor(x,z,y)+1.7,z),h.set(sin(i*PI/4),0,cos(i*PI/4)),2.3))
+  const near=function*(){for(const q of l)if(cosy(q[1],q[2]))yield q;for(const q of l)if(wall(q[1],q[2]))yield q;yield*l.slice(0,60)}
+  for(const [,x,z] of near()){
    if(abs(floor(x,z,y)-Y0)>.25||[0,1,2,3,4,5,6,7].some(i=>abs(floor(x+.55*sin(i*PI/4),z+.55*cos(i*PI/4),y)-floor(x,z,y))>.12||ph.cast(new V(x,floor(x,z,y)+.4,z),h.set(sin(i*PI/4),0,cos(i*PI/4)),1.2)))continue
    if(!way(a.x,a.z+o,x,z))continue
    a.bx=x;a.bz=z-o;if(a.day?.work){a.day.work[2]=x;a.day.work[3]=z-o}a.blocked=1;return}

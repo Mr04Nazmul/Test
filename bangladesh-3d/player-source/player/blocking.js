@@ -45,6 +45,13 @@ export function blocking(ph, s, cam) {
       if (on) { model.visible = false; hidden.add(model) }
     }
     for (const c of ph.police?.cars || []) test(c.g, SIZE.pickup, c.car.body, ph.police.driving && ph.police.seat.car === c || s.custody === 'ride')
+    // Those for hire: gone as long as the lens is in one, with all who sit in it.
+    const gone = s.unseen ??= new Set(); gone.clear()
+    for (const f of ph.fares?.list || []) if (SIZE[f.id] && f.v.model) {
+      const own = s.riding && ph.transport?.cart === f.v.car
+      const on = !own && !s.first && !law && (f.v.model.visible || f.unseen) && beside(SIZE[f.id], f.v.car.body)
+      if (on) { f.v.model.visible = false; f.unseen = true; for (const p of [f.driver, ...f.riders]) if (p) gone.add(p) } else if (f.unseen) { f.unseen = false; f.v.model.visible = true }
+    }
     for (const u of ph.transport?.all || []) {
       if (hidden.delete(u.model) && u.slot) u.model.visible = true
       if (u.slot && SIZE[u.id]) test(u.model, SIZE[u.id], u.cart.body, (s.riding || s.pushing) && ph.transport.cart === u.cart)
