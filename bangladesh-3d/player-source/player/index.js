@@ -112,11 +112,13 @@ export async function start({scene,cam,canvas,bank}){
  const visit=ph.visit=(await import('./village/visit.js')).visits({scene,ph,s,cam,man,village,school,now:second,tell:c.tell})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
- // Two views: through his eyes, and from behind at one distance. Nothing brings
- // the second one nearer or takes it further off.
+ // Two views: through his eyes, and from behind at one distance. Only a wall, a
+ // roof or a door brings the second one nearer.
  const BACK=3.6,LONG={rickshaw:5.6,van:5,roadster:4.2}
  const seen={how:'',at:new V(),off:new V()}
- let tilt=null,d=BACK,tall=1.02,stand,veil=0,roofed=false,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
+ // tight: 0 in the open, 1 with a wall right behind him; hand: the shoulder it looks over.
+ let tight=0,hand=1,swap=1;const shoulder=new V(),tip_=new V()
+ let d=BACK,tall=1.02,stand,veil=0,least=-1.2,low=0,rise=0,lift=0,hidden=false,crest=0
  let veiling=false,cut=0,bob=null;const hides=blocking(ph,s,cam)
  const look_=new V()
  const veils=(x,y,z)=>{
@@ -215,71 +217,66 @@ export async function start({scene,cam,canvas,bank}){
     const side=new V(Math.cos(yaw)*.24,0,Math.sin(yaw)*.24)
     if(![1,-1].some(k=>ph.cast(from.clone().addScaledVector(side,k),dir,range+.18,own,true)))hit=null
    }
-   return hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range
+   return Math.min(hit?Math.max(.015,hit.timeOfImpact-cfg.headRadius-.045):range,s.first?range:ph.sweep(from,dir,range,.05,own))
   }
   // With a low wall close behind, look over it instead of from under it.
   // Coming down behind a wall, look ahead to where the view will be.
   let up=0;const below=focus.clone();below.y-=rise
-  if(!s.first&&!s.boating&&!s.swim&&!ph.police.driving&&look(aim,below)<range*.55){
+  // Not under a roof: there it would end up looking down on his head.
+  if(!s.first&&!s.boating&&!s.swim&&!ph.police.driving&&look(aim,below)<range*.55&&ph.sweep(focus,Y,4.6,.1,null)>4.5){
    let best=look(aim,below)
    for(let k=.15;k<1&&aim+k<1.25;k+=.15){const l=look(aim+k,below);if(l>best+.35){best=l;up=k}if(l>range*.8)break}
   }
   lift=T.MathUtils.damp(lift,up,up>lift?7:2.5,dt)
   hidden=rise>.03&&look(aim+lift,below)<range*.7
   look(aim+lift)
-  // A wall behind him is looked through, not jumped over: whatever stands
-  // between it and the camera is cut away and the distance stays.
-  let gap=range,near=cartMode?.075:.035,goal=range
-  // A door leaf, a post or a trunk may pass through the view. One that stays
-  // between him and the camera is looked through like a wall.
-  let slim=false
-  if(!s.first&&!s.boating&&!s.swim){
-   look(aim+lift)
-   const own=s.pushing||s.riding?ph.transport?.cart?.body:null
-   // Under a roof everything is close: look wider there.
-   roofed=!!ph.cast(focus,Y,4.6,null,true)
-   for(const x of roofed?[-.75,-.34,-.12,.12,.34,.75]:[-.34,-.12,.12,.34]){
-    const hit=ph.cast(focus.clone().addScaledVector(new V(Math.cos(yaw),0,Math.sin(yaw)),x),dir,range,own,true)
-    if(hit&&hit.timeOfImpact>.5&&hit.timeOfImpact<range-.15){slim=true;break}
-   }
-  }
-  veil=slim?Math.min(.5,veil+dt):Math.max(0,veil-dt*.8)
-  if(!s.first&&(look(aim+lift)<range||veil>.16)){
-   const side=new V(Math.cos(yaw),0,Math.sin(yaw)),own=s.pushing?ph.transport?.cart?.body:null
-   look(aim+lift)
-   for(const [x,y] of [[0,0],[-.3,0],[.3,0],[0,.55],[0,-.45],[-.12,0],[.12,0],...(roofed?[[-.75,0],[.75,0]]:[])]){
-    const hit=ph.cast(focus.clone().addScaledVector(side,x).setY(focus.y+y),dir,range+.18,own,true)
-    if(hit&&hit.timeOfImpact>.05)gap=Math.min(gap,hit.timeOfImpact)
-   }
-   // As far as the ground at the lower edge of the picture stays whole.
-   const half=T.MathUtils.degToRad(cam.fov/2),down=aim+lift+half
-   const whole=l=>down<.05?9:.94*(focus.y-s.p.y+l*Math.sin(aim+lift))/Math.sin(down)*Math.cos(half)
-   while(goal>Math.max(1.05,Math.min(1.9,gap+.1))&&Math.min(goal-gap+.1,goal-.42)>whole(goal))goal-=.05
-  }
-  // Locked in, the camera is locked in with him: it stays inside the walls.
+  // The camera is a small ball on an arm behind him. It never goes through a wall,
+  // a roof or a door: where the room ends the arm is shorter, and the lens wider.
+  const near=cartMode?.075:.05
   const cell=!s.first&&s.jail&&s.p.x>104.9&&s.p.x<108.9&&s.p.z>79.1&&s.p.z<83.7
-  if(cell){
-   const side=new V(Math.cos(yaw),0,Math.sin(yaw)),within=a=>{look(a);let l=range;for(const x of [-.22,0,.22]){const h=ph.cast(focus.clone().addScaledVector(side,x),dir,range+.2,null,true);if(h)l=Math.min(l,h.timeOfImpact-.2)}return l}
-   let a=Math.min(aim,.62),l=within(a);tilt??=a
-   for(const k of [.2,.4,.6,.8,-.2,-.35])if(l<1.7&&a+k<.95){const o=within(a+k);if(o>l+.25){l=o;a+=k}}
-   tilt=T.MathUtils.damp(tilt,a,4,dt);goal=Math.max(.35,Math.min(3.2,within(tilt)));gap=range;if(d>goal)d=goal
-  }else tilt=null
-  d=T.MathUtils.damp(d,goal,9,dt)
-  if(gap<d)near=T.MathUtils.clamp(d-gap+.1,near,Math.max(near,d-.42))
-  man.root.visible=d>.47&&!s.first
+  if(s.first){d=range;tight=0;shoulder.set(0,0,0)}
+  else{
+   const own=s.pushing||s.riding?ph.transport?.cart?.body:null,side=new V(Math.cos(yaw),0,Math.sin(yaw)),tip=new V()
+   look(aim+lift)
+   // A post or a trunk passing through the view is no wall. One that stays
+   // between him and the camera is.
+   const arm=(from,size)=>{
+    let l=ph.sweep(from,dir,range,size,own);if(l>range-.01||l<.45||cell||d<l+.25)return [l,false]
+    for(const x of [-.46,.46])if(ph.sweep(tip.copy(from).addScaledVector(side,x),dir,range,.1,own)<range-.01)return [l,false]
+    if(ph.inside(tip.copy(from).addScaledVector(dir,range),size,own))return [l,true]
+    return veil>.35?[l,true,l]:[range,true,l]
+   }
+   // How little room there is, measured from the middle of him.
+   const [free,slim]=arm(focus,.2)
+   veil=slim?Math.min(.6,veil+dt):Math.max(0,veil-dt*.8)
+   const squeeze=1-T.MathUtils.smoothstep(free,.9,2.3)
+   tight=T.MathUtils.damp(tight,squeeze,squeeze>tight?9:3.5,dt)
+   // Close behind him it looks over a shoulder, on the side where there is room.
+   const over=s.riding||s.boating||s.swim||ph.police.driving||s.sleep?0:tight
+   if(over>.01){
+    const top=focus.clone();top.y+=ph.sweep(focus,Y,(s.seat||s.rest?.28:.46)*over,.15,own)
+    const room=k=>ph.sweep(top,tip.copy(side).multiplyScalar(k),.46,.15,own)
+    const here=room(hand);if(here<.4&&room(-hand)>here+.12)hand=-hand
+    swap=T.MathUtils.damp(swap,hand,6,dt)
+    const reach=ph.sweep(top,tip.copy(side).multiplyScalar(Math.sign(swap)||1),.46*over*Math.abs(swap),.15,own)
+    shoulder.copy(top).sub(focus).addScaledVector(side,reach*(Math.sign(swap)||1))
+   }else shoulder.set(0,0,0)
+   focus.add(shoulder)
+   // In at once, before anything gets between; out again without haste.
+   const [most,,post]=arm(focus,.15),[goal]=arm(focus,.21)
+   d=Math.max(.02,Math.min(most,T.MathUtils.damp(d,Math.min(goal,most),goal<d?16:3.6,dt)))
+   if(post<d&&ph.inside(tip.copy(focus).addScaledVector(dir,d),.15,own))d=post
+  }
+  // Not drawn when the lens would be inside him.
+  tip_.copy(focus).addScaledVector(dir,d)
+  man.root.visible=!s.first&&(Math.hypot(tip_.x-s.p.x,tip_.z-s.p.z)>.3||tip_.y>s.p.y+(s.short||s.seat||s.rest?1.5:1.95))
   man.syncAppearance?.(s,dt)
   cam.position.copy(focus).addScaledVector(dir,d)
   if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
   if(s.jar){const t=s.t-s.jar.at,k=s.jar.k*.03*Math.exp(-t*11);if(t<0||t>.5)s.jar=null;else{cam.position.y+=k*Math.sin(t*62);cam.position.x+=k*.7*Math.sin(t*51+1);cam.position.z+=k*.7*Math.cos(t*57)}}
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
-  // Never so far out that the ground before the lens goes with the wall.
-  if(near>.3){
-   cam.updateMatrixWorld();const e=cam.matrixWorld.elements,half=T.MathUtils.degToRad(cam.fov/2),down=Math.asin(T.MathUtils.clamp(e[9],-1,1))+half
-   if(down>.05){let h=9;for(const f of [.05,near,near+.6]){const g=ph.floor(new V(cam.position.x-e[8]*f,cam.position.y-.36,cam.position.z-e[10]*f),.3,3);if(g)h=Math.min(h,cam.position.y-g.y)}
-    if(h<9)near=Math.max(.05,Math.min(near,.9*h/Math.sin(down)*Math.cos(half)))}
-  }
-  cam.near=near;cam.fov=T.MathUtils.damp(cam.fov<40||cam.fov>75?47:cam.fov,cam.aspect<1?67:cell?64:47,cell||cam.aspect>=1?5:99,dt);cam.updateProjectionMatrix()
+  cam.near=near;cam.fov=T.MathUtils.damp(cam.fov<40||cam.fov>78?47:cam.fov,cam.aspect<1?67+6*tight:47+15*tight,5,dt);cam.updateProjectionMatrix()
   // Whoever stands right before the camera, between it and him, is not drawn:
   // a back that fills the picture is no use to anybody.
   cut=near;sight.value.x=s.first||s.boating||s.swim?0:d;hides(d)

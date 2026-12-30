@@ -666,6 +666,7 @@ T.DefaultLoadingManager.onLoad = async () => {
       openPreview,
       leavePreview,
       scene,
+      Raycaster: T.Raycaster,
       registry,
       homes,
       stream,

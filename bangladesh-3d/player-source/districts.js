@@ -80,6 +80,12 @@ function put(
     if(fence){size.y=w===5.64?1.25:1.19;pos.y=2+size.y/2}
     solid?.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
   }
+  // Sheets overhead stop nobody but the camera (player/physics.js).
+  else if (g === cube && y - h / 2 > 1.5 && [w, h, d].sort((a, b) => a - b)[1] > 0.8) {
+    const pos = new V(), size = new V(), q = new T.Quaternion();
+    mat.decompose(pos, q, size);
+    solid?.push({ pos, size, q, cover: true });
+  }
   if (!g) return; // Collision-only legacy footprint for the Blender shell.
   const key = m.id + "-" + g.id;
   if (!batches.has(key)) batches.set(key, { m, g, n: 0 });
