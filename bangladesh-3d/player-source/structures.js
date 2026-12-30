@@ -83,6 +83,20 @@ function walls(unit, matrix, out) {
   const turn = new T.Quaternion().setFromRotationMatrix(matrix);
   for (const [x, y, z, w, h, d, a, type, tilt = 0] of info[unit]?.solids || [])
     out.push({ pos: new V(x, y, z).applyMatrix4(matrix), size: new V(w, h, d), q: turn.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt, a, 0, "YXZ"))), type });
+  const mesh = cover(unit);
+  if (mesh) out.push({ pos: new V().setFromMatrixPosition(matrix), q: turn, cover: mesh });
+}
+// Roofs, awnings and gables that nobody can bump into: only the camera minds them
+// (player/physics.js). Taken from the shape a house has from afar.
+const SHEETS = new Set(["tin", "thatch", "bera", "limewash", "plaster", "brick", "clay", "cloth"]), covers = {};
+function cover(unit) {
+  if (unit in covers) return covers[unit];
+  const at = [];
+  for (const { g, kind } of (/^(Home|Shop|Kitchen)/.test(unit) && (units[unit + "Far"] || units[unit])) || []) if (SHEETS.has(kind)) {
+    const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, v = (i) => (ix ? ix.getX(i) : i);
+    for (let i = 0; i < n; i += 3) if (p.getY(v(i)) + p.getY(v(i + 1)) + p.getY(v(i + 2)) > 5.7) for (let k = 0; k < 3; k++) at.push(p.getX(v(i + k)), p.getY(v(i + k)), p.getZ(v(i + k)));
+  }
+  return (covers[unit] = at.length ? new Float32Array(at) : null);
 }
 const mark = (unit, name) => info[unit]?.marks[name] || [];
 const frame = (x, z, a, dx, dz, y = 2) => new T.Matrix4().makeRotationY(a).setPosition(x + dx * Math.cos(a) + dz * Math.sin(a), y, z - dx * Math.sin(a) + dz * Math.cos(a));

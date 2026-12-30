@@ -122,6 +122,8 @@ export function teaHouse(scene,height,{soil,straw,poles,weave}){
  const close=(x,z)=>{
  for(const [m,list] of Y.parts){const o=new T.Mesh(mergeGeometries(list),m);if(m===poles)o.material=of(poles);o.castShadow=o.receiveShadow=true;house.add(o)}
  for(const o of house.children){o.userData.preserve=true;o.matrixAutoUpdate=false;o.updateMatrix()}
+ // The thatch stops nobody but the camera (player/physics.js).
+ for(const g of Y.parts.get(thatch)||[]){const c=new V(),at=Float32Array.from(g.attributes.position.array);g.computeBoundingBox();g.boundingBox.getCenter(c);for(let i=0;i<at.length;i+=3){at[i]-=c.x;at[i+1]-=c.y;at[i+2]-=c.z}Y.solids.push({pos:c,q:new T.Quaternion(),cover:at})}
  ;(scene.userData.extensionSolids??=[]).push(...Y.solids);groups.push({g:house,x,z})
  }
  close(-8,-762)

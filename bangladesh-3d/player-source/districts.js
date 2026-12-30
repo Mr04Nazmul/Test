@@ -80,6 +80,17 @@ function put(
     if(fence){size.y=w===5.64?1.25:1.19;pos.y=2+size.y/2}
     solid?.push({ pos, size, q, type:fence?'fence': m === plank ? "wood" : "concrete" });
   }
+  // Sheets overhead stop nobody but the camera (player/physics.js).
+  else if (g === cube && y - h / 2 > 1.5 && [w, h, d].sort((a, b) => a - b)[1] > 0.8) {
+    const pos = new V(), size = new V(), q = new T.Quaternion();
+    mat.decompose(pos, q, size);
+    solid?.push({ pos, size, q, cover: true });
+  } else if ((g === tube || g === ball) && m !== foliage && Math.min(w, h, d) > 0.9) {
+    // So does a minaret or a stack of straw, which he can walk into.
+    const pos = new V(), size = new V(), q = new T.Quaternion();
+    mat.decompose(pos, q, size);
+    solid?.push({ pos, size, q, cover: true, round: g === ball ? "ball" : "tube" });
+  }
   if (!g) return; // Collision-only legacy footprint for the Blender shell.
   const key = m.id + "-" + g.id;
   if (!batches.has(key)) batches.set(key, { m, g, n: 0 });
@@ -552,6 +563,8 @@ function farm(s, i) {
   for (let a of [-1, 1]) {
     post(straw, 0xe2c07a, a * 9, 1.06, 15.26, 2.1, 2.03);
     put(ball, straw, 0xe1be78, a * 9, 2, 15.26, 2.16, 1.8, 2.16);
+    // Nobody walks into the stack: eight sides, four slabs across each other.
+    for (let k = 0; k < 4; k++) put(null, soil, 0, a * 9, 1.4, 15.26, 1.94, 2.7, 0.8, 0, (k * PI) / 4, 0, true);
   }
 }
 // Folded banana blades and separate opposing palm leaflets taper toward the tip.
