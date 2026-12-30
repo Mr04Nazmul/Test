@@ -1,9 +1,26 @@
 {
   "source": "© OpenStreetMap contributors ODbL 1.0",
-  "modelCount": 7,
+  "modelCount": 8,
   "neededTiles": 30,
   "generatedBy": "scripts/build-corridor-models.mjs",
   "models": [
+    {
+      "id": "000",
+      "center": {
+        "lat": 23.8668104,
+        "lon": 90.3668015
+      },
+      "betweenStations": [
+        0,
+        1
+      ],
+      "buildings": 184,
+      "roads": 88,
+      "trees": 0,
+      "taggedHeights": 0,
+      "triangles": 4050,
+      "file": "assets/corridor/000.gltf"
+    },
     {
       "id": "001",
       "center": {
@@ -14,11 +31,11 @@
         0,
         1
       ],
-      "buildings": 38,
+      "buildings": 22,
       "roads": 72,
       "trees": 0,
       "taggedHeights": 0,
-      "triangles": 2036,
+      "triangles": 1844,
       "file": "assets/corridor/001.gltf"
     },
     {
