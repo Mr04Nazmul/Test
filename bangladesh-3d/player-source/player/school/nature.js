@@ -284,7 +284,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  // His blow. Grown people take it as village/fray.js has it, and so do the three who asked for it; a pupil is out
  // of reach before it lands, and runs for a teacher.
  function blow(name){
-  const hit=ahead(1.35,.45,p=>!adult(p));if(!hit)return false
+  const hit=ahead(1.35,.45,p=>!adult(p)&&!p.guest);if(!hit)return false
   const {p,x,z}=hit,line=pick(LINES.afraid),back={dx:x,dz:z}
   p.hurt=(p.hurt||0)+1
   if(p.nature==='fighter'){

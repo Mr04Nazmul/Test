@@ -148,16 +148,18 @@ export async function start({scene,cam,canvas,bank}){
   const r=s.riding&&ph.transport?.ride;if(!r)return null
   const m=r.metrics;return m.state==='ride'||m.state==='braking'?{kind:r.motor?'motor':'cycle',speed:ph.transport.cart.speed}:null
  }
+ let seated=null
  function update(dt,manual=false){
   if(s.stop){s.stop.t-=dt;const k=s.stop.k;if(s.stop.t<=0)s.stop=null;dt*=k}
   if(orbit(dt)){sight.value.x=0;school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
   ph.danger.tick(dt)
   // Drawn between the last two steps of the world, so that it glides.
+  seated?.();seated=null
   const part=c.update(dt);c.glass.show(manual?1:part)
   people.update(dt);duel(dt)
   ph.transport?.restore()
-  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);air(dt)
+  man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);seated=ph.law.present();air(dt)
   ph.transport?.paint();ph.boats?.paint();fares_.paint();ph.wreck.tick(dt)
   // Grass gives way to him and to wheels, and the water shows his legs.
   springBack(dt)

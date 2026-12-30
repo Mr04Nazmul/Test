@@ -22,7 +22,9 @@ export function afoot(ph){
   const kept=collider?.collisionGroups();collider?.setCollisionGroups(0)
   const way=ph.route(new V(p.x,p.y,p.z),new V(x,p.y,z));if(collider)collider.setCollisionGroups(kept);return way
  }
- const deep=(x,y,z)=>{const f=ph.floor(new V(x,y+.5,z),.3,4);return !f||f.y<-.5}
+ // The ground is solid only round the player. Where it is not there yet nobody can
+ // tell water by it: the map, which the way comes from, has none in the way.
+ const deep=(x,y,z)=>{const f=ph.floor(new V(x,y+.5,z),.3,4);return f?f.y<-.5:!ph.unlaid(x,z)}
  // ---- the way ----------------------------------------------------------------
  // At the police station the doors and gates move: there it is felt out on the
  // spot. Everywhere else the map of the village knows.
@@ -50,10 +52,10 @@ export function afoot(ph){
   const map=ph.ways
   if((n.see=(n.see||0)-dt)<=0){
    n.see=.22+Math.random()*.08
-   n.free=abs(y-p.y)<1&&!(n.still>1)&&l<26&&abs((map.line(p.x,p.z,p.y,x,z)??-99)-y)<1.3
+   n.free=abs(y-p.y)<1&&!(n.still>1)&&l<26&&abs((map.line(p.x,p.z,p.y,x,z,false,!!n.hard)??-99)-y)<1.3
    if(n.free){n.way=null;if(n.job){n.job.dead=true;n.job=null}}
    // The farthest corner he can go straight to.
-   if(n.way)for(let i=min(n.way.length-1,5);i>0;i--)if(abs((map.line(p.x,p.z,p.y,n.way[i].x,n.way[i].z)??-99)-n.way[i].y)<.35){n.way.splice(0,i);break}
+   if(n.way)for(let i=min(n.way.length-1,5);i>0;i--)if(abs((map.line(p.x,p.z,p.y,n.way[i].x,n.way[i].z,false,!!n.hard)??-99)-n.way[i].y)<.35){n.way.splice(0,i);break}
   }
   if(n.free)return {x,z}
   if(n.job?.done){n.way=n.job.way?.points||null;n.whole=n.job.way?.whole;n.job=null;n.rest=n.way?.length?.4:1.2}
@@ -61,7 +63,7 @@ export function afoot(ph){
   while(n.way?.length>1&&hypot(n.way[0].x-p.x,n.way[0].z-p.z)<.34)n.way.shift()
   if(n.way?.length===1&&hypot(n.way[0].x-p.x,n.way[0].z-p.z)<.34){n.way=null;if(n.whole)n.rest=0}
   const end=n.way?.at(-1),off=end?hypot(end.x-x,end.z-z)+abs(end.y-y):99
-  if(!n.job&&n.rest<=0&&off>1.2+l*.16)n.job=map.ask(p,{x,y,z},{most:min(95,l*1.3+32)})
+  if(!n.job&&n.rest<=0&&off>1.2+l*.16)n.job=map.ask(p,{x,y,z},{most:min(95,l*1.3+32),hard:!!n.hard})
   return n.way?.[0]||null
  }
  // One step of the way. `n` remembers it from one to the next. Gives the

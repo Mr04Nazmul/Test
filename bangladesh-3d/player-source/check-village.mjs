@@ -7,7 +7,7 @@ const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const browser=await chromium.launch({...(process.env.CHROME?{executablePath:process.env.CHROME}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']}),bad=[]
 async function open(extra='',light='&eco'){
  const page=await (await browser.newContext({viewport:{width:480,height:270}})).newPage();page.on('pageerror',e=>bad.push(e.message))
- await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1'+light+'&capture&logic'+extra);await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
+ await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1'+light+'&capture&logic&purse'+extra);await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
  await page.evaluate(()=>{
   const g=test.game,{s,c,ph,man}=g,V=s.p.constructor,t=c.life.tasks
   const go=async(n,y=0,every=30)=>{for(let i=0;i<n;i++){Object.assign(c.input,{x:0,y,run:false,analog:true});g.update(1/60,true);if(i%every===0)await new Promise(r=>setTimeout(r,8))}}

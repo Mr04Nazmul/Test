@@ -12,6 +12,7 @@ import { lay } from "../../player/body/grip.js";
 import { track } from "../mount.js";
 import { createFigure } from "../figure.js";
 import { lifting, lying } from "../lift.js";
+import { aside, leads } from "../way.js";
 import { make as built } from "./drive.js";
 // How much quicker than at leisure he gets on and off: he knows his vehicle.
 const QUICK = 1.75;
@@ -83,7 +84,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   const readout = panel.querySelector("output"), stop = make("ride-brake", "ব্রেক"), horn = make("ride-bell", "হর্ন" + key("N")), lampKey = make("ride-lamp", "আলো" + key("L"));
   panel.firstElementChild.after(button);
   panel.append(stop, horn, lampKey);
-  let state = "walk", t = 0, clip = null, brake = false, pull = false, held = false, down = 0, blocked = false, on = false, blink = 0, applied = false, breath = 0, lift, roll = 0, crash = 0, over = 0, stalled = 0;
+  let state = "walk", t = 0, clip = null, brake = false, pull = false, held = false, down = 0, waited = 0, on = false, blink = 0, applied = false, breath = 0, lift, roll = 0, crash = 0, over = 0, stalled = 0;
   const lifter = lifting(s, ph, man, cart, model, 1.05), eyes = new V();
   const forward = () => new V(0, 0, 1).applyQuaternion(cart.body.rotation());
   const yawOf = () => { const f = forward(); return Math.atan2(f.x, f.z); };
@@ -94,21 +95,13 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
   const out = auto ? [m.side, m.at] : [0.52, seat[2] + 0.1];
   const active = () => state !== "walk";
   const away = () => {
-    for (const k of [sides.k, -sides.k]) { const stand = ph.footing(local(k * out[0], 0, out[1]), cart.body); if (stand) return { k, stand }; }
-  };
-  // Wedged where there is no room beside the seat: any clear ground close by.
-  const anywhere = () => {
-    for (const far of [0.25, 0.6, 1, 1.5]) for (const z of [out[1], -0.8, 1.3, -1.9]) for (const k of [sides.k, -sides.k]) for (const y of [0, 0.35, -0.35]) {
-      const p = local(k * (out[0] + far), 0, z); p.y = cart.body.translation().y + y;
-      const stand = ph.footing(p, cart.body);
-      if (stand) return stand;
-    }
+    for (const k of [sides.k, -sides.k]) { const stand = ph.foothold(local(k * out[0], 0, out[1]), cart.body); if (stand && leads(ph, stand)) return { k, stand }; }
   };
   const movement = (start) => (auto ? aboard : astride)({ start, floor, seat, peg, lean, out });
   function begin() {
-    if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35 || !ph.footing(sides.stand(sides.k), cart.body)) return false;
+    if (s.pushing || lying(cart.body) || !near() || !atRest() || wet() > 0.35 || !ph.foothold(sides.stand(sides.k), cart.body)) return false;
     clip = movement(figure.stance(s, inside, yawOf(), sides.k));
-    state = "mount"; t = 0; blocked = false; down = 0;
+    state = "mount"; t = 0; down = 0;
     s.riding = true;
     ph.onBoard(cart.body, auto ? 0.05 : -0.2);
     cart.body.wakeUp();
@@ -187,7 +180,6 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     const slide = pilot && (pull || !!input.hand);
     const slow = !pilot || hard || (y < -0.1 && moving) || (y > 0.1 && cart.speed < -0.4);
     const power = slow || Math.abs(y) < 0.08 ? 0 : y;
-    if (power || input.x) blocked = false;
     const before = new V().copy(cart.body.linvel());
     cart.step(dt, { power, turn: pilot ? -input.x : 0, brake: !slow ? (Math.abs(cart.speed) < 0.5 && !power && !slide ? 0.6 : 0) : pilot && !hard ? Math.min(1, Math.abs(y) + 0.15) : 1, hand: slide ? (auto ? 1 : 0.55) : 0, wet: !!s.wetGround });
     const broke = ph.wreck?.through(cart, dt) || 0;
@@ -219,12 +211,15 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
         return true;
       }
     }
-    if (state === "braking" && atRest()) {
+    // Where it will not come quite to rest he gets off all the same.
+    waited = state === "braking" ? waited + dt : 0;
+    if (state === "braking" && (atRest() || (waited > 5 && Math.abs(cart.speed) < 1.2))) {
       const way = away();
-      if (!way && wet() > 0.45) { s.p.copy(local(sides.k * out[0], 0.05, 0)); clear(); return true; }
-      const near = !way && anywhere();
-      if (near) { s.p.copy(near); clear(); return true; }
-      if (!way) { state = "ride"; blocked = true; }
+      if (!way) {
+        s.p.copy((wet() > 0.45 ? null : aside(ph, cart.body, { x: 0, z: seat[2] }, sides.k)) || local(sides.k * out[0], 0.05, 0));
+        clear();
+        return true;
+      }
       else {
         sides.k = way.k;
         const z = out[1], u = out[0], f = floor(u, z);
@@ -295,7 +290,7 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     lampKey.classList.toggle("lit", on);
     if (state === "righting") { say(readout, "সবাই মিলে ঠেলছে"); return false; }
     if (state === "lift") { say(readout, ""); lifter.paint(); return applied = true; }
-    say(readout, blocked ? "নামার জায়গা নেই" : Math.round(Math.abs(cart.speed) * 3.6) + " km/h · " + (cart.gear < 0 ? "R" : Math.abs(cart.speed) < 0.3 && cart.gas < 0.05 ? "N" : cart.gear));
+    say(readout, Math.round(Math.abs(cart.speed) * 3.6) + " km/h · " + (cart.gear < 0 ? "R" : Math.abs(cart.speed) < 0.3 && cart.gas < 0.05 ? "N" : cart.gear));
     const k = sides.k, going = state === "mount" || state === "dismount", w = going ? clip.ride(t) : 1;
     const level = new Q().copy(cart.body.rotation()), body = new V().copy(cart.body.translation());
     if (!auto && down > 0) model.quaternion.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), -k * 0.075 * down));

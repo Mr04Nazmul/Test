@@ -100,7 +100,7 @@ async function unit(scene, s, ph, man, id, offset) {
       if (pushing || s.riding || s.pushing) return;
       const x = s.p.clone().sub(cart.body.translation()).applyQuaternion(new T.Quaternion().copy(cart.body.rotation()).invert()).x;
       if (Math.abs(x) > 0.12) sides.k = Math.sign(x);
-      if (!ph.footing(sides.stand(sides.k), cart.body) && ph.footing(sides.stand(-sides.k), cart.body)) sides.k *= -1;
+      if (!ph.foothold(sides.stand(sides.k), cart.body) && ph.foothold(sides.stand(-sides.k), cart.body)) sides.k *= -1;
     },
   };
   const target = () =>
@@ -437,12 +437,14 @@ export async function manual(scene, s, ph, man, id) {
     !s.pushing &&
     !s.boating &&
     !s.riding;
-  // A vehicle put down here for him, whose it was before: he gets on it.
-  function deliver(id, at, yaw, bent) {
+  // A vehicle put down here for him, whose it was before: he gets on it, or
+  // it is only `left` standing there by one who ran.
+  function deliver(id, at, yaw, bent, left = false) {
     const u = all.filter((u) => u.id === id && (u !== current || !(s.riding || s.pushing)))
       .sort((a, b) => !!a.slot - !!b.slot || distance(b) - distance(a))[0];
     if (!u) return false;
     stream.put(u, { id, bent, place: "taken", p: new V(at.x, at.y, at.z), q: new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), yaw), used: true });
+    if (left) return true;
     current = u;
     path = route(u);
     approach = 9;

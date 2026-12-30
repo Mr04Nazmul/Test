@@ -85,9 +85,15 @@ export async function physics(scene,p){
  }
  let prior=''
  let known=null
+ // Others who are on their way to him from afar need ground under them too.
+ let since=0,others=[],afield=()=>[]
+ const reached=b=>others.some(o=>b.distanceToPoint(o)<9)
  function region(force=false){
   const id=key(p.x,p.z)
-  if(!force&&prior===id)return
+  if(!force&&prior===id){
+   if((since+=1)<20)return
+   since=0;const had=others.length;others=afield();if(had||others.length)lay();return
+  }
   prior=id
   const fresh=[];scene.userData.nearSolids?.(p.x,p.z,o=>{if(o.cover)return shade(o);const {pos,size,q,type}=o;add(pos,size,q,type);fresh.push({pos,size,q})});known?.ways?.add(fresh)
   const keys=new Set()
@@ -97,13 +103,18 @@ export async function physics(scene,p){
   }
   shades(keys)
   for(let [k,cs] of active)if(!keys.has(k)){cs.forEach(remove);active.delete(k)}
+  others=afield();lay()
+ }
+ function lay(){
   for(let t of tiles){
-   let near=t.b.distanceToPoint(p)<32
+   let near=t.b.distanceToPoint(p)<32||reached(t.b)
    if(near&&!t.c)t.c=solid(R.ColliderDesc.trimesh(t.g.attributes.position.array,new Uint32Array(t.g.index.array)),t.type)
    if(near&&t.c&&t.surface)roadType.set(t.c.handle,t.surface)
    if(!near&&t.c){remove(t.c);t.c=null}
   }
  }
+ // Land that is there, but not solid as long as he is far from it.
+ const unlaid=(x,z)=>tiles.some(t=>!t.c&&x>=t.b.min.x&&x<=t.b.max.x&&z>=t.b.min.z&&z<=t.b.max.z)
  // Two leaves to a door. One that swings lets him be, and is solid again
  // where it comes to rest as soon as he is out of its way.
  const LEAF=new V(.25,1.03,0),turned=new T.Quaternion(),spot=new V()
@@ -137,20 +148,23 @@ export async function physics(scene,p){
  control.enableAutostep(cfg.stepHeight,cfg.stepMinWidth,false);control.enableSnapToGround(cfg.footSnapDistance)
  control.setMaxSlopeClimbAngle(cfg.slopeLimitDeg*Math.PI/180);control.setMinSlopeSlideAngle((cfg.slopeLimitDeg+2)*Math.PI/180)
  control.setCharacterMass(cfg.mass)
- let mounted=null,riderHull=null;const crates=[]
+ let mounted=null,riderHull=null,bearer=null;const crates=[]
  // Neither the upper-body springs nor a falling body block the camera.
  // Nor the shape of someone who has fallen, left where they last stood.
  // Nor the students of the school, who come and go in dozens (group 16).
  const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0&&g!==16}
- function footing(pos,vehicle){
+ function footing(pos,vehicle,over=0){
   const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
   const hit=world.castRayAndGetNormal(ray,.75,true,undefined,undefined,capsule,vehicle,excludePuppet)
   if(!hit||hit.normal.y<.87||hit.collider.parent())return null
   const y=pos.y+.42-hit.timeOfImpact+.028
-  const dest=new V(pos.x,y+cfg.height/2,pos.z)
-  const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule(cfg.height/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
+  const dest=new V(pos.x,y+(cfg.height+over)/2,pos.z)
+  const block=world.intersectionWithShape(dest,body.rotation(),new R.Capsule((cfg.height-over)/2-.25,.25),undefined,undefined,capsule,vehicle,excludePuppet)
   return block||simulation.taken?.(pos.x,y,pos.z,vehicle)?null:new V(pos.x,y,pos.z)
  }
+ // Beside a vehicle. The edge of the road is a hand high: he can stand with a
+ // foot against it, it is no wall.
+ const foothold=(pos,vehicle)=>simulation.footing(pos,vehicle)||simulation.footing(pos,vehicle,.16)
  // The way on foot over a few metres, round furniture: corners to walk to, the
  // last of them `to`. Null if there is none.
  function route(from,to,far=4.6){
@@ -198,12 +212,14 @@ export async function physics(scene,p){
   const y=pos.y+cfg.height/2+.12
   return !world.intersectionWithShape(new V(pos.x,y,pos.z),body.rotation(),new R.Capsule(cfg.height/2-.30,.24),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule,body,excludePuppet)
  }
- function onBoard(vehicle,z=-.11){
+ // `takes`: it carries him along; one he is only lifting does not.
+ function onBoard(vehicle,z=-.11,takes=true){
+  bearer=takes?vehicle:null
   onFoot=false;mounted=vehicle;world.removeCollider(capsule,true);capsule=undefined
   riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,z).setMass(0),vehicle)
  }
  function offBoard(){
-  world.removeCollider(riderHull,true);mounted=riderHull=null
+  world.removeCollider(riderHull,true);mounted=riderHull=bearer=null
   body.setTranslation(new V(p.x,p.y+h/2,p.z),true);capsule=world.createCollider(R.ColliderDesc.capsule(h/2-radius,radius).setCollisionGroups(0x0004fffd),body)
  }
  function advanceRide(){region();doors();simulation.beforeStep?.(dt);runtime.fixedUpdate(dt)}
@@ -291,7 +307,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
+ const simulation={R,unlaid,set afield(f){afield=f},near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,get carrier(){return bearer},advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b

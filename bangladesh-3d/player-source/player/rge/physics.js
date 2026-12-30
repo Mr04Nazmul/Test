@@ -1,12 +1,15 @@
 import R from '@dimforge/rapier3d-compat'
 import {Vector3, Quaternion} from 'three'
+import {guardWrites, keepSound} from './sound-numbers.js'
 
 export const collisionGroups = (membership, filter) =>
   ((membership & 0xffff) << 16 | filter & 0xffff) >>> 0
 
 export async function createPhysics(gravity = {x:0,y:-9.81,z:0}) {
   await R.init()
+  guardWrites(R)
   const world = new R.World(gravity)
+  const sound = keepSound(world)
   const bindings = new Map()
   const queue = new R.EventQueue(true)
   const events = new EventTarget()
@@ -31,6 +34,7 @@ export async function createPhysics(gravity = {x:0,y:-9.81,z:0}) {
     fixedUpdate(dt) {
       world.timestep = dt
       world.step(queue)
+      sound.check()
       for (const b of bindings.values()) {
         b.previous.copy(b.current)
         b.previousRotation.copy(b.rotation)

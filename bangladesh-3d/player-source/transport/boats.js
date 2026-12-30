@@ -10,6 +10,7 @@ import { flotilla, launches, move, bank } from "../world";
 import { createFigure } from "./figure.js";
 import { fromInside, fromLand, fromShallows, fromWater, toLand, toShallows, toWater, LOW, RIM } from "./aboard.js";
 import { swing } from "./swing.js";
+import { aside } from "./way.js";
 import { lay } from "../player/body/grip.js";
 const V = T.Vector3,
   Q = T.Quaternion,
@@ -121,7 +122,7 @@ export function boats(scene, ph, s, man) {
   document.body.append(panel);
   const [button, read, stop] = panel.children;
   let hold = false,
-    blocked = false;
+    waited = 0;
   let boat = null,
     mode = "free",
     round = swing(),
@@ -209,10 +210,10 @@ export function boats(scene, ph, s, man) {
     if (near && near.y - b.body.translation().y < LOW) Object.assign(best, { u: 1.26, z: -1.5, p: near });
     return best;
   }
-  function water(b, sides) {
+  function water(b, sides, least = -3) {
     for (const side of sides) {
       const p = b.point(side * 1.6, 0, -1.5);
-      if (bank(p.x, p.z) > -3 || ph.cast(new V(p.x, 1.9, p.z), new V(0, -1, 0), 3)) continue;
+      if (bank(p.x, p.z) > least || ph.cast(new V(p.x, 1.9, p.z), new V(0, -1, 0), 3)) continue;
       p.y = -1.03;
       return { k: side, u: 1.6, z: -1.5, p, swim: true };
     }
@@ -235,15 +236,18 @@ export function boats(scene, ph, s, man) {
   }
   function leave() {
     const land = standing(boat);
-    spot = land || water(boat, [k, -k]);
-    if (!spot) return false;
+    spot = land || water(boat, [k, -k]) || water(boat, [k, -k], -0.9);
+    if (!spot) {
+      // Wedged between bank and boats: to the nearest ground that is free.
+      const p = aside(ph, boat.body, { x: 0, z: -1.5 }, k, true);
+      spot = p ? { k, u: 1.25, z: -1.5, p, over: true } : { k, u: 1.6, z: -1.5, p: boat.point(k * 1.6, 0, -1.5).setY(-1.03), swim: true };
+    }
     k = spot.k;
     ashore(boat);
     spot.y = spot.p.y - shore.p.y;
     clip = spot.swim ? toWater() : (spot.low ? toShallows : toLand)({ stand: [spot.u, spot.y - 0.028, spot.z] });
-    t = 0;
+    t = spot.over ? clip.time : 0;
     mode = "exit";
-    return true;
   }
   function toggle() {
     if (mode === "free") {
@@ -325,10 +329,8 @@ export function boats(scene, ph, s, man) {
     if (!boat || mode === "going") return false;
     ph.transport?.park?.(dt, input);
     const b = boat;
-    if (mode === "stop" && speed(b) < 0.22 && s.rowWeight < 0.08 && !leave()) {
-      mode = "pilot";
-      blocked = true;
-    }
+    waited = mode === "stop" ? waited + dt : 0;
+    if (mode === "stop" && ((speed(b) < 0.22 && s.rowWeight < 0.08) || waited > 5)) leave();
     if (mode === "enter" || mode === "exit") {
       t += dt;
       if (t >= clip.time) {
@@ -361,7 +363,6 @@ export function boats(scene, ph, s, man) {
         : 0;
     if (power) {
       b.anchor = false;
-      blocked = false;
     }
     const steer = mode === "pilot" ? clamp(input.x, -1, 1) : 0;
     const rate = power ? 0.6 + 0.45 * power : 0;
@@ -473,9 +474,7 @@ export function boats(scene, ph, s, man) {
       pilot: "নামুন" + key("B"),
       stop: "থামছে…",
     }[mode]);
-    say(read, boat && blocked
-        ? "জায়গা নেই"
-        : boat
+    say(read, boat
           ? (speed(boat) * 3.6).toFixed(1) + " km/h"
           : "");
     const now = mode === "enter" || mode === "exit";
