@@ -1,4 +1,4 @@
-import { pasture, farms, quiet } from "./habitat";
+import { pasture, farms, quietIn } from "./habitat";
 import * as T from "three";
 import { height, bank } from "../world";
 import { clearance } from "../nature";
@@ -104,6 +104,7 @@ export function herds(scene, s, night) {
   function populate(x, z, types) {
     const originX = x,
       originZ = z,
+      quiet = quietIn(x, z),
       clear = clearance(x, z);
     for (let j = 0; j < types.length; j++) {
       const [kind, size = 1] = types[j],
@@ -115,9 +116,9 @@ export function herds(scene, s, night) {
               ? 0.6
               : 1.1);
       const valid = (x, z) =>
-        quiet(x, z) &&
         Math.abs(x - originX) < 5 - r &&
         Math.abs(z - originZ) < 8 - r &&
+        quiet(x, z) &&
         clear(x - r, z) &&
         clear(x + r, z) &&
         clear(x, z - r) &&

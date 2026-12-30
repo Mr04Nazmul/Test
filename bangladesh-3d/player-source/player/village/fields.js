@@ -6,7 +6,7 @@
 import {byRoad,polyline,sites as houses,smooth,sample} from '../school/plan.js'
 import {T,DAY} from '../school/clock.js'
 import {sites,fallow,outer} from '../../land.js'
-import {START,BREAK} from './plan.js'
+import {START,BREAK,PRAYERS,SERMON,MOSQUES,seatIn,between,rakats,friday} from './plan.js'
 const {sin,cos,PI,hypot,atan2,min,max,floor,abs}=Math
 const spot=(b,x,z)=>[b.x+x*cos(b.a)+z*sin(b.a),b.z-x*sin(b.a)+z*cos(b.a)]
 const random=k=>()=>{k=k+0x6D2B79F5|0;let t=Math.imul(k^k>>>15,1|k);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -21,11 +21,21 @@ let all=null
 const nearest=b=>{all??=[...houses.map(h=>({id:h.id,door:h.door,gate:h.gate})),...outer.sites.filter(h=>h.kind==='home').map(h=>({id:h.id,door:spot(h,0,.7),gate:h.access[0]}))];const g=b.access[1];return all.map(h=>[hypot(h.gate[0]-g[0],h.gate[1]-g[1]),h]).sort((p,q)=>p[0]-q[0]).slice(0,4).map(e=>e[1])}
 // Who works on it: what each of them does, in turn.
 export const crew=b=>b.plough?['plough','hoe','weed']:b.bare?['hoe','sow','weed']:['weed','haul','haul']
+// Those whose way is not too long pray at noon in the mosque nearest to them;
+// the rest keep still while the others are at prayer.
+const NOON=PRAYERS[0],long=w=>w.reduce((s,p,i)=>i?s+hypot(p[0]-w[i-1][0],p[1]-w[i-1][1]):0,0),near=new Map()
+export function goesTo(b){
+ if(near.has(b.id))return near.get(b.id)
+ const c=MOSQUES.map(m=>[hypot(m.x-b.x,m.z-b.z),m]).sort((p,q)=>p[0]-q[0])[0],w=c[0]<440&&byRoad(b.access[1],c[1].walk),m=w&&long(w)<480?c[1]:null
+ near.set(b.id,m);return m
+}
+let order=null
+const place=(b,k)=>{if(!order){order=new Map();const n=new Map();for(const f of farms){const m=goesTo(f);if(m)for(const j of [1,2]){order.set(f.id+j,n.get(m)||0);n.set(m,(n.get(m)||0)+1)}}}return order.get(b.id+k)}
 export function hands(b){
  const homes=nearest(b),way=k=>{const h=homes[k%max(1,homes.length)];if(!h)return null;const w=byRoad(b.access[1],h.gate);return w&&w.reduce((s,p,i)=>i?s+hypot(p[0]-w[i-1][0],p[1]-w[i-1][1]):0,0)<600?{h,pts:[...w.map(p=>[p[0],p[1]]),h.gate,h.door]}:null}
- return crew(b).map((job,k)=>{const w=way(k)||way(k+1)||way(k+2);return {job,k,home:w?.h.id,day:day=>workday(b,job,k,w,day)}})
+ return crew(b).map((job,k)=>{const w=way(k)||way(k+1)||way(k+2);const m=k&&w?goesTo(b):null;return {job,k,home:w?.h.id,mosque:m,day:day=>workday(b,job,k,w,day,m)}})
 }
-export function workday(b,job,k,home,day){
+export function workday(b,job,k,home,day,mosque=null){
  const r=random((b.i+1)*7919+day*977+k*131),legs=[],at=(x,z,yaw=0)=>[...spot(b,x,z),NaN,b.a+yaw]
  // In metres of the plot, the road at +z: a path runs down the middle of it.
  let t=START,X=0,Z=12,here=at(0,12)
@@ -62,11 +72,24 @@ export function workday(b,job,k,home,day){
   if(until-t>16){go(rest[0],rest[1],0);stay(max(0,until-t),'ground',{work:'noon'})}else stay(until-t,'idle')
  }
  const noon=(job==='plough'?START+285:575)+k*22+r()*30,dusk=T.dusk-70-r()*60+k*14,dawn=DAY+96+r()*45
- toil(noon);go(rest[0],rest[1],0);stay(75+20*r(),'meal',{work:'lunch'});stay(30+20*r(),'ground',{work:'noon'})
- toil(dusk)
  // Home by the road, the hoe on the shoulder, and in at the door.
  const road=[spot(b,...gate),...b.access.map(p=>[p[0],p[1]])],pts=[...road,...(home?home.pts:[])]
  const take=job==='haul'?{}:{tool:job==='sow'?undefined:'hoe'}
+ // At noon: home, into clean clothes, to the mosque and back, a meal, and to work again.
+ function prays(){
+  const fri=friday(day),big=mosque.big,seat=seatIn(mosque,mosque.slots[Math.min(mosque.slots.length-1,(fri?big?64:33:big?19:16)+place(b,k))]),h=home.h,door={key:h.id,p:[h.door[0],h.door[1],NaN,0],out:[[...h.gate]]},way=between(door,seat,.3+.3*k),back=between(seat,door,.3)
+  const there=way.length/1.6+.5,d1=polyline(pts.map(p=>[p[0],p[1],NaN])).length/1.55+20,by=(fri?SERMON.from-8:NOON.jamaat-14)-k*2,leave=by-there-12-d1;if(leave<START+(fri?-1:10))return false
+  toil(leave);go(0,15.4,0,take);move(pts.slice(0,-1),pts.at(-1),1.55,take);const at_=here;stay(max(4,by-there-t),'idle',{hid:true})
+  const W={dress:'white'};push({k:'move',t0:t,t1:t+there,clip:"walk",path:way,ramp:.35,v:1.6,...W});here=seat.p
+  if(fri)stay(SERMON.to-1-t,'mat',{listens:true,...W});stay(NOON.jamaat-t,'jalsa',W)
+  let u=NOON.jamaat;for(const [clip,d] of rakats(fri?2:NOON.rakat,false)){u+=d;stay(u+.15+.4*r()-t,clip,{pray:NOON.id,cut:true,...W})}
+  stay(9+4*r(),'dua-sit',W);const d=back.length/1.4+.5;push({k:'move',t0:t,t1:t+d,clip:'walk',path:back,ramp:.35,v:1.4,...W});here=at_;stay(55+25*r(),'idle',{hid:true})
+  const out=polyline([...pts].reverse().map(p=>[p[0],p[1],NaN])),e=out.length/1.25+.45;push({k:'move',t0:t,t1:t+e,clip:'walk',path:out,ramp:.35,v:1.25,...take});here=at(...gate,PI);X=0;Z=17.4;go(0,15.4,PI);return true
+ }
+ if(!mosque||!prays()){toil(noon);go(rest[0],rest[1],0);stay(75+20*r(),'meal',{work:'lunch'});stay(max(30+20*r(),NOON.jamaat+75-t),'ground')}
+ // Quiet while the afternoon prayer is said.
+ if(job!=='plough'){toil(PRAYERS[1].jamaat-12);go(rest[0],rest[1],0);stay(64,'ground')}
+ toil(dusk)
  go(0,15.4,0);move(pts.slice(0,-1),[...pts.at(-1).slice(0,2),NaN,0],1.2,take);const door=here
  const back=polyline([...pts].reverse().map(p=>[p[0],p[1],NaN])),need=back.length/1.2+.45
  stay(max(1,dawn-need-t),'idle',{hid:true});push({k:'move',t0:t,t1:t+need,clip:'walk',path:back,ramp:.35,v:1.2,...take});here=at(...gate,PI);X=0;Z=17.4

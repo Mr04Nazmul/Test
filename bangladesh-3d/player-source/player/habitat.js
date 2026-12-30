@@ -52,6 +52,20 @@ export const farms = parcels.sites
 export const duckPonds = layout.ponds.filter(
   ([x, z, w, d]) => settlementDistance(x, z) > max(w, d) + 45,
 );
+// The same for one small plot: only what can matter there is looked at.
+export function quietIn(x, z, reach = 12) {
+  const homes = occupied.filter(([u, v, r]) => hypot(u - x, v - z) - r < 55 + reach),
+    ways = routes.filter(([u, v, a, b, w]) => {
+      const f = max(0, min(1, ((x - u) * a + (z - v) * b) / (a * a + b * b || 1)));
+      return hypot(x - u - a * f, z - v - b * f) - w < 3 + reach;
+    });
+  return (x, z) =>
+    homes.every(([u, v, r]) => hypot(u - x, v - z) - r > 55) &&
+    ways.every(([u, v, a, b, w]) => {
+      const f = max(0, min(1, ((x - u) * a + (z - v) * b) / (a * a + b * b || 1)));
+      return hypot(x - u - a * f, z - v - b * f) - w > 3;
+    });
+}
 export function quiet(x, z) {
   return settlementDistance(x, z) > 55 && roadDistance(x, z) > 3;
 }

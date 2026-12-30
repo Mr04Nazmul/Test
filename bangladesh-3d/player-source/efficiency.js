@@ -94,12 +94,15 @@ export function bringBack(){for(const o of away)o.visible=true;away.length=0}
 // What is hidden need not be told every time where its hundred pieces are. When
 // it is shown again that is done first.
 export function walkOnlyShown(scene){
-  const still=T.Object3D.prototype.updateMatrixWorld
+  const still=T.Object3D.prototype.updateMatrixWorld;let turn=0
   scene.updateMatrixWorld=function(force){
     if(this.matrixAutoUpdate)this.updateMatrix()
     if(this.matrixWorldNeedsUpdate||force){this.matrixWorld.copy(this.matrix);this.matrixWorldNeedsUpdate=false;force=true}
     if(force)return still.call(this,true)
-    for(const o of this.children)if(o.visible||o===hero||o.isLight||o.isCamera||!o.children.length)o.updateMatrixWorld()
+    // Thousands of single pieces lie hidden, most of them for good: a few of
+    // them each time; and those that stand still have nothing to be told.
+    const l=this.children,n=l.length;turn=(turn+1)%16
+    for(let i=0;i<n;i++){const o=l[i];if(o.visible||o===hero||o.isLight||o.isCamera){if(o.matrixAutoUpdate||o.matrixWorldNeedsUpdate||o.children.length)o.updateMatrixWorld()}else if(i%16===turn&&!o.children.length)o.updateMatrixWorld()}
   }
 }
 // ---- as fine as it can be seen ------------------------------------------------

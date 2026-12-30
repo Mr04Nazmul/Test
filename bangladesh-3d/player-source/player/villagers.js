@@ -1,6 +1,7 @@
 import {routine} from './routine.js'
 import {impact} from './impact.js'
 import {labour} from './labour.js'
+import {trades} from './trade.js'
 import {loadCaptures,createRig,poseBlend} from './body/captures.js'
 import {createLiving} from './body/living.js'
 import {createActivities} from './body/activities.js'
@@ -38,7 +39,7 @@ export const routes = [
   ['07-Hujur','hujur','মাওলানা ইদ্রিস','মাদ্রাসার হুজুর',1.70, -156,97.5,-164,97.5],
   ['08-Babul','babul','বাবুল','রিকশাচালক',1.67, -78,103,-85,103],
   ['09-Selim','selim','সেলিম','জেলে',1.69, 226,89,230,94],
-  ['10-Rubel','rubel','রুবেল','বাসের যাত্রী',1.735, 50,175.5,56,175.5],
+  ['10-Rubel','rubel','রুবেল','দোকানের কর্মচারী',1.735, 50,175.5,56,175.5],
   ['11-Rokeya','rokeya','রোকেয়া','দাদি',1.52, 135.5,151.5,132,156],
   ['12-Shefali','shefali','শেফালী','গৃহিণী',1.58, -8,181,-13,182],
   ['13-Jobbar','jobbar','জব্বার','ইউনিয়ন সদস্য',1.66, -52.6,-316,-46,-316],
@@ -110,7 +111,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
   let loading=0,clock=0
   function distance(a){const p=a.model&&(a.away||a.duty||a.goal)?a.body.translation():a;return Math.hypot(s.p.x-p.x,s.p.z-p.z)}
   function clear(a){
-    a.devout=a.goal=a.path=null;a.prayed=false
+    a.devout=a.goal=a.path=null;a.trade=null;a.prayed=false
     a.fall?.dispose();a.fall=null
     world.removeCharacterController(a.control)
     world.removeRigidBody(a.body)
@@ -271,9 +272,9 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
   const mind=temper(s,ph,residents,cam);ph.temper=mind
   const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound,mind)
   createMeeting(s,ph,residents,tell)
-  const last=s.p.clone(),spot_=new T.Vector3(),toil=labour({scene,s,residents,floor:(x,z,y)=>ph.floor(spot_.set(x,y+.3,z),.7,1.7)?.y??y})
+  const last=s.p.clone(),spot_=new T.Vector3(),ground_=(x,z,y)=>ph.floor(spot_.set(x,y+.3,z),.7,1.7)?.y??y,craft=trades({scene,ph,s,residents,floor:ground_}),toil=labour({scene,s,residents,floor:ground_})
   function tick(dt){
-    toil.tick(dt)
+    toil.tick(dt);craft.tick(dt)
     strike(dt)
     const rate=s.p.distanceTo(last)<1?1/dt:0
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
@@ -299,13 +300,13 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
         }
       }
       // A word with him, and then he has his work to go on with.
-      const stays=near&&(!a.work||a.cooldown<=0||a.cooldown>27||s.voice?.talking(a.id)||a.talk?.until>mind.clock)
+      const stays=near&&!craft.busy(a)&&(!a.work||a.cooldown<=0||a.cooldown>27||s.voice?.talking(a.id)||a.talk?.until>mind.clock)
       const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
       a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
       const greet=mood?mood.face:a.meet||!free&&((stays&&!a.patrol)||a.wave>0)
-      const yaw=mood?.yaw!==undefined?mood.yaw:greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
+      const yaw=mood?.yaw!==undefined?mood.yaw:craft.facing(a)!==null?craft.facing(a):greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       // At ease one turns by stepping round, not like a top.
       const spin=a.cfg.calm&&!mood&&!free?Math.min(2.6,.5+3*Math.abs(turn)):a.cfg.turnSpeed
@@ -340,5 +341,5 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       if(action==='Walk')a.actions.Walk.timeScale=speed/(a.actions.Walk.getClip().pace||1.22)
     }
   }
-  return {update,tick,residents,wears:figure=>residents.some(a=>a.shared&&a.figure===figure),officer,dismiss,adopt,mind,brawl}
+  return {update,tick,residents,craft,wears:figure=>residents.some(a=>a.shared&&a.figure===figure),officer,dismiss,adopt,mind,brawl}
 }

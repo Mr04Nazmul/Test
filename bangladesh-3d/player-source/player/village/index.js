@@ -22,7 +22,7 @@ import {wear} from '../../nature.js'
 import {register} from '../said.js'
 import {fray as frays,FRAY} from './fray.js'
 import {ROOM} from '../recall.js'
-import {farms,hands as crewOf,rig} from './fields.js'
+import {farms,goesTo,hands as crewOf,rig} from './fields.js'
 import {loadModel} from '../../transport/models.js'
 import {furrow} from '../../transport/motor/tiller.js'
 import {now as finish,MOSQUES,PRAYERS,START,BREAK,turn,dayOf,parish,village,weekday,friday,shelf,shelves} from './plan.js'
@@ -106,11 +106,13 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const crews=new Map(),hats=/^(05|06)$/;let ours=[];out.hands=[];out.farms=farms
  function fields(){
   const d=b=>hypot(b.x-me.x,b.z-me.z)-(ours.includes(b)?14:0);ours=farms.filter(b=>d(b)<(far>100?112:84)).sort((a,b)=>d(a)-d(b)).slice(0,5);out.hands=[]
-  for(const b of ours){
-   let l=crews.get(b.id);if(!l){if(crews.size>14)for(const [k] of crews)if(!ours.some(o=>o.id===k)){crews.delete(k);break}
+  // Who has gone from his field to the mosque is seen there too.
+  const u=turn(t),m=u>560&&u<900?MOSQUES.find(m=>hypot(m.x-me.x,m.z-me.z)<130):null,gone=m?farms.filter(b=>!ours.includes(b)&&goesTo(b)===m).slice(0,6):[]
+  for(const b of [...ours,...gone]){
+   let l=crews.get(b.id);if(!l){if(crews.size>22)for(const [k] of crews)if(!ours.some(o=>o.id===k)&&!gone.some(o=>o.id===k)){crews.delete(k);break}
     crews.set(b.id,l=crewOf(b).map(h=>{const rnd=k=>{const x=sin((b.i+1)*12.99+(h.k+3)*37.7+k*78.23)*43758.5453;return x-floor(x)},a={i:40000+b.i*3+h.k,id:b.id+'-'+h.job+h.k,phase:rnd(1),shade:rnd(3),own:rnd(5),pious:0,pace:1.1,home:{id:h.home||'none'},role:'man',look:['05','06','03'][(b.i+h.k)%3],lungi:true,coat:'#ffffff',shirt:['#8fa9b8','#9aa67e','#c9a67a','#a88f8a','#c2b8a6','#b56f5a','#6f8f86'][floor(rnd(8)*7)]},p=person(a,NOBODY),days=new Map()
-     p.lodger=p.worker=true;p.farm=b;p.hat=rnd(9)<.6;p.daily=d=>{let l=days.get(d);if(!l){if(days.size>2)days.clear();days.set(d,l=h.day(d))}return l};return p}))}
-   out.hands.push(...l)
+     p.lodger=p.worker=true;p.farm=b;if(h.mosque)p.par={m:h.mosque,of:new Map(),days:new Map()};p.goes=!!h.mosque;p.hat=rnd(9)<.6;p.daily=d=>{let l=days.get(d);if(!l){if(days.size>2)days.clear();days.set(d,l=h.day(d))}return l};return p}))}
+   out.hands.push(...ours.includes(b)?l:l.filter(p=>p.goes))
   }
  }
  // The tillers they plough with, a few of them, standing where he left it or going before him.
@@ -332,7 +334,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const lay=g.room||p.lodger?ON_FLOOR[p.clip]:null
   if(lay&&p.fade>.6){pos.set(p.px+sin(p.yaw)*lay[1],p.py+lay[2],p.pz+cos(p.yaw)*lay[1]);tools[lay[0]].put(n.compose(pos,q,size.set(1,1,1)),lay[3]?FABRIC[(p.a.i+(lay[3]>1?2:0))%6]:undefined)}
   // What he has in his hands.
-  if(p.hat){part(p,f,'Head');tools.hat.put(n0.copy(m).multiply(HAND).multiply(CROWN))}
+  if(p.hat&&!white){part(p,f,'Head');tools.hat.put(n0.copy(m).multiply(HAND).multiply(CROWN))}
   if(g.load&&!p.fray){part(p,f,'Head');const w=g.lift?T.MathUtils.smoothstep(g.down?1-p.o.f:p.o.f,0,.85):1;pos.set(0,p.hat?2.0:1.93,0).applyMatrix4(HAND).applyMatrix4(m);h1.set(p.px+sin(p.yaw)*.55,p.py+.05,p.pz+cos(p.yaw)*.55);if(w<1){h1.lerp(pos,w);h1.x+=sin(p.yaw)*.30*sin(PI*w);h1.z+=cos(p.yaw)*.30*sin(PI*w);pos.copy(h1)}tools.sheaf.put(n.compose(pos,q2.setFromAxisAngle(Y,p.yaw+.12),size.set(1,1,1)))}
   if(g.tool==='rod'){
    hand(p,f,'Right',h1);const fx=sin(p.yaw),fz=cos(p.yaw)
@@ -373,6 +375,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   for(const l of out.live){
    for(const b of l.places.booths){if(hypot(b.x-c.x,b.z-c.z)>far*1.1)continue;b.y??=level(b.x,b.z);if(!inview(b.x,b.y+1,b.z,1.8))continue;m.compose(pos.set(b.x,b.y,b.z),q.setFromAxisAngle(Y,b.a),size.set(1,1,1));tools.frame.put(m);tools.cloth.put(m,CLOTH[b.tone])}
   }
+  ph.people?.craft?.paint(tools)
   // Stoves, dishes and gardens; the fire burns while somebody cooks.
   busy.clear();for(const p of out.people)if(p.leg?.work&&!p.worker&&p.leg.work!=='garden')busy.add(p.src.home.id+p.leg.work)
   for(const l of out.live){

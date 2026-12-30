@@ -6,7 +6,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {onRoad} from './school/plan.js'
 const {sin,cos,hypot,atan2,PI}=Math,V=T.Vector3
-const NEVER=/hujur|harun|kader|rubel|kabir|nasima|jobbar|rokeya/
+const NEVER=/hujur|harun|kader|kabir|nasima|jobbar|rokeya/
 const tint=(g,c)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const n=g.attributes.position.count,k=new T.Color(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)k.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));return g}
 let shapes=null
 function make(){
@@ -18,7 +18,7 @@ function make(){
 }
 export function labour({scene,s,residents,floor}){
  const lady=a=>a.appearance===2||a.appearance===4
- const fit=a=>!a.police&&!a.keeper&&!a.pick&&a.bx!==undefined&&a.follow===undefined&&!NEVER.test(a.figure+a.id)&&hypot(a.bx-a.x,a.bz-a.z)>3.5&&a.role!=='রিকশাচালক'
+ const fit=a=>!a.police&&!a.keeper&&!a.pick&&a.bx!==undefined&&a.follow===undefined&&!(NEVER.test(a.figure)&&/^\d\d-[A-Z]/.test(a.id))&&hypot(a.bx-a.x,a.bz-a.z)>3.5&&a.role!=='রিকশাচালক'
  const end=(a,k)=>k?[a.bx,a.bz]:[a.x,a.z]
  function drop(a,w,x,z){const o=w.on;w.on=null;scene.add(o);o.scale.setScalar(1);o.position.set(x,floor(x,z,w.y),z);o.rotation.set(0,w.turn+=1.3,0);o.visible=true;if(a.acting?.id===w.act)a.acting.stop()}
  // Beside the way, not in it.
