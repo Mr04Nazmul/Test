@@ -241,6 +241,18 @@ export function impact(a,world,direction,kind='hit'){
     }
     return false
   }
+  // A limb flung hard comes to lie half inside the ground, which has no thickness
+  // it could be pushed out of: it is lifted back on top.
+  const ground=c=>c.shapeType()===R.ShapeType.TriMesh
+  function surface(){
+    for(const {body,part} of parts){
+      const c=body.translation(),v=body.linvel();if(c.y>base+.7)continue
+      const hit=world.castRay(new R.Ray({x:c.x,y:c.y+.75,z:c.z},{x:0,y:-1,z:0}),1.3,true,R.QueryFilterFlags.ONLY_FIXED,undefined,undefined,undefined,ground)
+      if(!hit)continue
+      const least=c.y+.75-hit.timeOfImpact+profile.colliderHalfExtents[part][0]*.6
+      if(c.y<least){body.setTranslation({x:c.x,y:Math.min(least,c.y+.05),z:c.z},true);if(v.y<0)body.setLinvel({x:v.x*.9,y:0,z:v.z*.9},true)}
+    }
+  }
   let rolling=null
   let apart=kind!=='ko'
   function clearOf(){
@@ -261,7 +273,7 @@ export function impact(a,world,direction,kind='hit'){
         if(rise.update(dt)){a.fall=null;a.pause=1;a.coolImpact=2;a.recovered?.()}
         return
       }
-      brace()
+      brace();surface()
       const v=parts[0].body.linvel(),w=parts[0].body.angvel()
       quiet=Math.hypot(v.x,v.y,v.z)<.32&&Math.hypot(w.x,w.y,w.z)<.9?quiet+dt:0
       // Stay down longer after a harder knock.

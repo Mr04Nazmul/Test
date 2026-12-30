@@ -22,6 +22,9 @@ import {wear} from '../../nature.js'
 import {register} from '../said.js'
 import {fray as frays,FRAY} from './fray.js'
 import {ROOM} from '../recall.js'
+import {farms,hands as crewOf,rig} from './fields.js'
+import {loadModel} from '../../transport/models.js'
+import {furrow} from '../../transport/motor/tiller.js'
 import {now as finish,MOSQUES,PRAYERS,START,BREAK,turn,dayOf,parish,village,weekday,friday,shelf,shelves} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
 const LUNGI=['#12305c','#5c1420','#1c4a33','#3a2350','#5a3a14','#23262b','#0f4a55','#7a3a1c']
@@ -35,6 +38,11 @@ const LINES={
  fish:['চুপ, মাছ আইতেছে!','আজকে রুই মাছ উঠছে একটা','এই পুকুরে মাছ ভালোই আছে','টোপ খাইতেছে মনে হয়'],
  net:['জালে আজকে ভালো মাছ উঠতেছে','সরেন, জাল ফেলমু','পুঁটি আর তেলাপিয়া উঠছে'],
  garden:['লাল শাক আর ডাঁটা লাগাইছি','ঘাস না বাছলে সবজি হয় না','এইবার বেগুন ভালো হইছে'],
+ field:['এইবার ফসল ভালো হইব ইনশাল্লাহ','আইজকাই এই জমিটা শেষ করমু','আইল দিয়া হাঁটেন ভাই, চারা নষ্ট হইব','ঘাস না বাছলে ফসল হয় না'],
+ plough:['সরেন ভাই, টিলার আইতেছে!','আর এক চাষ দিলেই মাটি তৈয়ার'],
+ haul:['একটু সাইড দেন ভাই, মাথায় বোঝা','আঁটিগুলা তুইলা শেষ করি আগে'],
+ noon:['একটু জিরাইয়া লই, আবার নামমু','সকাল থেইকা কাম করতেছি, কোমর ধইরা গেছে'],
+ lunch:['আসেন ভাই, এক মুঠ ভাত খাইয়া যান'],
  guest:['কী বাবা, কিছু লাগব?','দাঁড়াও বাবা, তরকারিটা নাইড়া লই','আসো বাবা, রান্না প্রায় শেষ'],
  cook:['ভাত বসাইছি, খাইয়া যান','আজকে ডাল আর শাক রানতেছি'],
  dishes:['এই থালাবাসন ধোয়া কি শেষ হয়!'],
@@ -94,6 +102,42 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const make=(o,q,slot)=>{const a={i:20000+n*2+(o.role==='man'),id:'home-'+n+o.role,phase:rnd(1+slot),shade:rnd(3+slot),own:rnd(5+slot),pious:0,pace:1.1,home:{id:h.id},...o},p=person(a,NOBODY),days=new Map();p.lodger=true;p.daily=d=>{let l=days.get(d);if(!l){if(days.size>2)days.clear();days.set(d,l=dayAt({q,slot,role:o.role,seed:n+1,day:d,yard:q.lift||o.role==='woman'?null:yard,start:START,end:BREAK}))}return l};return p}
   const wives=[];return {woman:k=>wives[k]??=make({role:'woman',look:n%2?'04':'02'},q,k),man:make({role:'man',look:['05','06','03'][n%3],lungi:rnd(9)<.7,coat:'#ffffff',shirt:['#8fa9b8','#9aa67e','#c9a67a','#a88f8a','#c2b8a6'][n%5]},up?inner(b,up.room.at(-1),false,up.y-f.y):q,up?0:1)}
  }
+ // On the land near him somebody is at work: two or three to a plot.
+ const crews=new Map(),hats=/^(05|06)$/;let ours=[];out.hands=[];out.farms=farms
+ function fields(){
+  const d=b=>hypot(b.x-me.x,b.z-me.z)-(ours.includes(b)?14:0);ours=farms.filter(b=>d(b)<(far>100?112:84)).sort((a,b)=>d(a)-d(b)).slice(0,5);out.hands=[]
+  for(const b of ours){
+   let l=crews.get(b.id);if(!l){if(crews.size>14)for(const [k] of crews)if(!ours.some(o=>o.id===k)){crews.delete(k);break}
+    crews.set(b.id,l=crewOf(b).map(h=>{const rnd=k=>{const x=sin((b.i+1)*12.99+(h.k+3)*37.7+k*78.23)*43758.5453;return x-floor(x)},a={i:40000+b.i*3+h.k,id:b.id+'-'+h.job+h.k,phase:rnd(1),shade:rnd(3),own:rnd(5),pious:0,pace:1.1,home:{id:h.home||'none'},role:'man',look:['05','06','03'][(b.i+h.k)%3],lungi:true,coat:'#ffffff',shirt:['#8fa9b8','#9aa67e','#c9a67a','#a88f8a','#c2b8a6','#b56f5a','#6f8f86'][floor(rnd(8)*7)]},p=person(a,NOBODY),days=new Map()
+     p.lodger=p.worker=true;p.farm=b;p.hat=rnd(9)<.6;p.daily=d=>{let l=days.get(d);if(!l){if(days.size>2)days.clear();days.set(d,l=h.day(d))}return l};return p}))}
+   out.hands.push(...l)
+  }
+ }
+ // The tillers they plough with, a few of them, standing where he left it or going before him.
+ const tillers=[]
+ function ploughs(dt){
+  const l=out.hands.filter(p=>p.farm.plough&&p.leg&&p.a.id.includes('plough')).sort((a,b)=>hypot(a.farm.x-me.x,a.farm.z-me.z)-hypot(b.farm.x-me.x,b.farm.z-me.z)).slice(0,2)
+  for(const u of tillers)if(u.of&&!l.includes(u.of)){u.of=null;if(u.g)u.g.visible=false;u.body.setEnabled(false)}
+  for(const p of l){
+   let u=tillers.find(u=>u.of===p)||tillers.find(u=>!u.of)
+   if(!u){const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-70,0));body.userData={fixture:true};world.createCollider(R.ColliderDesc.cuboid(.40,.40,.95).setTranslation(0,.62,.05),body);tillers.push(u={of:null,g:null,body,at:{},turn:0,clods:furrow(scene)});loadModel('tiller').then(g=>{g.visible=false;scene.add(g);u.g=g;u.wheels=['RearL','RearR'].map(n=>g.getObjectByName(n)).filter(Boolean);u.fly=g.getObjectByName('Fly')}).catch(e=>console.warn('No tiller',e))}
+   const fresh=u.of!==p;u.of=p
+   // Thrown down or chased away he lets go of it, and it stays where it is.
+   const has=!p.down&&!p.fray&&!p.astray&&!(p.dread>clockTime)
+   if(has||fresh){const x=u.at.x,z=u.at.z;rig(p.farm,p.leg,p.o.d||0,u.at);u.v=fresh||!(dt>0)?0:min(1,hypot(u.at.x-x,u.at.z-z)/dt)}else u.v=0
+   const a=u.at,d=hypot(a.x-me.x,a.z-me.z),y=level(a.x,a.z,d<14&&p.ground!==undefined?p.ground:undefined)
+   u.runs=!!p.leg.rig;u.busy=u.runs&&u.v>.05;u.turn+=u.v*dt/.35
+   if(!u.body.isEnabled())u.body.setEnabled(true)
+   turnQ.setFromAxisAngle(Y,a.yaw);if(fresh){u.body.setTranslation({x:a.x,y,z:a.z},true);u.body.setRotation(turnQ,true)}u.body.setNextKinematicTranslation({x:a.x,y,z:a.z});u.body.setNextKinematicRotation(turnQ);u.d=d;u.y=y
+   if(!u.g)continue
+   u.g.visible=d<far*1.1;u.g.position.set(a.x,y+(u.runs?.004*sin(clockTime*47):0),a.z);u.g.rotation.set(0,a.yaw,0);for(const w of u.wheels)w.rotation.x=u.turn;if(u.runs&&u.fly)u.fly.rotation.x+=dt*19
+   if(u.busy&&d<45){u.g.updateMatrixWorld(true);u.clods(u.g,q=>level(q.x,q.z,y)+.065,s.wetGround)}
+  }
+ }
+ // For the engine that is heard, and for who might be in its way.
+ out.heard=()=>{let b=null;for(const u of tillers)if(u.of&&u.runs&&u.d<34&&(!b||u.d<b.d))b=u;return b&&{kind:'tiller',at:{x:b.at.x,y:b.y+.6,z:b.at.z},speed:b.v*2.2,d:b.d}}
+ out.tillers=tillers
+ const before=(p,g)=>{if(!g.rig)return false;const u=tillers.find(u=>u.of===p);if(!u||!me.on)return false;const dx=me.x-u.at.x,dz=me.z-u.at.z,f=dx*sin(u.at.yaw)+dz*cos(u.at.yaw),l=abs(dx*cos(u.at.yaw)-dz*sin(u.at.yaw));if(f>-1&&f<2.5&&l<.95)p.halts=clockTime+1.2;return p.halts>clockTime}
  function*plans(par,day){const v=yield*village(par,par.places,day);par.days.set(day,v);for(const k of par.days.keys())if(k<day-1)par.days.delete(k);return v}
  function neighbours(){
   const me=s.p,near=MOSQUES.map(m=>({m,d:hypot(m.x-me.x,m.z-me.z)})).filter(e=>e.d<(kept.has(e.m.id)?330:285)).sort((a,b)=>a.d-b.d).slice(0,2)
@@ -117,7 +161,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  // Whoever he comes up to takes notice of him: stops on his way, or lets the work
  // rest for a moment, turns to him and says a word. After that he goes on, and
  // looks up again when he is still there a while later. Not in prayer, not in bed.
- const SQUAT=/^(cook|dishes|weed)$/,SEATED=/cook|dishes|weed|meal|quilt|basket|linen|book|mat|ground|attend|seen|shrink|angle|wudu/
+ const SQUAT=/^(cook|dishes|weed|cut)$/,SEATED=/cook|dishes|weed|cut|meal|quilt|basket|linen|book|mat|ground|attend|seen|shrink|angle|wudu/
  const hurried=(v,u)=>!!v?.calls?.some(c=>u>c.azan&&u<c.jamaat&&c.jamaat-u<70)
  function heed(p,g,dt,u,v){
   if(p.astray){p.heed=null;return null}
@@ -196,7 +240,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    if(!want&&!stop)for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const q of grid.get((floor(o.x/2)+a)*8192+floor(o.z/2)+b)||[])if(q!==p&&q.px!==undefined&&(q.leg?.k!=='move'||q.stop||fx*sin(q.yaw)+fz*cos(q.yaw)<-.2||q.a.i<p.a.i&&hypot(q.px-X,q.pz-Z)<.8)&&!g.pray)see(q.px,q.pz,.22,false)
   }
   p.held=stop?p.held+dt:max(0,p.held-dt);p.stop=stop
-  if(heed(p,g,dt,u,v)&&g.k==='move')stop=true,p.stop=true
+  if(heed(p,g,dt,u,v)&&g.k==='move'||before(p,g))stop=true,p.stop=true
   const host=stranger(p,g,dt),up=host&&!(p.guest>clockTime)&&host.step>2
   if(stop)p.lag+=dt;else if(p.lag>0)p.lag=p.dist>80?0:max(0,p.lag-dt*.35)
   tune(p,stop?p.side:want?p.side+want:0,dt)
@@ -218,7 +262,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const e=cam.position,d0=hypot(x-me.x,z-me.z)
   if(host){const a=diff(atan2(me.x-x,me.z-z),yaw);yaw+=up?a:T.MathUtils.clamp(a,-.75,.75)}
   if(g.k==='stay'&&['talk','chat','idle'].includes(g.clip)&&d0<2.6&&!g.pray&&me.on)yaw+=T.MathUtils.clamp(diff(atan2(me.x-x,me.z-z),yaw),-1.1,1.1)*.8
-  if(p.heed){const a=diff(atan2(me.x-x,me.z-z),yaw);yaw+=SQUAT.test(g.clip)?T.MathUtils.clamp(a,-.9,.9):g.k==='move'||/sweep|hoe|talk|chat|idle/.test(g.clip)?a:0}
+  if(p.heed){const a=diff(atan2(me.x-x,me.z-z),yaw);yaw+=g.rig?0:SQUAT.test(g.clip)?T.MathUtils.clamp(a,-.9,.9):g.k==='move'||/sweep|hoe|sow|stack|talk|chat|idle/.test(g.clip)?a:0}
   // He makes room on the bench for him who sits there already.
   if(g.bench&&g.k!=='move'&&s.rest){const ax=cos(yaw),az=-sin(yaw),dx=x-me.x,dz=z-me.z,l=dx*ax+dz*az;if(abs(dx*az-dz*ax)<.5&&abs(l)<.52&&abs(me.y-o.y)<.8){const w=(l<0?-.52:.52)-l;x+=ax*w;z+=az*w}}
   p.px=x;p.pz=z;p.yaw=p.yaw===null||p.yaw!==p.yaw?yaw:p.yaw+diff(yaw,p.yaw)*(1-Math.exp(-dt*8))
@@ -228,7 +272,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   // His own door opens before him.
   if(g.k==='move'&&p.dist<40&&p.src.home){const h=p.src.home,f=(p.house??=homes.find(o=>o.id===h.id)||{}).floors?.[0];if(f?.door&&hypot(x-f.door.x,z-f.door.z)<1.7)school.opening(f)}
   // Poses: a new one is taken up in a third of a second, sitting down in longer.
-  let c=g.clip,sp=o.v;if(g.k==='move'&&(stop||sp<.12))c='idle';if(back){c='walk';sp=back==='run'?2.1:.95}else if(p.dread>clockTime&&!g.room&&!SQUAT.test(c))c='cower';if(p.shelve>0){c='shelf';sp=0}
+  let c=g.clip,sp=o.v;if(g.k==='move'&&(stop||sp<.12))c=g.clip==='load'?'loaded':g.clip==='steer'?'steady':'idle';if(back){c='walk';sp=back==='run'?2.1:.95}else if(p.dread>clockTime&&!g.room&&!SQUAT.test(c))c='cower';if(p.shelve>0){c='shelf';sp=0}
   // Him who comes up he looks at: at work he lets the hands rest, seated on the
   // heels he turns his head.
   const h=p.heed
@@ -236,19 +280,19 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    if(up)c=p.a.role==='woman'||p.a.student?host.d<1.3?'cower':'idle':'scold'
    else if(host.held>clockTime&&!(p.guest>clockTime))c='shrink'
    else if(clockTime-(p.said??-99)<4||host.t<3||host.t%11<3.2){const a=diff(atan2(me.x-p.px,me.z-p.pz),p.yaw);c=a>.4?'seen-l':a<-.4?'seen-r':'seen'}
-  }else if(h?.cross&&!back&&(c==='idle'||c==='talk'||c==='chat'||c==='sweep'||c==='hoe'||g.k==='move'))c='scold'
+  }else if(h?.cross&&!back&&(c==='idle'||c==='talk'||c==='chat'||c==='sweep'||c==='hoe'||c==='sow'||g.k==='move'&&!g.rig))c='scold'
   else if(h&&g.k!=='bed'){
    if(SQUAT.test(c)){const a=diff(atan2(me.x-p.px,me.z-p.pz),p.yaw);c=a>.45?'attend-l':a<-.45?'attend-r':'attend'}
-   else if(c==='sweep'||c==='hoe'||g.k==='move'&&c==='idle')c=h.salam&&h.t<1.9?'salam':'idle'
+   else if(c==='sweep'||c==='hoe'||c==='sow'||c==='stack'||g.k==='move'&&c==='idle')c=h.salam&&h.t<1.9?'salam':'idle'
    else if(h.salam&&h.t<1.9&&(c==='talk'||c==='chat'))c='salam'
   }
   const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(talk&&(c==='idle'||p.airs&&(c==='talk'||c==='chat')))c=out.lib[p.day||'03']?.clips[p.airs]?p.airs:'talk'
   const L=(p.lib=lib(p,g)).clips;if(!L[c])c='idle'
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
-  if(c!==p.clip||g.cut&&p.cut!==g){const low=!g.pray&&/sujud|jalsa|mat|ground|dua|wudu|angle|cook|dishes|weed|bench|meal|quilt|basket|linen|book|lie|seen|shrink/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:g.pray?.22:.4}p.clip=c;p.phase=g.cut||c==='shelf'?0:p.a.phase;p.cut=g}
+  if(c!==p.clip||g.cut&&p.cut!==g){const low=!g.pray&&/sujud|jalsa|mat|ground|dua|wudu|angle|cook|dishes|weed|cut|bench|meal|quilt|basket|linen|book|lie|seen|shrink/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:g.pray?.22:.4}p.clip=c;p.phase=g.cut||c==='shelf'?0:p.a.phase;p.cut=g}
   p.low_=p.lodger||g.room?/meal|quilt|basket|linen|book|mat|ground|seen|shrink/.test(p.clip)?.8:0:0
   p.fade=min(1,p.fade+dt/(p.pace||.4))
-  if(c==='walk')p.phase+=sp*(p.lag>0&&!stop?1.35:1)*dt/(L.walk.stride*p.k);else if(g.cut&&g.pray)p.phase=L[c].loop?(T1-g.t0)/L[c].dur:min(1,(T1-g.t0)/min(g.t1-g.t0,L[c].dur*1.15));else p.phase+=dt/L[c].dur
+  if(c==='walk'||c==='load'||c==='steer')p.phase+=sp*(p.lag>0&&!stop?1.35:1)*dt/(L[c].stride*p.k);else if(g.cut&&g.pray)p.phase=L[c].loop?(T1-g.t0)/L[c].dur:min(1,(T1-g.t0)/min(g.t1-g.t0,L[c].dur*1.15));else p.phase+=dt/L[c].dur
  }
  // His sandals: on his feet, in his hand from the steps on, or on the shelf.
  function shoe(p,g,dt,jump){
@@ -269,6 +313,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const frustum=new T.Frustum(),view=new M(),ball=new T.Sphere(new V(),1.5),m=new M(),n=new M(),q=new Q(),q2=new Q(),pos=new V(),size=new V(),HAND=new M(),h1=new V(),h2=new V(),dir=new V(),one=new T.Color(1,1,1),tone=new T.Color()
  const inview=(x,y,z,r=1.5)=>{ball.center.set(x,y,z);ball.radius=r;return frustum.intersectsSphere(ball)}
  function hand(p,f,side,to){const L=p.lib,e=L.pixels,r=(f.w>.5?f.b:f.a)*L.width*4+L.index[side+'Hand']*12;HAND.set(e[r],e[r+1],e[r+2],e[r+3],e[r+4],e[r+5],e[r+6],e[r+7],e[r+8],e[r+9],e[r+10],e[r+11],0,0,0,1);return to.copy(GRIP[side]).applyMatrix4(HAND).applyMatrix4(m)}
+ // Where a bone has carried what was at rest at a place of the figure.
+ function part(p,f,name){const L=p.lib,e=L.pixels,r=(f.w>.5?f.b:f.a)*L.width*4+L.index[name]*12;return HAND.set(e[r],e[r+1],e[r+2],e[r+3],e[r+4],e[r+5],e[r+6],e[r+7],e[r+8],e[r+9],e[r+10],e[r+11],0,0,0,1)}
+ const CROWN=new M().makeTranslation(0,1.88,.0)
  const GRIP={Left:new V(.80,1.42,.03),Right:new V(-.80,1.42,.03)}
  const n0=new M(),side=new V(),fore=new V()
  const bar=(b,from,to,len)=>{dir.subVectors(to,from);const l=dir.length();q2.setFromUnitVectors(Y,dir.divideScalar(l||1));b.put(n.compose(from,q2,size.set(1,len||l,1)))}
@@ -285,6 +332,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const lay=g.room||p.lodger?ON_FLOOR[p.clip]:null
   if(lay&&p.fade>.6){pos.set(p.px+sin(p.yaw)*lay[1],p.py+lay[2],p.pz+cos(p.yaw)*lay[1]);tools[lay[0]].put(n.compose(pos,q,size.set(1,1,1)),lay[3]?FABRIC[(p.a.i+(lay[3]>1?2:0))%6]:undefined)}
   // What he has in his hands.
+  if(p.hat){part(p,f,'Head');tools.hat.put(n0.copy(m).multiply(HAND).multiply(CROWN))}
+  if(g.load&&!p.fray){part(p,f,'Head');const w=g.lift?T.MathUtils.smoothstep(g.down?1-p.o.f:p.o.f,0,.85):1;pos.set(0,p.hat?2.0:1.93,0).applyMatrix4(HAND).applyMatrix4(m);h1.set(p.px+sin(p.yaw)*.55,p.py+.05,p.pz+cos(p.yaw)*.55);if(w<1){h1.lerp(pos,w);h1.x+=sin(p.yaw)*.30*sin(PI*w);h1.z+=cos(p.yaw)*.30*sin(PI*w);pos.copy(h1)}tools.sheaf.put(n.compose(pos,q2.setFromAxisAngle(Y,p.yaw+.12),size.set(1,1,1)))}
   if(g.tool==='rod'){
    hand(p,f,'Right',h1);const fx=sin(p.yaw),fz=cos(p.yaw)
    if(g.k==='stay'){q2.setFromUnitVectors(Y,dir.set(fx*.80,.60,fz*.80).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)));h2.copy(h1).addScaledVector(dir,2.68);const w=g.water,b=.012*sin(clockTime*2.1+p.a.i),pull=max(0,sin(clockTime*.37+p.a.i*2))**24;pos.set(h2.x+(w[0]-h2.x)*.55,b-.08*pull,h2.z+(w[1]-h2.z)*.55);bar(tools.line,h2,pos);tools.float.put(n.makeTranslation(pos.x,pos.y,pos.z))}
@@ -302,6 +351,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    if(p.clip==='hoe'){hand(p,f,'Left',h2);dir.subVectors(h2,h1);if(dir.lengthSq()<1e-4)dir.set(0,1,0);dir.normalize()}
    else if(p.clip==='weed'){h1.set(p.px+c*.55,p.py+.03,p.pz-n*.55);dir.set(n,.03,c).normalize()}else dir.set(n*.72,.62,c*.72).normalize()
    side.set(c,0,-n);fore.crossVectors(side,dir).normalize();side.crossVectors(dir,fore);tools.hoe.put(n0.makeBasis(side,dir,fore).setPosition(h1.addScaledVector(dir,-.30)))}
+  else if(g.tool==='seed'&&p.clip!=='salam'){hand(p,f,'Left',h1);tools.seed.put(n.compose(h1.setY(h1.y-.10),q2.setFromAxisAngle(Y,p.yaw),size.set(1,1,1)))}
+  else if(g.tool==='sickle'&&!g.load){hand(p,f,'Right',h1);const c=cos(p.yaw),n=sin(p.yaw);if(p.clip==='cut')dir.set(n*.75+c*.3,-.12,c*.75-n*.3).normalize();else dir.set(n*.5,-.8,c*.5).normalize();side.set(c,0,-n);fore.crossVectors(side,dir).normalize();side.crossVectors(dir,fore);tools.sickle.put(n0.makeBasis(side,dir,fore).setPosition(h1))}
   else if(g.clip==='pour'){hand(p,f,'Right',h1);const over=h1.y>p.py+1.45;tools.mug.put(n.compose(h1,q2.setFromAxisAngle(dir.set(cos(p.yaw),0,-sin(p.yaw)),over?2.1:.2),size.set(1,1,1)))}
   else if(g.clip==='wudu')tools.pot.put(n.compose(pos.set(p.px+sin(p.yaw)*.62+cos(p.yaw)*.28,p.py,p.pz+cos(p.yaw)*.62-sin(p.yaw)*.28),q,size.set(1,1,1)))
   else if(p.clip==='tilawat'&&g.recite){hand(p,f,'Right',h1);hand(p,f,'Left',h2);pos.addVectors(h1,h2).multiplyScalar(.5);pos.y+=.012;pos.x-=sin(p.yaw)*.035;pos.z-=cos(p.yaw)*.035;tools.mushaf.put(n.compose(pos,q2.setFromAxisAngle(dir.set(cos(p.yaw),0,-sin(p.yaw)),-.50).multiply(q),size.set(1,1,1)))}
@@ -323,7 +374,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    for(const b of l.places.booths){if(hypot(b.x-c.x,b.z-c.z)>far*1.1)continue;b.y??=level(b.x,b.z);if(!inview(b.x,b.y+1,b.z,1.8))continue;m.compose(pos.set(b.x,b.y,b.z),q.setFromAxisAngle(Y,b.a),size.set(1,1,1));tools.frame.put(m);tools.cloth.put(m,CLOTH[b.tone])}
   }
   // Stoves, dishes and gardens; the fire burns while somebody cooks.
-  busy.clear();for(const p of out.people)if(p.leg?.work&&p.leg.work!=='garden')busy.add(p.src.home.id+p.leg.work)
+  busy.clear();for(const p of out.people)if(p.leg?.work&&!p.worker&&p.leg.work!=='garden')busy.add(p.src.home.id+p.leg.work)
   for(const l of out.live){
    for(const [id,y] of l.places.yards)for(const k of ['cook','dishes']){const w=y[k]?.thing;if(!w||hypot(w[0]-c.x,w[1]-c.z)>70||!busy.has(id+k)||!l.people.some(a=>a.role==='woman'&&a.home.id===id))continue;w[3]??=level(w[0],w[1]);if(!inview(w[0],w[3],w[1],.6))continue;m.compose(pos.set(w[0],w[3],w[1]),q.setFromAxisAngle(Y,w[2]),size.set(1,1,1));if(k==='dishes')tools.dishes.put(m);else tools.fire.put(n.compose(pos,q,size.set(1,.85+.2*sin(clockTime*13+w[0]),1)))}
    for(const b of l.places.gardens){if(hypot(b.x-c.x,b.z-c.z)>far)continue;b.y??=level(b.x,b.z);if(inview(b.x,b.y,b.z,2.2))tools.bed.put(m.compose(pos.set(b.x,b.y,b.z),q.setFromAxisAngle(Y,b.a),size.set(1,1,1)))}
@@ -382,12 +433,13 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   clockTime+=dt;if(!out.ready){if(!school.ready||!school.kit||!ph.ways)return;if((out.wait=(out.wait||0)+1)<30)return;try{make()}catch(e){console.warn('No village',e);out.errors.push(String(e));out.ready=null}if(out.ready===null){update.off=true;return}call=azan({s,cam,world:sound});reading=tilawat({s,world:sound});out.ready=true}
   const from=performance.now();t=now();const u=turn(t),day=dayOf(school.day,t),jump=last===null||abs(t-last)>5&&!(last>DAY-4&&t<4);last=t
   if(was.x===was.x&&dt>0)me.speed=hypot(s.p.x-was.x,s.p.z-was.z)/dt;was.copy(s.p);me.x=s.p.x;me.y=s.p.y;me.z=s.p.z;me.on=!s.boating&&!s.swim;me.wide=s.riding||ph.police?.driving?.8:.3
-  if(clockTime-looked>.5||jump){looked=clockTime;neighbours();lodgers()}work()
+  if(clockTime-looked>.5||jump){looked=clockTime;neighbours();lodgers();fields()}work()
   out.people=[];for(const l of out.live){let v=l.days.get(day);if(!v)continue;for(const p of l.group){if(p.src.role==='friday'&&!v.friday){p.hid=true;p.dist=999;continue}p.day0=day;out.people.push(p)}}
   for(const p of out.lodgers){p.day0=day;out.people.push(p)}
+  for(const p of out.hands){p.day0=day;out.people.push(p)}
   grid.clear();for(const p of out.people)if(p.near&&!p.hid&&p.px!==undefined){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.people)move(p,dt,jump||p.px===undefined,u,p.daily?day:p.par.days.get(day))
-  fight.tick();bodies();show();words();water(dt)
+  ploughs(dt);fight.tick();bodies();show();words();water(dt)
   reading.tick(out.people.find(p=>p.leg?.recite&&p.clip===p.leg.clip&&p.fade>=1&&p.dist<70),jump)
   const c=call.tick(dt,u,friday(day),jump)
   if(c)tell(c.jumuah?'আজ শুক্রবার — জুমার আযান হচ্ছে':({fajr:'ফজরের',dhuhr:'যোহরের',asr:'আসরের',maghrib:'মাগরিবের',isha:'এশার'})[c.id]+' আযান হচ্ছে')

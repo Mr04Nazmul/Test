@@ -92,7 +92,9 @@ const plans={
   smoke:{from:0,to:47,props:['cig']},trim:{from:0,to:1e6},
   // Shopkeeping: what one hands over and the other takes, and work at the counter.
   give:{from:0,to:1.5},take:{from:0,to:1.35},carry:{from:0,to:1e6},
-  pour:{from:0,to:4.6},work:{from:0,to:1e6},fetch:{from:0,to:1.7}
+  pour:{from:0,to:4.6},work:{from:0,to:1e6},fetch:{from:0,to:1.7},
+  // A burden on the head, and the water jar on the hip.
+  load:{from:0,to:1e6},jar:{from:0,to:1e6}
 }
 // Seconds between two draws on a cigarette, and how it goes within them.
 const DRAW=6.4
@@ -291,6 +293,19 @@ export function createActivities(rig,model,holder){
     },
     carry(t,w){
       act.hold(g(chestPoint(-.10,-.12,.26),dir(.35,.25,.9),dir(.80,-.05,-.60)),g(chestPoint(-.10,-.12,.26),dir(.35,.25,.9),dir(.8,-.05,-.6)),0,w)
+    },
+    load(t,w){act.bear(t,w,onHead(0,.215,.012),()=>place('Right',g(onHead(-.215,.262,.03),dir(.10,.93,.10),dir(1,.05,0)),w,[-1,-.2,.25]))},
+    jar(t,w){
+      const hip=pos(bones.LeftUpLeg).add(off(.150,.03,.05)),arm=hip.clone().add(off(.135,.175,.07))
+      act.bear(t,w,hip,()=>place('Left',g(arm,dir(-.35,-.50,.79),dir(-.93,.05,-.35)),w,[1,-.35,-.75]));bones.Spine1.rotateZ(-.05*w)
+    },
+    // Up from the ground to where it is borne, and he bends down to it.
+    bear(t,w,at,arm){
+      const o=now.meet?.thing,low=now.meet?.from,u=now.out?1:clamp((t-.25)/.75,0,1),e=u*u*(3-2*u);if(!now.out&&t<1)bones.Spine.rotateX(.75*Math.sin(Math.PI*clamp(t/1,0,1)))
+      if(t>.45||!low)arm();if(!o)return
+      if(o.parent!==holder)holder.add(o);o.visible=true
+      const p=low?low.clone().lerp(at,e).addScaledVector(dir(0,0,1),.24*Math.sin(Math.PI*e)):at
+      o.position.copy(holder.worldToLocal(p));o.scale.setScalar(1/holder.getWorldScale(new V()).x);o.quaternion.copy(holder.getWorldQuaternion(new Q())).invert().multiply(new Q().setFromAxisAngle(Y,Math.atan2(dir(0,0,1).x,dir(0,0,1).z)))
     },
     // The kettle in one hand, the glass in the other, tea in a long thread.
     pour(t,w){

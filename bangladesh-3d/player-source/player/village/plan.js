@@ -223,7 +223,7 @@ export function*village(par,places,day,known=new Map(),again=0){
    if(a.role==='friday'||a.student&&(t<860||t>DAY+80))return
    // In the garden with hoe and hand while it is light; late in the
    // afternoon and at night the benches of the tea stall.
-   if(!a.student&&room()>95&&(t<700||t>826&&t<1540||t>DAY+96)&&r()<.62){const g=places.gardens||[],l=g.filter(q=>hypot(q.x-a.home.gate[0],q.z-a.home.gate[1])<120);if(l.length){const q=l[floor(r()*l.length)].work[floor(r()*2)];errand({...q,tool:'hoe'},80+r()*80,stop=>{for(let k=0;t<stop-1;k++)stay(min(stop,t+(k%2?17:23)),k%2?'weed':'hoe',{tool:'hoe',work:'garden'})})}}
+   if(!a.student&&room()>95&&(t<700||t>826&&t<1540||t>DAY+96)&&r()<.85){const g=places.gardens||[],l=g.filter(q=>hypot(q.x-a.home.gate[0],q.z-a.home.gate[1])<120);if(l.length){const q=l[floor(r()*l.length)].work[floor(r()*2)];errand({...q,tool:'hoe'},80+r()*80,stop=>{for(let k=0;t<stop-1;k++)stay(min(stop,t+(k%2?17:23)),k%2?'weed':'hoe',{tool:'hoe',work:'garden'})})}}
    if(!a.student&&room()>70&&(t<700||t>1350&&t<1600||t>1860&&t<2470)&&r()<.7){const l=(places.tea||[]).filter(q=>hypot(q.p[0]-a.home.gate[0],q.p[1]-a.home.gate[1])<170);for(let k=0;k<3&&l.length;k++)if(errand(l[floor(r()*l.length)],60+r()*90,r()<.5?'bench':'bench-talk',{sociable:true,bench:true}))break}
    // A word with the neighbours by the road or before the mosque.
    for(let n=0;n<2&&room()>110;n++){const p=company(t);if(!p||r()<.25)break;if(!errand(p,50+r()*110,r()<.5?'talk':'chat',{sociable:true},dress))break}

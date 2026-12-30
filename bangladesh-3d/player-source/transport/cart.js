@@ -408,7 +408,7 @@ export async function manual(scene, s, ph, man, id) {
   const stream = streamParking(all, list, s, ph);
   // These come when the game already runs: nobody waits for them.
   const late = (async () => {
-    for (const id of LATE) for (let i = 0; i < (id === "tractor" || id === "tiller" ? 1 : 2); i++) {
+    for (const id of LATE) for (let i = 0; i < (id === "tractor" ? 1 : 2); i++) {
       try {
         const u = await unit(scene, s, ph, man, id, 0);
         u.cart.body.setEnabled(false); u.model.visible = false; u.panel.hidden = true;

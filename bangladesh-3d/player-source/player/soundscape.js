@@ -42,7 +42,7 @@ export function soundscape(s,c,ph,cam){
  }
  // One that goes by with somebody else at the wheel, from where it is.
  function passing(own){
-  const f=ph.fares?.heard();if(!f)return
+  const a=ph.fares?.heard(),b=ph.village?.heard?.(),f=a&&(!b||a.d<b.d)?a:b;if(!f)return
   const set=VOICE[f.kind];if(!set||set===own)return
   const at=ENGINES[set],i=min(1,at.length-1),n=at[i]*(.62+.06*f.speed);w.bed(set+i,(set==='ev'?.3:.5)*near(f.d,5,32),min(1.5,max(.6,n/at[i])),f.at,.1)
  }
