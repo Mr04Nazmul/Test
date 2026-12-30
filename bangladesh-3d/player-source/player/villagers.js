@@ -313,6 +313,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       m.rotation.y+=T.MathUtils.clamp(turn,-spin*dt,spin*dt)
       const move=mood?mood.go&&(mood.face||mood.yaw!==undefined||Math.abs(turn)<.9):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)
+      const rises=a.buoy?.(a,p,dt);if(rises!=null)delta.y=rises
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
       {const w=!a.police&&ph.danger.inside(p.x,p.y-a.h/2,p.z,.28);if(w){const l=Math.hypot(w.x,w.z),k=Math.min(1,5*dt/l);delta.x+=w.x*k;delta.z+=w.z*k}}
       // Who stands there stands there: walked into, he is not slid away like a

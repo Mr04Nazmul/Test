@@ -408,7 +408,7 @@ export function controller(s,ph,bank){
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)
   else if(s.swim){
     // Swimming up to a boat by himself he looks where he goes, too.
-    const own=s.walkTo?min(1,desired.length()/1.38):0
+    const own=s.walkTo||s.meet?.law?min(1,desired.length()/1.38):0
     if(n>.08||own>.08||s.walkTo?.face!=null){
       const d=(s.walkTo?.face??Math.atan2(desired.x,desired.z))-s.angle
       s.angle+=Math.atan2(sin(d),cos(d))*(1-Math.exp(-dt*5))
