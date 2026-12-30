@@ -326,6 +326,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(kind==='cycle'){parts.frame[l].put(m);set(parts.fork[l],FORK);set(parts.wheel[l],REAR,roll)}else{parts.rick[l].put(m);if(plate!==undefined)parts.plate.put(m,cover.setRGB(plate/16,0,0));set(parts.rfork[l],FORK);for(const w of SIDE)set(parts.wheel[l],w,roll)}
   set(parts.wheel[l],FORK,roll);set(parts.crank[l],CRANK,crank)
  }
+ const smother=k=>{const c=cam.position,X=c.x-k.px,Z=c.z-k.pz,f=X*sin(k.yaw)+Z*cos(k.yaw)+.55,l=X*cos(k.yaw)-Z*sin(k.yaw);return abs(l)<(k.lost?1.75:1.5)&&abs(f)<(k.lost?2.4:2.1)&&c.y<k.py+2.9&&(k.lost=true)||(k.lost=false)}
  const LAID=new M(),rot2=new M(),rot3=new M(),spin3=new V()
  function cycleOf(p){
   const c=p.leg.cycle;if(!c)return;const scale=.8*p.k;let x,y,z,yaw
@@ -368,6 +369,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const [a,g] of figures)if(g.used!==clockTime){g.c.model.visible=false;if(figures.size>limits.near+8||clockTime-g.used>25){g.c.dispose();figures.delete(a)}}
   for(const k of out.ricks){
    if(k.dist>limits.far||k.taken)continue;ball.center.set(k.px,k.py+.9,k.pz);ball.radius=2;const vis=frustum.intersectsSphere(ball);ball.radius=1.4;if(!vis)continue
+   // The lens is in under the hood, or the hood stands between it and him.
+   if(!s.visit&&!s.drive&&smother(k))continue
    machine('rick',k.px,k.py,k.pz,k.yaw,1,k.roll,k.dist<(tier?14:8)?0:1,k.clip==='ride'?k.phase*2*PI:.9,k.a.i*7%BOARDS,lanes.tilted(k));if(!k.gone&&!k.stray)paint(k)
   }
   playthings();draw.end();out.near=near;out.drawn=order.length

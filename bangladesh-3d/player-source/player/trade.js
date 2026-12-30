@@ -4,11 +4,13 @@
 // a while, take a few steps and go on with it.
 import * as T from 'three'
 import {devotion} from './devotion.js'
-import {onRoad} from './school/plan.js'
+import {onRoad,quiet,trunk} from './school/plan.js'
+import {sits,under} from './village/places.js'
+import {homes,stores} from '../structures.js'
 import {sites,outer} from '../land.js'
 import layout from '../layout.json'
 import {loadModel} from '../transport/models.js'
-const {sin,cos,hypot,atan2,PI}=Math,V=T.Vector3
+const {sin,cos,hypot,atan2,abs,PI}=Math,V=T.Vector3
 const TRADES={hujur:{clip:'book',thing:'book',at:[.33,.26],pale:true},kabir:{clip:'book',thing:'book',at:[.33,.26],pale:true},jobbar:{clip:'book',thing:'book',at:[.33,.26],pale:true},
  harun:{clip:'sweep',thing:'broom'},kader:{clip:'basket',thing:'basket',at:[.40,.05]},rokeya:{clip:'quilt',thing:'quilt',at:[.34,.09],dyed:true},nasima:{clip:'linen',thing:'quilt',at:[.36,.08],dyed:true}}
 const RICKSHAW={clip:'dishes',thing:'rickshaw'}
@@ -29,7 +31,11 @@ export function trades({scene,ph,s,residents,floor}){
  // Nor on the way from a road to a door.
  const drives=[...sites,...outer.sites,...layout.buildings].flatMap(b=>(b.access||[]).slice(1).map((q,i)=>{const p=b.access[i],u=q[0]-p[0],v=q[1]-p[1],l=hypot(u,v)||1;return [p[0],p[1],u/l,v/l,l+(i===b.access.length-2?6:0)]})),drive=(x,z)=>drives.some(([X,Z,u,v,l])=>{const t=(x-X)*u+(z-Z)*v;return t>-1&&t<l&&Math.abs((x-X)*v-(z-Z)*u)<2.1})
  const clear=(x,z)=>!drive(x,z)&&[[0,0],[1.4,0],[-1.4,0],[0,1.4],[0,-1.4],[1,1],[-1,1],[1,-1],[-1,-1]].every(([u,v])=>!onRoad(x+u,z+v))
+ // By a house, in its yard, or under a tree: there one sits down to work.
+ const cosy=(x,z)=>(trunk(x,z)<2.8&&trunk(x,z)>.75?1:0)+(homes.some(b=>{const u=x-b.x,v=z-b.z,X=u*cos(b.a)-v*sin(b.a),Z=u*sin(b.a)+v*cos(b.a);return abs(X)<7&&Z>1.1&&Z<5.5&&abs(X)>1.3&&under(X,Z+b.front)})?1.4:0)
+ const good=(x,z,near)=>clear(x,z)&&quiet(x,z,near?1.7:2.2)&&(near?!stores.some(b=>hypot(b.x-x,b.z-z)<4.6):sits(x,z))&&!ph.danger?.over(x,2,z,1.7)
  function aside(a){
+  if(a.job?.at)return settle(a)
   a.beside=true;const o=a.offset||0;if(clear(a.bx,a.bz+o))return
   const y=a.body.translation().y-a.h/2,X=a.bx,Z=a.bz
   for(let d=.8;d<6;d+=.5)for(let k=0;k<12;k++){const u=sin(k*PI/6),v=cos(k*PI/6),x=X+u*d,z=Z+v*d
@@ -38,6 +44,16 @@ export function trades({scene,ph,s,residents,floor}){
    // Room to sit there: nothing stands within an arm's length of it.
    if([0,1,2,3,4,5].some(i=>ph.cast(new V(x,floor(x,z+o,y)+.4,z+o),h.set(sin(i*PI/3),0,cos(i*PI/3)),.75)))continue
    a.bx=x;a.bz=z;if(a.day?.work){a.day.work[2]=x;a.day.work[3]=z}a.blocked=1;return}
+ }
+ function settle(a){
+  a.beside=true;const o=a.offset||0,y=a.body.translation().y-a.h/2,X=a.bx,Z=a.bz+o;if(good(X,Z)&&cosy(X,Z))return
+  const l=[];for(let d=.8;d<17;d+=.7)for(let k=0;k<16;k++){const x=X+sin(k*PI/8)*d,z=Z+cos(k*PI/8)*d,g=good(x,z)?0:good(x,z,true)?4:-1;if(g>=0&&hypot(x-a.x,z-a.z)>2.5)l.push([g+d*.2-3*cosy(x,z),x,z])}
+  l.sort((p,q)=>p[0]-q[0]);const Y0=floor(X,Z,y),way=(x0,z0,x,z)=>{const u=x-x0,v=z-z0,n=hypot(u,v);return [-.35,0,.35].every(s=>[.4,1].every(e=>!ph.cast(new V(x0+v/n*s,floor(x0,z0,y)+e,z0-u/n*s),h.set(u/n,0,v/n),n+.4)))}
+  for(const [,x,z] of l.slice(0,140)){
+   if(abs(floor(x,z,y)-Y0)>.25||[0,1,2,3,4,5,6,7].some(i=>abs(floor(x+.55*sin(i*PI/4),z+.55*cos(i*PI/4),y)-floor(x,z,y))>.12||ph.cast(new V(x,floor(x,z,y)+.4,z),h.set(sin(i*PI/4),0,cos(i*PI/4)),1.2)))continue
+   if(!way(a.x,a.z+o,x,z))continue
+   a.bx=x;a.bz=z-o;if(a.day?.work){a.day.work[2]=x;a.day.work[3]=z-o}a.blocked=1;return}
+  a.nosit=true
  }
  const free=a=>!a.fall&&!a.away&&!a.quarrel&&!(a.angry>0)&&!a.meet&&!a.aboard&&!a.duty&&!a.dodge&&!a.strike&&!a.goal&&!(a.fearful>ph.temper?.clock)
  function tick(dt){
@@ -55,7 +71,7 @@ export function trades({scene,ph,s,residents,floor}){
    const c=a.body.translation();if(a.toward&&a.pause<-3&&hypot(c.x-a.bx,c.z-a.bz-(a.offset||0))<.9){a.toward=false;a.pause=0}
    if(a.pause>3&&!a.devout?.w&&free(a)&&at)a.pause=1.5
    if(t.was===a.toward)continue
-   t.was=a.toward;if(a.toward||!free(a)||!at||a.acting?.id)continue
+   t.was=a.toward;if(a.toward||!free(a)||!at||a.acting?.id||a.nosit)continue
    const lib=ph.village?.lib?.['03'];if(!lib||job.thing==='rickshaw'&&!t.rick?.at)continue
    a.devout??=devotion(lib,a.rig.bones);if(!a.devout)continue
    t.left=job.clip==='sweep'?16:28+a.i%5*3;t.n++;a.pause=t.left
@@ -71,7 +87,7 @@ export function trades({scene,ph,s,residents,floor}){
    const job=a.job;if(!job||!a.model||!a.devout?.w||a.devout.w<.55||a.fall)continue
    const p=a.model.position,yaw=a.model.rotation.y;q.setFromAxisAngle(Y,yaw)
    if(job.thing==='broom'){a.rig.bones.RightHand.getWorldPosition(h);a.rig.bones.LeftHand.getWorldPosition(e);tools.broom.put(m.compose(h,q.setFromUnitVectors(Y,e.set(sin(yaw)*.62,-.60,cos(yaw)*.62).normalize()),one))}
-   else if(job.at)tools[job.thing].put(m.compose(h.set(p.x+sin(yaw)*job.at[0],p.y+job.at[1],p.z+cos(yaw)*job.at[0]),q,one),job.dyed?DYE[a.i%3]:undefined)
+   else if(job.at){ph.village.mat?.(p.x,p.y,p.z,yaw);tools[job.thing].put(m.compose(h.set(p.x+sin(yaw)*job.at[0],p.y+job.at[1],p.z+cos(yaw)*job.at[0]),q,one),job.dyed?DYE[a.i%3]:undefined)}
   }
  }
  return {tick,facing,paint,busy:a=>a.trade?.left>0}

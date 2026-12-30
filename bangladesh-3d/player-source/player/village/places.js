@@ -2,12 +2,16 @@
 // fish, where they bathe, where a curtain fits beside the tubewell and where one
 // talks by the road. `yield`s while it looks; the way itself comes from ways.js.
 import {ponds} from '../../land.js'
-import {byRoad} from '../school/plan.js'
+import {byRoad,quiet} from '../school/plan.js'
 import {homes as houses,stores} from '../../structures.js'
 import {room as inner} from './household.js'
 const {sin,cos,hypot,atan2,PI,min,abs}=Math
 // In the kitchen: the hearth's pot off its middle, and where she squats before it.
 const POT=.3,HEARTH=-.06
+// Where one sits down on a mat: by the house, not by the road nor before a shop.
+// The washing hangs across the yard at 4.44 m: nobody has it in his face.
+export const under=(x,z)=>abs(z-4.44)>1.15||x<1.0||x>8.2
+export const sits=(x,z)=>quiet(x,z)&&!stores.some(b=>hypot(b.matrix.elements[12]-x,b.matrix.elements[14]-z)<6.5)
 export function*survey(par,{ways,bank,river,level,kids}){
  const {m,homes}=par,out={ponds:[],baths:new Map(),stoops:new Map(),yards:new Map(),gardens:[],tea:[],talks:[],booths:[]}
  const free=(x,z,y=level(x,z),r=.3)=>[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>ways.level(Math.round((x+a)*2),Math.round((z+b)*2),y,.35)>=0)
@@ -39,7 +43,7 @@ export function*survey(par,{ways,bank,river,level,kids}){
  for(const b of homes){
   yield;const at=(x,z)=>[b.x+x*cos(b.a)+z*sin(b.a),b.z-x*sin(b.a)+z*cos(b.a)],near=b.front+1.4,from=at(0,near)
   const seen=(x,z)=>{const p=at(x,z);return free(p[0],p[1])&&ways.line(from[0],from[1],level(...from),p[0],p[1])!==null}
-  const [man,woman]=[-1,1].map(s=>{for(const x of [2.3,2.9,1.7,3.6])for(const z of [2.2,3,1.6,3.8])if(seen(s*x,b.front+z))return {key:b.id,yard:true,p:[...at(s*x,b.front+z),NaN,b.a+(s>0?-.7:.7)],out:[from]};return null})
+  const [man,woman]=[-1,1].map(s=>{for(const x of [2.3,2.9,1.7,3.6])for(const z of [2.2,3,1.6,3.8])if(seen(s*x,b.front+z)&&under(s*x,b.front+z)&&sits(...at(s*x,b.front+z)))return {key:b.id,yard:true,p:[...at(s*x,b.front+z),NaN,b.a+(s>0?-.7:.7)],out:[from]};return null})
   if(man&&woman)out.stoops.set(b.id,{man,woman})
   // Where she cooks and washes up, where she sweeps, and a bed of vegetables.
   if(!out.yards.has(b.id)){

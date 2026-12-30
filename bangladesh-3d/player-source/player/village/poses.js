@@ -2,11 +2,14 @@
 // the washing before it, fishing with the rod and with the cast net, bathing.
 // Set by hand like the others in school/poses.js, in measures of the figure.
 const {sin,cos,PI,max,min}=Math
+// Legs crossed on the ground: each foot under the other shin, the knees wide
+// apart and low. (`crossed(h, u)`; what the body does is set after it.)
+export const crossed=(h,u,k=0)=>{h.hips(0,.095*u,-.02*u);for(const s of [0,1])h.step(s,[(s?.075:-.055)*u,(.040+.012*s)*u,(.205+.055*(1-s)+k)*u],[1,.16,.42],.75,-1.15)}
 // The work round the house and in the garden, for the women and the men.
 export const chores=({u,hipY,stand,wave})=>{
  const mix=(a,b,k)=>a+(b-a)*k,S=s=>s?-1:1,part=(f,a,b)=>{const x=min(1,max(0,(f-a)/(b-a)));return x*x*(3-2*x)}
  const low=(h,bend)=>{h.hips(0,.235*u,-.12*u);h.pelvis(.32);for(const s of [0,1])h.step(s,[S(s)*.12*u,h.sole,(.05-.05*s)*u],[.40,1,.9],0,.32);h.body(bend)}
- const floor=(h,bend)=>{h.hips(0,.11*u,0);h.body(bend);for(const s of [0,1])h.step(s,[S(s)*.10*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9)}
+ const floor=(h,bend)=>{crossed(h,u);h.body(bend)}
  return {
   // Bent over the short broom of coconut ribs, one hand on the back.
   sweep:[18,1.5,(h,f)=>{const w=wave(f),l=.5+.5*wave(f,2,.25);h.hips(.012*w,hipY-.03*u,-.10*u);h.pelvis(.62,.05*w);h.bend(.80,.92,1.0,.92,.80);stand(h);h.hold(1,[(-.05+.17*w)*u,(.47+.03*l)*u,.40*u],[1,-.4,-.6]);h.hold(0,[.10*u,.93*u,-.14*u],[1,.3,-.9])}],
@@ -25,10 +28,10 @@ export const chores=({u,hipY,stand,wave})=>{
   // On the floor at home, the legs crossed: eating with the right hand, sewing a
   // quilt or weaving a basket, folding the washing, reading in a copybook.
   meal:[20,3.4,(h,f)=>{const a=part(f,.18,.42)*(1-part(f,.60,.84)),w=wave(f,4)*(1-a);floor(h,.26-.08*a);h.head(.26-.16*a,.03*wave(f));h.hold(1,[(-.03+.02*w)*u,mix(.13,.60,a)*u,mix(.40,.17,a)*u],[1,-.4,-.3]);h.hold(0,[.17*u,.25*u,.22*u],[1,-.3,-.5])}],
-  quilt:[20,2.6,(h,f)=>{const a=part(f,.10,.45)*(1-part(f,.60,.92));floor(h,.30+.01*wave(f));h.head(.40,.05*wave(f));h.hold(1,[(-.05-.11*a)*u,(.24+.13*a)*u,(.31+.03*a)*u],[1,-.5,-.3]);h.hold(0,[.08*u,.23*u,.31*u],[1,-.5,-.3])}],
+  quilt:[20,2.6,(h,f)=>{const a=part(f,.10,.45)*(1-part(f,.60,.92));floor(h,.30+.01*wave(f));h.head(.40,.05*wave(f));h.hold(1,[(-.06-.09*a)*u,(.25+.08*a)*u,(.29+.01*a)*u],[1,-.5,-.3]);h.hold(0,[.08*u,.23*u,.31*u],[1,-.5,-.3])}],
   basket:[18,1.7,(h,f)=>{const a=wave(f),b=wave(f,1,.25);floor(h,.34+.02*b);h.head(.36,.06*a);h.hold(1,[(-.09+.04*a)*u,(.27+.035*b)*u,(.36+.02*a)*u],[1,-.5,-.3]);h.hold(0,[(.10+.03*b)*u,(.26-.03*a)*u,.36*u],[1,-.5,-.3])}],
-  linen:[20,3.6,(h,f)=>{const a=part(f,.05,.35)*(1-part(f,.55,.85));floor(h,.30-.06*a);h.head(.32-.05*a);for(const s of [0,1])h.hold(s,[S(s)*(.07+.15*a)*u,(.17+.20*a)*u,(.36-.04*a)*u],[1,-.4,-.3])}],
-  book:[12,5,(h,f)=>{floor(h,.28+.012*wave(f));h.head(.40+.02*wave(f,2),.07*wave(f));for(const s of [0,1])h.hold(s,[S(s)*.075*u,.235*u,.30*u],[1,-.5,-.4])}],
+  linen:[20,3.6,(h,f)=>{const a=part(f,.05,.35)*(1-part(f,.55,.85));floor(h,.30-.06*a);h.head(.32-.05*a);for(const s of [0,1])h.hold(s,[S(s)*(.10+.13*a)*u,(.235+.045*a)*u,(.30-.03*a)*u],[1,-.4,-.3])}],
+  book:[12,5,(h,f)=>{floor(h,.28+.012*wave(f));h.head(.40+.02*wave(f,2),.07*wave(f));for(const s of [0,1])h.lay(s,[S(s)*.150*u,.225*u,.215*u],[1,-.5,-.5],[-.42,.10,.90],[.30,-.92,.15])}],
   // Somebody stands in the room: the work rests in the lap, she looks up at him,
   // straight ahead or to either side; or shrinks back when he comes too close.
   ...Object.fromEntries([['seen',0],['seen-l',.85],['seen-r',-.85]].map(([n,side])=>[n,[16,3.2,(h,f)=>{const a=.5+.5*wave(f,2),w=wave(f);floor(h,.14+.02*w);h.head(-.34+.05*wave(f,3),side+.05*w);h.hold(0,[.12*u,.22*u,.27*u],[1,-.4,-.3]);h.hold(1,[(-.15+.04*a)*u,(.24+.16*a)*u,(.27+.08*a)*u],[1,-.5,-.3])}]])),
@@ -94,13 +97,13 @@ export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
   tasleem:[20,7,(h,f)=>{const t=-part(f,.04,.16)*(1-part(f,.36,.52))+part(f,.44,.60)*(1-part(f,.84,.98));knees(h,1.13);h.body(.06,.08*t);h.head(.14,1.02*t);both(h,LAPS)}],
   'dua-sit':[10,5,(h,f)=>{heels(h);h.body(.10+.012*wave(f));h.head(.30);both(h,[[.058,.525,.285],[1,-1.1,-.35],[-.12,.62,.75],[.12,-.72,.62]])}],
   // Listening on the floor: legs crossed, arms round a knee, leaning forward.
-  mat:[10,6,(h,f)=>{h.hips(0,.11*u,0);h.body(.16+.012*wave(f));h.head(-.08+.03*wave(f,1,.3),.10*wave(f));for(const s of [0,1])h.step(s,[S(s)*.10*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);both(h,[[.150,.245,.235],[1,-.3,-.6],[-.35,-.25,1],[.1,1,.2]])}],
+  mat:[10,6,(h,f)=>{crossed(h,u);h.body(.16+.012*wave(f));h.head(-.08+.03*wave(f,1,.3),.10*wave(f));both(h,[[.150,.245,.235],[1,-.3,-.6],[-.35,-.25,1],[.1,1,.2]])}],
   'mat-knee':[10,7,(h,f)=>{h.hips(0,.11*u,0);h.body(.20+.012*wave(f),-.06);h.head(-.12+.02*wave(f,1,.3),.12*wave(f));h.step(0,[.12*u,.075*u,.23*u],[1,.45,.3],.25,.9);h.step(1,[-.10*u,h.sole,.27*u],[-.12,1,.35],0,.1);h.lay(0,[-.02*u,.36*u,.37*u],[1,-.5,-.3],[-1,-.1,.25],[.1,.2,1]);h.lay(1,[-.135*u,.38*u,.33*u],[1,-.3,-.4],[-.8,-.2,.6],[.3,.3,1])}],
-  'mat-lap':[10,8,(h,f)=>{h.hips(0,.11*u,0);h.body(.30+.012*wave(f),.05);h.head(-.22+.02*wave(f,1,.3),.08*wave(f));for(const s of [0,1])h.step(s,[S(s)*.10*u,.075*u,(.33-.09*s)*u],[1,.55,.25],.25,.9);both(h,[[.055,.165,.225],[1,-.3,-.4],[-.9,-.1,.4],[.1,.9,.5]],[[.045,.195,.250],[1,-.3,-.4],[-.9,-.1,.4],[.1,.9,.5]])}],
+  'mat-lap':[10,8,(h,f)=>{crossed(h,u);h.body(.30+.012*wave(f),.05);h.head(-.22+.02*wave(f,1,.3),.08*wave(f));both(h,[[.055,.165,.225],[1,-.3,-.4],[-.9,-.1,.4],[.1,.9,.5]],[[.045,.195,.250],[1,-.3,-.4],[-.9,-.1,.4],[.1,.9,.5]])}],
   // Reading the Quran aloud, sitting on a step or on the floor, swaying a little.
   tilawat:[24,5.4,(h,f)=>{const w=wave(f),Z=-.70;h.hips(0,.535,Z);h.pelvis(.04+.012*w);h.bend(.09+.03*w,.15+.045*w,.19+.055*w,.36+.05*w,.50+.05*w);for(const s of [0,1])h.step(s,[S(s)*(.10+.015*s)*u,h.sole,-.10+.05*s],[.22,.6,1],0,.18)
    both(h,[[.105,.735,Z/u+.285+.012*w].map((v,i)=>i===1?v/u:v),[.9,-.8,-.4],[-.42,.22,.88],[.30,-.92,.20]])}],
-  'tilawat-mat':[24,5.4,(h,f)=>{const w=wave(f);h.hips(0,.11*u,0);h.bend(.16+.03*w,.22+.045*w,.27+.055*w,.40+.04*w,.50+.04*w);for(const s of [0,1])h.step(s,[S(s)*.10*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);both(h,[[.105,.285,.350],[.9,-.5,-.5],[-.35,.1,.95],[.2,1,.1]])}],
+  'tilawat-mat':[24,5.4,(h,f)=>{const w=wave(f);crossed(h,u);h.bend(.16+.03*w,.22+.045*w,.27+.055*w,.40+.04*w,.50+.04*w);both(h,[[.105,.285,.350],[.9,-.5,-.5],[-.35,.1,.95],[.2,1,.1]])}],
   azan:[8,5,(h,f)=>{h.hips(0,hipY,0);h.body(-.04+.02*wave(f));h.head(-.14+.03*wave(f,1,.2));stand(h);for(const s of [0,1])h.hold(s,[S(s)*.115*u,1.335*u,.035*u],[1,-.35,-.05])}],
   // At the pulpit: one hand on the staff, the other goes with the words.
   khutba:[18,6,(h,f)=>{const a=.5+.5*wave(f,2);h.hips(.008*wave(f),hipY,0);h.body(.03,.05*wave(f));h.head(.02+.04*wave(f,3),.45*wave(f,1,.2));stand(h);h.hold(1,[-.235*u,.98*u,.20*u],[1,-.8,-.4]);h.arm(0,[.22,-1,.16+.12*a],[-.10+.22*a,.05+.55*a,1])}],

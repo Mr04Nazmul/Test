@@ -11,7 +11,8 @@ import {bank,river} from '../../world.js'
 import {homes,stores} from '../../structures.js'
 import {wardrobe} from './dress.js'
 import {props} from './props.js'
-import {survey} from './places.js'
+import {survey,sits,under} from './places.js'
+import {spread} from '../../nature.js'
 import {azan} from './azan.js'
 import {room as inner,dayAt} from './household.js'
 import talk from '../talk.json'
@@ -100,7 +101,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  }
  function lodge(h){
   const n=homes.indexOf(h),rnd=k=>{const x=sin(n*12.99+k*78.23)*43758.5453;return x-floor(x)},f=h.floors[0],e=f.matrix.elements,b={x:e[12],z:e[14],a:h.a},q=inner(b,f.room.at(-1),pupils().has(h.id)),up=h.floors[1]
-  const from=q.at([0,2.1]),yard=[[-1.9,3.5],[1.9,3.4],[-2.7,3.0],[2.8,3.2]].map(p=>q.at(p)).filter(p=>[[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]].every(([x,z])=>ph.ways.level(Math.round((p[0]+x)*2),Math.round((p[1]+z)*2),level(p[0],p[1]),.35)>=0)&&ph.ways.line(from[0],from[1],level(...from),p[0],p[1])!==null).map(p=>[p[0],p[1],NaN,h.a+(rnd(p[0])-.5)])
+  const from=q.at([0,2.1]),yard=[[-1.9,3.5],[1.9,3.4],[-2.7,3.0],[2.8,3.2]].filter(p=>under(p[0],p[1]+(h.front??.7))).map(p=>q.at(p)).filter(p=>sits(p[0],p[1])&&!ph.danger.over(p[0],level(p[0],p[1]),p[1],.7)&&[[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]].every(([x,z])=>ph.ways.level(Math.round((p[0]+x)*2),Math.round((p[1]+z)*2),level(p[0],p[1]),.35)>=0)&&ph.ways.line(from[0],from[1],level(...from),p[0],p[1])!==null).map(p=>[p[0],p[1],NaN,h.a+(rnd(p[0])-.5)])
   const make=(o,q,slot)=>{const a={i:20000+n*2+(o.role==='man'),id:'home-'+n+o.role,phase:rnd(1+slot),shade:rnd(3+slot),own:rnd(5+slot),pious:0,pace:1.1,home:{id:h.id},...o},p=person(a,NOBODY),days=new Map();p.lodger=true;p.daily=d=>{let l=days.get(d);if(!l){if(days.size>2)days.clear();days.set(d,l=dayAt({q,slot,role:o.role,seed:n+1,day:d,yard:q.lift||o.role==='woman'?null:yard,start:START,end:BREAK}))}return l};return p}
   const wives=[];return {woman:k=>wives[k]??=make({role:'woman',look:n%2?'04':'02'},q,k),man:make({role:'man',look:['05','06','03'][n%3],lungi:rnd(9)<.7,coat:'#ffffff',shirt:['#8fa9b8','#9aa67e','#c9a67a','#a88f8a','#c2b8a6'][n%5]},up?inner(b,up.room.at(-1),false,up.y-f.y):q,up?0:1)}
  }
@@ -343,10 +344,12 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
   f.lip=p.lip||0;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
-  if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y,low:p.low,beard:p.beard})
+  if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y||g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)&&p.fade>.6,low:p.low,beard:p.beard})
   else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)
   if(p.dist>75||p.down)return
   if(p.sand==='hand'&&p.dist<45){hand(p,f,'Left',h1);h1.y-=.035;tools.sandals.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw).multiply(HELD),size.set(.42,1,1)),HIDE[p.a.i%5])}
+  // Nobody sits on the bare earth: a mat is spread before he sits down.
+  if(g.k==='stay'&&!g.bench&&!g.pray&&!g.bathing&&!white&&!p.fray&&ON_MAT.test(g.clip)&&hypot(p.px-p.o.x,p.pz-p.o.z)<.7){const a=p.o.yaw===p.o.yaw?p.o.yaw:p.yaw;out.mat(p.o.x,p.py,p.o.z,a)}
   // What stands or lies before one who sits at home.
   const lay=g.room||p.lodger?ON_FLOOR[p.clip]:null
   if(lay&&p.fade>.6){pos.set(p.px+sin(p.yaw)*lay[1],p.py+lay[2],p.pz+cos(p.yaw)*lay[1]);tools[lay[0]].put(n.compose(pos,q,size.set(1,1,1)),lay[3]?FABRIC[(p.a.i+(lay[3]>1?2:0))%6]:undefined)}
@@ -385,12 +388,17 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const HELD=new Q().setFromEuler(new T.Euler(.35,0,PI/2)),HIDE=['#ffffff','#d9b48a','#8b8f98','#c98d62','#5f6470'].map(c=>new T.Color(c).multiplyScalar(1.5))
  const CLOTH=['#3f7d8c','#a5483f','#5d7d3a','#b98a2f','#6b4f8f'].map(c=>new T.Color(c))
  const FABRIC=['#b8464a','#3f6f9c','#5d8a52','#c78a34','#85579a','#2f8f86'].map(c=>new T.Color(c).multiplyScalar(.62)),LYING=new Q().setFromAxisAngle(new V(1,0,0),-PI/2)
- const ON_FLOOR={meal:['plate',.40,0],quilt:['quilt',.34,.09,1],linen:['quilt',.36,.08,2],basket:['basket',.40,.05],book:['book',.33,.26]}
+ // The mat, and no grass through it.
+ out.mat=(x,y,z,a)=>{x+=sin(a)*.20;z+=cos(a)*.20;if(y<2.28)spread(x,z);const k=y<2.28?1:.76;tools.pati.put(n.compose(pos.set(x,y+.012,z),q2.setFromAxisAngle(Y,a),size.set(k,1,k)))}
+ const ON_MAT=/^(ground|meal|quilt|linen|basket|book|mat|mat-knee|mat-lap)$/
+ const ON_FLOOR={meal:['plate',.40,.028],quilt:['quilt',.34,.09,1],linen:['quilt',.36,.08,2],basket:['basket',.40,.05],book:['book',.33,.26]}
  const used=new Set(),busy=new Set()
  function show(){
   cam.updateMatrixWorld();frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));draw.begin();order.length=0
   for(const p of out.people)if(!p.hid&&p.dist<(p.leg?.room?28:far)&&inview(p.px,p.py+.8,p.pz)&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz)))order.push(p)
   order.sort((a,b)=>a.dist-b.dist);for(const p of order)paint(p);out.drawn=order.length
+  // The pupils and the sellers of the school sit on mats too.
+  for(const l of [s.school.people,s.school.sellers])for(const p of l||[])if(p.dist<45&&p.clip==='ground'&&!p.act&&p.px===p.px&&inview(p.px,p.py+.3,p.pz))out.mat(p.px,p.py,p.pz,p.yaw)
   const c=cam.position
   for(const l of out.live){
    for(const b of l.places.booths){if(hypot(b.x-c.x,b.z-c.z)>far*1.1)continue;b.y??=level(b.x,b.z);if(!inview(b.x,b.y+1,b.z,1.8))continue;m.compose(pos.set(b.x,b.y,b.z),q.setFromAxisAngle(Y,b.a),size.set(1,1,1));tools.frame.put(m);tools.cloth.put(m,CLOTH[b.tone])}

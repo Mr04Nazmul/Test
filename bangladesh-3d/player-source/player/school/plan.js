@@ -110,6 +110,8 @@ export function onRoad(x,z){all();return (lanes.get(Math.floor(x/16)*4096+Math.f
 // The nearest place on any road. All stretches lie in one row of numbers, and
 // what was asked before is remembered: the gates and doors are always the same.
 let row=null;const asked=new Map()
+// A quiet spot to sit: so far from every road that nothing brushes past.
+export const quiet=(x,z,r=2)=>!onRoad(x,z)&&[0,1,2,3,4,5,6,7].every(i=>!onRoad(x+r*Math.sin(i*Math.PI/4),z+r*Math.cos(i*Math.PI/4)))
 function nearRoad([x,z]){
  const id=x+','+z,old=asked.get(id);if(old!==undefined)return old
  if(!row){const l=[];land.links.forEach((e,i)=>{for(const [j,len,w] of e)if(j>i){const a=land.nodes[i],b=land.nodes[j],dx=b[0]-a[0],dz=b[1]-a[1];l.push(a[0],a[1],dx,dz,dx*dx+dz*dz||1,min(w,4)*.2,i,j,len,w)}});row=new Float64Array(l)}
@@ -204,7 +206,7 @@ export function sky(x,z,a){
  return room
 }
 const upward=(x,z)=>{let best=1.5,a=null;for(let k=0;k<24;k++){const r=sky(x,z,k*PI/12);if(r>best){best=r;a=k*PI/12}}return a}
-const trunk=(x,z)=>{let d=9;for(const t of stand(x,z))d=min(d,hypot(t.x-x,t.z-z));return d}
+export const trunk=(x,z)=>{let d=9;for(const t of stand(x,z))d=min(d,hypot(t.x-x,t.z-z));return d}
 export function sample(path,d,out={}){
  d=max(0,min(path.length,d));const {s,x,y,z}=path;let a=0,b=path.n-1
  while(b-a>1){const m=a+b>>1;s[m]<=d?a=m:b=m}
