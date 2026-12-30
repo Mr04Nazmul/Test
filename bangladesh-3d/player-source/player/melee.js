@@ -14,7 +14,7 @@ export function melee(s,ph,cam){
   let lit=false,tally=null
   return dt=>{
     const list=[]
-    if(!s.custody)for(const a of ph.residents){
+    if(!s.custody)for(const a of [...ph.residents,...ph.fray?.all()||[]]){
       if(!a.model||!(a.seen>0||a.angry>0&&s.fight>0)||list.length>=bars.length)continue
       const p=a.model.position;if(Math.hypot(p.x-s.p.x,p.z-s.p.z)<9&&!(a.fall&&a.out&&a.seen<6))list.push(a)
     }

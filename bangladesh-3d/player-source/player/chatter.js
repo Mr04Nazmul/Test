@@ -22,7 +22,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  const length=line=>max(1.4,line.length*.085)
  const spoken=(who,line)=>{const v=s.voice.speaking.get(who);return v?v.until-clockOf()-1.2:length(line)},clockOf=()=>s.voice.clock
  // Spoken to, he answers what was said, and says nothing where there is no answer.
- const answer=(line,wait,chance=1)=>{const a=reply(line);if(a&&random()<chance)later(wait,()=>{if(!s.sleep&&!s.fall&&!mind().mishap&&!(s.fight>0)&&!s.custody)mind().say(me,a)})}
+ const answer=(line,wait,chance=1)=>{const a=reply(line);if(a&&random()<chance)later(wait,()=>{if(!s.sleep&&!s.fall&&!mind().mishap&&!ph.fray?.tense&&!(s.fight>0)&&!s.custody)mind().say(me,a)})}
  const own=(k,wait=0,chance=1)=>{if(random()>chance)return;const line=fresh(book.ME[k]);later(wait,()=>{if(!s.sleep&&!s.fall&&!(k==='greet'&&(mind().mishap||s.fight>0))&&!(k==='cops'&&s.custody))mind().say(me,line)})}
  // ---- who is there -------------------------------------------------------------
  const calm=a=>a.model&&!a.away&&!a.quarrel&&!a.fall&&!a.angry&&!a.aboard&&!a.dodge&&!a.calling&&!a.meet&&!a.veiled&&!a.strike&&!a.talk&&!a.devout?.busy&&!(a.point>0)&&!((a.fearful||0)>mind().clock)
@@ -37,7 +37,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  function talk(x,y,q,a){
   mind().say(x.a,q);const t=spoken(x.a.id,q)+.25
   const until=mind().clock+t+length(a)+1.2;if(!x.shop)x.a.talk={who:y.a,until};if(!y.shop)y.a.talk={who:x.a,until}
-  later(t,()=>{if(y.a.model&&!y.a.away&&!y.a.fall&&!(s.fight>0))mind().say(y.a,a)})
+  later(t,()=>{if(y.a.model&&!y.a.away&&!y.a.fall&&!(s.fight>0)&&!ph.fray?.tense)mind().say(y.a,a)})
   return t+length(a)
  }
  function village(){
@@ -94,7 +94,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return
-   if(s.visit||mind().mishap||s.fight>0||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
+   if(s.visit||mind().mishap||ph.fray?.tense||s.fight>0||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
    next=clock+1
    // Whoever had no turn last time comes first.
    for(const f of [...kinds].sort((a,b)=>(a===last)-(b===last))){if(f===yard&&!school.ready)continue;const t=f();if(t){last=f;next=clock+t+1+random()*2.6;return}}

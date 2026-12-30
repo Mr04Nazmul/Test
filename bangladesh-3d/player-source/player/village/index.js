@@ -20,6 +20,7 @@ import {tilawat} from './tilawat.js'
 import {trample} from '../../riparian.js'
 import {wear} from '../../nature.js'
 import {register} from '../said.js'
+import {fray as frays,FRAY} from './fray.js'
 import {ROOM} from '../recall.js'
 import {now as finish,MOSQUES,PRAYERS,START,BREAK,turn,dayOf,parish,village,weekday,friday,shelf,shelves} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
@@ -42,6 +43,7 @@ const LINES={
  sermon:['সত্য কথা বলবেন, কারও হক নষ্ট করবেন না','প্রতিবেশীর খোঁজ রাখবেন, সে যেন না খেয়ে না থাকে','মা-বাবার খেদমত করবেন','গরিবের পাশে দাঁড়াবেন, এটাই আমাদের শিক্ষা'],
 }
 {const {sermon,...rest}=LINES;register(rest)}
+register(FRAY)
 register({ask:['জি ভাই, কিছু কইবেন?',...LINES.salam]})
 export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1}){
  const {world,R}=ph,out={ready:false,live:[],people:[],cost:{},errors:[]},draw=crowd(scene,tier>0);draw.group.name='Village people'
@@ -138,6 +140,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(clockTime-spoke>1.1){const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
   return p.heed
  }
+ const fight=frays({out,s,ph,me,cam,level,now:()=>clockTime})
  function speak(p,line){if(school.mind.say(p,line,3)){p.said=spoke=clockTime;ph.chatter?.met({id:p},line)}}
  // His own salam is returned by whoever stands nearest.
  out.salute=()=>{let best=null,d=4.2;for(const p of out.people){if(p.hid||p.px===undefined||p.leg?.pray||p.leg?.bed||abs(me.y-(p.ground??me.y))>1.1)continue;const l=hypot(p.px-me.x,p.pz-me.z);if(l<d){d=l;best=p}}
@@ -170,9 +173,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const kidly=p=>!!p.a.student
  function fallen(p,dt,o){
   p.lag+=dt;p.hid=false;p.near=true
-  const up=ph.runover.drive(p,dt,k=>{speak(p,kidly(p)?'ও মাগো!':any(HURT[k]))
-   if(k==='sit'){let n=0;for(const q of out.people)if(q!==p&&!q.down&&!q.hid&&!q.leg?.pray&&!q.leg?.bed&&!q.leg?.room&&q.px!==undefined&&hypot(q.px-p.px,q.pz-p.pz)<9&&n++<1&&!kidly(q))pending={p:q,line:any(SHOCK),at:clockTime+1.6}}})
-  p.dist=hypot(p.px-cam.position.x,p.pz-cam.position.z,p.py+1-cam.position.y);if(up){p.astray=[p.px-o.x,p.pz-o.z];p.side=0;p.evX=p.evZ=0}
+  const up=ph.runover.drive(p,dt,k=>{speak(p,kidly(p)?'ও মাগো!':p.fray?any(FRAY.downed):any(HURT[k]))
+   if(k==='sit'&&!p.fray){let n=0;for(const q of out.people)if(q!==p&&!q.down&&!q.hid&&!q.leg?.pray&&!q.leg?.bed&&!q.leg?.room&&q.px!==undefined&&hypot(q.px-p.px,q.pz-p.pz)<9&&n++<1&&!kidly(q))pending={p:q,line:any(SHOCK),at:clockTime+1.6}}})
+  p.dist=hypot(p.px-cam.position.x,p.pz-cam.position.z,p.py+1-cam.position.y);if(up){if(p.fray)fight.up(p);else p.astray=[p.px-o.x,p.pz-o.z];p.side=0;p.evX=p.evZ=0}
   const L=(p.lib=lib(p,p.leg)).clips,c=p.clip_;p.lip=0;if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(c!==p.clip){p.old={...frame(L[p.clip]||L.idle,p.phase,{})};p.fade=0;p.pace=c==='flail'?.12:c==='limp'?.3:1;p.clip=c;p.phase=0}
   p.fade=min(1,p.fade+dt/(p.pace||.4));p.phase+=dt/L[c].dur;p.sand=p.sand==='rack'?'rack':'foot'
@@ -183,6 +186,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const T1=max(START,u-p.lag),i=p.hint=find(legs,T1,p.hint),g=legs[i],o=p.o;if(p.leg!==g)p.aim=undefined;p.leg=g;locate(g,T1,o,null)
   if(jump){p.yaw=null;p.lag=p.side=p.aside=0;p.fade=1;p.old=null}
   if(p.down){if(jump||g.hid&&p.dist>40)ph.runover.free(p);else{fallen(p,dt,o);return}}
+  if(p.fray){if(jump){fight.release(p,o);p.astray=null}else if(fight.drive(p,dt,o))return}
   p.hid=!!g.hid;p.near=hypot(o.x-me.x,o.z-me.z)<18
   // On his way he goes round whoever stands there, or waits a moment.
   let stop=false,want=0;const fx=sin(o.yaw),fz=cos(o.yaw)
@@ -339,11 +343,11 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function bodies(){
   const list=[];if(!s.visit&&!(me.wide>.5&&me.speed>1))for(const p of out.people)if(!p.hid&&!p.down&&!p.leg?.bed&&!(p.leg?.room&&p.leg.k!=='stay')&&p.dist<16&&abs(me.y-p.ground)<1.2){const d=hypot(p.px-me.x,p.pz-me.z);if(d<6&&!(p.thin>clockTime))list.push([d,p])}
   list.sort((a,b)=>a[0]-b[0]);const k=min(16,list.length)
-  for(let i=0;i<k;i++){const p=list[i][1],h=hulls[i]??=(()=>{const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-60,0));world.createCollider(solid(R.ColliderDesc.capsule(.52,.2)),body);return {body}})(),to={x:p.px,y:p.ground+.76,z:p.pz},b=h.body,w=b.translation()
-   if(!b.isEnabled())b.setEnabled(true);if(h.of!==p||hypot(w.x-to.x,w.z-to.z)>.5||abs(w.y-to.y)>.3)b.setTranslation(to,true);h.of=p;b.setNextKinematicTranslation(to)}
-  for(let i=k;i<hulls.length;i++)if(hulls[i].of){hulls[i].of=null;hulls[i].body.setTranslation({x:i*2,y:-60,z:-9},false);hulls[i].body.setEnabled(false)}
+  for(let i=0;i<k;i++){const p=list[i][1],h=hulls[i]??=(()=>{const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,-60,0));return {body,shape:world.createCollider(solid(R.ColliderDesc.capsule(.52,.2)),body)}})(),to={x:p.px,y:p.ground+.76,z:p.pz},b=h.body,w=b.translation()
+   if(!b.isEnabled())b.setEnabled(true);if(h.of!==p||hypot(w.x-to.x,w.z-to.z)>.5||abs(w.y-to.y)>.3)b.setTranslation(to,true);if(h.of&&h.of!==p&&h.of.hull===h.shape)h.of.hull=null;h.of=p;p.hull=h.shape;b.setNextKinematicTranslation(to)}
+  for(let i=k;i<hulls.length;i++)if(hulls[i].of){hulls[i].of.hull=null;hulls[i].of=null;hulls[i].body.setTranslation({x:i*2,y:-60,z:-9},false);hulls[i].body.setEnabled(false)}
   // One who only stands there makes room when somebody wants to get past.
-  const q=list[0]?.[1];if(q&&list[0][0]<.7&&(s.meddle||s.seek||s.walkTo)&&me.speed<.25){q.press=(q.press||0)+.017;if(q.press>(q.leg?.room&&!s.seek&&!s.walkTo?2.6:.8)){q.press=0;q.thin=clockTime+1.6;q.pushes=clockTime-(q.pushedAt??-99)<70?(q.pushes||0)+1:1;q.pushedAt=clockTime;if(s.meddle)ph.memory?.wrong('push',q);if(s.meddle&&!q.leg?.pray&&!q.a.student&&!q.stranger)told(q,q.pushes>1?'curse':'scold')}}else if(q)q.press=0
+  const q=list[0]?.[1];if(q&&!q.fray&&list[0][0]<.7&&(s.meddle||s.seek||s.walkTo)&&me.speed<.25){q.press=(q.press||0)+.017;if(q.press>(q.leg?.room&&!s.seek&&!s.walkTo?2.6:.8)){q.press=0;q.thin=clockTime+1.6;q.pushes=clockTime-(q.pushedAt??-99)<70?(q.pushes||0)+1:1;q.pushedAt=clockTime;if(s.meddle)ph.memory?.wrong('push',q);if(s.meddle&&!q.leg?.pray&&!q.a.student&&!q.stranger)told(q,q.pushes>1?'curse':'scold')}}else if(q)q.press=0
  }
  // ---- words and sounds -------------------------------------------------------------------------
  let spoke=0,splashed=0,pending=null,pairs=0
@@ -354,9 +358,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const bound=(p,g)=>{const m=p.par.m,w=g.path,n=w.n-1;return !!m&&hypot(w.x[n]-m.x,w.z[n]-m.z)<17}
  function words(){
   if(pending&&clockTime>pending.at){const {p,line}=pending;pending=null;if(p.dist<14&&!p.hid)school.mind.say(p,line,3);spoke=clockTime;return}
-  if(pending||clockTime-spoke<2.4||!school.mind)return
+  if(pending||clockTime-spoke<2.4||!school.mind||s.fight>0||ph.fray?.tense)return
   let best=null,line='';for(const p of out.people){if(p.dist>11||clockTime-(p.said??-99)<38)continue;const g=p.leg,d=hypot(p.px-me.x,p.pz-me.z)
-   if(p.stranger&&!(p.guest>clockTime)||p.dread>clockTime||!g.sermon&&!g.bathing&&d<6&&(ph.memory?.bad(p)||0)>3)continue
+   if(p.fray||p.stranger&&!(p.guest>clockTime)||p.dread>clockTime||!g.sermon&&!g.bathing&&d<6&&(ph.memory?.bad(p)||0)>3)continue
    if(g.bathing&&d<4.2&&me.on){best=p;line=any(LINES.curtain);break}
    if(p.hid||g.pray||g.recite||g.listens==='quran'||p.a.role==='woman'&&g.clip!=='ground'&&g.clip!=='chat'&&!g.work)continue
    if(g.sermon&&d<16){best=p;line=any(LINES.sermon);p.said=clockTime-31;break}
@@ -383,7 +387,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   for(const p of out.lodgers){p.day0=day;out.people.push(p)}
   grid.clear();for(const p of out.people)if(p.near&&!p.hid&&p.px!==undefined){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.people)move(p,dt,jump||p.px===undefined,u,p.daily?day:p.par.days.get(day))
-  bodies();show();words();water(dt)
+  fight.tick();bodies();show();words();water(dt)
   reading.tick(out.people.find(p=>p.leg?.recite&&p.clip===p.leg.clip&&p.fade>=1&&p.dist<70),jump)
   const c=call.tick(dt,u,friday(day),jump)
   if(c)tell(c.jumuah?'আজ শুক্রবার — জুমার আযান হচ্ছে':({fajr:'ফজরের',dhuhr:'যোহরের',asr:'আসরের',maghrib:'মাগরিবের',isha:'এশার'})[c.id]+' আযান হচ্ছে')

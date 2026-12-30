@@ -131,5 +131,6 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
   b.makeTranslation(side,0,0).multiply(lean.makeRotationZ(k.tilt)).multiply(new T.Matrix4().makeTranslation(-side,0,0))
   return lean.copy(a).multiply(b).multiply(a.invert())
  }
+ out.unseat=k=>down(k,((me.x-k.px)*cos(k.yaw)-(me.z-k.pz)*sin(k.yaw))>.0===hypot(k.px+1.15*cos(k.yaw)-me.x,k.pz-1.15*sin(k.yaw)-me.z)>.7?1:-1);out.mount=drop
  return {carry,tick,reset,things,stoppable,stop,takeable,take,tilted,tip,off,beside}
 }

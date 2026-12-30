@@ -8,6 +8,14 @@ const {sin,cos,min,max,abs,hypot,atan2}=Math,V=T.Vector3,Q=T.Quaternion,Y=new V(
 const HALF=[.20,.80,.12],MID=.86
 const WEIGHT={roadster:95,rickshaw:185,van:190,cng:430,commuter:200,naked:220,sport:220}
 export function runover(s,ph,level){
+ // The floor he fell on, not the table or the sill above it.
+ const under=(x,z,y0)=>{const f=ph.floor(a2.set(x,y0,z),.42,1.6)?.y;return f===undefined?level(x,z):f},a2=new V()
+ // Room to get up in: where he lies, or the nearest free place beside it.
+ function room(x,z,y0){
+  for(const r of [0,.25,.45,.7,1,1.35])for(let i=0,n=r?10:1;i<n;i++){const X=x+r*cos(i/n*6.2832),Z=z+r*sin(i/n*6.2832),y=under(X,Z,y0);if(abs(y-y0)<.35&&ph.standing({x:X,y,z:Z})&&(!r||!ph.cast(b2.set(x,y0+.5,z),c2.set((X-x)/r,0,(Z-z)/r),r)))return [X,y,Z]}
+  return null
+ }
+ const b2=new V(),c2=new V()
  const {world,R}=ph,down=new Set(),a=new V(),b=new V(),q0=new Q()
  // What the blow costs the vehicle, and him who sits in it.
  function slow(c,mass){
@@ -42,7 +50,7 @@ export function runover(s,ph,level){
   const seen=()=>{p.px=d.pos.x;p.pz=d.pos.z;p.py=p.ground=d.pos.y}
   if(d.k==='fly'||d.k==='lie'){
    const b_=d.body,t=b_.translation(),v=b_.linvel();d.q.copy(b_.rotation());a.set(0,-MID*k,0).applyQuaternion(d.q);d.pos.set(t.x+a.x,t.y+a.y,t.z+a.z)
-   p.px=t.x;p.pz=t.z;p.py=p.ground=max(level(t.x,t.z),-.4)
+   p.px=t.x;p.pz=t.z;p.py=p.ground=max(under(t.x,t.z,min(p.ground??d.pos.y,t.y)),-.4)
    // Under the wheels or against the side of it: it shoves him along and out to
    // the side, he does not lift it.
    {const c=ph.danger.over(t.x,t.y-.3,t.z,.22);if(c&&c.v>.6){const side=c.l<0?-1:1,o=1.4+c.v*.22,f=c.v*.55;b_.setLinvel({x:c.car.ux*f+c.car.uz*side*o,y:min(v.y,.2),z:c.car.uz*f-c.car.ux*side*o},true);b_.setAngvel({x:c.car.ux*side*2.2,y:side*1.2,z:c.car.uz*side*2.2},true)
@@ -55,7 +63,7 @@ export function runover(s,ph,level){
     if(d.t>d.rest&&(!ph.danger.near(t.x,p.py,t.z)||d.t>d.rest+9)&&!ph.danger.over(t.x,t.y-.3,t.z,.3)){
      // Up from the hips, his face to where the feet are.
      b.set(0,1,0).applyQuaternion(d.q);const yaw=hypot(b.x,b.z)>.3?atan2(-b.x,-b.z):atan2(2*(d.q.x*d.q.z+d.q.w*d.q.y),1-2*(d.q.x**2+d.q.y**2))
-     a.set(t.x,0,t.z).addScaledVector(b,.10*k);d.from={p:d.pos.clone(),q:d.q.clone()};d.to={p:new V(a.x,level(a.x,a.z),a.z),q:new Q().setFromAxisAngle(Y,yaw)};d.yaw=yaw
+     a.set(t.x,0,t.z).addScaledVector(b,.10*k);d.from={p:d.pos.clone(),q:d.q.clone()};const at=room(a.x,a.z,p.ground);d.to={p:at?new V(...at):new V(a.x,p.ground,a.z),q:new Q().setFromAxisAngle(Y,yaw)};d.yaw=yaw
      world.removeRigidBody(b_);d.body=null;d.k='rise';d.t=0}}
    if(t.y<-3){free(p);return true}
    return false

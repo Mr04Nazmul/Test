@@ -62,7 +62,7 @@ export function createFighter(rig,model,hands){
     }
   }
   const side=new V()
-  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0,short=0,shield=0,slip=0,lunge=0,low0=0,bow=0
+  let w=0,last=null,mix=1,clock=Math.random()*3,hips=null,was=null,strikeWeight=0,short=0,pent=0,shield=0,slip=0,lunge=0,low0=0,bow=0
   // strike: {move,time,target()} or null. guard 0..1. ground: height underfoot.
   function update(dt,strike,guard,ground,moving=0,cover=0,sway=null){
     shield=damp(shield,cover,cover>shield?22:9,dt);slip=damp(slip,sway?1:0,sway?20:8,dt);if(sway)side.set(sway.x,0,sway.z)
@@ -87,6 +87,8 @@ export function createFighter(rig,model,hands){
     rig.sample(clip||'Guard',clip?Math.min(move.to,move.from+strike.time):length*(u>1?2-u:u),out)
     const k=ss(mix,0,1)
     out.forEach((q,i)=>{(goal[i]??=new Q()).copy(q);if(mix<1&&from[i])goal[i].copy(from[i]).slerp(q,k);(held[i]??=new Q()).copy(goal[i])})
+    // A wall right before him: he keeps the blow short and his body out of the wall.
+    pent=damp(pent,strike&&!strike.low?1-(strike.room??1):pent*.9,strike?.time<.1?30:6,dt)
     const h=out.hips.clone()
     // No room to swing the leg: a short, low kick instead of a high one.
     short=damp(short,foot&&!strike.low?1-(strike.room??1):0,foot&&strike.time<.1?40:6,dt)
@@ -105,6 +107,7 @@ export function createFighter(rig,model,hands){
     model.position.y+=(ground+h.y-.055*lunge-low0-.05*shield-.07*slip-hip.y)*low
     model.position.add(new V(h.x,0,h.z).applyQuaternion(model.quaternion).multiplyScalar(low*.6))
     model.position.add(new V(0,0,.07*lunge*low).applyQuaternion(model.quaternion))
+    if(pent>.01)model.position.add(new V(0,0,-.24*pent*w).applyQuaternion(model.quaternion))
     // Behind both forearms he makes himself small; out of the way of a blow he
     // leans with the step.
     if(shield>.01){bones.Spine.rotateX(.16*shield*w);bones.Spine2.rotateX(.13*shield*w);bones.Head.rotateX(.16*shield*w)}

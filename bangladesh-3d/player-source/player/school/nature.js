@@ -45,6 +45,7 @@ export const LINES={
  bye:['আচ্ছা ভাইয়া, আসি','যাই ভাইয়া, ক্লাস আছে'],
 }
 {const {stop,...rest}=LINES;register(rest);register({stop})}
+const CALM=new Set(['respect','kind','curious','shy','prank','joke','teacher','strict','stop','full','happy','halt','bye'].flatMap(k=>LINES[k]))
 // Seeded, so everybody stays who he is.
 const share=(i,k)=>{const x=sin(i*127.1+k*311.7)*43758.5453;return x-floor(x)}
 export function temper(people,ricks,sellers){
@@ -70,6 +71,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   const woman=p.a.role==='woman'||lady(p);return woman&&k==='quarrel'?pick(ph.temper.SAY.afraid):woman?pick(l.filter(x=>!/মিয়া|মাস্তান|থানায়/.test(x)))||line:pick(l)
  }
  function say(p,line,time=2.7){
+  // Nobody greets or jokes while others are fighting before his eyes.
+  if(CALM.has(line)&&ph.fray?.tense)return false
   line=grown(p,line)
   if(!line||p.dist>16||p.leg?.bed||s.visit&&!p.leg?.sermon||!fits(line))return false
   if(ph.said&&!(line=ph.said.choose(p,kindOf(p),line)))return false
@@ -186,6 +189,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   },
   idle(p,a,dt){a.v=0;a.clip='idle';if(gap(p)<5)face(a,dt)},
   // A seller stays with his goods: he staggers, ducks behind his arms, then has his say.
+  // Attacked, or in a fight with him: see village/fray.js.
+  fray(p,a,dt,X,Z){ph.fray.guest(p,a,dt,X,Z)},
   ouch(p,a,dt){a.v=0;const d=gap(p),low=p.a.seller.clip==='ground';a.clip=low?(a.t<2.2?'cower':'ground'):a.t<.6?'reel':a.t<2.2?'cower':'scold';if(!low)face(a,dt);if(a.t>(d<4?6.5:4))p.act=null},
   // On to where his own day has him by now. Its hours went on while he was away,
   // so that is further along his way, not the spot he ran from.
@@ -248,7 +253,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  function alarm(r=7,victim=null){
   let loud=0,told=0;scare=now()
   for(const p of crowdNear(r).sort((a,b)=>gap(a)-gap(b))){
-   if(p===victim||p.act&&['fight','reel','chase','flee'].includes(p.act.k))continue
+   if(p===victim||p.act&&['fight','reel','chase','flee','fray'].includes(p.act.k))continue
    const n=p.nature,d=gap(p)
    if(lady(p)&&!p.stray){const a=flee(p,loud++<3?cry(p):null);if(a)a.shock=.2+.3*share(p.a.i,3);continue}
    if(n==='teacher'||n==='strict'){if(told++<2)begin(p,'tell',{line:pick(LINES.scold)})||say(p,pick(LINES.scold));continue}
@@ -275,22 +280,16 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    const dx=p.px-s.p.x,dz=p.pz-s.p.z,d=hypot(dx,dz);if(d<reach&&(dx*sin(s.angle)+dz*cos(s.angle))/(d||1)>cone){best={p,d,x:dx/(d||1),z:dz/(d||1)};reach=d}}
   return best
  }
- // His blow. Grown men and the three who asked for it take it; a pupil is out
+ // His blow. Grown people take it as village/fray.js has it, and so do the three who asked for it; a pupil is out
  // of reach before it lands, and runs for a teacher.
  function blow(name){
-  const hit=ahead(1.35);if(!hit)return false
+  const hit=ahead(1.35,.45,p=>!adult(p));if(!hit)return false
   const {p,x,z}=hit,line=pick(LINES.afraid),back={dx:x,dz:z}
   p.hurt=(p.hurt||0)+1
-  if(p.a.seller){ph.law?.other('blow',1.2,p);say(p,pick(LINES.scolds));p.act={...blank(p),k:'ouch',still:true,push:0};alarm(6,p);return true}
   if(p.nature==='fighter'){
    if(p.o.y===p.o.y){say(p,pick(LINES.lost));return true}
    const out_=p.hurt>=3;if(out_)p.hurt=0
    begin(p,'reel',{...back,push:name==='shove'||name==='kick'?1.1:.7,next:()=>{if(out_){flee(p,pick(LINES.lost));p.seen=now()+240}else{const a=begin(p,'fight',{long:12});if(a){a.wait=.7;a.first=true}say(p,pick(LINES.fight))}}});alarm(6,p);return true
-  }
-  if(adult(p)){
-   ph.law?.other('blow',1.2,p);const teacher=p.a.teacher&&!lady(p),tough=p.nature==='tough'&&p.hurt<5
-   begin(p,'reel',{...back,push:name==='shove'?1:.6,next:()=>{if(tough){const a=begin(p,'fight',{long:14});if(a)a.first=true;say(p,pick(LINES.robFight))}else if(teacher&&p.hurt<2)begin(p,'tell',{line:pick(LINES.scolds)});else flee(p,'বাঁচান! বাঁচান!')}})
-   alarm(8,p);return true
   }
   // Someone smaller: a push only makes him step back; a blow goes past him.
   if(name==='shove')begin(p,'reel',{...back,push:.8,next:()=>flee(p,line)});else{const a=flee(p,line);if(a)a.shock=.45}
@@ -319,12 +318,12 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    if(p.rider||p.leg?.clip==='ride'||p.leg?.cycle){
     const u=cos(p.yaw??0),n=-sin(p.yaw??0),c=u*w.x+n*w.z
     p.yield=abs(c)>.45?{k:w.k,until:now()+1.1,side:p.side+w.far*(c<0?-1:1)}:{k:w.k,until:now()+.5,side:p.side,cross:true}
-   }else if(!p.act||!['flee','reel'].includes(p.act.k)){
+   }else if(!p.act||!['flee','reel','fray'].includes(p.act.k)){
     if(begin(p,'dodge',{gx:p.px+w.x*w.far,gz:p.pz+w.z*w.far,side:w.k})&&p.dist<16&&now()-last>1.1&&w.car.v>.8){last=now();say(p,pick(w.car.police&&Math.random()<.4?LINES.afraid:LINES.dodge),1.8)}
    }
   }
   if(now()<next)return;next=now()+.3
-  if(!me.on||now()-scare<5||s.fall||ph.police?.driving)return
+  if(!me.on||now()-scare<5||ph.fray?.tense||s.fall||ph.police?.driving)return
   let best=null,d=5.2
   for(const p of out.people){
    if(!(p.dist<14)||p.act||now()<(p.seen||0)||p.leg.k==='aboard'||!same(p))continue
