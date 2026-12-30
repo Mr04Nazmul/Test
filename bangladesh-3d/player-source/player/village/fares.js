@@ -68,15 +68,36 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  const car=f=>f.v.car,local=(f,x,y,z)=>new V(x,y,z).applyQuaternion(car(f).body.rotation()).add(car(f).body.translation())
  const yawOf=f=>{const v=to.set(0,0,1).applyQuaternion(car(f).body.rotation());return atan2(v.x,v.z)}
  // Who is in front of it: him, those on foot, whatever else stands or drives.
+ // How deep a vehicle that stands so would be in another one: 0 where it is free.
+ function deep(ax,az,au,av,w,l,c){
+  const dx=c.x-ax,dz=c.z-az;if(dx*dx+dz*dz>(l+c.len+1.4)**2)return 0
+  let m=9;for(let i=0;i<4;i++){const X=i===0?au:i===1?av:i===2?c.ux:c.uz,Z=i===0?av:i===1?-au:i===2?c.uz:-c.ux,r=l*abs(au*X+av*Z)+w*abs(av*X-au*Z)+c.len*abs(c.ux*X+c.uz*Z)+c.half*abs(c.uz*X-c.ux*Z)-abs(dx*X+dz*Z);if(r<=0)return 0;m=min(m,r)}
+  return m
+ }
+ const others=f=>ph.danger.list.filter(c=>c.who!==f&&c.who!==f.v&&!c.own&&!c.mine)
+ const clash=f=>at=>{const K=KINDS[f.id],u=sin(at.yaw),w=cos(at.yaw),b=(K.f-K.b)/2;let m=0;for(const c of others(f))if(abs(c.y-at.y)<1.5)m=max(m,deep(at.x+u*b,at.z+w*b,u,w,K.w,(K.f+K.b)/2,c));return m}
+ // One that comes from the side would be where he is going: he who has to waits.
+ function crossing(f,at,v){
+  const K=KINDS[f.id],u=sin(at.yaw),w=cos(at.yaw),b=(K.f-K.b)/2,go=max(v,2.2)
+  for(const c of others(f)){
+   if(!c.live||c.v<.7||abs(c.y-at.y)>1.5||hypot(c.x-at.x,c.z-at.z)>26)continue
+   const g=(c.x-at.x)*u+(c.z-at.z)*w,along=c.ux*u+c.uz*w;if(g<-K.b||along>.75)continue
+   if(!c.police&&list.indexOf(f)<list.indexOf(c.who))continue
+   for(let q=.3;q<2.3;q+=.4)if(deep(at.x+u*(b+go*q),at.z+w*(b+go*q),u,w,K.w+.25,(K.f+K.b)/2+.4,{...c,x:c.x+c.ux*c.v*q,z:c.z+c.uz*c.v*q}))return {d:max(.5,(q-.45)*go+1.6),stop:true}
+  }
+  return null
+ }
  function ahead(f){return (at,v,shift,dir=1,near=0)=>{
   let best=null;const K=KINDS[f.id],fx=sin(at.yaw)*dir,fz=cos(at.yaw)*dir,look=near||4+v*1.5
   const test=(x,z,stop,wide=.35)=>{const dx=x-at.x,dz=z-at.z,g=dx*fx+dz*fz,l=(dx*fz-dz*fx)*dir;if(g>.6&&g<look+K.f&&abs(l+shift)<K.w+.12+wide&&(!best||g-K.f<best.d))best={d:g-K.f,stop}}
   if(!s.custody)test(s.p.x,s.p.z,true,s.riding?.55:.3)
   for(const a of ph.residents||[])if(a.model&&!a.aboard){const p=a.body.translation();test(p.x,p.z,false,.2)}
   for(const set of [school.people,school.ricks,school.strays,school.guests])for(const p of set)if(p.dist<100&&p.px===p.px&&!(p.sat>.5&&p.guest)&&!(p.leg?.k==='aboard'))test(p.px,p.pz,false,p.half>.4?.6:.22)
+  for(const p of ph.village?.people||[])if(p.dist<60&&!p.hid&&p.px===p.px&&p.px!==undefined&&!p.leg?.room)test(p.px,p.pz,!!p.down,.22)
   for(const g of list)if(g!==f&&g.on){const p=car(g).body.translation();for(const z of [-.8,.8])test(p.x+z*sin(g.yaw||0),p.z+z*cos(g.yaw||0),true,KINDS[g.id].w)}
-  for(const a of ph.police?.cars||[])if(!a.away&&a!==f.v){const p=a.g.position,w=to.set(0,0,1).applyQuaternion(a.g.quaternion);for(const z of [-2,0,1.6])test(p.x+z*w.x,p.z+z*w.z,true,.9)}
-  for(const u of ph.transport?.all||[])if(u.slot&&!(s.riding&&u.cart===ph.transport.cart)){const p=u.cart.body.translation();test(p.x,p.z,true,.3)}
+  for(const a of ph.police?.cars||[])if(!a.away&&a!==f.v){const p=a.g.position,w=to.set(0,0,1).applyQuaternion(a.g.quaternion);for(const z of s.custody?[-7,-4.6,-2,0,1.6]:[-2,0,1.6])test(p.x+z*w.x,p.z+z*w.z,true,.9)}
+  for(const u of ph.transport?.all||[])if(u.slot&&!(s.riding&&u.cart===ph.transport.cart)){const p=u.cart.body.translation();if(hypot(p.x-at.x,p.z-at.z)<20){const w=to.set(0,0,1).applyQuaternion(u.cart.body.rotation()),[lo,hi]=/roadster|commuter|naked|sport/.test(u.id)?[-.8,.8]:[-1.7,1.2];for(let e=0;e<4;e++){const z=lo+(hi-lo)*e/3;test(p.x+z*w.x,p.z+z*w.z,true,.38)}}}
+  if(dir===1&&!near&&!shift){const c=crossing(f,at,v);if(c&&(!best||c.d<best.d))best=c}
   return best}}
  // ---- where to ----------------------------------------------------------------
  const seen=(x,z)=>{to.set(x-cam.position.x,0,z-cam.position.z);const l=to.length();cam.getWorldDirection(ahead_);return l<9||l<74&&(to.x*ahead_.x+to.z*ahead_.z)/l>.35},ahead_=new V()
@@ -205,7 +226,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   const o=sample(r.line,0,{}),q=sample(r.line,2,{}),yaw=atan2(q.x-o.x,q.z-o.z)
   if(ph.danger.over(o.x,level(o.x,o.z),o.z,2.4))return
   const m=isMotor(id)?make(id):{front:.55,rear:-1.28}
-  v.away=false;v.car.body.setEnabled(true);v.car.running=true;v.ai||patrol(v,ph,{ground:level,ahead:ahead(f),front:m.front,rear:m.rear}).take();v.ai.put(o.x,o.z,yaw)
+  v.away=false;v.car.body.setEnabled(true);v.car.running=true;v.ai||patrol(v,ph,{ground:level,ahead:ahead(f),clash:clash(f),front:m.front,rear:m.rear}).take();v.ai.put(o.x,o.z,yaw)
   ph.wreck?.wounds.get(v.car)?.mend();if(id!=='family')v.model.visible=true
   f.driver=someone('05','driver')
   f.home=id==='family'?{k:'house',at:v.home,gate:null}:null;f.fee=due?.fee||0
@@ -248,7 +269,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   // It stands on its wheels again: everyone back in, and on.
   const m=b&&b.translation();if(h.t>3.2&&top>.95&&hypot(v.x,v.z)<.35&&(!m||hypot(m.x-o.x,m.z-o.z)>4.4||h.t>14)&&!(b&&hypot(b.linvel().x,b.linvel().z)>2&&hypot(m.x-o.x,m.z-o.z)<7)){
    const {x,z}=o,yaw=yawOf(f);for(const p of [f.driver,...f.riders])if(p?.out){p.out=false;if(p.kept!=null){p.seat=p.kept;p.kept=null}}
-   f.hit=null;c.running=true;const K=isMotor(f.id)?make(f.id):{front:.55,rear:-1.28};patrol(f.v,ph,{ground:level,ahead:ahead(f),front:K.front,rear:K.rear}).take();void x,z,yaw
+   f.hit=null;c.running=true;const K=isMotor(f.id)?make(f.id):{front:.55,rear:-1.28};patrol(f.v,ph,{ground:level,ahead:ahead(f),clash:clash(f),front:K.front,rear:K.rear}).take();void x,z,yaw
 if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=null;f.fresh=false;f.d=0;f.run=life(f);f.run.next()
   }
  }
@@ -296,7 +317,7 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
  function*quit(f,how){if(how!=='fight')shriek(f.driver);yield*rest(how==='fight'?.35:.5);f.quit=how;for(;;)yield}
  function leaveIt(f,how){
   const o=car(f).body.translation(),side=((s.p.x-o.x)*cos(f.yaw)-(s.p.z-o.z)*sin(f.yaw))>0?-1:1,{r,yaw}=f,at={x:o.x,y:o.y+.03,z:o.z},rich=f.id==='family',bent=ph.wreck?.wounds.get(f.v.car)?.save(),d=max(4,f.d||r.at)
-  if(!rich){f.v.ai?.free();car(f).body.setEnabled(false);if(!ph.transport?.deliver?.(f.id,at,yaw,bent,true)){car(f).body.setEnabled(true);patrol(f.v,ph,{ground:level,ahead:ahead(f),front:isMotor(f.id)?make(f.id).front:.55,rear:isMotor(f.id)?make(f.id).rear:-1.28}).take();f.run=escape(f);return false}}
+  if(!rich){f.v.ai?.free();car(f).body.setEnabled(false);if(!ph.transport?.deliver?.(f.id,at,yaw,bent,true)){car(f).body.setEnabled(true);patrol(f.v,ph,{ground:level,ahead:ahead(f),clash:clash(f),front:isMotor(f.id)?make(f.id).front:.55,rear:isMotor(f.id)?make(f.id).rear:-1.28}).take();f.run=escape(f);return false}}
   const p=f.driver;out_(f,p,how==='fight'?-side:side)
   f.riders.forEach((q,i)=>{out_(f,q,side);q.px-=i*.7*sin(yaw);q.pz-=i*.7*cos(yaw);scatter(q,r,d+i,i<1)})
   drop(p);const thing={stray:p,taken:true,nature:p.nature,car:true,px:p.px,pz:p.pz,yaw};p.stray=thing;p.guest=false;p.born=school.mindClock();p.act={k:'idle',t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',still:false};school.strays.push(p)

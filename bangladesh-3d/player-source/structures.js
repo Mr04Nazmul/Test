@@ -125,7 +125,7 @@ export function settle(scene) {
     const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
     if (owners.includes(b.id)) { info.Television ??= { solids: [[1.75, 0.86, 0.62, 1, 1.1, 0.56, 0, "wood"], [4.02, 2.7, -0.4, 0.08, 5.4, 0.08, 0, "wood"]], marks: {} }; solids("Television", m, out); }
     const glow = put(null, "Glow", m, 1); glow.window = true;
-    const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
+    const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), front: b.front, matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
     for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {
       const fm = m.clone().setPosition(m.elements[12], 2 + f * LIFT, m.elements[14]), room = (b.n + (b.n >> 3) + f) % 2 ? "RoomB" : "RoomA", id = b.id + (f ? ".2" : "");
       put(room, null, fm, 0.42); solids(room, fm, out);

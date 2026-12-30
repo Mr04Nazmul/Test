@@ -355,6 +355,7 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
    if(a.fall){const h=a.rig?.bones.Hips;if(h){const q=pos(h);test(q.x,q.z,at.y,true,.7)}continue}
    const p=a.body.translation();test(p.x,p.z,p.y-a.h/2,a.police,.2)
   }
+  for(const p of ph.village?.people||[])if(p.dist<70&&!p.hid&&p.px===p.px&&p.px!==undefined&&!p.leg?.room)test(p.px,p.pz,p.ground??at.y,!!p.down,.25)
   for(const set of [school.people,school.ricks,school.strays])if(set)for(const p of set)if(p.dist<110&&p.px===p.px)test(p.px,p.pz,p.py??at.y,false,p.half>.4?.6:.25)
   return best
  }
@@ -673,7 +674,7 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
   if(state.clock-pickedAt<.4)return -(s.angle+picked)
   pickedAt=state.clock;let best=1e9;const eye=new V(s.p.x,s.p.y+1.3,s.p.z)
   for(const o of [.75,-.75,.3,-.3,1.4,-1.4,2.1,-2.1,2.7,-2.7]){
-   const y=s.angle+o,room=ph.cast(eye,new V(sin(y),.22,cos(y)).normalize(),3.9)?.timeOfImpact??3.9
+   const y=s.angle+o,room=ph.sweep(eye,new V(sin(y),.22,cos(y)).normalize(),3.9,.3,null)
    const c=(3.9-room)*2.2+abs(abs(o)-.75)*.35+abs(diff(-y,s.yaw))*.45;if(c<best){best=c;picked=o}
   }
   return -(s.angle+picked)
@@ -781,7 +782,7 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
  function*home(A,B){
   const car=state.car,a=car.ai;state.stage='ride';state.skip=false
   let way=route(car,0,0,true);a.follow(way,{speed:17});let t=0,cut=false
-  while(a.busy){
+  while(a.busy||!cut&&a.shut){
    t+=yield;police.gate(hypot(a.at.x-YARD.x,a.at.z-YARD.gate)<17)
    // A long way is not driven to the end before his eyes.
    // Nor does it force its way through anything where there is no way out for it.

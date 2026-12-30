@@ -101,6 +101,15 @@ const shapes=[0,1,2].map(tuft),tiles=new Map(),tmp=new T.Object3D(),color=new T.
 const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
 let ready=false
 let sow=null,lastX=0,lastZ=0
+// Where a mat is spread no tuft stands: what grows there is taken away, and it
+// is not sown again.
+const bare=new Map()
+const matted=(u,v)=>{for(const [x,z] of bare.get(Math.floor(u/8)+'/'+Math.floor(v/8))||[])if(hypot(u-x,v-z)<1.25)return true;return false}
+export function spread(x,z){
+ const k=Math.floor(x/8)+'/'+Math.floor(z/8);if(bare.get(k)?.some(p=>hypot(p[0]-x,p[1]-z)<.3))return
+ for(const i of new Set([-1.25,1.25].map(d=>Math.floor((x+d)/8))))for(const j of new Set([-1.25,1.25].map(d=>Math.floor((z+d)/8)))){const l=bare.get(i+'/'+j)||bare.set(i+'/'+j,[]).get(i+'/'+j);l.push([x,z])
+  for(const [key,parts] of tiles)if(key.startsWith(i+'/'+j+'/'))for(const o of parts){const e=o.instanceMatrix.array;let n=0;for(let q=0;q<e.length;q+=16)if(hypot(e[q+12]-x,e[q+14]-z)<1.25){e.fill(0,q,q+11);n++}if(n)o.instanceMatrix.needsUpdate=true}}
+}
 export function meadow(scene,cam,q,time,height,bank,grade=q){
  if(!ready){
   ready=true
@@ -153,7 +162,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    // As thin as the trees: small clumps here and there, open ground between them.
    if(rand()>SPARSE*(wild>.56?1.9:.45))continue
    const scale=(.69+.74*rand()+.38*density)*(.80+.36*wild)
-   if(barren(u,v)){rand();rand();rand();continue}
+   if(barren(u,v)||matted(u,v)){rand();rand();rand();continue}
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand(),.70+.85*wild*wild+.3*rand()])
   }
   let parts=[]

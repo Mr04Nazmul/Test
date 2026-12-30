@@ -4,6 +4,7 @@ import {danger} from './danger'
 import {wrecks} from '../transport/wreck.js'
 import {runover} from './runover'
 import {voices} from './voice'
+import {brain} from './brain.js'
 import {memory} from './memory.js'
 import {sayings} from './said.js'
 import {chatter} from './chatter'
@@ -91,7 +92,7 @@ export async function start({scene,cam,canvas,bank}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
- ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
+ ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -303,7 +304,7 @@ export async function start({scene,cam,canvas,bank}){
   veiling=!s.first&&!manual&&d>1.2&&!s.visit
   visit.tick(dt);visit.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||!s.first)){const p=a.model.position,k=veils(p.x,p.y,p.z)||leans(a);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
-  fares_.update(dt);school.update(dt);village.update(dt)
+  ph.brain.tick(dt);fares_.update(dt);school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt);self.tick(dt)
   ui.paint()
   c.glass.hide()

@@ -22,7 +22,7 @@ export async function police(scene,s,c,ph,man){
    glide(car.body)
    const model=vehicle(scene,covered,kit)
    for(const d of model.doors){d.car=null;d.open=0}
-   const a={...model,car,home,civil:kind!=='pickup',door:false,ai:null,want:{},tailWant:0,tailOpen:0,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0}
+   const a={...model,car,home,civil:kind!=='pickup',door:false,ai:null,want:{},tailWant:0,tailOpen:0,get opening(){return Math.max(...model.doors.map(d=>d.open))},siren:false,head:false,blink:0};a.g.userData.slim=7.5
    for(const d of a.doors)d.car=a
    whole(a.g,()=>!a.ai&&a!==driven()&&a.opening<.02&&a.tailOpen<.02&&!a.siren&&!a.head)
    return a

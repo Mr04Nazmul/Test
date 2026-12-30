@@ -216,11 +216,8 @@ export function temper(s,ph,residents,cam){
   if(a.keeper&&!a.angry&&!a.flee&&!(a.sore>0)&&!a.point&&calls(a)&&range<9){a.calling={t:0};return stay()}
   if(a.keeper&&!a.angry&&!(a.sore>0)&&(range>9||s.custody)){a.away={k:'wait',t:0};a.nav={};return stay()}
   // Somebody is being taken away, or the police run past: that is worth a look.
-  const show=s.custody==='held',cops=!show&&ph.law?.state.stage==='chase'
-  if((show||cops)&&range<13&&!a.meet&&!((a.fearful||0)>clock&&range<4)){
-   if(clock-(a.gawked||-99)>11&&clock-spoke>1.8){a.gawked=clock;spoke=clock;say(a,pick(show?SAY.gawk:SAY.cops),2.8)}
-   return stay()
-  }
+  // What he makes of it and where he stands for it: brain.js.
+  if(!a.meet&&!a.keeper){const m=ph.brain?.resident(a,p,range,dt);if(m)return m}
   a.joy=max(0,(a.joy??.35+.1*(a.i%4))-dt*.0008)
   // They meet again, and he has not forgotten.
   if(range<7.5&&range>.6&&!a.meet&&!a.talk&&!a.keeper&&!s.custody&&!s.sleep&&!s.fall&&!(s.fight>0)&&!a.angry&&!(a.sore>0)&&!(clock<(a.recalled??0))&&abs(p.y-a.h/2-s.p.y)<1.5&&!wheels()){

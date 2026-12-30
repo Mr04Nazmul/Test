@@ -19,7 +19,7 @@ export async function loadModel(id) {
     if (o.isMesh) {
       o.receiveShadow = true;
       // Trim and glass throw no shadow anyone would miss.
-      o.castShadow = !/^(Chrome|Steel|Signs|Lens|Lamp|Glass|Window|Mirror|Piping|Meter|Disc|Chain|Cage)/.test(o.material.name);
+      o.castShadow = !/^(Chrome|Steel|Signs|Lens|Lamp|Glass|Window|Mirror|Piping|Meter|Disc|Chain|Cage|Inner|Vinyl|Bench|Alloy)/.test(o.material.name);
     }
   });
   if (id === 'rickshaw') scene.add(board());

@@ -4,15 +4,15 @@
 // the business of running.js.
 import * as T from 'three'
 import {showing} from './between.js'
-import {polyline,sample,byRoad,smooth} from './school/plan.js'
+import {polyline,sample,byRoad,onRoad,smooth} from './school/plan.js'
 const V=T.Vector3,Q=T.Quaternion,{floor,ceil,sin,cos,hypot,atan2,abs,min,max,PI,sqrt,tan}=Math,clamp=T.MathUtils.clamp
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),LOCK=.62
 export const YARD={x:102,z:87,gate:96}
 // `front` and `rear`: where its axles are.
-export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}){
+export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,clash=null}){
  const BASE=A-B
  const {world,R}=ph,body=a.car.body,at={x:0,y:0,z:0,yaw:0,pitch:0},q=new Q(),e=new T.Euler(0,0,0,'YXZ')
- let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0,trail=null,plan=null,joins=null,shut=false,retreat=null
+ let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0,trail=null,plan=null,joins=null,shut=false,retreat=null,jams=0,stood=0,pause=0,aside=0,passing=0
  const level=(x,z)=>abs(x-YARD.x)<7.6&&z>82&&z<YARD.gate+.1?2.056:ground(x,z)
  function take(){
   if(on)return;on=true;a.ai=api
@@ -29,10 +29,10 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}
   at.y+=(back+(front-back)*(-B/BASE)-at.y)*k;at.pitch+=(atan2(back-front,BASE)-at.pitch)*k
   q.setFromEuler(e.set(at.pitch,at.yaw,0));body.setNextKinematicTranslation({x:at.x,y:at.y,z:at.z});body.setNextKinematicRotation(q)
  }
- const halt=()=>{line=turns=retreat=trail=joins=null;shut=false;if(plan){plan.dead=true;plan=null}}
+ const halt=()=>{line=turns=retreat=trail=joins=null;stood=pause=aside=passing=0;shut=false;if(plan){plan.dead=true;plan=null}}
  // `points` as [x, z]; ends standing at the last of them.
  function follow(points,{speed=13,done=null,straight=false}={}){
-  halt()
+  halt();jams=0
   line=polyline(straight?points:smooth(points));s=0;limit=speed;then=done;wait=0
   // Where on it the car is by now.
   let best=1e9;for(let d=0;d<min(25,line.length);d+=.5){const o=sample(line,d,{}),l=hypot(o.x-at.x,o.z-at.z);if(l<best){best=l;s=d}}
@@ -99,6 +99,8 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}
  function play(way,done=null){halt();then=done;if(!way.length){then=null;done?.();return}trail={way,i:0,only:true,lag:null};start()}
  const cutAt=d=>polyline(Array.from({length:max(2,ceil(d/.8)+1)},(_,i,)=>{const o=sample(line,min(d,i*.8),{});return [o.x,o.z]}))
  // Room to go past somebody on the right?
+ // Room for his wheels beside the lane (to the left, or by so much to the right), for a little way on.
+ const edge=(k=-1.6)=>{for(let d=0;d<7;d+=1.4){const p=sample(line,min(line.length,s+d),{}),h=headingAt(min(line.length,s+d)),x=p.x-cos(h)*k,z=p.z+sin(h)*k;if(!ph.ways.free(x,z,level(x,z)))return false}return true}
  const beside=()=>{if(!around)return true;for(let d=2;d<16;d+=2){const p=sample(line,min(line.length,s+d),{}),h=headingAt(min(line.length,s+d));if(!ph.ways.room(p.x-cos(h)*1.9,p.z+sin(h)*1.9,h))return false}return true}
  // Straight back, away from what is before it, as far as there is room.
  function back(far,speed=4){halt();then=null;retreat={left:far,speed,t:0}}
@@ -112,8 +114,30 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}
   const rx=at.x-sin(at.yaw)*0,rz=at.z-cos(at.yaw)*0;at.x=rx+sin(at.yaw)*v*dt;at.z=rz+cos(at.yaw)*v*dt;spin=v*dt
   for(const w of a.car.axles){const r=w.r||.35;w.spin+=spin/r;w.y=r}
  }
+ // Nothing that stands there is driven through: not a fence, not a wall, not a
+ // tree. Before it touches it stops, and another way is looked for from there.
+ const seen={x:0,z:0,yaw:0,i:0}
+ function solid(){
+  if(!around||inYard(at.x,at.z)||at.x===seen.x&&at.z===seen.z&&at.yaw===seen.yaw)return false
+  if(ph.ways.room(at.x,at.z,at.yaw)||!ph.ways.room(seen.x,seen.z,seen.yaw))return false
+  // A road that is itself no wider than this is driven all the same.
+  if(line&&onRoad(at.x,at.z)){const p=sample(line,s,{});if(!ph.ways.room(p.x,p.z,headingAt(s)))return false}
+  return true
+ }
+ function jam(){
+  if(trail){
+   // Exactly along what was worked out, if it is only the last bit of play that is in the way.
+   const w=trail.way[min(trail.way.length-1,floor(trail.i))];if(hypot(w[0]-seen.x,w[1]-seen.z)<.8&&ph.ways.room(w[0],w[1],w[2])){at.x=w[0];at.z=w[1];at.yaw=w[2];trail.lag=[0,0,0];return}
+  }
+  at.x=seen.x;at.z=seen.z;at.yaw=seen.yaw;v=0
+  if(turns){turns.k*=-1;turns.n++;turns.left=1;return}
+  if(retreat){retreat=null;return}
+  if(line&&++jams<4){const give=()=>{halt();then=null;shut=true};trail=joins=null;return manage(at,s,give)}
+  halt();then=null;shut=true
+ }
  function tick(dt){
   if(!on)return
+  seen.x=at.x;seen.z=at.z;seen.yaw=at.yaw
   if(plan?.done){const p=plan;plan=null;p.found(p.way)}
   if(trail)manoeuvre(dt)
   // It is still being thought about: it stands, or rolls on if it is not there yet.
@@ -141,13 +165,22 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}
    const stop=joins?joins.at??joins.cut:plan?.later?max(s,line.length-60):line.length,left=min(line.length,stop+(joins?.way?joins.way[0][3]>0?1.2:.2:0))-s,o=sample(line,min(line.length,s+look),{}),far=sample(line,min(line.length,s+look+v*1.1),{}),here=sample(line,s,{})
    // Round whoever is slower, on the right of him, if there is nobody there.
    const block=ahead(at,v,0),room=block&&!block.stop&&block.d<14?!ahead(at,v,1.9)&&beside():false
-   off+=clamp((room?1.9:block?off:0)-off,-1.6*dt,1.6*dt)
+   // Round one that stands there and does not go on, too, when nobody comes.
+   if(clash){
+    if(passing>0)passing-=dt*(abs(v)>.4?1:.4)
+    else if(block?.stop&&wait>3&&abs(v)<.2&&!ahead(at,v,1.9,1,9)&&edge(2.7)){passing=5.5;wait=0}
+    // Nose to nose with another one: back a little, and by on the left.
+    else if(block?.stop&&wait>6&&abs(v)<.2&&block.d<3.2){wait=-2-Math.random()*3;pause=1.6+Math.random();aside=9;retreat={left:3.4,t:0,speed:1.8}}
+   }
+   aside=max(0,aside-dt);off+=clamp((room||passing>0?1.9:aside>0&&edge()?-.8:block&&off>0?off:0)-off,-1.6*dt,1.6*dt)
    const h=o.yaw??atan2(o.x-here.x,o.z-here.z),tx=o.x-cos(h)*off,tz=o.z+sin(h)*off
    const ang=diff(atan2(tx-at.x,tz-at.z),at.yaw),bend=abs(diff(atan2(far.x-o.x,far.z-o.z),at.yaw))
    let want=min(narrow?min(limit,max(5.5,min(fresh?7:99,(line.length-s)*.32))):limit,sqrt(2*5.2*max(0,left-.1))+.25,bend>.12?max(3.4,limit*(1-bend*.8)):limit)
+   if(pause>0){pause-=dt;want=0}
    if(block){
     wait+=dt;const gapTo=block.d-(block.stop?2.1:1.2)
-    if(!room||block.stop)want=min(want,gapTo<=.2?0:sqrt(2*4*gapTo));else want=min(want,6.5,sqrt(2*4*max(0,gapTo))+max(0,off-1)*3)
+    if(passing>0&&off<1.7&&block.stop)want=min(want,1.6)
+    else if(!room||block.stop)want=min(want,gapTo<=.2?0:sqrt(2*4*gapTo));else want=min(want,6.5,sqrt(2*4*max(0,gapTo))+max(0,off-1)*3)
     // Those who do not get out of the way are passed at a crawl.
     if(!block.stop&&(gapTo>.2?wait>3:wait>9))want=max(want,gapTo>.2?1.7:.8)
    }else wait=max(0,wait-dt*2)
@@ -157,6 +190,13 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null}
    if(narrow&&off<.1&&!ph.ways.room(at.x,at.z,at.yaw)){const h=headingAt(s);if(ph.ways.room(here.x,here.z,h)){const k=min(1,dt*7);at.x+=(here.x-at.x)*k;at.z+=(here.z-at.z)*k;at.yaw+=diff(h,at.yaw)*k}}
    if(!joins&&!plan&&(left<.35||left<1.2&&v<.3&&!block)){line=null;v=0;const f=then;then=null;f?.()}
   }else drive(steer*.9,0,dt)
+  if(solid())jam()
+  // Nor into another vehicle. Two that stand before each other: one backs off
+  // a little and lets the other one by.
+  if(clash&&(at.x!==seen.x||at.z!==seen.z||at.yaw!==seen.yaw)){
+   const c=clash(at);if(c>.02&&c>clash(seen)+.0005){at.x=seen.x;at.z=seen.z;at.yaw=seen.yaw;v=0;stood+=dt;if(stood>1.5+limit*.2&&line&&!retreat&&!trail&&!turns){stood=0;pause=2.6;aside=8;retreat={left:2.6,t:0,speed:1.8}}}
+   else stood=max(0,stood-dt*.5)
+  }
   move(dt)
  }
  // For getting in and out at the back: its floor, the benches and the two steps

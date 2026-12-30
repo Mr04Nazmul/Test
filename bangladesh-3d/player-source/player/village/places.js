@@ -2,12 +2,16 @@
 // fish, where they bathe, where a curtain fits beside the tubewell and where one
 // talks by the road. `yield`s while it looks; the way itself comes from ways.js.
 import {ponds} from '../../land.js'
-import {byRoad} from '../school/plan.js'
+import {byRoad,quiet} from '../school/plan.js'
 import {homes as houses,stores} from '../../structures.js'
 import {room as inner} from './household.js'
 const {sin,cos,hypot,atan2,PI,min,abs}=Math
 // In the kitchen: the hearth's pot off its middle, and where she squats before it.
 const POT=.3,HEARTH=-.06
+// Where one sits down on a mat: by the house, not by the road nor before a shop.
+// The washing hangs across the yard at 4.44 m: nobody has it in his face.
+export const under=(x,z)=>abs(z-4.44)>1.15||x<1.0||x>8.2
+export const sits=(x,z)=>quiet(x,z)&&!stores.some(b=>hypot(b.matrix.elements[12]-x,b.matrix.elements[14]-z)<6.5)
 export function*survey(par,{ways,bank,river,level,kids}){
  const {m,homes}=par,out={ponds:[],baths:new Map(),stoops:new Map(),yards:new Map(),gardens:[],tea:[],talks:[],booths:[]}
  const free=(x,z,y=level(x,z),r=.3)=>[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([a,b])=>ways.level(Math.round((x+a)*2),Math.round((z+b)*2),y,.35)>=0)
@@ -39,7 +43,7 @@ export function*survey(par,{ways,bank,river,level,kids}){
  for(const b of homes){
   yield;const at=(x,z)=>[b.x+x*cos(b.a)+z*sin(b.a),b.z-x*sin(b.a)+z*cos(b.a)],near=b.front+1.4,from=at(0,near)
   const seen=(x,z)=>{const p=at(x,z);return free(p[0],p[1])&&ways.line(from[0],from[1],level(...from),p[0],p[1])!==null}
-  const [man,woman]=[-1,1].map(s=>{for(const x of [2.3,2.9,1.7,3.6])for(const z of [2.2,3,1.6,3.8])if(seen(s*x,b.front+z))return {key:b.id,yard:true,p:[...at(s*x,b.front+z),NaN,b.a+(s>0?-.7:.7)],out:[from]};return null})
+  const [man,woman]=[-1,1].map(s=>{for(const x of [2.3,2.9,1.7,3.6])for(const z of [2.2,3,1.6,3.8])if(seen(s*x,b.front+z)&&under(s*x,b.front+z)&&sits(...at(s*x,b.front+z)))return {key:b.id,yard:true,p:[...at(s*x,b.front+z),NaN,b.a+(s>0?-.7:.7)],out:[from]};return null})
   if(man&&woman)out.stoops.set(b.id,{man,woman})
   // Where she cooks and washes up, where she sweeps, and a bed of vegetables.
   if(!out.yards.has(b.id)){
@@ -65,7 +69,7 @@ export function*survey(par,{ways,bank,river,level,kids}){
  for(const b of stores.map(b=>({b,d:hypot(b.matrix.elements[12]-mid[0],b.matrix.elements[14]-mid[1])-(b.type===1?45:0)})).sort((p,q)=>p.d-q.d).map(e=>e.b)){
   if(out.tea.length>=9)break;const e=b.matrix.elements;if(hypot(e[12]-m.x,e[14]-m.z)>170||!b.benches.length)continue;yield
   const at=(x,z)=>[e[0]*x+e[8]*z+e[12],e[2]*x+e[10]*z+e[14]],w=byRoad(at(0,5),at(0,5.1))?.[0],front=at(0,3.4);if(!w||hypot(w[0]-front[0],w[1]-front[1])>16)continue
-  for(const q of b.benches.slice(0,4)){const step=[q.x+.62*sin(q.a),q.z+.62*cos(q.a)];if(!free(step[0],step[1],level(...step),.15))continue;const way=yield*route(step,[w[0],w[1]],26);if(!way)continue;out.tea.push({key:b.id,p:[q.x,q.z,q.y-.445,q.a],out:[step,...way.slice(1)],shop:b.id})}
+  for(const q of b.benches.slice(0,4)){if(q.chair)continue;const step=[q.x+.62*sin(q.a),q.z+.62*cos(q.a)];if(!free(step[0],step[1],level(...step),.15))continue;const way=yield*route(step,[w[0],w[1]],26);if(!way)continue;const k=q.clone().applyMatrix4(b.inverse).z<0?-.3:-.36;out.tea.push({key:b.id,p:[q.x+k*cos(q.a),q.z-k*sin(q.a),q.y-.445,q.a],out:[step,...way.slice(1)],shop:b.id})}
  }
  // The bench on the veranda, where the neighbours look in.
  for(const b of homes){

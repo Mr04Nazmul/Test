@@ -3,6 +3,7 @@
 // Kept twice: as joint rotations for those standing near, and as a picture of
 // bone matrices, from which the graphics card poses whole crowds by itself.
 import * as T from 'three'
+import {crossed} from '../village/poses.js'
 import {createRig} from '../body/captures.js'
 const V=T.Vector3,Q=T.Quaternion,{sin,cos,PI,max,min,hypot,sqrt}=Math
 const SIDES=[['Left',1],['Right',-1]],X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,1)
@@ -64,7 +65,7 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
   write:[14,2.2,(h,f)=>{seated(h);h.body(.3+.01*wave(f));h.head(.5,.04*wave(f));h.hold(0,[.15*u,.80*u,.34*u],[1,-.9,-.1]);h.hold(1,[-.05*u+.045*u*(2*f-1),.815*u,.38*u+.008*u*wave(f,5)],[1,-.9,-.1])}],
   'chat-sit':[14,3.4,(h,f)=>{const a=.5+.5*wave(f,2);seated(h);h.body(.03,.35);h.head(.02+.05*wave(f,3),.75);h.hold(0,[.12*u,.80*u,.34*u],[1,-.9,-.1]);h.arm(1,[.25,-1,.25],[-.3,.1+.5*a,.9])}],
   seat:[8,5,(h,f)=>{h.hips(0,seat+.085*u,0);for(const s of [0,1])h.leg(s,[.1,-.22,1],[.02,-1,.12],-.05);h.body(-.06);h.head(.02,.4*wave(f));for(const s of [0,1])h.hold(s,[(s?-1:1)*.13*u,(seat/u+.17)*u,.24*u],[1,-.5,-.4])}],
-  ground:[12,4.4,(h,f)=>{const a=max(0,wave(f,2));h.hips(0,.11*u,0);h.body(.16,.06*wave(f));h.head(-.02+.06*wave(f,3),.25*wave(f,1,.2));for(const s of [0,1])h.step(s,[(s?.1:-.1)*u,.075*u,(.24+.09*s)*u],[1,.55,.25],.25,.9);h.hold(0,[.17*u,.27*u,.2*u],[1,-.4,-.3]);h.hold(1,[-.17*u,(.27+.22*a)*u,(.2+.1*a)*u],[1,-.5,-.3])}],
+  ground:[12,4.4,(h,f)=>{const a=max(0,wave(f,2));crossed(h,u);h.body(.16,.06*wave(f));h.head(-.02+.06*wave(f,3),.25*wave(f,1,.2));h.hold(0,[.17*u,.27*u,.2*u],[1,-.4,-.3]);h.hold(1,[-.17*u,(.27+.22*a)*u,(.2+.1*a)*u],[1,-.5,-.3])}],
   // At the bars of an auto; calling one from the edge of the road; giving the fare.
   drive:[8,3,(h,f)=>{h.hips(0,seat+.085*u,0);for(const s of [0,1])h.leg(s,[.1,-.30,1],[.02,-1,.16],-.05);h.body(.05);h.head(-.02,.22*wave(f));for(const s of [0,1])h.hold(s,[(s?-1:1)*.29*u,(seat/u+.40)*u,.46*u],[1,-.6,-.4])}],
   hail:[12,1.1,(h,f)=>{h.hips(.012*wave(f),hipY,0);h.body(.02,-.1);h.head(-.06,.1);stand(h);hang(h,0);h.arm(1,[.30,.95,.42],[-.05+.28*wave(f),1,.30])}],
