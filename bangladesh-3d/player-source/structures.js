@@ -117,15 +117,18 @@ export function settle(scene) {
   const sites = [
     ...layout.buildings.filter((b) => b.type === "home").map((b, i) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, n: i, front: FRONT.main, kitchen: [5.3, -5.7] })),
     ...plots.filter((b) => b.kind === "home").map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, n: b.variant, front: FRONT.parcel, kitchen: [6.1, -2.4] })),
+    // Last, so that the others keep their numbers: a two-storey house, freshly painted, with its kitchen in the wing.
+    ...plots.filter((b) => b.kind === "manor").map((b) => ({ id: b.id, x: b.home[0], z: b.home[1], a: b.a, n: 5, front: FRONT.parcel, manor: true })),
   ];
   for (const b of sites) {
     const kind = HOMES[b.n % 6], m = frame(b.x, b.z, b.a, 0, b.front), pick = (list, k = 1) => color(list[Math.floor(b.n / 6 + k) % list.length]);
     const tint = { tin: kind === "HomeSemi" ? color(0xffffff) : pick(sheetTone), limewash: pick(wallTone, b.n % 6), joinery: pick(doorTone, b.n % 5) };
+    if (b.manor) { tint.limewash = new T.Color().setRGB(1.95, 1.72, 1.3); tint.joinery = color(0x2f7a58); }
     put(kind, kind + "Far", m, 1, tint); solids(kind, m, out);
-    const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
+    if (!b.manor) { const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out); }
     if (owners.includes(b.id)) { info.Television ??= { solids: [[1.75, 0.86, 0.62, 1, 1.1, 0.56, 0, "wood"], [4.02, 2.7, -0.4, 0.08, 5.4, 0.08, 0, "wood"]], marks: {} }; solids("Television", m, out); }
     const glow = put(null, "Glow", m, 1); glow.window = true;
-    const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), front: b.front, matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
+    const home = { id: b.id, manor: b.manor, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), front: b.front, matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
     for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {
       const fm = m.clone().setPosition(m.elements[12], 2 + f * LIFT, m.elements[14]), room = (b.n + (b.n >> 3) + f) % 2 ? "RoomB" : "RoomA", id = b.id + (f ? ".2" : "");
       put(room, null, fm, 0.42); solids(room, fm, out);

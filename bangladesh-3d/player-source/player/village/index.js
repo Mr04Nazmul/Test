@@ -96,7 +96,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const taken=new Map();for(const l of out.live)for(const a of l.people)if(a.home?.room&&a.role!=='friday'){const k=taken.get(a.home.id)||taken.set(a.home.id,{n:0,woman:false}).get(a.home.id);k.n++;k.woman||=a.role==='woman'}
   out.lodgers=[]
   for(const h of homes){
-   if(abs(h.x-me.x)>52||abs(h.z-me.z)>52||!h.floors[0])continue
+   if(abs(h.x-me.x)>52||abs(h.z-me.z)>52||!h.floors[0]||h.manor)continue
    let l=houses.get(h.id);if(!l){if(houses.size>160)houses.clear();houses.set(h.id,l=lodge(h))}
    const k=taken.get(h.id);if(!k?.woman&&(k?.n||0)<3)out.lodgers.push(l.woman(k?.n||0));if(!k)out.lodgers.push(l.man)
   }

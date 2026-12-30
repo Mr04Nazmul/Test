@@ -952,7 +952,8 @@ export function districts(scene, materials) {
     );
     return current;
   };
-  for (const s of plan.sites) cells.push(site(s, s.kind === "shop" ? i++ : i, s.kind === "farm" ? j++ : j));
+  // The chairman's house brings its own yard (player/politics/mansion.js).
+  for (const s of plan.sites) if (s.kind !== "manor") cells.push(site(s, s.kind === "shop" ? i++ : i, s.kind === "farm" ? j++ : j));
   // Yards out in the country are set up when he comes near and cleared away
   // again far behind him. Only what he can bump into is kept.
   for (const s of outer.sites) {

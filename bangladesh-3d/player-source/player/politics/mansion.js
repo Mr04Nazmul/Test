@@ -1,13 +1,13 @@
-// The house of the chairman: home-176, the great house at the road. It stays as
-// it is and where it is. Round it: a wall with a gate and a nameplate, a drive
+// The house of the chairman, on a piece of land of its own north of the bazaar,
+// at the lane (site 'manor' in parcels.json). structures.js sets the two-storey house; round it: a wall with a gate and a nameplate, a drive
 // with a roof for the car, a garden with seats, and at the back, across a court,
 // a long low wing with his office and what a man of his kind needs besides.
 import * as T from 'three'
 import {site,picture,letters,font} from './build.js'
 import plots from '../../parcels.json' with {type:'json'}
-export const HOME='home-176'
+export const HOME='manor'
 const plot=plots.sites.find(b=>b.id===HOME),{sin,cos,PI}=Math
-export const PLACE=[plot.x,plot.z,plot.a,2]
+export const PLACE=[...plot.home,plot.a,2]
 const F=.32,CREAM=0xf0e2c2,WHITE=0xf7f2e6,GREEN=0x1e5b43,GOLD=0xc79a3c,TEAK=0x6b3a1c,DARK=0x3a2216,STONE=0xcfc6b6,TILE=0xe9e1d2,MAROON=0x6d1626
 // What is where, in metres from the middle of the house, +z to the road.
 export const SPOTS={
@@ -41,6 +41,8 @@ export function mansion(scene){
  // ---- the drive and the roof for the car ------------------------------------------------
  box('tile',-9.8,.0,-1.5,3.3,.035,20.2,0xb9b2a6,{solid:false});for(const z of [-6.2,-3.2,-.2])for(const x of [-11.35,-8.2])tube('metal',x,0,z,.05,2.45,0x55636b,{solid:true})
  box('metal',-9.78,2.45,-3.2,3.6,.07,6.9,0x2e7a63,{solid:false,roll:.045});for(const z of [-6.2,-3.2,-.2])box('metal',-9.78,2.36,z,3.4,.08,.07,0x55636b,{solid:false})
+ // Out to the lane.
+ box('tile',-9.8,0,9.75,3.3,.03,2.1,0xb9b2a6,{solid:false});box('tile',0,0,9.75,3.4,.03,2.1,0xc9a58a,{solid:false})
  // ---- path, garden, seats ----------------------------------------------------------------------
  box('tile',0,0,6.4,2.2,.045,4.3,0xc9a58a,{solid:false})
  for(const [x,z,w,d] of [[4.9,8.15,4.6,.55],[-5.1,8.15,4.6,.55],[7.65,5.6,.55,4.4]]){box('wall',x,0,z,w,.17,d,0x9c5a42,{type:'concrete'});box('plain',x,.10,z,w-.12,.09,d-.12,0x4b3423,{solid:false})}

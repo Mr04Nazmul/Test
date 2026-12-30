@@ -10,7 +10,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
  const HI=[4,6,8,10,12][tier]??6,out={hi:new Map(),lo:new Map(),limit:HI,far:[60,85,110,130,150][tier]??85}
  const v0=new V(),wing=(x,z)=>{const [a,b]=manor.site.local(x,z);return a>-11.4&&a<7.6&&b>-22.5&&b<-12.9?2.32:null}
  // The floor under him. Close to the player it is felt for; elsewhere the map knows.
- out.level=(x,z,y)=>{const w=wing(x,z);if(w!==null)return w;if(hypot(x-s.p.x,z-s.p.z)<30&&y!==undefined){const f=ph.floor(v0.set(x,y+.25,z),.55,1.9);if(f&&abs(f.y-y)<1.1)return f.y}return ground(x,z)}
+ out.level=(x,z,y)=>{const w=wing(x,z);if(w!==null)return w;if(hypot(x-s.p.x,z-s.p.z)<30&&y!==undefined){const f=ph.floor(v0.set(x,y+.25,z),.55,1.9);/* a step up, but not onto a cart */if(f&&f.y-y<.45&&y-f.y<1.1)return f.y}return ground(x,z)}
  // ---- the crowd's way of being drawn --------------------------------------------------
  const kindOf=m=>m.woman?(m.spec.look||'02'):m.spec.look||['05','06'][m.id.length%2]
  let serial=90000

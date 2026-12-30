@@ -17,7 +17,7 @@ export function stagecraft({G,S,B,U}){
  out.begin=()=>{out.on=true;s.meet={go:new V(),face:null,visit:true};s.first=false;s.strafe=false;went=s.pitch;U.reel(true);c.input.x=c.input.y=0}
  out.end=()=>{out.on=false;s.meet=null;shot=null;U.reel(false);s.yaw=PI-s.angle;s.pitch=.2}
  // He walks there himself; if something bars the way he is there at the next cut.
- out.walk=function*(l,pace=1.5){for(const p of l){let stuck=0,t=0,last=1e9;for(;;){const dx=p.x-s.p.x,dz=p.z-s.p.z,l=hypot(dx,dz);if(l<.3)break;s.meet.go.set(dx/l*pace,0,dz/l*pace);const dt=yield;t+=dt;stuck=l>last-.3*pace*dt?stuck+dt:0;last=min(last,l);if(stuck>1.6||t>14){s.p.set(p.x,p.y+.05,p.z);ph.place();break}}}s.meet.go.set(0,0,0)}
+ out.walk=function*(l,pace=1.5){s.meet.face=null /* he looks where he goes, not at whom he spoke to last */;for(const p of l){let stuck=0,t=0,last=1e9;for(;;){const dx=p.x-s.p.x,dz=p.z-s.p.z,l=hypot(dx,dz);if(l<.3)break;s.meet.go.set(dx/l*pace,0,dz/l*pace);const dt=yield;t+=dt;stuck=l>last-.3*pace*dt?stuck+dt:0;last=min(last,l);if(stuck>1.6||t>14){s.p.set(p.x,p.y+.05,p.z);ph.place();break}}}s.meet.go.set(0,0,0)}
  out.turn=function*(p,most=1.2){s.meet.go.set(0,0,0);s.meet.face=atan2(p.x-s.p.x,p.z-s.p.z);yield*S.wait(most)}
  out.cut=(e,l,{fov=38,drift=[0,0,0],follow}={})=>{shot={e:new V(e.x,e.y,e.z),l:l.clone?l.clone():new V(l.x,l.y,l.z),fov,drift,follow,t:0};fresh=true}
  out.film=dt=>{

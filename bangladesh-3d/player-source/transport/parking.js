@@ -43,7 +43,7 @@ export function parking(primary) {
     shop = 0;
   for (const b of [...layout.buildings, ...sites]) {
     const kind = b.kind || b.type;
-    if (kind === "graves" || kind === "board" || !b.access) continue;
+    if (kind === "graves" || kind === "board" || kind === "manor" || !b.access) continue;
     let id = "roadster";
     if (kind === "home") {
       if (home++ % 2) continue;
