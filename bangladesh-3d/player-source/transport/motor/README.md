@@ -47,3 +47,12 @@ the rider (`../accident.js`).
 says where to, agrees on the price, is driven to that very place, pays and goes
 in; the driver turns back for the next one. The family's car waits while they
 see to their affairs and takes them home.
+
+## The power tiller
+
+`tiller.js` drives it, `../cart.js` has the man who walks behind it. It has one
+axle and no saddle: he holds the two bars, the engine pulls (8 km/h on the road,
+3 with the tines in the earth), and one wheel is slowed to turn. "ফাল নামান" (F)
+lets the tines down; on soft ground they dig and leave broken earth behind.
+Tillers and tractors stand on the bare half of every second farm (`fallow` in
+`land.js`, placed by `../parking.js`). `node transport/motor/tiller-test.mjs`.

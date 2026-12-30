@@ -17,7 +17,7 @@ const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,abs,min,max,PI,random}=Mat
 export const LINES={
  hail:['ওই খালি? যাইবা?','এই যে ভাই, একটু থামেন!'],
  where:['কই যাইবেন?','আসেন, কই যাইবেন?'],
- bazaar:['বাজারে যামু, কত নিবা?'],bus:['বাসস্ট্যান্ডে যামু, কত নিবেন?'],clinic:['হাসপাতালের সামনে নামাইয়া দিয়েন'],
+ bazaar:['বাজারে যামু, কত নিবা?'],clinic:['হাসপাতালের সামনে নামাইয়া দিয়েন'],
  school:['স্কুলের গেটে যাবো, ভাড়া কত?'],mosque:['মসজিদের সামনে নামায়ে দিয়েন'],union:['ইউনিয়ন পরিষদে যাবো, কত নিবেন?'],home:['বাড়ি যামু ভাই, পাড়ার রাস্তায় নামাইয়া দিয়েন'],
  price20:['বিশ ট্যাকা দিয়েন, উঠেন'],price30:['ত্রিশ ট্যাকা দিয়েন'],price40:['চল্লিশ ট্যাকা লাগবো'],
  deal:['আচ্ছা চলেন','ঠিক আছে, একটু তাড়াতাড়ি যাইয়েন'],
@@ -33,7 +33,7 @@ const PRICE=['price20','price30','price40'],PAID=['pay20','pay30','pay40']
 // The places people ride to, by the road before them, and the gate they go in at.
 const put=(k,line,b)=>b?.access?[{k,line,at:b.access[1]||b.access[0],gate:b.access[0]}]:[]
 const every=[...parcels.sites,...outer.sites],by=(k,line,kinds,list=every)=>list.filter(b=>kinds.includes(b.kind||b.type)).flatMap(b=>put(k,line,b))
-const PLACES=[{k:'bazaar',line:'bazaar',at:[-24,100],gate:[-24,95.5]},{k:'bazaar',line:'bazaar',at:[46,100],gate:null},...by('bus','bus',['bus','stand']),...by('clinic','clinic',['clinic'],layout.buildings),...by('school','school',['secondary','primary'],layout.buildings),...by('mosque','mosque',['mosque'],layout.buildings),...by('mosque','mosque',['masjid']),...by('union','union',['council'],layout.buildings)]
+const PLACES=[{k:'bazaar',line:'bazaar',at:[-24,100],gate:[-24,95.5]},{k:'bazaar',line:'bazaar',at:[46,100],gate:null},...by('clinic','clinic',['clinic'],layout.buildings),...by('school','school',['secondary','primary'],layout.buildings),...by('mosque','mosque',['mosque'],layout.buildings),...by('mosque','mosque',['masjid']),...by('union','union',['council'],layout.buildings)]
 const HOMES=[...by('home','home',['home'],layout.buildings),...by('home','home',['home'])]
 // Half its width, its length before and behind; where the driver and those he
 // carries sit; how fast it is driven for hire.

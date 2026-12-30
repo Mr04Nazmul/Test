@@ -1,6 +1,6 @@
 import * as T from "three";
 import layout from "../layout.json";
-import { sites, roads as lanes } from "../land.js";
+import { sites, fallow, roads as lanes } from "../land.js";
 import { lying } from "./lift.js";
 import spots from "./motor/spots.json";
 import { isMotor, make } from "./motor/drive.js";
@@ -30,6 +30,13 @@ export function parking(primary) {
   // Autos queue at their stand, motorcycles stand in rows between the shops, in
   // yards and before offices: each spot measured by motor/find-spots.mjs.
   for (const [id, place, x, z, yaw] of spots) if (id !== "family") add(id, place, x, z, yaw);
+  // The tiller and the tractor stand on the land they are meant to plough.
+  let field = 0;
+  for (const b of sites) if (fallow(b)) {
+    const at = (x, z) => [b.x + x * Math.cos(b.a) + z * Math.sin(b.a), b.z - x * Math.sin(b.a) + z * Math.cos(b.a)];
+    add("tiller", b.id, ...at(4, 8.6), b.a + Math.PI);
+    if (field++ % 2 === 0) add("tractor", b.id, ...at(9.4, 8), b.a + Math.PI);
+  }
   if (isMotor(primary)) add(primary, "bazaar", -32.01, 98.9, Math.PI / 2, true);
   // Face along the road with the mounting side away from the building.
   let home = 0,
