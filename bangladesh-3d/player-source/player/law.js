@@ -9,6 +9,7 @@ import * as T from 'three'
 import {reach,pos,setRot} from './body/reach.js'
 import {patrol,YARD} from './patrol.js'
 import {byRoad,offRoad,onRoad} from './school/plan.js'
+import {wading,SWIM} from './wade.js'
 const V=T.Vector3,Q=T.Quaternion,Y=new V(0,1,0),{sin,cos,hypot,atan2,abs,min,max,PI,floor,ceil}=Math
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),pick=a=>a[floor(Math.random()*a.length)],ease=T.MathUtils.smoothstep
 const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])
@@ -34,15 +35,15 @@ const LINES={
 // The cell, its door and the office, in the world.
 const CELL={x:106.15,z:81.7},DOOR={x:105.92,z:84.75},DESK={x:102.35,z:84.45}
 {const {desk,cell,...rest}=LINES;register(rest)}
-export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
+export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
  const {mind}=people,walk=mind.walk,human=()=>man.rge
  const state={grip:0,heat:0,play:null,stage:null,car:null,men:[],lost:0,said:-9,clock:0,calls:0}
  const say=(a,l,t)=>mind.say(a,typeof l==='string'?l:pick(l),t)
  const foot=a=>{const p=a.body.translation();return {x:p.x,y:p.y-a.h/2,z:p.z}},far=(a,q=s.p)=>{const p=foot(a);return hypot(p.x-q.x,p.z-q.z)}
  // Whom he has beaten or run over lately, and what is worse than a brawl.
- const MANY=5,hurt=new Map();state.grave=0;state.hurt=hurt
+ const MANY=5,hurt=new Map();state.grave=0;state.more=0;state.hurt=hurt
  const due=()=>hurt.size>=MANY||state.grave>0
- const level=()=>T.MathUtils.clamp((hurt.size>=MANY?1+(hurt.size>=8)+(hurt.size>=12):0)+(state.grave>0?1+floor(state.grave/3.4):0),1,3)
+ const level=()=>T.MathUtils.clamp((hurt.size>=MANY?1+(hurt.size>=8)+(hurt.size>=12):0)+(state.grave>0?1+floor(state.grave/3.4):0)+state.more,1,3)
  // ---- what is on the screen ----------------------------------------------------
  const ui=document.createElement('div');ui.className='law';ui.hidden=true
  ui.style.cssText='position:fixed;z-index:48;left:12px;top:78px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;font-family:system-ui,sans-serif'
@@ -157,6 +158,21 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   const from=a.model.position.clone(),f=ph.floor(new V(x,s.p.y>1?max(1.6,s.p.y):2.1,z),1.2,3.2),y=(f?.y??ground(x,z))
   a.body.setEnabled(true);a.body.setTranslation({x,y:y+a.h/2+.03,z},true);a.blend?.start(.6);a.pose.settle?.();a.model.rotation.set(0,yaw,0);a.shift=from.sub(new V(x,y,z));a.nav={};a.vx=a.vz=a.vy=0
  }
+ // ---- in the water ----------------------------------------------------------------
+ const water=wading(ph,s,bank,d=>{if(d<30)c.a.play('wade')})
+ const inWater=()=>s.swim||water.wet(s.p.x,s.p.y,s.p.z)
+ // On the slope of a bank, where the map knows no way yet.
+ const low=(a,p)=>a.wet||p.y-a.h/2<1.25&&bank(p.x,p.z)<7
+ // Straight there, swimming or wading; round what holds him up.
+ function straight(a,p,x,z,dt,pace,stop=.5){
+  const k=a.task,dx=x-p.x,dz=z-p.z,l=hypot(dx,dz);if(l<stop)return null
+  if(a.blocked>.3&&!(k.bend>0)){k.bend=.9;k.way=-(k.way||1);a.blocked=0;k.jams=(k.jams||0)+1}
+  else if(!(a.blocked>0)&&!(k.bend>0))k.jams=max(0,(k.jams||0)-dt*.3)
+  // Held up for good, under a bank too steep for him: out where he came in.
+  if(k.jams>6&&a.shore){k.jams=0;const g=ph.floor(new V(a.shore.x,3,a.shore.z),.5,4);if(g){a.body.setTranslation({x:a.shore.x,y:g.y+a.h/2+.03,z:a.shore.z},true);a.vx=a.vz=a.vy=0;a.nav={}}}
+  k.bend=max(0,(k.bend||0)-dt);const t=k.bend>0?1.25*k.way:0,u=dx*cos(t)+dz*sin(t),w=dz*cos(t)-dx*sin(t)
+  return {face:false,go:true,dx:u/l,dz:w/l,free:true,pace:min(a.afloat?SWIM*(.82+.36*sin((a.stroke||0)*PI)):a.wet?min(pace,1.9):pace,.8+l*2)}
+ }
  // ---- what a policeman does next ---------------------------------------------------
  function duty(a,p,range,dt,brawl){
   const k=a.task||{k:'stand'};a.wave=0
@@ -164,7 +180,25 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   const own=!!s.custody&&state.men.includes(a);if(a.collider&&own!==!!a.close){a.close=own;if(own){a.groups=a.collider.collisionGroups();a.collider.setCollisionGroups(0x0002fffb)}else a.collider.setCollisionGroups(a.groups)}
   if(a.angry>0&&!s.custody&&range<3.4&&!s.fall)return brawl.tick(a,p,range,dt)
   a.guard=max(0,(a.guard||0)-dt*3)
+  if(a.wet&&k.k!=='chase'&&k.k!=='escort'&&a.shore){const m=straight(a,p,a.shore.x,a.shore.z,dt,2.4,.3);if(m)return m}
+  // Lost to view, he is looked for where he was seen last, and round about there.
+  if(k.k==='chase'&&state.hidden>1&&state.last_){
+   const q=state.last_,l=hypot(q.x-p.x,q.z-p.z)
+   if(!k.there){const m=low(a,p)?straight(a,p,q.x,q.z,dt,3):mind.go(a,p,q.x+(k.side||0),q.z,dt,4,1.2);if(m&&l>1.6&&(k.seek=(k.seek||0)+dt)<14)return m;k.there=true;k.goal=null}
+   k.hunt=(k.hunt||0)+dt;if(!k.goal||hypot(k.goal.x-p.x,k.goal.z-p.z)<1||k.hunt>k.next){k.goal=walk.refuge(foot(a),{x:q.x+sin(k.hunt*9+a.h*50)*4,z:q.z+cos(k.hunt*7+a.h*50)*4},a.body,5,12);k.next=k.hunt+6}
+   return (low(a,p)?straight(a,p,k.goal.x,k.goal.z,dt,2):mind.go(a,p,k.goal.x,k.goal.z,dt,2.8,.8))||{face:false,go:false,dx:0,dz:0,free:false}
+  }
   if(k.k==='chase'){
+   k.there=false;k.seek=0
+   // Into the water after him, and out of it again.
+   if(low(a,p)||inWater()||s.boating){
+    // The map knows no way into the water: along it as long as it helps.
+    k.direct=max(0,(k.direct||0)-dt)
+    if(!low(a,p)&&!k.direct&&range>9&&!(range<60&&walk.sees(foot(a),s.p,a.body))){const m=mind.go(a,p,s.p.x,s.p.z,dt,4.8,.9,1.6);if(m?.go)return m;k.direct=4}
+    if(range<1.02&&!s.boating)return {face:true,go:false,dx:0,dz:0,free:false}
+    const m=straight(a,p,s.p.x,s.p.z,dt,4.6,.6);if(m)return m
+    return {face:true,go:false,dx:0,dz:0,free:false}
+   }
    const d=range
    // He tore himself loose: a moment to get after him again.
    if((k.balk=max(0,(k.balk||0)-dt))>0)return {face:true,go:false,dx:0,dz:0,free:false}
@@ -180,7 +214,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    return {face:true,go:false,dx:0,dz:0,free:false}
   }
   if(k.k==='go'){
-   const m=!k.done&&mind.go(a,p,k.x,k.z,dt,k.pace||1.5,k.stop||.22);if(m){k.t=(k.t||0)+dt;return m}
+   const m=!k.done&&(low(a,p)&&bank(k.x,k.z)>0?straight(a,p,k.x,k.z,dt,k.pace||1.5,k.stop||.22):mind.go(a,p,k.x,k.z,dt,k.pace||1.5,k.stop||.22));if(m){k.t=(k.t||0)+dt;return m}
    k.done=true;return {yaw:k.yaw,face:k.yaw===undefined,go:false,dx:0,dz:0,free:false}
   }
   // In front of him to one side, going round him and never through him.
@@ -200,7 +234,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(k.second&&(k.tight=l>.55?(k.tight||0)+dt:0)>.9){k.off=[-.15,-1.05];k.grip=k.second=null}
    if(k.late>3.2){k.late=0;a.nav={};for(const [e,g] of [[u,w],[-u,w],[0,-.8],[.7,-.7],[-.7,-.7]]){const q={x:s.p.x+cos(f)*e+sin(f)*g,z:s.p.z-sin(f)*e+cos(f)*g},y=ph.floor(new V(q.x,s.p.y+.3,q.z),.6,2)?.y
     if(y!==undefined&&abs(y-s.p.y)<.7){const o=a.model.position.clone();a.body.setTranslation({x:q.x,y:y+a.h/2+.03,z:q.z},true);p.x=q.x;p.y=y+a.h/2+.03;p.z=q.z;a.shift=o.sub(new V(q.x,y,q.z));if(a.shift.length()>4)a.shift=null;a.vx=a.vz=a.vy=0;state.helped=(state.helped||0)+1;break}}}
-   if(l>1.6){const m=mind.go(a,p,x,z,dt,4.2,.3);if(m)return m}
+   if(l>1.6){const m=low(a,p)||inWater()?straight(a,p,x,z,dt,4.2,.3):mind.go(a,p,x,z,dt,4.2,.3);if(m)return m}
    return {yaw:k.off&&!k.beside?atan2(s.p.x-p.x,s.p.z-p.z):f,go:l>.04,dx,dz,free:true,pace:min(3.6,l*6)}
   }
   if(k.k==='look'){const t=k.t=(k.t||0)+dt;if(!k.goal||hypot(k.goal.x-p.x,k.goal.z-p.z)<1||t>k.next){k.goal=walk.refuge(mind.foot(a,p),{x:p.x+sin(t*9)*3,z:p.z+cos(t*7)*3},a.body,5,11);k.next=t+6}
@@ -228,7 +262,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   }
   for(const o of ['Left','Right'])for(const d of ['Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++)b[o+'Hand'+d+j]?.rotateX(.5*a.hold)
  }
- const officer=(id,x,z,more)=>people.officer(id,x,z,{duty,after:hands,progress:0,...more})
+ const officer=(id,x,z,more)=>people.officer(id,x,z,{duty,buoy:water.buoy,after:(a,dt)=>{water.pose(a,dt);hands(a)},progress:0,...more})
  // The two who are always at the station: at the desk, and at the gate.
  const desk=officer('desk',YARD.x,YARD.z-4.85,{name:'এসআই হাসান',rank:2,appearance:6,figure:'kabir',face:0,y:2.12,task:{k:'stand',yaw:0},facing:0})
  const guard=officer('guard',YARD.x-3.7,YARD.z+7.4,{name:'কনস্টেবল রফিক',appearance:6,figure:'rubel',h:1.72,face:0,y:2.06,task:{k:'stand',yaw:0},facing:0})
@@ -398,10 +432,10 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   c.tell('পুলিশ আপনাকে খুঁজে পায়নি');pardon();say(men[0],LINES.off)
   // Back to the station the way they came, and in.
   state.stage='leaving';for(const [i,a] of men.entries())a.task={k:'go',x:YARD.x+(i?-1:.6),z:YARD.z-1.2,pace:2,stop:.8}
-  yield*until(()=>men.every(a=>!a.model||a.task.done),120);off();if(hypot(s.p.x-YARD.x,s.p.z-YARD.gate)>5)police.gate(false);state.stage=null
+  yield*until(()=>men.every(a=>!a.model||a.task.done||far(a)>45),120);off();if(hypot(s.p.x-YARD.x,s.p.z-YARD.gate)>5)police.gate(false);state.stage=null
  }
  // Not found: it is not forgotten, but they look for him no more.
- const pardon=()=>{state.heat*=.3;hurt.clear();state.grave=0;state.witness=null}
+ const pardon=()=>{state.heat*=.3;hurt.clear();state.grave=0;state.more=0;state.witness=null}
  function*pursuit(){
   state.stage='called';yield*rest(1)
   // Here at their own door: they come out and run, no car is needed for that.
@@ -462,33 +496,60 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   }
  }
  // Runs until he is caught, has got away, or is off on wheels.
- ph.afield=()=>state.stage==='chase'||state.stage==='leaving'?state.men.filter(a=>a.model&&!a.aboard&&far(a)>12).map(a=>new V().copy(a.body.translation())):[]
- function*chase(men){try{return yield*chase_(men)}finally{state.grip=s.grabbed=0}}
+ ph.afield=()=>state.stage==='chase'||state.stage==='leaving'||state.spare.length?[...state.men,...state.spare].filter(a=>a.model&&!a.aboard&&far(a)>12).map(a=>new V().copy(a.body.translation())):[]
+ // The one who has him, and the one nearest after that, take him along.
+ const first=(men,a)=>men.sort((x,y)=>x===a?-1:y===a?1:(x.model?far(x):99)-(y.model?far(y):99))
+ // More of them, from where he does not look.
+ state.spare=[]
+ function backup(men){
+  for(const r of [30,26,22])for(const t of [0,.5,-.5,1,-1,1.5,-1.5]){
+   const w=PI-s.yaw+PI+t,x=s.p.x+sin(w)*r,z=s.p.z+cos(w)*r,g=ph.floor(new V(x,s.p.y+1.5,z),.5,4.5)
+   if(!g||g.y<.4||ph.world.intersectionWithShape({x,y:g.y+.98,z},{x:0,y:0,z:0,w:1},new ph.R.Capsule(.55,.3)))continue
+   const i=men.length;men.push(officer('more-'+i+'-'+floor(state.clock*10),x,z,{far:true,name:'কনস্টেবল আলম',appearance:6,figure:i%2?'jamal':'rubel',h:1.71,rank:0,face:0,y:g.y+.05,facing:0,task:{k:'chase',side:i%2?2.2:-2.2}}));return
+  }
+ }
+ // Two are enough for all the rest: the others walk off, and are gone.
+ function relieve(men){
+  for(const a of men.splice(2)){state.spare.push(a);a.angry=0;const w=atan2(a.model?foot(a).x-s.p.x:1,a.model?foot(a).z-s.p.z:0);a.task={k:'go',x:s.p.x+sin(w)*45,z:s.p.z+cos(w)*45,pace:2.2,stop:1};a.off=state.clock}
+ }
+ function*chase(men){try{return yield*chase_(men)}finally{state.grip=s.grabbed=0;state.hidden=0;relieve(men)}}
  function*chase_(men){
-  state.grip=0;let near=0,gone=0,off=0,cry=0,water=0,met=false,t=0
+  state.grip=0;let near=0,gone=0,off=0,cry=0,water=0,met=false,t=0,run=0,cling=0
+  state.hidden=0;state.calling=0;state.last_=null;for(const a of men)if(a.task)a.task.there=false
   for(;;){
    const dt=yield,up=men.filter(a=>a.model&&!a.fall),d=min(99,...up.map(a=>far(a)))
    if((cry-=dt)<0&&d<20&&up.length){cry=4.5+Math.random()*3;say(pick(up),men.some(a=>a.angry>0)?LINES.fight:LINES.chase,2.2)}
-   for(const a of up)if(far(a)>88||foot(a).y<-1.5)nearer(a)
+   for(const a of up)if(!a.wet&&(far(a)>88&&!(met&&state.hidden>0)||foot(a).y<-1.5))nearer(a)
    for(const a of men)if(a.task?.k!=='chase')a.task={k:'chase',side:men.indexOf(a)?1.1:-1.1}
    off=moving()&&d>9?off+dt:max(0,off-dt);if(off>2.2)return 'drive'
-   if(s.boating||s.swim){water+=dt;if(water>120)return 'lost';if(water>4&&water%11<dt&&d<20&&up.length)say(up[0],['পানি থেইকা উঠ!','কতক্ষণ পানিতে থাকবি? উঠ!'])}
+   if(s.boating||s.swim){water+=dt;if(water>4&&water%11<dt&&d<20&&up.length)say(up[0],['পানি থেইকা উঠ!','কতক্ষণ পানিতে থাকবি? উঠ!'])}
    // Until they have seen him they go where he was said to be.
-   met||=d<18;t+=dt;gone=!met&&t<45&&d<90?0:d>60||d>32&&!up.some(a=>far(a)<50&&walk.sees(foot(a),s.p,a.body))?gone+dt:max(0,gone-dt*2);if(gone>32)return 'lost'
+   // After that only what they see counts. Out of their sight the stars flash and
+   // they search round the place where he was seen last; long enough, and he is rid
+   // of them, the longer the more he is wanted.
+   t+=dt;if((gone-=dt)<=0){gone=.2;const on=up.some(a=>far(a)<7||far(a)<(s.short||s.stoop?26:46)&&walk.sees(foot(a),s.p,a.body));met||=on&&d<30
+    state.seen=on||!met&&t<45&&d<90}
+   if(state.seen){state.hidden=max(0,min(state.hidden,2)-dt*4);if(!state.hidden)state.last_={x:s.p.x,z:s.p.z}}else{state.hidden+=dt;state.last_??={x:s.p.x,z:s.p.z}}
+   state.escape=[0,20,30,42][level()];if(state.hidden>state.escape)return 'lost'
+   // Running from them in plain sight makes it worse, and more of them come.
+   if(state.seen&&met&&!state.give)run+=dt;if(run>35&&state.more<2&&level()<3){run=0;state.more++}
+   if(met&&level()>1&&men.length<1+level()&&!state.give&&t>(state.calling||0)){state.calling=t+7;backup(men)}
    if(!up.length){if((near-=dt)<-25)return 'lost';continue}
    // They take him only when he lets them: hands up, or standing there and
    // waiting for it. One who moves or fights tears himself loose.
    const willing=state.give||state.idle>2.4
    // Hands on him: the hold grows firmer as long as they stay close, with two of
    // them and when he is out of breath sooner. Getting clear, he shakes it off.
-   {const on=foot_=>!s.riding&&!police.driving&&!s.boating&&!s.swim&&!s.vault&&!s.jumpStage&&s.ground&&abs(foot_.y-s.p.y)<.8
-    const n=up.filter(b=>!(b.stun>45)&&!b.knock&&far(b)<1.42&&on(foot(b))).length
+   {const on=foot_=>!s.riding&&!police.driving&&!s.boating&&!s.vault&&!s.jumpStage&&(s.ground||s.swim)&&abs(foot_.y-s.p.y)<.95
+    const n=up.filter(b=>!(b.stun>45)&&!b.knock&&far(b)<(s.swim?1.6:1.42)&&on(foot(b))).length
     if(n&&!willing){state.grip+=dt*(n>1?.44:.25)*(1.45-.7*min(1,(s.stamina??100)/100))*(s.speed>2.6?.5:1);if(state.grip>.12)s.stamina=max(0,(s.stamina??100)-dt*9)}
     else state.grip=max(0,state.grip-dt*.8);s.grabbed=n?min(1,state.grip):0}
    state.pinned=false
+   // Holding on to the boat till he has to leave it.
+   if(s.boating){const v=s.p.distanceTo(state.boat||s.p)/dt;state.boat=s.p.clone();cling=up.some(a=>far(a)<2.9)&&v<1.6?cling+dt:max(0,cling-dt);if(cling>(state.give?.6:2.2)&&ph.boats.mode==='pilot'){cling=0;say(up[0],LINES.lean,1.8);ph.boats.toggle()}}else state.boat=null
    // Up on a bench or a low wall he is within arm's reach a little farther off.
    for(const a of up)a.grab=far(a)<2.7&&s.speed<.6&&abs(foot(a).y-s.p.y)<1.45?(a.grab||0)+dt:0
-   const a=up.find(a=>(far(a)<1.28||a.grab>1.3)&&abs(foot(a).y-s.p.y)<(s.jumpStage?.6:1.45))
+   const a=up.find(a=>(far(a)<(s.swim?1.6:1.28)||a.grab>1.3)&&abs(foot(a).y-s.p.y)<(s.jumpStage?.6:1.45))
    if(!a){near=max(0,near-dt);continue}
    // Off the saddle or out of the car first.
    if(!willing&&state.grip<1){
@@ -502,12 +563,12 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(s.riding){if(abs(ph.transport?.cart?.speed||0)<1.4)ph.transport.ride.toggle();continue}
    if(s.pushing&&ph.transport?.id==='tiller'){ph.transport.ride.toggle();continue}
    if(s.rest){if(s.rest==='down'&&s.seated)s.rest='up';continue}
-   if(s.boating||s.swim||s.vault||s.jumpStage||s.pushing||!s.ground)continue
+   if(s.boating||s.vault||s.jumpStage||s.pushing||!s.ground&&!s.swim)continue
    if(s.fall>0){near=.5;continue}
-   if(state.grip>=1){s.strike=null;if(a!==men[0])men.reverse();return 'caught'}
+   if(state.grip>=1){s.strike=null;first(men,a);return 'caught'}
    if(s.strike&&!state.give){near=max(0,near-dt);continue}
    near+=dt*(state.give?3:s.speed<2?1.7:.75)*(up.length>1&&up.every(b=>far(b)<1.6)?1.4:1)
-   if(near>.55){if(a!==men[0]){men.reverse()}return 'caught'}
+   if(near>.55){first(men,a);return 'caught'}
   }
  }
  // ---- taken -----------------------------------------------------------------------------
@@ -573,12 +634,31 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   if(!shotOf)return;const f=shotOf;if((f.t-=dt)<0||abs(s.yaw-f.last)>1e-4||s.first||s.custody!=='held'){shotOf=null;return}
   s.yaw+=T.MathUtils.clamp(diff(f.yaw(),s.yaw)*min(1,2.1*dt),-1.5*dt,1.5*dt);f.last=s.yaw
  }
+ // Out of the water first, between the two of them, to the nearest bank he can climb.
+ function*landing(A,B){
+  A.task={k:'escort',off:[.62,-.22],grip:'arm'};if(B?.model)B.task={k:'escort',off:[-.62,-.22],grip:'right',beside:true};say(A,LINES.grab,2.2)
+  const near=state.car?.ai?.at||s.p;let best=null,least=1e9
+  for(let i=0;i<28;i++){const t=i*PI/14;for(let r=1.5;r<70;r+=1.5){
+   const x=s.p.x+sin(t)*r,z=s.p.z+cos(t)*r;if(ground(x,z)<1.1||bank(x,z)<0)continue
+   const X=x+sin(t)*1.2,Z=z+cos(t)*1.2,top=ph.floor(new V(X,8,Z),0,8)?.y
+   // Not under a bridge or a landing stage.
+   if(top!==undefined&&top-ground(X,Z)>.5)break
+   const k=r+.12*hypot(X-near.x,Z-near.z)+(walk.clear({x:s.p.x,y:0,z:s.p.z},x,z,ph.actor.body)?0:14);if(k<least){least=k;best={x:X,z:Z}}break}}
+  if(best)yield*lead(best.x,best.z,{direct:true,pace:1.7,stop:.5,most:14+least*1.6})
+  if(inWater()&&best){const y=ph.floor(new V(best.x,3,best.z),.5,4)?.y??ground(best.x,best.z);yield*fade(()=>{s.p.set(best.x,y+.02,best.z);ph.place()})}
+  yield*until(()=>[A,B].every(a=>!a?.model||!a.wet),2.5)
+ }
+ // The word across the picture, as it slows down for a moment.
+ const word=document.createElement('div');word.className='busted';word.style.cssText='position:fixed;inset:0;z-index:49;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .3s;background:linear-gradient(#0000 34%,#07122299 44%,#07122299 56%,#0000 66%);color:#7fb2ff;font:800 clamp(30px,8vh,64px) system-ui,sans-serif;letter-spacing:.02em;text-shadow:0 2px 10px #000'
+ word.textContent='ধরা পড়েছেন';document.body.append(word);let worded=0
+ function busted(){worded=2.3;word.style.opacity=1;s.stop={t:.7,k:.4}}
  function*arrest(men){
   const [A,B]=men,car=state.car
   s.custody='held';state.grip=s.grabbed=0;stopAll();state.give=false;state.stage='held';for(const a of men){a.angry=0;a.guard=0;a.strike=null}
   // Written down now, so that leaving the game is no way out of it.
   const sentence=level();s.jail={left:[0,45,75,120][sentence],level:sentence,from:'caught'};c.save()
   if(car)car.siren=false
+  busted();if(inWater())yield*landing(A,B)
   yield*cuff(A,B)
   yield*search(A);say(A,LINES.cuffed)
   A.task={k:'escort',grip:'arm'};film(clearView,.9,30)
@@ -659,7 +739,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   A.task={k:'escort',off:[0,-.56],grip:'wrists'};yield*until(()=>far(A)<.8,1.5);yield*rest(.1);click();want=0;yield*until(()=>cuffed<.5,2);click();yield*until(()=>cuffed<=.02,2)
   A.task={k:'go',x:DOOR.x+.05,z:84.55,pace:2.4,yaw:PI};yield*until(()=>A.task.done&&foot(A).z>84.0,6)
   state.cell=0;yield*rest(.3);click();s.meet=null;s.custody='cell'
-  say(A,LINES.cell[1]);s.jail.from='cell';s.jail.left=max(s.jail.left,20);state.heat=0;hurt.clear();state.grave=0;c.save()
+  say(A,LINES.cell[1]);s.jail.from='cell';s.jail.left=max(s.jail.left,20);state.heat=0;hurt.clear();state.grave=0;state.more=0;c.save()
   yield*rest(1.5);A.task={k:'go',x:104.4,z:84.9,pace:1.1,yaw:PI*.9}
   yield*jail(A)
  }
@@ -736,9 +816,11 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   ph.ways.standing=police.cars.filter(a=>!a.away&&Math.hypot(a.g.position.x-s.p.x,a.g.position.z-s.p.z)<70&&!(a.ai&&a.ai.speed>.5)).map(a=>{const v=ahead_.set(0,0,1).applyQuaternion(a.g.quaternion),l=hypot(v.x,v.z)||1;return [a.g.position.x,a.g.position.z,v.x/l,v.z/l,.95,2.45]});ph.ways.tick(2.4)
   state.clock+=dt
   // How long he has done nothing to get away.
-  const w=wheels(),stirs=hypot(input.x,input.y)>.18||s.strike||s.vault||s.jumpStage||s.fall>0||s.boating||s.swim||(w?abs(w.speed)>1:s.speed>.75&&!s.stumble)
+  const w=wheels(),stirs=hypot(input.x,input.y)>.18||s.strike||s.vault||s.jumpStage||s.fall>0||(w?abs(w.speed)>1:s.speed>.75&&!s.stumble)
   state.idle=stirs?0:(state.idle||0)+dt
   counter(dt)
+  if(worded>0&&(worded-=dt)<=0)word.style.opacity=0
+  for(const a of [...state.spare])if(!a.model||far(a)>24||state.clock-a.off>45){state.spare.splice(state.spare.indexOf(a),1);people.dismiss(a)}
   // A car left somewhere is fetched back once he is far from it.
   for(const a of police.cars)if(!a.civil&&a.taken&&!police.driving&&!a.ai&&a!==state.car){const p=a.g.position;if(hypot(p.x-YARD.x,p.z-91)<8||hypot(p.x-s.p.x,p.z-s.p.z)>95){if(hypot(p.x-YARD.x,p.z-91)>=8)police.garage(a);a.taken=false;if(state.stolen===a)state.stolen=null}}
   if(!state.started){state.started=true;if(s.jail){state.play=resume();state.play.next()}}
@@ -776,9 +858,16 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   if(!state.stage&&hurt.size>1&&hurt.size<MANY&&state.clock-(state.last||0)<12)return show('মারামারি '+bn(hurt.size)+'/'+bn(MANY))
   if(state.stage==='called')return show(star)
   if(state.stage==='coming')return show(star+(d?' '+bn(Math.round(d/10)*10)+' মি':''),d&&d<45&&!s.riding&&!police.driving&&!state.give?[['আত্মসমর্পণ',()=>{state.give=true}]]:[])
+  if(state.stage==='chase'&&state.hidden>.6)return show((state.clock%.8<.4?star:'☆☆☆')+' লুকান '+bn(ceil(max(0,state.escape-state.hidden)))+' সে')
   if(state.stage==='chase')return show(star+(state.grip>.12?' ছুটে যান!':''),!state.give&&!s.riding&&!police.driving&&!s.boating?[['আত্মসমর্পণ',()=>{state.give=true}]]:[])
   if(state.stage==='search')return show(star+' লুকান')
   show('')
+ }
+ // For the little map: where they are, and where they look for him.
+ s.law=()=>{
+  if(!['coming','chase','search','called'].includes(state.stage)||s.custody)return null
+  const at=state.men.filter(a=>a.model&&!a.aboard).map(a=>{const p=foot(a);return [p.x,p.z]}),q=state.car?.ai?.at;if(q&&state.men.some(a=>a.aboard))at.push([q.x,q.z])
+  return {at,red:state.clock%.7<.35,around:state.stage==='chase'&&state.hidden>1?state.last_:null}
  }
  return {tick,theft,touched,crime,call,other,state,get field(){return field},get free(){return free()},get due(){return free()&&due()},get cuffed(){return cuffed},desk,guard}
 }

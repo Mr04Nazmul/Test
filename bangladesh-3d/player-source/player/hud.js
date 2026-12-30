@@ -54,6 +54,11 @@ function map(canvas,s,large,patch){
    ctx.font='bold '+(large?26:27)+'px sans-serif';ctx.fillStyle='#fff6df'
    ctx.fillText(large?String(j+1):sign,r+(a-x)*scale,r+(b-z)*scale)
  }
+ // The police after him, red and blue; and round what place they look for him.
+ const law=s.law?.();if(law){
+  if(law.around){ctx.beginPath();ctx.arc(r+(law.around.x-x)*scale,r+(law.around.z-z)*scale,20*scale,0,7);ctx.fillStyle='#4f8dff55';ctx.fill()}
+  for(const [a,b] of law.at){const u=(a-x)*scale,v=(b-z)*scale,l=Math.hypot(u,v),k=!large&&l>r-14?(r-14)/l:1;ctx.beginPath();ctx.arc(r+u*k,r+v*k,large?7:9,0,7);ctx.fillStyle=law.red?'#ff4040':'#3f7dff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke()}
+ }
  ctx.translate(r+(s.p.x-x)*scale,r+(s.p.z-z)*scale);ctx.rotate(s.yaw);ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(15,16);ctx.lineTo(0,9);ctx.lineTo(-15,16);ctx.closePath();ctx.strokeStyle='#43341d';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#ffda30';ctx.fill();ctx.resetTransform()
 }
 export function hud(s,c,canvas){
