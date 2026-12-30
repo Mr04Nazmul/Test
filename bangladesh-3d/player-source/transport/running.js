@@ -235,6 +235,10 @@ export function running(
           motor *
           Math.max(0, 1 - (Math.abs(speed) / (walking ? 1.42 : top)) ** 4);
         drive = w.name === "Front" ? 0 : (push - foot * 150 * Math.max(0, 1 - (Math.min(0, speed) / 1.1) ** 2)) / (track ? 2 : 1);
+        // Three wheels parked on the grass of the verge: he stands on the pedals to
+        // get them on to the road. Faster than a walk that does not help.
+        if (track && !cart && !walking && drive > 0)
+          drive += 1.5 * Math.max(0, roll - 0.021) * spring * 0.9 * motor * Math.max(0, 1 - (speed / 3.4) ** 2);
         resistance =
           clamp(long * 16, 1) *
             (roll * spring +

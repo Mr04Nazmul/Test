@@ -580,6 +580,21 @@ function sampleDisplay(ms){
  if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height
  displayFrames=0;lastDisplay=ms
 }
+// A fault in one step must not leave a frozen picture. Most pass with the step;
+// after one inside the physics nothing moves again, so the game goes on from its
+// last save (every four seconds), though never twice within half a minute.
+let faults=0
+function advance(dt){
+  try{game.update(dt,!!opening?.holding);faults=0}catch(e){
+    console.error(e)
+    if(!(e instanceof WebAssembly.RuntimeError)&&++faults<60)return
+    try{
+      if(Date.now()-(+sessionStorage.getItem('rupnagar-restart')||0)<30000)return
+      sessionStorage.setItem('rupnagar-restart',Date.now())
+    }catch{return}
+    location.reload()
+  }
+}
 function draw(ms) {
   if(phonePortrait.matches&&playing&&!capture){last=ms;lastDisplay=displayFrames=0;requestAnimationFrame(draw);return}
   if (pendingResize) { resize(); pendingResize = false; }
@@ -588,7 +603,7 @@ function draw(ms) {
   time.value += dt;
   blow(dt, weather === 'Rain');
   fly(dt, cam);
-  if(game){game.update(dt,!!opening?.holding);if(opening){opening.update(dt);if(!opening.active)opening=null}}else if (inspect.active) inspect.update(dt);
+  if(game){advance(dt);if(opening){opening.update(dt);if(!opening.active)opening=null}}else if (inspect.active) inspect.update(dt);
   else navigate(dt);
   if (inspect.active && inspect.inside) renderer.render(inspect.target, cam);
   else {

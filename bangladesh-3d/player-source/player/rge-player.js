@@ -128,6 +128,10 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       if(!active&&human.group.visible)entry={time:0,hips:human.bones.Hips.getWorldPosition(new Vector3()),
         turns:Object.keys(figure.bones).filter(n=>human.bones[n]).map(n=>[figure.bones[n],human.bones[n].quaternion.clone()])}
       enabled=active
+      // In the water or on a vehicle nobody goes on eating: it would never end.
+      if(!active&&human.acting.id){human.acting.cancel();s.using=null;s.puff=0}
+      // Sitting on the bank and slipping in: the water has him up at once, or he never could swim.
+      if(s.swim&&(s.rest||s.seated)){human.footing.reset();human.animation.rest();s.rest=s.seated=s.bench=s.seek=null;s.lay=false}
       human.group.position.copy(ph.actor.body.translation())
       human.model.rotation.y=s.angle
       // The figure of the vehicle and this one are the same man in the same pose.
