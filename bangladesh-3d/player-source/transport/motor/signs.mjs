@@ -44,10 +44,11 @@ const sheets={
   line(1420,1280,600,190,'color:#ffd43a;font-size:120px','জরুরি ৯৯৯'),
   checks(0,1500,2048,130,'#f2f3f2','#123a86',32),
   dial(0,1660,380,180,20,'km/h'),dial(400,1660,380,8,1,'x1000 r/min'),
- ]}
+ ],
+ family:[plate(0,780,1000,480,'#f4f3ec','#111','রূপনগর-ঘ','১৫-৪২০৭'),dial(0,1660,380,200,20,'km/h'),dial(400,1660,380,7,1,'x1000 r/min')]}
 const font=fs.readFileSync(process.argv[2]).toString('base64')
 const b=await chromium.launch({executablePath:process.env.CHROME}),p=await b.newPage({viewport:{width:2048,height:2048},deviceScaleFactor:.5})
-for(const [n,cells] of Object.entries(sheets)){
+for(const [n,cells] of Object.entries(sheets).filter(([n])=>!process.argv[3]||n===process.argv[3])){ // one alone: its name last
  await p.setContent(`<style>@font-face{font-family:Bangla;font-weight:100 900;src:url(data:font/woff2;base64,${font})}*{box-sizing:border-box;margin:0}body{width:2048px;height:2048px;font-family:Bangla,Arial,'Liberation Sans',sans-serif;font-weight:700}.plate,.line{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}.plate{flex-direction:column;border:10px solid;border-radius:30px;line-height:1.25}.line{line-height:1.3}</style>${cells.join('')}`)
  await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:here+n+'.png',omitBackground:true})
 }

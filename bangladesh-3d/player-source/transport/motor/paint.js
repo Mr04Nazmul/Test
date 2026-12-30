@@ -11,10 +11,13 @@ export function dress(model, id) {
   model.traverse((o) => {
     if (o.isMesh && o.material.name === "Paint") o.material = own ??= o.material.clone();
   });
+  if (!own || !coats[id]) return null; // painted as they came
   const first = own.color.clone();
   return ({ p, place }) => {
     const n = Math.abs(Math.round(p.x * 7.3) * 31 + Math.round(p.z * 5.1) * 17), list = coats[id];
-    if (place === "bazaar" && n % 2) own.color.copy(first);
+    // What carries people for hire is green and stays green, whoever sits in it.
+    if (place === "taken" && id === "cng") own.color.set(list[0]);
+    else if (place === "bazaar" && n % 2) own.color.copy(first);
     else own.color.copy(new Color(list[n % list.length]));
   };
 }

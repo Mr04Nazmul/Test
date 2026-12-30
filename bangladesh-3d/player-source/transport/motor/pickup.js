@@ -3,7 +3,9 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import url from "./pickup.glb?url";
-export const load = async () => { const kit = (await new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene; rear(kit); return kit; };
+import own from "./family.glb?url";
+// `family`: the closed car of the same make, without what the police have added.
+export const load = async (family = false) => { const kit = (await new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder).loadAsync(family ? own : url)).scene; if (!family) rear(kit); return kit; };
 
 // The gate in the tail comes off the body and gets a hinge at its left side; the
 // hoops are drawn up, so that a grown man can sit on the bench under them.
@@ -85,7 +87,7 @@ export function vehicle(scene, covered, kit) {
   if (covered) g.add(canvas());
   const get = (n) => model.getObjectByName(n);
   return {
-    g, rim: get("Rim"), tail: get("Tail"), steps: get("Steps"),
+    g, rim: get("Rim"), tail: get("Tail") ?? new T.Group(), steps: get("Steps") ?? new T.Group(),
     doors: [1, -1].map((side) => ({ door: get(side > 0 ? "DoorL" : "DoorR"), side })),
     wheels: [["FrontL", 1, 1], ["FrontR", 1, -1], ["RearL", -1, 1], ["RearR", -1, -1]].map(([n, z, side]) => ({ wheel: get(n), z, side })),
     lights: { head: own.LampHead, brake: own.LampBrake, blink1: own.LampBlinkL, "blink-1": own.LampBlinkR, bar1: own.LampBarL, "bar-1": own.LampBarR },

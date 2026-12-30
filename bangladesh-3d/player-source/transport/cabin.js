@@ -328,6 +328,8 @@ export function slidingOver() {
   };
 }
 
+// How much quicker than at leisure he gets in and out.
+const QUICK = 1.8;
 export function cabin(s, ph, man) {
   const figure = createFigure(man);
   const steer = -1; // The wheel is on the right.
@@ -528,13 +530,13 @@ export function cabin(s, ph, man) {
         off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
       if (last && l < 0.17 && Math.abs(off) < 0.5 && s.speed < 0.44) return board(car);
       s.walkTo = {
-        go: d.multiplyScalar((last ? clamp(l * 2.6, l > 0.05 ? 0.26 : 0, 1.35) : 1.35) / Math.max(0.01, l)),
+        go: d.multiplyScalar((last ? clamp(l * 3.2, l > 0.05 ? 0.3 : 0, 2.6) : 2.6) / Math.max(0.01, l)),
         face: last && l < 0.6 ? face : null,
       };
     },
     tick(dt) {
       if (!this.driving) return false;
-      t += dt;
+      t += dt * QUICK;
       if (state === "in" && t >= clip.time) {
         if (k !== steer) {
           state = "over";

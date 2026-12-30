@@ -394,7 +394,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   state.stage='called';yield*rest(1)
   // Here at their own door: they come out and run, no car is needed for that.
   if(!wheels()&&!state.stolen&&hypot(s.p.x-YARD.x,s.p.z-YARD.z-6)<NEAR){const end=yield*sally();if(end!=='car')return end}
-  const car=police.cars.filter(a=>!(police.driving&&police.seat.car===a)&&(!police.seat.car||police.seat.state==='out'||police.seat.car!==a)).sort((a,b)=>hypot(a.g.position.x-YARD.x,a.g.position.z-91)-hypot(b.g.position.x-YARD.x,b.g.position.z-91))[0]
+  const car=police.cars.filter(a=>!a.civil&&!(police.driving&&police.seat.car===a)&&(!police.seat.car||police.seat.state==='out'||police.seat.car!==a)).sort((a,b)=>hypot(a.g.position.x-YARD.x,a.g.position.z-91)-hypot(b.g.position.x-YARD.x,b.g.position.z-91))[0]
   if(!car){state.stage=null;return}
   state.car=car;state.calls++;state.close=false;state.idle=0
   // Near the station he sees them run out to the car and get in.
@@ -712,14 +712,14 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  let bars=0
  const ahead_=new V()
  function tick(dt,input){
-  ph.ways.standing=police.cars.filter(a=>Math.hypot(a.g.position.x-s.p.x,a.g.position.z-s.p.z)<70&&!(a.ai&&a.ai.speed>.5)).map(a=>{const v=ahead_.set(0,0,1).applyQuaternion(a.g.quaternion),l=hypot(v.x,v.z)||1;return [a.g.position.x,a.g.position.z,v.x/l,v.z/l,.95,2.45]});ph.ways.tick(2.4)
+  ph.ways.standing=police.cars.filter(a=>!a.away&&Math.hypot(a.g.position.x-s.p.x,a.g.position.z-s.p.z)<70&&!(a.ai&&a.ai.speed>.5)).map(a=>{const v=ahead_.set(0,0,1).applyQuaternion(a.g.quaternion),l=hypot(v.x,v.z)||1;return [a.g.position.x,a.g.position.z,v.x/l,v.z/l,.95,2.45]});ph.ways.tick(2.4)
   state.clock+=dt
   // How long he has done nothing to get away.
   const w=wheels(),stirs=hypot(input.x,input.y)>.18||s.strike||s.vault||s.jumpStage||s.fall>0||s.boating||s.swim||(w?abs(w.speed)>1:s.speed>.75&&!s.stumble)
   state.idle=stirs?0:(state.idle||0)+dt
   counter(dt)
   // A car left somewhere is fetched back once he is far from it.
-  for(const a of police.cars)if(a.taken&&!police.driving&&!a.ai&&a!==state.car){const p=a.g.position;if(hypot(p.x-YARD.x,p.z-91)<8||hypot(p.x-s.p.x,p.z-s.p.z)>95){if(hypot(p.x-YARD.x,p.z-91)>=8)police.garage(a);a.taken=false;if(state.stolen===a)state.stolen=null}}
+  for(const a of police.cars)if(!a.civil&&a.taken&&!police.driving&&!a.ai&&a!==state.car){const p=a.g.position;if(hypot(p.x-YARD.x,p.z-91)<8||hypot(p.x-s.p.x,p.z-s.p.z)>95){if(hypot(p.x-YARD.x,p.z-91)>=8)police.garage(a);a.taken=false;if(state.stolen===a)state.stolen=null}}
   if(!state.started){state.started=true;if(s.jail){state.play=resume();state.play.next()}}
   if(free()){
    if(state.witness!==undefined&&state.witness!==null&&(state.witness-=dt)<0){state.witness=null;if(state.heat>=1)call(null)}
@@ -729,7 +729,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
    if(state.clock-(state.last||0)>150&&(hurt.size||state.grave)){hurt.clear();state.grave=0}
   }else state.witness=state.ring=null
   if(state.play){const r=state.play.next(dt);if(r.done){state.play=null;if(!s.custody&&state.stage!=='free')state.stage=null}}
-  for(const a of police.cars)a.ai?.tick(dt)
+  for(const a of police.cars)if(!a.civil)a.ai?.tick(dt)
   bars=T.MathUtils.damp(bars,state.cell?1:0,3.2,dt);if(abs(bars-(state.barsAt??-1))>.0004)police.cell((state.barsAt=bars)*1.72)
   // At the desk he sits again when there is nothing to do.
   if(desk.model&&!desk.aboard&&!desk.fall&&!(desk.angry>0)&&!state.play&&far(desk)>4){const f=foot(desk);if(hypot(f.x-YARD.x,f.z-YARD.z+4.85)<.9)sitting(desk,deskSeat,true);else desk.task={k:'go',x:YARD.x,z:YARD.z-5.55,pace:1.4,stop:.7}}

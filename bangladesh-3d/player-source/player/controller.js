@@ -20,7 +20,7 @@ const V=T.Vector3,Y=new V(0,1,0),{sin,cos,PI,min,max,abs}=Math,clamp=T.MathUtils
 const SWING=1.75
 const spawn=[-32,2.15,100]
 export const vehicle=new URLSearchParams(location.search).get('transport')
-export const cartMode=review&&['roadster','rickshaw','van','handcart','cng','commuter','naked','sport'].includes(vehicle)
+export const cartMode=review&&['roadster','rickshaw','van','handcart','cng','commuter','naked','sport','easybike','porag','tractor'].includes(vehicle)
 const savedVillage=cartMode&&new URLSearchParams(location.search).has('villageSave')&&!new URLSearchParams(location.search).has('ghat')
 export const key=second?'amar.henley.2':cartMode&&!savedVillage?'amar.handcart.1':review?'amar.motion.1':'amar.player.1'
 export const items=['hoe','seed','can','rice','water','fruit','tea','rod','broom','phone','book','crop','fish']
@@ -393,7 +393,7 @@ export function controller(s,ph,bank){
    const off=Math.atan2(sin(s.seek.angle-s.angle),cos(s.seek.angle-s.angle))
    if(l<.07&&abs(off)<.12&&s.speed<.3){s.bench=s.seek.floor?null:s.seek;s.rest='down';s.seek=null;desired.setScalar(0)}
   }
-  const most=s.dodge?4.4:s.meet?.law?max(pace,2.9):close?2.3:s.strike?.hold?2.6:pace
+  const most=s.dodge?4.4:s.meet?.law?max(pace,2.9):close?2.3:s.strike?.hold?2.6:s.walkTo?max(pace,min(2.6,s.walkTo.go.length())):pace
   const intent=push||s.swim?null:{x:desired.x/most,z:desired.z/most,limit:most,run:sprint&&aside<.5,face:s.strike?close?null:s.strike.face:s.meet?s.meet.face:s.seek?s.seek.face:s.walkTo?s.walkTo.face:s.cast?Math.atan2(s.cast.dir.x,s.cast.dir.z):face,ground:s.ground,grace:grace>0,jump:false}
   if(push)v.copy(push)
   else if(locked&&!close&&!s.strike?.hold)v.setScalar(0)

@@ -1031,6 +1031,7 @@ export function districts(scene, materials) {
         const keep = solid, first = !cell.solids;
         solid = first ? (cell.solids = []) : null;
         cell.ranges = site(s, n, n).ranges;
+        for (const h of holes) hew(cell, h);
         solid = keep;
       } };
     cells.push(cell); LAZY.push(cell);
@@ -1087,6 +1088,40 @@ function widen(o) {
   }
 }
 const look = glance(9);
+// A piece broken out of a fence or a table (transport/wreck.js): every bar and
+// board that runs through the box loses that much of its length, for good.
+const holes = [], ends = [new V(), new V()], axis = new V(), inner = new T.Matrix4(), HEWN = new Set([cube, tube]);
+function hew(cell, { inv, half, at, reach }) {
+  if (!cell.ranges || cell.sphere.center.distanceTo(at) > cell.sphere.radius + reach) return 0;
+  let n = 0, colour = null;
+  for (const groups of cell.ranges) for (const [b, items] of groups) {
+    if (!HEWN.has(b.g)) continue;
+    for (let i = items.length; i--; ) {
+      const [m, c] = items[i], e = m.elements, l = [0, 4, 8].map((k) => Math.hypot(e[k], e[k + 1], e[k + 2])), k = l.indexOf(Math.max(...l)), L = l[k];
+      if (Math.hypot(e[12] - at.x, e[13] - at.y, e[14] - at.z) > L / 2 + reach) continue;
+      const thick = [0, 1, 2].filter((j) => j !== k).map((j) => l[j]); if (Math.max(...thick) > 1.3) continue; // a floor or a wall
+      axis.set(e[k * 4], e[k * 4 + 1], e[k * 4 + 2]);
+      let a = 0, z = 1; ends[0].setFromMatrixPosition(m).addScaledVector(axis, -0.5).applyMatrix4(inv); ends[1].setFromMatrixPosition(m).addScaledVector(axis, 0.5).applyMatrix4(inv);
+      for (const s of ["x", "y", "z"]) {
+        const p = ends[0][s], d = ends[1][s] - p, h = half[s] + 0.05;
+        if (Math.abs(d) < 1e-5) { if (Math.abs(p) > h) z = -1; continue; }
+        const u = (-h - p) / d, w = (h - p) / d; a = Math.max(a, Math.min(u, w)); z = Math.min(z, Math.max(u, w));
+      }
+      if (z - a < 0.02) continue;
+      const rest = [[0, a], [z, 1]].filter(([p, q]) => (q - p) * L > 0.14).map(([p, q]) => {
+        const t = (p + q) / 2 - 0.5, r = inner.copy(m).clone(), f = r.elements; for (let j = 0; j < 3; j++) { f[12 + j] += axis.getComponent(j) * t; f[k * 4 + j] *= q - p; } return [r, c];
+      });
+      items.splice(i, 1, ...rest); n += 12; colour ??= "#" + c.getHexString();
+    }
+  }
+  return { n, colour };
+}
+export function breakAway(pos, half, q) {
+  const hole = { inv: new T.Matrix4().compose(pos, q, new V(1, 1, 1)).invert(), half: half.clone(), at: pos.clone(), reach: half.length() }; let n = 0, colour = null;
+  for (const cell of cells) { const r = hew(cell, hole); if (r.n) { n += r.n; colour ??= r.colour; } }
+  if (n) { holes.push(hole); if (holes.length > 80) holes.shift(); look.soon(); }
+  return { n, colour };
+}
 export function streamDistricts(cam, q) {
   if (!look.ask(cam, q)) return;
   const radius = Math.max((q ? 135 : 86) + 48 * q, cam.position.y * 3);

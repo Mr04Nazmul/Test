@@ -6,9 +6,11 @@ import * as T from 'three'
 import {showing} from './between.js'
 import {polyline,sample,byRoad,smooth} from './school/plan.js'
 const V=T.Vector3,Q=T.Quaternion,{sin,cos,hypot,atan2,abs,min,max,PI,sqrt,tan}=Math,clamp=T.MathUtils.clamp
-const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),BASE=3.09,LOCK=.62
+const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),LOCK=.62
 export const YARD={x:102,z:87,gate:96}
-export function patrol(a,ph,{ground,ahead}){
+// `front` and `rear`: where its axles are.
+export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75}){
+ const BASE=A-B
  const {world,R}=ph,body=a.car.body,at={x:0,y:0,z:0,yaw:0,pitch:0},q=new Q(),e=new T.Euler(0,0,0,'YXZ')
  let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0
  const level=(x,z)=>abs(x-YARD.x)<7.6&&z>82&&z<YARD.gate+.1?2.056:ground(x,z)
@@ -23,8 +25,8 @@ export function patrol(a,ph,{ground,ahead}){
  }
  function put(x,z,yaw){at.x=x;at.z=z;at.yaw=yaw;at.y=level(x,z);line=turns=null;v=0;steer=0;move(1/60);body.setTranslation(at,true);body.setRotation(q,true)}
  function move(dt){
-  const fx=sin(at.yaw),fz=cos(at.yaw),front=level(at.x+fx*1.34,at.z+fz*1.34),back=level(at.x-fx*1.75,at.z-fz*1.75),k=min(1,dt*9)
-  at.y+=((front+back)/2-at.y)*k;at.pitch+=(atan2(back-front,BASE)-at.pitch)*k
+  const fx=sin(at.yaw),fz=cos(at.yaw),front=level(at.x+fx*A,at.z+fz*A),back=level(at.x+fx*B,at.z+fz*B),k=min(1,dt*9)
+  at.y+=(back+(front-back)*(-B/BASE)-at.y)*k;at.pitch+=(atan2(back-front,BASE)-at.pitch)*k
   q.setFromEuler(e.set(at.pitch,at.yaw,0));body.setNextKinematicTranslation({x:at.x,y:at.y,z:at.z});body.setNextKinematicRotation(q)
  }
  // `points` as [x, z]; ends standing at the last of them.
@@ -41,8 +43,8 @@ export function patrol(a,ph,{ground,ahead}){
   steer+=clamp(clamp(o,-LOCK,LOCK)-steer,-2.8*dt,2.8*dt)
   at.yaw+=v*tan(steer)/BASE*dt
   // It runs on its rear axle.
-  const rx=at.x-sin(at.yaw)*0,rz=at.z-cos(at.yaw)*0;at.x=rx+sin(at.yaw)*v*dt;at.z=rz+cos(at.yaw)*v*dt;spin=v*dt/.385
-  for(const w of a.car.axles){w.spin+=spin;w.y=.385}
+  const rx=at.x-sin(at.yaw)*0,rz=at.z-cos(at.yaw)*0;at.x=rx+sin(at.yaw)*v*dt;at.z=rz+cos(at.yaw)*v*dt;spin=v*dt
+  for(const w of a.car.axles){const r=w.r||.35;w.spin+=spin/r;w.y=r}
  }
  function tick(dt){
   if(!on)return

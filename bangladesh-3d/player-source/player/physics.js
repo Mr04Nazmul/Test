@@ -68,10 +68,21 @@ export async function physics(scene,p){
  const roadMaterials=new Map(roads.map(r=>[r.id,'road']))
  const material=new Map()
  const solid=(d,type)=>{let c=world.createCollider(d.setCollisionGroups(0x0008ffff));material.set(c.handle,type);return c}
- const remove=c=>{roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
+ const record=new Map()
+ const remove=c=>{record.delete(c.handle);roadType.delete(c.handle);material.delete(c.handle);world.removeCollider(c,true)}
  // The end of the land stops wheels and boats; whoever is on foot is held back without a bump.
  const EDGE=LIMIT-2.4,end=(x,z,X,Z)=>solid(R.ColliderDesc.cuboid(x,40,z).setTranslation(X,0,Z),'concrete').setCollisionGroups(0x0008fffb)
  for(const k of [-1,1]){end(1,LIMIT+2,k*(LIMIT-1),0);end(LIMIT+2,1,0,k*(LIMIT-1))}
+ const body_=o=>{const {pos:v,size:s,q,type}=o,c=solid(R.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2).setTranslation(v.x,v.y,v.z).setRotation(q),type);record.set(c.handle,o);return c}
+ // What stands within this box, as it was put there; and one of them gone for
+ // good, with what is left of it in its place.
+ function near(at,half,q){const list=[];world.intersectionsWithShape(at,q,new R.Cuboid(half.x,half.y,half.z),c=>{const o=record.get(c.handle);if(o)list.push(o);return true});return list}
+ function shatter(o,rest=[]){
+  const k=key(o.pos.x,o.pos.z),list=index.get(k),i=list?.indexOf(o)??-1;if(i<0)return false
+  list.splice(i,1);const cs=active.get(k),j=cs?.findIndex(c=>record.get(c.handle)===o)??-1;if(j>=0){remove(cs[j]);cs.splice(j,1)}
+  for(const r of rest){const n=key(r.pos.x,r.pos.z);if(!index.has(n))index.set(n,[]);index.get(n).push(r);if(active.has(n))active.get(n).push(body_(r))}
+  return true
+ }
  let prior=''
  let known=null
  function region(force=false){
@@ -82,7 +93,7 @@ export async function physics(scene,p){
   const keys=new Set()
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
    let k=id+i*10000+j;keys.add(k)
-   if(!active.has(k))active.set(k,(index.get(k)||[]).map(({pos:v,size:s,q,type})=>solid(R.ColliderDesc.cuboid(s.x/2,s.y/2,s.z/2).setTranslation(v.x,v.y,v.z).setRotation(q),type)))
+   if(!active.has(k))active.set(k,(index.get(k)||[]).map(body_))
   }
   shades(keys)
   for(let [k,cs] of active)if(!keys.has(k)){cs.forEach(remove);active.delete(k)}
@@ -280,7 +291,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
+ const simulation={R,near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,route,standing,sunk,safe,onBoard,offBoard,advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b

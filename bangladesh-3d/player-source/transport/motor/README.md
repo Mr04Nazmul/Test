@@ -30,3 +30,20 @@ fences, trees or roads:
 Autos queue at the stand (its board is `stand.js`), at the corner of the bazaar,
 the bus stop and the clinic; motorcycles stand in rows between the shops, at
 mosques, offices and schools, and in some yards.
+
+## Vehicles from the Drive folder, damage and fares
+
+`from-drive.py` turns the two battery rickshaws (`easybike`, `porag`), the power
+tiller and the tractor of the Drive folder into the format of the others: named
+nodes for wheels, bars and lamps, small textures. `family.py` builds the car of
+the rich house. `bake-crash.py` makes the sounds of sheet metal, wood and the
+electric motor.
+
+`../wreck.js`: what a crash does. The vehicle is dented where it was hit, glass
+cracks, lamps go dark, fences, benches and tables break; only a hard blow hurts
+the rider (`../accident.js`).
+
+`../../player/village/fares.js`: drivers for hire. Somebody waits at the roadside,
+says where to, agrees on the price, is driven to that very place, pays and goes
+in; the driver turns back for the next one. The family's car waits while they
+see to their affairs and takes them home.

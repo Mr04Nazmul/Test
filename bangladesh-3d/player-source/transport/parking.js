@@ -11,7 +11,7 @@ export function parking(primary) {
   const list = [];
   function add(id, place, x, z, yaw, first = false) {
     const p = new V(x, 2.15, z);
-    const apart = (a) => (isMotor(id) && isMotor(a.id) ? 1.1 : isMotor(a.id) || isMotor(id) ? (id === "roadster" && a.id !== "cng" ? 2.2 : 2.9) : 3.85);
+    const apart = (a) => (isMotor(id) && isMotor(a.id) ? 1.1 : isMotor(a.id) || isMotor(id) ? (id === "roadster" && isMotor(a.id) && make(a.id).wheels < 3 ? 2.2 : 2.9) : 3.85);
     if (list.some((a) => a.p.distanceTo(p) < apart(a))) return;
     list.push({
       id,
@@ -29,7 +29,7 @@ export function parking(primary) {
   );
   // Autos queue at their stand, motorcycles stand in rows between the shops, in
   // yards and before offices: each spot measured by motor/find-spots.mjs.
-  for (const [id, place, x, z, yaw] of spots) add(id, place, x, z, yaw);
+  for (const [id, place, x, z, yaw] of spots) if (id !== "family") add(id, place, x, z, yaw);
   if (isMotor(primary)) add(primary, "bazaar", -32.01, 98.9, Math.PI / 2, true);
   // Face along the road with the mounting side away from the building.
   let home = 0,
@@ -87,6 +87,8 @@ export function parking(primary) {
 }
 
 export function streamParking(all, list, s, ph) {
+  // Somebody has seen to the engine by the time he is back; the dents remain.
+  const keep = (u) => { const a = ph.wreck?.wounds.get(u.cart)?.save(); if (a) a.whole = Math.max(0.6, a.whole); return a; };
   const zero = new V();
   let prior = null,
     again = 0;
@@ -121,6 +123,9 @@ export function streamParking(all, list, s, ph) {
     slot.used = true;
     u.model.visible = true;
     u.dress?.(slot);
+    // As it was left there: the dents stay in it.
+    const old = ph.wreck?.wounds.get(u.cart);
+    if (old || slot.bent) ph.wreck?.wound(u.cart, u.model, u.id).mend(slot.bent);
     return true;
   }
   for (const u of all) {
@@ -128,11 +133,13 @@ export function streamParking(all, list, s, ph) {
     u.model.visible = false;
     u.panel.hidden = true;
   }
+  stream.look = () => (prior = null);
   // Takes `u` from wherever it stands and puts it into `slot`.
   stream.put = (u, slot) => {
     if (u.slot) {
       u.slot.p.copy(u.cart.body.translation());
       u.slot.q.copy(u.cart.body.rotation());
+      u.slot.bent = keep(u);
       u.slot.live = null;
     }
     list.push(slot);
@@ -153,6 +160,7 @@ export function streamParking(all, list, s, ph) {
       if (u.slot.p.distanceTo(s.p) > 24) {
         // Nobody leaves it lying in the road for long.
         if (lying(b)) u.slot.q.setFromAxisAngle(new V(0, 1, 0), new T.Euler().setFromQuaternion(u.slot.q, "YXZ").y);
+        u.slot.bent = keep(u);
         u.slot.live = null;
         u.slot = null;
         u.model.visible = false;

@@ -36,6 +36,7 @@ export const LINES={
  robAfraid:['নেন ভাই, নিয়া যান, মাইরেন না!','আমারে ছাইড়া দেন ভাই!'],
  robChase:['চোর! চোর! আমার রিকশা নিয়া গেল!','ওই খাড়া! আমার রিকশা দে!','ধর ধর! রিকশা চোর!'],
  robFight:['রিকশায় হাত দিলি ক্যান!','আইজ তোরে ছাড়ুম না!'],
+ robCar:['চোর! চোর! আমার গাড়ি নিয়া গেল!','ওই খাড়া! আমার গাড়ি দে!'],
  robKind:['আস্তে চালাইয়েন ভাই, পরে ফেরত দিয়েন','ভাই, এইডাই আমার রুজি, ফেরত দিয়েন কিন্তু'],
  again:['আবার আইতেছে! পালাই!','আমারে ছাইড়া দেন!','ও মা, পিছে পিছে আসে!'],
  calm:['উফ! বাঁচলাম…','ওইদিকে আর যামু না','লোকটা ভালো না, দূরে থাকি','বুকটা এখনো ধড়ফড় করতেছে','অন্য রাস্তা দিয়া যাই'],
@@ -83,7 +84,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  // Girls and the women who teach do not quarrel with him: they are afraid.
  const lady=p=>p.a.kind==='girl'||!!p.a.teacher&&['02','04'].includes(p.a.look)
  const cry=p=>p.a.teacher?'বাঁচান! বাঁচান!':pick(LINES.afraid)
- const kindOf=p=>p.par?p.a.role==='woman'?'w':p.a.student?'b':p.a.i%2?'m1':'m2':p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
+ const kindOf=p=>p.stray?.guest||p.stray?.car?'rk':p.par?p.a.role==='woman'?'w':p.a.student?'b':p.a.i%2?'m1':'m2':p.a.seller?'se':p.a.teacher?['02','04'].includes(p.a.look)?'tf':'tm':p.rider||p.stray||!p.a.kind?'rk':p.a.kind==='girl'?'g':'b'
  function words(){for(const b of boxes)if(b.p&&(now()>b.until||b.p.dist>18||s.visit&&!b.p.leg?.sermon))b.p=null}
  // ---- on his own feet, away from the plan -----------------------------------
  const ray=new R.Ray({x:0,y:0,z:0},{x:0,y:0,z:0})
@@ -184,7 +185,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   },
   // Runs after his own rickshaw.
   chase(p,a,dt){
-   const d=hypot(me.x-a.x,me.z-a.z);if(d>2&&a.t<13&&d<30){walk(p,a,me.x,me.z,3.7,dt,1.5);if(a.t>(a.cry||0)){a.cry=a.t+3.2;say(p,pick(LINES.robChase))}if(a.stuck>1)a.t=13;return}
+   const d=hypot(me.x-a.x,me.z-a.z);if(d>2&&a.t<13&&d<30){walk(p,a,me.x,me.z,3.7,dt,1.5);if(a.t>(a.cry||0)){a.cry=a.t+3.2;say(p,pick(p.stray?.car?LINES.robCar:LINES.robChase))}if(a.stuck>1)a.t=13;return}
    stand(a,'scold',dt);if(a.t>18||d>30){a.k='idle';a.t=0}else if(!a.end){a.end=true;say(p,pick(LINES.scolds))}
   },
   idle(p,a,dt){a.v=0;a.clip='idle';if(gap(p)<5)face(a,dt)},
@@ -266,7 +267,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  }
  function rob(k,left){ // the puller after his rickshaw has been taken
   const n=k.nature;if(n==='afraid'){say(left,pick(LINES.robAfraid));left.act={...blank(left),k:'flee',far:9,sx:left.px,sz:left.pz}}
-  else if(n==='tough'){say(left,pick(LINES.robFight));left.act={...blank(left),k:'fight',long:16,runs:true,wait:.4}}
+  else if(n==='tough'){say(left,pick(k.car?LINES.robCar:LINES.robFight));left.act={...blank(left),k:'fight',long:16,runs:true,wait:.4}}
   else if(n==='kindly'){say(left,pick(LINES.robKind),4);left.act={...blank(left),k:'idle'}}
   else{left.act={...blank(left),k:'chase'}}
   ph.law?.other('rob',3);ph.memory?.wrong('rob',left)
@@ -276,7 +277,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  const blank=p=>({t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',still:false})
  // The nearest one in front of him.
  function ahead(reach,cone=.45,which=()=>true){
-  let best=null;for(const p of [...out.people,...out.sellers,...out.strays]){if(p.a.seller&&!p.here||p.px!==p.px||p.dist>12||!which(p)||!same(p)||p.leg?.k==='aboard')continue
+  let best=null;for(const p of [...out.people,...out.sellers,...out.strays,...out.guests.filter(p=>p.sat<.05&&p.leg.clip!=='ride')]){if(p.a.seller&&!p.here||p.px!==p.px||p.dist>12||!which(p)||!same(p)||p.leg?.k==='aboard')continue
    const dx=p.px-s.p.x,dz=p.pz-s.p.z,d=hypot(dx,dz);if(d<reach&&(dx*sin(s.angle)+dz*cos(s.angle))/(d||1)>cone){best={p,d,x:dx/(d||1),z:dz/(d||1)};reach=d}}
   return best
  }

@@ -14,7 +14,7 @@ const V = T.Vector3,
 let clipPack;
 // m/s, and m/s lost within one physics step.
 // Another vehicle gives way, so it takes more to throw him off there.
-const THROW = { speed: 3.4, jolt: 2.2, give: 4.4 };
+const THROW = { speed: 5.2, jolt: 4.6, give: 6.2 }, QUICK = 1.7; // and how much quicker than at leisure he gets on
 export async function riding(s, ph, man, cart, model, id, local, near, panel, sides) {
   clipPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(rideURL);
   const clip = (await clipPack).animations[1];
@@ -199,6 +199,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     if (pilot && wet() > 0.45) state = "braking";
     const before = new V().copy(cart.body.linvel());
     cart.step(dt, { power, turn, brake: slow ? 1 : 0, foot: backing ? 1 : 0, wet: !!s.wetGround });
+    ph.wreck?.through(cart, dt);
     // Kept pressed, the bell rings again and again.
     ringing = input.horn && pilot ? ringing - dt : 0;
     if (input.horn && pilot && ringing <= 0) { s.bell = true; ringing = 0.55; }
@@ -206,6 +207,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     // Brakes take off about .15 m/s in a tick. Losing far more than that is a
     // collision, and at speed the rider keeps going.
     const jolt = before.clone().sub(new V().copy(cart.body.linvel())).setY(0);
+    if (jolt.length() > 1.6 && !crash) ph.wreck?.blow(cart, model, before);
     if ((pilot || state === "braking") && before.length() > THROW.speed && jolt.length() > (ph.yields?.(cart.body.translation()) ? THROW.give : THROW.jolt)) {
       thrown(before);
       return true;
@@ -238,14 +240,14 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       }
     }
     if (state === "mount") {
-      t = Math.min(moves.time, t + dt);
+      t = Math.min(moves.time, t + dt * QUICK);
       pedalDown(moves.crank(t));
       if (t === moves.time) {
         state = "ride";
         cart.load(profile.vehicleLoad);
       }
     } else if (state === "dismount") {
-      t = Math.min(moves.time, t + dt);
+      t = Math.min(moves.time, t + dt * QUICK);
       pedalDown(moves.crank(t));
       if (t === moves.time) {
         const way = exit();

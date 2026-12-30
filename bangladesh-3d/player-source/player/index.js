@@ -1,5 +1,6 @@
 import {melee} from './melee.js'
 import {danger} from './danger'
+import {wrecks} from '../transport/wreck.js'
 import {runover} from './runover'
 import {voices} from './voice'
 import {memory} from './memory.js'
@@ -89,7 +90,7 @@ export async function start({scene,cam,canvas,bank}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
- ph.memory=memory(s,ph);ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
+ ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -98,7 +99,7 @@ export async function start({scene,cam,canvas,bank}){
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)
  ph.police=await (await import("./police")).police(scene,s,c,ph,man)
  // What stands beside him to get into or onto; on the way there, a way back.
- c.board=()=>{const a=ph.police.board,b=ph.transport?.board;return a.going?a:b?.going?b:a.on&&(!b?.on||a.far<=b.far)?a:b?.on?b:null}
+ c.board=()=>{const l=[ph.police.board,ph.transport?.board,ph.fares?.board].filter(Boolean);return l.find(b=>b.going)||l.filter(b=>b.on).sort((a,b)=>a.far-b.far)[0]||null}
  // The school: its students, their homes and the way between them.
  const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
@@ -113,6 +114,7 @@ export async function start({scene,cam,canvas,bank}){
  // Those who live round the mosques, and their day.
  const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village
  const visit=ph.visit=(await import('./village/visit.js')).visits({scene,ph,s,cam,man,village,school,now:second,tell:c.tell})
+ const fares_=ph.fares=(await import('./village/fares.js')).fares({scene,ph,s,cam,school,height,road:roadLevel,night:()=>c.life.night(),tier:window.terrainQuality?.current??1})
  const air=soundscape(s,c,ph,cam)
  const trail=new V();let trailing=false
  // Two views: through his eyes, and from behind at one distance. Only a wall, a
@@ -155,7 +157,7 @@ export async function start({scene,cam,canvas,bank}){
   people.update(dt);duel(dt)
   ph.transport?.restore()
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);air(dt)
-  ph.transport?.paint();ph.boats?.paint()
+  ph.transport?.paint();ph.boats?.paint();fares_.paint();ph.wreck.tick(dt)
   // Grass gives way to him and to wheels, and the water shows his legs.
   springBack(dt)
   if(s.boating||ph.police.driving)press.value[0].w=0;else tread('player',s.p.x,s.p.z,.46,dt)
@@ -210,7 +212,7 @@ export async function start({scene,cam,canvas,bank}){
   const wanted=!s.first&&(w||hidden)?T.MathUtils.clamp(crest-focus.y,0,1.1):0
   rise=T.MathUtils.damp(rise,wanted,wanted>rise?(w&&w.time/w.span<.4?9:30):3,dt)
   focus.y+=rise
-  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:s.custody==='ride'?5.8:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(engine.id==='cng'?6.2:4.9)*(back/BACK),engine.ride.view):s.riding&&LONG[ph.transport?.id]?LONG[ph.transport.id]*(back/BACK):back
+  const back=BACK*(cam.aspect<1?1.28:1),away=s.boating?7:s.custody==='ride'?5.8:drives?T.MathUtils.lerp(back,7,ph.police.seat.view):engine?T.MathUtils.lerp(back,(({cng:6.2,easybike:6.2,porag:5.8,tractor:7.4})[engine.id]??4.9)*(back/BACK),engine.ride.view):s.riding&&LONG[ph.transport?.id]?LONG[ph.transport.id]*(back/BACK):back
   stand=T.MathUtils.damp(stand??away,away,drives?12:3.2,dt)
   const range=s.first?.005:stand
   // Looking up, the camera stops above the ground and only its head tilts back.
@@ -297,7 +299,7 @@ export async function start({scene,cam,canvas,bank}){
   veiling=!s.first&&!manual&&d>1.2&&!s.visit
   visit.tick(dt);visit.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||!s.first)){const p=a.model.position,k=veils(p.x,p.y,p.z)||leans(a);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
-  school.update(dt);village.update(dt)
+  fares_.update(dt);school.update(dt);village.update(dt)
   s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
   c.glass.hide()

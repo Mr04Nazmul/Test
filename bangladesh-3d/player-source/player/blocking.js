@@ -3,7 +3,7 @@
 import * as T from 'three'
 const V = T.Vector3
 // Half the width, height, front and back of each, in its own directions.
-const SIZE = { pickup: [.98, 2.1, 2.45, -3.0], cng: [.72, 1.75, 1.4, -1.45], rickshaw: [.66, 1.8, 1, -1.75], van: [.66, .95, 1, -1.8] }
+const SIZE = { pickup: [.98, 2.1, 2.45, -3.0], cng: [.72, 1.75, 1.4, -1.45], easybike: [.7, 1.85, 1.36, -1.32], porag: [.62, 1.7, 1.2, -1.16], tractor: [.88, 2.3, 2, -2.4], rickshaw: [.66, 1.8, 1, -1.75], van: [.66, .95, 1, -1.8] }
 export function blocking(ph, s, cam) {
   const a = new V(), b = new V(), q = new T.Quaternion(), hidden = new Set()
   function between([w, h, front, back], body, most) {

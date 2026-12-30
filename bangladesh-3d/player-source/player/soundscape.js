@@ -20,8 +20,9 @@ const flocks={
  open:['doel','bulbul','dove','crow','koel']}
 // Engines recorded at several speeds: the two nearest are mixed, each turned a
 // little faster or slower to meet the revs. Made by transport/motor/bake-engines.py.
-const ENGINES={bike:[1400,2500,4200,6500,9500],sport:[1400,2500,4200,6500,9500],cng:[1250,2100,3400,5000],diesel:[800,1300,2100,3300]}
-const VOICE={commuter:'bike',naked:'bike',sport:'sport',cng:'cng',pickup:'diesel'}
+const ENGINES={bike:[1400,2500,4200,6500,9500],sport:[1400,2500,4200,6500,9500],cng:[1250,2100,3400,5000],diesel:[800,1300,2100,3300],ev:[2200]}
+const CAR=new Set(['pickup','family','tractor'])
+const VOICE={commuter:'bike',naked:'bike',sport:'sport',cng:'cng',pickup:'diesel',family:'diesel',tractor:'diesel',easybike:'ev',porag:'ev'}
 export function soundscape(s,c,ph,cam){
  const w=c.a.world,{homes,spots}=places(c.life.stalls),heard=new Set(),next=new Map()
  let around=[],look=0,bird=.6,second=0,beast=4,duck=5,frog=2,owl=12,dog=20,cock=3,storm=6,sip=0
@@ -34,10 +35,16 @@ export function soundscape(s,c,ph,cam){
     const l=Math.log(max(200,n)),a=i?Math.log(at[i-1]):-9,b=Math.log(r),c=i<at.length-1?Math.log(at[i+1]):99
     k=l<b?i?(l-a)/(b-a):1:(c-l)/(c-b);k=Math.sqrt(max(0,min(1,k)))
     // Louder under load; out of gear and off the throttle it only turns over.
-    k*=(.2+.34*m.gas+.3*min(1,m.revs))*(name==='diesel'?.8:1)*min(1,n/(at[0]*.7))
+    k*=(.2+.34*m.gas+.3*min(1,m.revs))*(name==='diesel'?.8:name==='ev'?.55:1)*min(1,n/(at[0]*.7))
    }
    w.bed(name+i,k,min(1.6,max(.55,n/r)),null,.05)
   })
+ }
+ // One that goes by with somebody else at the wheel, from where it is.
+ function passing(own){
+  const f=ph.fares?.heard();if(!f)return
+  const set=VOICE[f.kind];if(!set||set===own)return
+  const at=ENGINES[set],i=min(1,at.length-1),n=at[i]*(.62+.06*f.speed);w.bed(set+i,(set==='ev'?.3:.5)*near(f.d,5,32),min(1.5,max(.6,n/at[i])),f.at,.1)
  }
  let ran=null,skid=0
  const above=(x,z,y)=>({x,z,y:max(0,height(x,z))+y})
@@ -144,17 +151,18 @@ export function soundscape(s,c,ph,cam){
 
   // Wheels.
   w.bed('chain',cart&&s.riding&&!VOICE[cart.id]?(cart?.id==='roadster'?.5:.28)*go:0,.72+.13*v)
-  w.bed('cart',cart&&cart.id!=='roadster'&&!['commuter','naked','sport'].includes(cart.id)?(cart.id==='cng'?.25:.6)*go:0,.75+.12*v)
+  w.bed('cart',cart&&cart.id!=='roadster'&&!['commuter','naked','sport','tractor'].includes(cart.id)?(VOICE[cart.id]?.25:.6)*go:0,.75+.12*v)
   if(s.bell){s.bell=false;w.once('bell',{gain:.8,rate:vary(.02)})}
   const motor=car?car.car:s.riding&&cart?.ride?.motor?cart.cart:null
-  engines(motor)
-  if(motor?.running&&ran!==motor&&motor.kind==='pickup')w.once('start-car',{gain:.5})
+  engines(motor);passing(motor?VOICE[motor.kind]:'')
+  if(motor?.running&&ran!==motor&&CAR.has(motor.kind))w.once('start-car',{gain:.5})
   ran=motor?.running?motor:null
   const horn=motor&&s.horn
-  w.bed('horn-bike',horn&&motor.kind!=='pickup'?.55:0,motor?.kind==='cng'?1.14:1,null,.015)
-  w.bed('horn-car',horn&&motor.kind==='pickup'?.6:0,1,null,.015)
+  w.bed('horn-bike',horn&&!CAR.has(motor.kind)?.55:0,motor?.kind==='cng'?1.14:motor?.electric?1.3:1,null,.015)
+  w.bed('horn-car',horn&&CAR.has(motor.kind)?.6:0,1,null,.015)
   if(!motor)s.horn=false
-  if(s.crashed){w.once('hit'+(1+floor(random()*3)),{gain:min(1,.4+s.crashed*.12),rate:.55*vary(.1),full:true});s.crashed=0}
+  if(s.crashed){w.once('hit'+(1+floor(random()*3)),{gain:min(1,.4+s.crashed*.12),rate:.55*vary(.1),full:true});if(s.crashed>2.4&&(motor||s.riding))w.once('smash',{gain:min(.9,.2+s.crashed*.07),rate:vary(.12),full:true});s.crashed=0}
+  if(s.broke){w.once('crack',{gain:.35+.5*s.broke.k,rate:vary(.15),full:true});s.broke=null}
   // Wheels that slide throw up the road: loose earth, or a scrape on brick.
   if(motor?.skid>.35&&t>=skid&&abs(motor.speed)>1){w.once('soil'+(1+floor(random()*5)),{gain:.5*motor.skid,rate:1.3*vary(.15),full:true});skid=t+.09}
   w.bed('siren',car?.siren?.38:0)

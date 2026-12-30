@@ -7,7 +7,7 @@ const FIRST=['birds','koel','doel','dove','bulbul','sparrow','crow','bell','spla
 // What lives and goes on around him is kept far down, a twentieth of what it
 // was. What people say and every vehicle keep their full voice.
 export const QUIET=.05
-const VEHICLE=/^(chain|cart|bell|start-car|siren|horn-.+|(bike|sport|cng|diesel)\d)$/
+const VEHICLE=/^(chain|cart|bell|start-car|siren|horn-.+|(bike|sport|cng|diesel|ev)\d|smash|crack)$/
 export const share=name=>VEHICLE.test(name)?1:QUIET
 export function samples(s){
  const kept={},beds={},live=new Set()

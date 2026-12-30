@@ -8,11 +8,15 @@ const hurt = (s, k) => {
   s.health = Math.max(1, s.health - k);
   s.peace = 6;
 };
-// He stays where he sits. `jolt` is the speed lost in one step, in m/s.
-export function shaken(s, jolt) {
-  s.jolted = { at: s.t, k: Math.min(1, 0.15 + jolt / 7), hold: jolt > 4 ? Math.min(2.4, 0.4 + (jolt - 4) * 0.35) : 0 };
+// He stays where he sits. `jolt` is the speed lost in one step, in m/s. The
+// vehicle takes it first: it is only a very hard blow that he feels himself.
+// `shell`: he has a body of steel round him.
+export function shaken(s, jolt, shell = false) {
+  const bears = shell ? 11 : 6.5;
+  s.jolted = { at: s.t, k: Math.min(1, 0.15 + jolt / 7), hold: jolt > bears ? Math.min(1.6, 0.3 + (jolt - bears) * 0.25) : 0 };
   s.crashed = jolt;
-  if (jolt > 2) hurt(s, (jolt - 1) * 1.3);
+  if (jolt > bears) { hurt(s, (jolt - bears + 1) * 1.6); return true; }
+  return false;
 }
 // How far the trunk is flung forward now, 0 to 1.
 export function lurch(s) {
@@ -23,7 +27,7 @@ export function lurch(s) {
   return j.k * M.smoothstep(t, 0, 0.1) * (1 - M.smoothstep(t, 0.14 + j.hold, 1.1 + j.hold));
 }
 // Not yet himself again: the hands do nothing useful.
-export const dazed = (s) => !!s.jolted && s.t >= s.jolted.at && s.t - s.jolted.at < 0.25 + s.jolted.hold;
+export const dazed = (s) => !!s.jolted && s.jolted.hold > 0 && s.t >= s.jolted.at && s.t - s.jolted.at < 0.1 + s.jolted.hold;
 // Off the vehicle, with the way it had. He clears it to the side with more
 // room, and whatever stands on two wheels goes down on the other.
 export function spill(s, ph, body, { v, lift, speed = v.length(), tips = false, out = 0 }) {
