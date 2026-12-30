@@ -165,7 +165,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
     s.using=human.acting.id;s.puff=human.acting.puff
     s.seated=human.footing.seat
     if(s.rest==='up'&&!s.seated){s.rest=null;human.handover.start(.35);human.animation.rest()}
-    human.room.pass=s.strike||s.fight>1.5?c=>ph.residents.some(a=>a.collider&&a.collider.handle===c.handle):null
+    human.room.pass=s.strike||s.fight>1.5?c=>ph.residents.some(a=>a.collider&&a.collider.handle===c.handle)||!!ph.fray?.near().some(a=>a.collider.handle===c.handle):null
     strikePose(human,s,solve)
     const calm=s.rest||s.vault||s.jumpStage||s.using||s.meet||!s.ground
     fighter.update(dt,s.strike&&{move:s.strike.move,time:s.strike.time,go:s.strike.go,low:s.strike.low,room:s.strike.room??=space(),target:()=>aimAt(s.strike)},

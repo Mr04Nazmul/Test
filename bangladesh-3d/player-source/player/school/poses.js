@@ -9,7 +9,7 @@ const SIDES=[['Left',1],['Right',-1]],X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,
 const turn=(axis,a)=>new Q().setFromAxisAngle(axis,a),v=(x,y,z)=>new V(x,y,z)
 const tdir={Arm:[.99,-.14,0],ForeArm:[.99,-.14,0],UpLeg:[-.02,-1,0],Leg:[-.02,-1,0]}
 const FLOW=['Hips','Spine','Spine1','Spine2','Neck','Head'],ABOVE={Spine:'Hips',Spine1:'Spine',Spine2:'Spine1',Neck:'Spine2',Head:'Neck',Shoulder:'Spine2',Arm:'Shoulder',ForeArm:'Arm',Hand:'ForeArm',UpLeg:'Hips',Leg:'UpLeg',Foot:'Leg',ToeBase:'Foot'}
-export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,measure}){
+export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,measure,blows}){
  const model=new T.Group();model.add(source);let mesh;source.traverse(o=>{if(o.isSkinnedMesh)mesh??=o})
  const skeleton=mesh.skeleton,rig=createRig(model,pack),at={},{names,joints,bones}=rig
  for(const n of names)at[n]=bones[n].getWorldPosition(new V())
@@ -75,6 +75,15 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
   laugh:[14,.9,(h,f)=>{const j=.5+.5*wave(f);h.hips(0,hipY-.02*u*j,-.02*u);h.body(.20+.10*j);h.head(-.12+.10*j,.06*wave(f));stand(h);h.hold(0,[.03*u,.92*u,.16*u],[1,-.5,-.2]);h.arm(1,[.28,-.55,.8],[.02,.12+.10*j,1])}],
   cower:[10,.9,(h,f)=>{const j=.008*wave(f,2);h.hips(j*u,hipY-.07*u,-.05*u);h.body(.22,.10);h.head(.30,.12);stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*(.10+j)*u,(1.27+(s?.05:0))*u,.24*u],[1,-.9,.1])}],
   reel:[8,.8,(h,f)=>{h.hips(0,hipY-.05*u,-.08*u);h.body(-.16+.03*wave(f),.12);h.head(-.10);stand(h);h.arm(0,[.62,-.75,.35],[.35,-.2,.9]);h.arm(1,[.72,-.7,.2],[.3,-.1,.9])}],
+  // Hit in the face: the head flies back, then both hands go to it.
+  'f-face':[14,.62,(h,f)=>{const a=smooth(f/.16),b=smooth((f-.30)/.45),k=a*(1-.75*b);h.hips(0,hipY-(.03+.03*b)*u,(-.05*a+.02*b)*u);h.pelvis(-.05*k);h.body(-.20*k+.20*b,.34*k);h.head(-.55*k+.42*b,.55*k+.10*b,.12*k);for(const s of [0,1])h.step(s,[(s?-1:1)*.11*u,at.LeftFoot.y,(s?-.16*a:.06)*u],[.2,.2,1],0,.2);
+   h.hold(0,[(.30-.24*b)*u,(1.00+.24*b)*u,(.12+.02*b)*u],[1,-.9,.1]);h.hold(1,[(-.32+.26*b)*u,(.98+.21*b)*u,(.10+.05*b)*u],[1,-.9,.1])},1],
+  // Hit in the belly: he folds up over it, both arms before it.
+  'f-belly':[14,.66,(h,f)=>{const a=smooth(f/.22),b=smooth((f-.55)/.45);h.hips(0,hipY-(.09*a)*u,-.17*u*a);h.pelvis(.30*a);h.body(.62*a-.10*b,.08*a);h.head(-.10*a+.25*b);for(const s of [0,1])h.step(s,[(s?-1:1)*.12*u,at.LeftFoot.y,(s?-.12:.05)*u*a],[.25,.3,1],0,.25);for(const s of [0,1])h.hold(s,[(s?-1:1)*(.24-.19*a)*u,(.86-.02*a)*u,(.12+.12*a)*u],[1,-.5,-.5])},1],
+  // Still holding what hurts.
+  'f-sore':[12,1.6,(h,f)=>{const w=wave(f);h.hips(.01*w,hipY-.05*u,-.08*u);h.pelvis(.14);h.body(.30+.03*w);h.head(-.05+.04*w,.1*w);stand(h);h.hold(0,[.03*u,.86*u,.18*u],[1,-.5,-.3]);h.hold(1,[-.04*u,1.36*u,.16*u],[1,-.8,.1])}],
+  // The palms held out: let it be!
+  'f-stop':[14,1.1,(h,f)=>{const w=wave(f);h.hips(0,hipY-.02*u,-.02*u);h.body(.06);h.head(.02,.10*w);stand(h);for(const s of [0,1])h.lay(s,[(s?-1:1)*(.17+.02*w)*u,(1.16+.03*wave(f,1,s*.4))*u,.40*u],[1,-1,-.2],[0,1,.12],[0,.1,-1])}],
   guard:[10,1.1,(h,f)=>{h.hips(.02*wave(f)*u,hipY-.045*u,0);h.pelvis(0,-.25);h.body(.12,.1);h.head(.08,.15);stand(h);h.hold(0,[.10*u,(1.22+.01*wave(f))*u,.33*u],[1,-1,-.1]);h.hold(1,[-.09*u,(1.18+.01*wave(f,1,.3))*u,.22*u],[1,-1,-.2])}],
   jab:[14,.7,(h,f)=>{const k=max(0,sin(min(1,max(0,(f-.14)/.5))*PI));h.hips(0,hipY-.045*u,.05*u*k);h.pelvis(0,-.25+.45*k);h.body(.12+.06*k,.1+.35*k);h.head(.06,-.1*k);stand(h);h.hold(0,[.11*u,1.2*u,(.30-.08*k)*u],[1,-1,-.1]);h.hold(1,[(-.09+.07*k)*u,(1.18+.13*k)*u,(.22+.36*k)*u],[1,-.7,-.2])}],
   push:[14,.7,(h,f)=>{const k=max(0,sin(min(1,max(0,(f-.12)/.55))*PI));h.hips(0,hipY-.05*u,.07*u*k);h.body(.08+.16*k);h.head(.02);stand(h);for(const s of [0,1])h.hold(s,[(s?-1:1)*.12*u,(1.14+.05*k)*u,(.20+.38*k)*u],[1,-.9,-.3])}],
@@ -155,6 +164,18 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
   for(let i=0;i<n;i++){const f=loop?i/n:.12+.7*i/(n-1);const o=rig.sample(take,f*q.duration,s,!loop&&adult);keep(o,v(loop?o.hips.x:0,rest+(loop?o.hips.y-low.y:min(0,o.hips.y-low.y)),0))}
  }
  keep.wide=false
+ // Blows as they were recorded, the other fist before the chin, the feet on the
+ // ground whatever the length of the legs.
+ if(blows){
+  const lead={jab:'Left',cross:'Right',body:'Right',left:'Left',upper:'Right',swing:'Right'},side=/^(Left|Right)(Shoulder|Arm|ForeArm|Hand)$/
+  const [fists]=pose(h=>{h.hips(0,hipY,0);h.body(.10);h.head(.05);stand(h);h.hold(0,[.075*u,1.235*u,.235*u],[.7,-1,-.1]);h.hold(1,[-.075*u,1.215*u,.165*u],[.7,-1,-.1])}),sole=min(at.LeftFoot.y,at.RightFoot.y),toe=min(at.LeftToeBase?.y??sole,at.RightToeBase?.y??sole)
+  const low=()=>min(...['Left','Right'].flatMap(k=>[bones[k+'Foot'].getWorldPosition(new V()).y-sole,bones[k+'ToeBase']?bones[k+'ToeBase'].getWorldPosition(new V()).y-toe:9]))
+  const set=(o,h)=>{const ghost=()=>{o.forEach((r,j)=>joints[j].quaternion.copy(r));bones.Hips.position.copy(h).applyMatrix4(inverse);model.updateMatrixWorld(true);return low()};h.y-=ghost();keep(o,h)}
+  const arms=(o,but)=>{names.forEach((n,j)=>{const m=n.match(side);if(m&&m[1]!==but)o[j].copy(fists[j])});return o}
+  {const q=pack.clips.Guard,n=12;clip('f-guard',n*2,q.duration*2,true);for(let i=0;i<n*2;i++){const u=i<n?i/n:2-i/n;const o=rig.sample('Guard',u*q.duration,[]);set(arms(o),v(0,o.hips.y,0))}}
+  {const q=pack.clips.Stride,n=24;clip('f-step',n,q.duration,true,{stride:q.stride*rig.leg});for(let i=0;i<n;i++){const o=rig.sample('Stride',i/n*q.duration,[]);set(arms(o),v(o.hips.x,o.hips.y,0))}}
+  for(const [name,m] of Object.entries(blows)){const n=max(10,Math.round((m.to-m.from)*26));clip('f-'+name,n,m.to-m.from,false);for(let i=0;i<n;i++){const o=rig.sample(m.clip,m.from+(m.to-m.from)*i/(n-1),[]);set(arms(o,lead[name]),v(o.hips.x*.6,o.hips.y,o.hips.z*.6))}}
+ }
  if(!adult)for(const [name,[from,fill]] of Object.entries(armed)){
   const [over]=pose(fill),c=made[from],take=from==='run'?'Run':'Stride',q=pack.clips[take],low={y:0};for(let i=0;i<q.n;i++)low.y+=rig.sample(take,i/q.fps,[]).hips.y/q.n
   clip(name,c.n,c.dur,true,{stride:c.stride})
@@ -166,7 +187,7 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
  const width=skeleton.bones.length*3,pixels=new Float32Array(width*frames.length*4);frames.forEach((r,i)=>pixels.set(r,i*width*4))
  const map=new T.DataTexture(pixels,width,frames.length,T.RGBAFormat,T.FloatType);map.needsUpdate=true
  const index={};skeleton.bones.forEach((b,i)=>{index[b.name.replace(/^mixamorig[:_]?/,'')]=i})
- return {clips:made,map,pixels,width,data:new Float32Array(data),place:new Float32Array(place),joints:names,index,fingers,seat,u,frames:frames.length}
+ return {clips:made,map,pixels,width,data:new Float32Array(data),place:new Float32Array(place),joints:names,index,fingers,seat,u,rest:at,frames:frames.length}
 }
 // Which two frames, and how far between them. `phase` counts whole rounds.
 export function frame(clip,phase,out){

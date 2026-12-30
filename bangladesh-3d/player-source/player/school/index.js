@@ -15,6 +15,8 @@ import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
 import {crowd} from './crowd.js'
 import {folkPoses,chores} from '../village/poses.js'
+import {moves} from '../body/fight.js'
+const blows=Object.fromEntries(Object.entries(moves).filter(([k,m])=>m.clip&&k!=='pound'&&k!=='stomp'))
 import {falls} from '../runover.js'
 import {boards,paintMany,BOARDS} from '../../transport/plates.js'
 import {football,chase,BALL} from './play.js'
@@ -56,7 +58,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   plant(trees);const list=roster(150);roll=enrol(list,info);out.roll=roll
   const pause=()=>new Promise(r=>setTimeout(r,0));lib={}
   lib.boy=library(clone(base.boy.scene),pack,{cycle:.8,extra:falls});await pause();lib.girl=library(clone(base.girl.scene),pack,{girl:true,cycle:.8,extra:falls});await pause()
-  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,extra:/3|5|6/.test(n)?h=>({...folkPoses(h),...chores(h),...falls(h)}):h=>({...chores(h),...falls(h)})});await pause()}
+  for(const [i,n] of grown.entries()){lib[n]=library(clone(old[i].scene),pack,{adult:true,cycle:1/ADULT,blows:/3|5|6/.test(n)?blows:null,extra:/3|5|6/.test(n)?h=>({...folkPoses(h),...chores(h),...falls(h)}):h=>({...chores(h),...falls(h)})});await pause()}
   draw=crowd(scene,tier>0);parts={};play=toys(draw);out.toys=play
   const mesh=(g,n)=>{let m;g.scene.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m}
   const pair=(g,name,k,paint,limit,more)=>['2','3'].map((l,i)=>{const m=mesh(g,name+l);if(paint==='cloth')more={...more,drop:skinnedLips(m,+k.id)};return draw.batch(m.geometry,m.material.map,k,limit,paint,{...more,shadow:!i})})
@@ -214,7 +216,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(!b.isEnabled())b.setEnabled(true)
    const w=wheeled(p);if(h.w!==w){h.w=w;h.long.setCollisionGroups(w?GROUP:0)}const wide=p.a.seller?.36:.2;if(h.wide!==wide){h.wide=wide;h.round.setRadius(wide)}
    b.setNextKinematicRotation(turnQ.setFromAxisAngle(Y,p.yaw||0))
-   if(h.of!==p||hypot(was.x-to.x,was.z-to.z)>.5||abs(was.y-to.y)>.3)b.setTranslation(to,true);h.of=p;b.setNextKinematicTranslation(to)}
+   if(h.of!==p||hypot(was.x-to.x,was.z-to.z)>.5||abs(was.y-to.y)>.3)b.setTranslation(to,true);if(h.of&&h.of!==p&&h.of.hull===h.round)h.of.hull=null;h.of=p;p.hull=h.round;b.setNextKinematicTranslation(to)}
   for(let i=n;i<hulls.length;i++)if(hulls[i].of){hulls[i].of=null;hulls[i].body.setTranslation({x:i*2,y:-60,z:9},false);hulls[i].body.setEnabled(false)}
   // Should somebody come to sit where he stands, he makes a step.
   const on=list[0];if(on&&on[0]<.34&&!s.riding&&!s.vault&&!s.fall&&!s.rest&&me.on){if((stuck+=.03)>.3){stuck=0
@@ -246,6 +248,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   if(c==='watch'&&out.cheer>clockTime+(p.a.i%5)*.15)c='cheer'
   if(c==='wait'||c==='roll')c='seat'
   const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk'
+  if(act?.k==='fray'&&!p.down&&p.fray)return
   if(!L[c])c='idle'
   if(c!==p.clip){p.old={...frame(L[p.clip],p.phase,{})};p.clip=c;p.fade=0;if(c==='walk'||c==='run')p.phase=p.a.i*.17%1;else if(c==='jab'||c==='push'||c==='cheer'||c==='cheersit')p.phase=0;if(!act&&g.set&&p.actor?.phase!==undefined)p.phase=p.actor.phase}
   p.fade=min(1,p.fade+dt/(c==='kick'||c==='jab'||c==='push'||c==='reel'?.1:QUICK.has(c)?.16:.32))
@@ -378,7 +381,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  function leather(){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#ece8dd';x.fillRect(0,0,256,128);x.fillStyle='#22201d';for(let j=0;j<4;j++)for(let i=0;i<6;i++){x.beginPath();const X=i*42.7+(j%2)*21,Y0=16+j*32;for(let k=0;k<5;k++)x.lineTo(X+9*cos(k*1.257),Y0+8*sin(k*1.257));x.fill()}const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;return m}
  // ---- voices -----------------------------------------------------------------
  function voices(){
-  if(clockTime-said<1.6)return
+  if(clockTime-said<1.6||ph.fray?.tense)return
   let best=null,d=7;for(const p of out.people)if(p.leg.k==='stay'&&p.leg.clip==='scold'&&p.dist<d){best=p;d=p.dist}
   if(best){if(best.word!==out.day){best.word=out.day;said=clockTime;mind.say(best,any(CALLS.scold),3.2);return}const kid=out.of(best.leg.scold);if(kid.word!==out.day&&kid.leg.scold){kid.word=out.day;said=clockTime;mind.say(kid,any(CALLS.sorry),3)}return}
   if(clockTime-said<13)return
@@ -406,7 +409,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   for(const p of [...out.ricks,...out.people]){
    if(p.rider){const l=max(p.lag,p.rider.lag);p.lag=l;p.rider.lag=l}
    if(p.act&&(!['flee','shelter','back'].includes(p.act.k)||!p.act.still&&p.o.y===p.o.y))p.lag+=dt;else if(p.act)p.lag=max(0,p.lag-dt);else if(p.onfoot&&p.leg?.k==='aboard')p.lag+=dt*(1-min(1,1.5/max(.1,p.rick.o.v||0)))
-   if(p.down){if(jump)ph.runover.free(p);else{p.lag+=dt;const e=ph.runover.drive(p,dt,k=>{const l=p.a.teacher||p.stray||p.a.seller?mind.pick(HURT[k]):k==='hit'?'ও মাগো!':'';if(l)mind.say(p,l,2.4)});p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);p.near=true;if(e){p.easeX=p.px-p.o.x;p.easeZ=p.pz-p.o.z;p.offX=p.offZ=p.side=p.shy=0}if(p.dist<limits.far)cadence(p,dt);continue}}
+   if(p.down){if(jump)ph.runover.free(p);else{p.lag+=dt;const e=ph.runover.drive(p,dt,k=>{const l=p.fray?ph.fray.downed():p.a.teacher||p.stray||p.a.seller?mind.pick(HURT[k]):k==='hit'?'ও মাগো!':'';if(l)mind.say(p,l,2.4)});p.dist=hypot(p.px-eye.x,p.pz-eye.z,p.py+1-eye.y);p.near=true;if(e&&p.fray)ph.fray.up(p);else if(e){p.easeX=p.px-p.o.x;p.easeZ=p.pz-p.o.z;p.offX=p.offZ=p.side=p.shy=0}if(p.dist<limits.far)cadence(p,dt);continue}}
    if(jump){p.act=null;p.easeX=p.easeZ=0;p.lag=0;p.yaw=null;p.fade=1;p.old=null}
    const g=where(p,dt),o=p.o,d0=hypot(o.x-me.x,o.z-me.z);p.near=d0<18
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)

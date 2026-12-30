@@ -3,6 +3,7 @@
 import {Vector3 as V,MathUtils as M} from 'three'
 import {moves,mark} from './body/fight.js'
 import {vigour} from './contact.js'
+import {FRAY} from './words.js'
 export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
   // The young men and the police hit back; the old, and the women, get away.
   const brave=a=>mind.bold(a)
@@ -10,19 +11,21 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
   function begin(a,move){a.strike={move,time:0,hit:false,target:()=>{const r=ph.playerRig?.();return r&&!s.fall?mark(r,moves[move].aim):null}}}
  // One after the other: the next may begin when the blow before has landed.
   let last=-9
-  const turnOf=a=>mind.clock-last>.34&&!residents.some(b=>b!==a&&(b.tell||b.strike&&!b.strike.hit))
+  // Those of the village who are in it, too.
+  const all=()=>{const l=ph.fray?.all();return l?.length?[...residents,...l]:residents}
+  const turnOf=a=>mind.clock-last>.34&&!all().some(b=>b!==a&&(b.tell||b.strike&&!b.strike.hit))
   const away=a=>{const p=a.body.translation();return Math.hypot(p.x-s.p.x,p.z-s.p.z)}
   // Two are at him; the others stand round and wait for their turn.
-  const place=(a,range)=>{let n=0;for(const b of residents)if(b!==a&&b.model&&!b.fall&&b.angry>0&&!b.police===!a.police&&away(b)<range-(a.front?-.45:.1))n++;a.front=n<2;return n}
+  const place=(a,range)=>{let n=0;for(const b of all())if(b!==a&&b.model&&!b.fall&&b.angry>0&&!b.police===!a.police&&away(b)<range-(a.front?-.45:.1))n++;a.front=n<2;return n}
   // Men who see one of theirs beaten come to help him.
   function rally(v){
     if(v.police||s.custody)return
-    let n=residents.filter(b=>b.model&&!b.fall&&b.angry>0&&away(b)<14).length
-    for(const b of residents.filter(b=>b.model&&!b.far&&b!==v&&!b.fall&&!b.police&&!b.meet&&!b.away&&!b.aboard&&!b.out&&!(b.angry>0)&&!mind.lady(b)&&(!b.keeper||mind.bold(b))).sort((x,y)=>away(x)-away(y))){
+    let n=all().filter(b=>b.model&&!b.fall&&b.angry>0&&away(b)<14).length
+    for(const b of [...residents,...ph.fray?.mates(15)||[]].filter(b=>b.model&&!b.far&&b!==v&&!b.fall&&!b.police&&!b.meet&&!b.away&&!b.aboard&&!b.out&&!(b.angry>0)&&!mind.lady(b)&&(!b.keeper||mind.bold(b))).sort((x,y)=>away(x)-away(y))){
       if(n>=5||away(b)>15)break
       if(!mind.bold(b)&&(b.i*7+3)%5>2)continue
-      n++;b.riled=mind.clock+50;b.angry=12;b.alarm=.7+Math.random()*1.4;b.quarrel=null;b.acting?.stop()
-      if(n<4)mind.say(b,['ওই! ওরে মারে ক্যান? ধর!','সবাই আয়! ধর ওরে!','এত বড় সাহস! আইতাছি!'][n%3],2.2)
+      n++;if(b.crowd)ph.fray.enlist(b.crowd).watch=0;b.riled=mind.clock+50;b.angry=12;b.alarm=.7+Math.random()*1.4;b.quarrel=null;b.acting?.stop()
+      if(n<4)mind.say(b,FRAY.help[n%3],2.2)
     }
   }
   return {rally,
@@ -42,9 +45,12 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
       if(a.knock){
         const k=a.knock;k.time+=dt
         a.guard=meek?0:M.damp(a.guard,k.block?1:0,8,dt);a.strike=a.tell=null;a.pause=0
-        if(k.time>=k.span){a.knock=null;a.alarm=k.block?.08:.25;if(!a.meet)brave(a)?a.angry=a.police?4:9:a.flee=true}
+        if(k.time>=k.span){a.knock=null;if(!k.block)a.takes=Math.min(3,a.takes||0);a.alarm=k.block?.08:.25;if(!a.meet)brave(a)?a.angry=a.police?4:9:a.flee=true}
         else{const f=(1-M.smoothstep(k.time,k.span*.35,k.span))*1.15;return {face:true,go:false,push:{x:k.x*f,z:k.z*f},dx:0,dz:0,free:false}}
       }
+      // Caught on the arms: at once he hits back.
+      if(a.spite){a.spite=false;if(a.angry>0&&range<1.25&&!s.fall&&!s.custody&&brave(a)){a.tell={t:.10,set:Math.random()<.5?['cross']:['jab','cross']};a.leg=false}}
+      if(!a.knock&&!(a.sore>1.4))a.takes=Math.max(0,(a.takes||0)-dt*.8)
       // Never inside one another.
       if(range<.64&&s.fight>0&&!s.fall){const x=(p.x-s.p.x)/range,z=(p.z-s.p.z)/range;a.pause=0;return {face:true,go:false,push:{x:x*.9,z:z*.9},dx:0,dz:0,free:false}}
       if(a.flee){a.flee=false;mind.flee(a);return null}
@@ -74,7 +80,7 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
             if(s.health<=5){
               // Beaten senseless. They leave him lying there, and he comes to by and by.
               s.reel=0;s.shield=false;s.beat=6;s.down={x:dir.x*1.9,z:dir.z*1.9};s.fight=0
-              for(const b of residents)if(b.angry>0&&!b.police){b.angry=0;b.riled=0;b.tell=b.combo=null}
+              for(const b of all())if(b.angry>0&&!b.police){b.angry=0;b.riled=0;b.tell=b.combo=null}
               mind.say(a,['পইড়া গেছে! চল চল!','আর লাগতে আইবি?','হইছে, ছাইড়া দে!'][Math.random()*3|0],3)
             }else if(s.reel>=(m.fells&&!parry?95:150)){s.reel=0;s.down={x:dir.x*1.7,z:dir.z*1.7}}
             else if(!parry)s.stumble={x:dir.x,z:dir.z,k:.25}
@@ -90,8 +96,9 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
         return {face:true,go:false,dx:0,dz:0,free:false}
       }
       // Shouting goes with it.
-      if(a.angry&&!a.police&&range<7&&mind.clock-(a.cried||-9)>4.5){a.cried=mind.clock;mind.say(a,['আয় দেখি, কত সাহস তোর!','আজকে তোরে ছাড়ুম না!','আমার গায়ে হাত দিলি!'][Math.random()*3|0],2.2)}
-      if(a.angry&&!s.riding&&!s.boating&&!s.swim&&range<7){
+      if(a.angry&&!a.police&&range<7&&mind.clock-(a.cried||-9)>4.5){a.cried=mind.clock;mind.say(a,FRAY.rage[Math.random()*FRAY.rage.length|0],2.2)}
+      // Who has been called comes from further off, too.
+      if(a.angry&&!s.riding&&!s.boating&&!s.swim&&range<(a.riled>mind.clock?17:7)){
         a.wave=0;a.pause=0
         a.guard=M.damp(a.guard,1,7,dt)
         a.alarm=(a.alarm||0)-dt
@@ -101,7 +108,7 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
         const wait=place(a,range)>1&&range<5
         if(wait){
           // Round him, each with some room to the next.
-          let px=0,pz=0;for(const b of residents)if(b!==a&&b.model&&b.angry>0){const q=b.body.translation(),ox=p.x-q.x,oz=p.z-q.z,l=Math.hypot(ox,oz);if(l<1.9&&l>.01){px+=ox/l*(1.9-l);pz+=oz/l*(1.9-l)}}
+          let px=0,pz=0;for(const b of all())if(b!==a&&b.model&&b.angry>0){const q=b.body.translation(),ox=p.x-q.x,oz=p.z-q.z,l=Math.hypot(ox,oz);if(l<1.9&&l>.01){px+=ox/l*(1.9-l);pz+=oz/l*(1.9-l)}}
           const pull=(range-2.3)*1.3,t=(px*-z+pz*x)/range;let dx=(x*pull-z*t*1.6)/range,dz=(z*pull+x*t*1.6)/range;const l=Math.hypot(dx,dz)
           return {face:true,go:l>.16,dx,dz,free:true,pace:Math.min(1.5,.4+l)}
         }

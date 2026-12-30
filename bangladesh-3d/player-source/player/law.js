@@ -667,6 +667,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // ---- what counts --------------------------------------------------------------------------
  function crime(kind,who,weight=1){
   if(s.custody||s.jail)return
+  who=who?.crowd||who
   state.heat=min(12,state.heat+weight);state.last=state.clock;if(kind!=='rob'||who)ph.memory?.wrong({hit:'run',blow:'hit',evict:'hit',rob:'rob'}[kind]||'seen',who?.police?null:who)
   if(['theft','rob','trespass'].includes(kind)||who?.police)state.grave=min(9,state.grave+(who?.police?1:weight))
   else{
