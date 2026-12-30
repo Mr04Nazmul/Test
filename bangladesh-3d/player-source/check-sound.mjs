@@ -25,6 +25,8 @@ async function hear(name,q){
   if(q.sky)window.test.climate(q.sky)
   const once=w.once;w.once=(n,o)=>{const ok=once(n,o);if(ok)said[n]=(said[n]||0)+1;return ok}
   s.p.set(q.at[0],2.6,q.at[1]);s.yaw=Math.PI/2;ph.place()
+  // Speech is as loud as speech is; here what lies around him is measured.
+  if(!q.use)s.voice.say=()=>0
   let last=performance.now(),on=true
   const run=async()=>{while(on){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;c.input.y=q.go||0;g.update(dt,true);cam.updateMatrixWorld();await wait(4)}};let loop=run()
   await wait(1500)
@@ -39,14 +41,17 @@ async function hear(name,q){
    on=true;last=performance.now();loop=run();await wait(1500)
    if(q.use==='ride')s.bell=true
   }
+  // What was still to be heard of where he stood before has died away by then.
+  await wait(1500)
   const ctx=w.out.context,tap=ctx.createScriptProcessor(4096,2,1),got=[]
   tap.onaudioprocess=e=>{const a=e.inputBuffer.getChannelData(0),b=e.inputBuffer.getChannelData(1);got.push(Float32Array.from(a,(v,i)=>(v+b[i])/2))}
   w.out.connect(tap).connect(ctx.destination)
-  await wait(11000);on=false;await loop
+  // What drives past while it is recorded may be as loud as any vehicle.
+  const past=new Set();for(let i=0;i<44;i++){await wait(250);for(const b of w.playing)past.add(b)}on=false;await loop
   const all=new Float32Array(got.length*4096);got.forEach((a,i)=>all.set(a,i*4096))
   let sum=0,peak=0;for(const v of all){sum+=v*v;peak=Math.max(peak,Math.abs(v))}
   const i16=Int16Array.from(all,v=>Math.max(-1,Math.min(1,v))*32767),u8=new Uint8Array(i16.buffer);let b='';for(let i=0;i<u8.length;i+=8192)b+=String.fromCharCode(...u8.subarray(i,i+8192))
-  return {state:ctx.state,rate:ctx.sampleRate,level:+(10*Math.log10(sum/all.length)).toFixed(1),peak:+peak.toFixed(2),beds:w.playing,said,speed:+(s.riding?ph.transport.cart.speed:ph.police.seat.car?.car.speed||s.speed).toFixed(1),pcm:btoa(b)}
+  return {state:ctx.state,rate:ctx.sampleRate,level:+(10*Math.log10(sum/all.length)).toFixed(1),peak:+peak.toFixed(2),beds:w.playing,passed:[...past].filter(b=>/^(cng|bike|diesel|cart|chain|ev|siren|tiller|petrol|horn)/.test(b)),said,speed:+(s.riding?ph.transport.cart.speed:ph.police.seat.car?.car.speed||s.speed).toFixed(1),pcm:btoa(b)}
  },q)
  await page.close()
  if(out){const d=Buffer.from(r.pcm,'base64'),h=Buffer.alloc(44);h.write('RIFF');h.writeUInt32LE(36+d.length,4);h.write('WAVEfmt ',8);h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(r.rate,24);h.writeUInt32LE(r.rate*2,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(d.length,40);fs.mkdirSync(out,{recursive:true});fs.writeFileSync(out+'/'+name+'.wav',Buffer.concat([h,d]))}
@@ -55,7 +60,7 @@ async function hear(name,q){
   assert.deepEqual(errors,[],name);assert.equal(r.state,'running',name)
   // What goes on around him is a twentieth as loud as a vehicle would be.
   const quiet=!['ride','bike','cng','police'].includes(name)
-  assert.ok(r.level>(quiet?-75:-46)&&r.level<(quiet?-40:-14)&&r.peak<1.3,name+' level '+r.level+' peak '+r.peak)
+  assert.ok(r.level>(quiet?-75:-46)&&r.level<(quiet&&!r.passed.length?-40:-14)&&r.peak<1.3,name+' level '+r.level+' peak '+r.peak)
   if(q.birds){assert.ok(r.beds.includes('birds'),name);assert.ok(['koel','doel','dove','bulbul','sparrow','crow'].some(k=>r.said[k]),name+': no bird sings')}
   for(const b of q.beds||[])assert.ok(r.beds.some(k=>k.replace(/\d$/,'')===b),name+' without '+b)
   for(const b of q.said||[])assert.ok(r.said[b],name+' without '+b)

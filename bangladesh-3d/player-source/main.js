@@ -261,7 +261,7 @@ function resize() {
   cam.updateProjectionMatrix();
 }
 try{const v=localStorage.getItem('amar.nature.quality');if(!eco&&v&&/^[0-4]$/.test(v))q=+v}catch{}
-window.terrainQuality={quality,get current(){return q},set(i){
+window.terrainQuality={quality,get current(){return q},get load(){return load},set(i){
  if(!quality[i])return
  q=i;ratio=1;resize();try{localStorage.setItem('amar.nature.quality',i)}catch{}
 }}
@@ -567,9 +567,12 @@ const phonePortrait=matchMedia("(pointer:coarse) and (orientation:portrait) and 
 let last = 0,
   frames = 0,
   sample = 0,
-  // How hard the machine finds it: 0 easy, 1 fewer distant things and shadows less often.
+  // How hard the machine finds it: 0 easy; with each step up fewer distant things and
+  // shadows less often, until it goes well, whatever quality was chosen.
   load = 0,
-  strain = 0;
+  strain = 0,
+  // How long it must go well before a step is taken back; longer each time that failed.
+  calm = .34;
 let pendingResize = false;
 let lastDisplay=0,displayFrames=0
 document.addEventListener('visibilitychange',()=>{lastDisplay=displayFrames=0})
@@ -611,14 +614,15 @@ function draw(ms) {
   else {
     move(time.value);
     animate(time.value, cam);
-    sunlight(cam, q);
-    stream(cam, Math.max(0,q-load), q);
-    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,q>1?30:load?11:16)}
+    const now = Math.max(0, q - load);
+    sunlight(cam, now);
+    stream(cam, now, q);
+    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1?30:load>1?8:load?11:16)}
     if(eco&&!hd)economy(scene)
-    takeTurns(renderer, q, load);
+    takeTurns(renderer, now, load);
     if (survey) renderPlan(renderer, scene);
     else {
-      if (playing) onlyNear(cam, HAZE[Math.max(0, q - load)]);
+      if (playing) onlyNear(cam, HAZE[now] * (load > q + 1 ? .7 : 1));
       renderer.render(scene, cam);
       bringBack();
     }
@@ -635,12 +639,12 @@ function draw(ms) {
     if (!capture) {
       let r = T.MathUtils.clamp(
         ratio + (fps < 30 ? -0.1 : fps > 54 ? 0.05 : 0),
-        transport?(hd?1:load?.66:.75):.55,
+        transport?(hd&&load<2?1:load>1?.55:load?.66:.75):.55,
         1,
       );
-      strain = T.MathUtils.clamp(strain + (fps < 28 ? 1 : fps > 50 ? -.34 : 0), 0, 4);
-      if (strain >= 2 && !load) load = 1;
-      else if (load && strain <= 0) load = 0;
+      strain = T.MathUtils.clamp(strain + (fps < 18 ? 2 : fps < 28 ? 1 : fps > 50 ? -calm : 0), 0, 4);
+      if (strain >= 2 && load < q + 2) { load++; strain = 1; if (load > 1) calm = Math.max(.04, calm * .7); }
+      else if (load && strain <= 0) { load--; strain = 1; }
       if (r !== ratio) {
         ratio = r;
         pendingResize = true;

@@ -70,6 +70,8 @@ const loose=[],away=[],ball=new T.Sphere(),lens=new T.Frustum(),both=new T.Matri
 function gather(scene){
   loose.length=0
   for(const o of scene.children){
+    // The chairman's house is one piece for each stuff, and stands where it is.
+    if(o.name==='Chairman\u2019s house'){for(const c of o.children)if(c.isMesh&&!c.isInstancedMesh&&c.geometry){if(!c.geometry.boundingSphere)c.geometry.computeBoundingSphere();loose.push([c,c.geometry.boundingSphere])}continue}
     if(o===hero||o.isLight||o.isCamera||o.isInstancedMesh||!o.children.length)continue
     if(o.children.length>30&&o.children.every(c=>c.isMesh&&!c.children.length)){
       // Built once, these houses stand where they are.

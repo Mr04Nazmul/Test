@@ -12,7 +12,7 @@ import layout from '../layout.json'
 import {loadModel} from '../transport/models.js'
 const {sin,cos,hypot,atan2,abs,PI}=Math,V=T.Vector3
 const TRADES={hujur:{clip:'book',thing:'book',at:[.33,.26],pale:true},kabir:{clip:'book',thing:'book',at:[.33,.26],pale:true},jobbar:{clip:'book',thing:'book',at:[.33,.26],pale:true},
- harun:{clip:'sweep',thing:'broom'},kader:{clip:'basket',thing:'basket',at:[.40,.05]},rokeya:{clip:'quilt',thing:'quilt',at:[.34,.09],dyed:true},nasima:{clip:'linen',thing:'quilt',at:[.36,.08],dyed:true}}
+ harun:{clip:'sweep',thing:'broom'},kader:{clip:'basket',thing:'basket',at:[.40,.05],sells:true},rokeya:{clip:'quilt',thing:'quilt',at:[.34,.09],dyed:true},nasima:{clip:'linen',thing:'quilt',at:[.36,.08],dyed:true}}
 const RICKSHAW={clip:'dishes',thing:'rickshaw'}
 export const tradeOf=a=>a.police||a.keeper||a.pick||a.bx===undefined||a.follow!==undefined?null:a.role==='রিকশাচালক'?RICKSHAW:TRADES[a.figure]&&/^\d\d-[A-Z]/.test(a.id)?TRADES[a.figure]:null
 export function trades({scene,ph,s,residents,floor}){
@@ -79,20 +79,35 @@ export function trades({scene,ph,s,residents,floor}){
    a.devout??=devotion(lib,a.rig.bones);if(!a.devout)continue
    t.left=job.clip==='sweep'?16:28+a.i%5*3;t.n++;a.pause=t.left
    // Turned to what he works at.
-   if(t.rick){const p=a.body.translation();t.face=atan2(t.rick.at[0]-p.x,t.rick.at[2]-p.z)}else t.face=null
+   if(t.rick){const p=a.body.translation();t.face=atan2(t.rick.at[0]-p.x,t.rick.at[2]-p.z)}else t.face=job.sells?toRoad(a):null
   }
  }
+ // Who sells what he makes sits with his face to those who pass.
+ function toRoad(a){const p=a.body.translation();for(let d=1;d<14;d+=.5)for(let k=0;k<16;k++){const u=sin(k*PI/8),v=cos(k*PI/8);if(onRoad(p.x+u*d,p.z+v*d))return atan2(u,v)}return null}
  // Which way he faces while he is at it, if it matters.
  const facing=a=>a.trade?.left>0?a.trade.face:null
  // Drawn along with what the crowd has in its hands.
  function paint(tools){
   for(const a of residents){
-   const job=a.job;if(!job||!a.model||!a.devout?.w||a.devout.w<.55||a.fall)continue
-   const p=a.model.position,yaw=a.model.rotation.y;q.setFromAxisAngle(Y,yaw)
+   const job=a.job,t=a.trade;if(!job||!a.model)continue
+   const down=a.devout?.w>.55&&!a.fall,p=a.model.position,yaw=a.model.rotation.y
+   // Mat and work stay where they are while he stretches his legs, till he goes home.
+   if(job.at){
+    if(a.day&&a.day.at!=='work')t&&(t.spot=null);else if(down&&t)Object.assign(t.spot??={},{x:p.x,y:p.y,z:p.z,yaw})
+    const o=t?.spot;if(!o||hypot(o.x-s.p.x,o.z-s.p.z)>45)continue
+    const set=(u,v,y,thing=job.thing)=>tools[thing].put(m.compose(h.set(o.x+sin(o.yaw)*v+cos(o.yaw)*u,o.y+y,o.z+cos(o.yaw)*v-sin(o.yaw)*u),q.setFromAxisAngle(Y,o.yaw+u*3),one),job.dyed?DYE[a.i%3]:undefined)
+    ph.village.mat?.(o.x,o.y,o.z,o.yaw);q.setFromAxisAngle(Y,o.yaw);set(0,job.at[0],job.at[1])
+    // What is ready stands beside him for sale.
+    if(job.sells){for(const [u,v,y] of [[.92,.42,0],[.92,.42,.07],[.92,.42,.14],[1.0,.02,0],[1.0,.02,.07],[-.92,.40,0],[-.98,.0,0]])set(u,v,y)
+     const d=hypot(p.x-s.p.x,p.z-s.p.z);if(down&&d<3.6&&d>.5&&!s.custody&&!(t.called>ph.temper.clock)){t.called=ph.temper.clock+50;ph.temper.say(a,CALLS[(t.calls=(t.calls??-1)+1)%CALLS.length])}}
+    continue
+   }
+   if(!down)continue
+   q.setFromAxisAngle(Y,yaw)
    if(job.thing==='broom'){a.rig.bones.RightHand.getWorldPosition(h);a.rig.bones.LeftHand.getWorldPosition(e);tools.broom.put(m.compose(h,q.setFromUnitVectors(Y,e.set(sin(yaw)*.62,-.60,cos(yaw)*.62).normalize()),one))}
-   else if(job.at){ph.village.mat?.(p.x,p.y,p.z,yaw);tools[job.thing].put(m.compose(h.set(p.x+sin(yaw)*job.at[0],p.y+job.at[1],p.z+cos(yaw)*job.at[0]),q,one),job.dyed?DYE[a.i%3]:undefined)}
   }
  }
  return {tick,facing,paint,busy:a=>a.trade?.left>0}
 }
+const CALLS=['দেইখা যান, কিনতে হইব না!','দাম কম, জিনিস ভালো ভাই!','কী দিমু ভাই? কন দেখি।']
 const DYE=['#b8464a','#3f6f9c','#5d8a52'].map(c=>new T.Color(c).multiplyScalar(.62))

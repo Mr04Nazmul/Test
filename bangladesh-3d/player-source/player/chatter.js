@@ -88,7 +88,10 @@ export function chatter(s,ph,{people,school,shops,tell}){
   for(const [k,on] of [['tired',s.stamina<9],['hungry',s.hunger>78],['thirsty',s.thirst>78]])if(on&&clock-(used.get(k)??-999)>(k==='tired'?45:150)){used.set(k,clock);own(k,.2);break}
  }
  const kinds=[village,yard,police]
- return {met(a,line){line=ph.said?.last(a.id)??line;answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
+ return {
+  // Something to ask, with its answer, that nobody has said for a while.
+  topic(){const l=book.V.filter(([q])=>fits(q)&&clock-(used.get(q)??-999)>120);if(!l.length)return null;const v=pick(l);used.set(v[0],clock);return v},
+  met(a,line){line=ph.said?.last(a.id)??line;answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
   tick(dt){
    clock+=dt;{const h=hour();air.dark=h>.25&&h<.71;air.rain=weather==='Rain';air.t=secondOf(h)}
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}

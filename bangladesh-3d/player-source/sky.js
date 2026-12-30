@@ -130,7 +130,7 @@ let round=0
 export function takeTurns(renderer,q,load=0){
   const map=renderer.shadowMap
   map.autoUpdate=q>1
-  if(load){map.autoUpdate=false;round=(round+1)%3;shadowTurn=!round||!sun.shadow.map}
+  if(load){map.autoUpdate=false;round=(round+1)%(load>1?6:3);shadowTurn=!round||!sun.shadow.map}
   else shadowTurn=q<2&&(!shadowTurn||!sun.shadow.map)
   if(shadowTurn)map.needsUpdate=true
 }
