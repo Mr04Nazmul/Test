@@ -1,5 +1,6 @@
 import {routine} from './routine.js'
 import {impact} from './impact.js'
+import {labour} from './labour.js'
 import {loadCaptures,createRig,poseBlend} from './body/captures.js'
 import {createLiving} from './body/living.js'
 import {createActivities} from './body/activities.js'
@@ -270,8 +271,9 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
   const mind=temper(s,ph,residents,cam);ph.temper=mind
   const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound,mind)
   createMeeting(s,ph,residents,tell)
-  const last=s.p.clone()
+  const last=s.p.clone(),spot_=new T.Vector3(),toil=labour({scene,s,residents,floor:(x,z,y)=>ph.floor(spot_.set(x,y+.3,z),.7,1.7)?.y??y})
   function tick(dt){
+    toil.tick(dt)
     strike(dt)
     const rate=s.p.distanceTo(last)<1?1/dt:0
     s.motionX=(s.p.x-last.x)*rate;s.motionZ=(s.p.z-last.z)*rate;last.copy(s.p)
@@ -296,11 +298,13 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
           const hello=a.police||s.fight>0||mind.mishap||s.visit?'':greeting(a);tell(a.name+' · '+a.role);if(hello&&mind.say(a,hello)){ph.chatter?.met(a,hello);if(!s.riding)a.talk={who:s,until:a.toned+1.6}}
         }
       }
-      const choice=a.brain.decide({actors:residents,p,s,near},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
+      // A word with him, and then he has his work to go on with.
+      const stays=near&&(!a.work||a.cooldown<=0||a.cooldown>27||s.voice?.talking(a.id)||a.talk?.until>mind.clock)
+      const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
       a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
-      const greet=mood?mood.face:a.meet||!free&&((near&&!a.patrol)||a.wave>0)
+      const greet=mood?mood.face:a.meet||!free&&((stays&&!a.patrol)||a.wave>0)
       const yaw=mood?.yaw!==undefined?mood.yaw:greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       // At ease one turns by stepping round, not like a top.

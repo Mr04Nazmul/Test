@@ -36,6 +36,8 @@ export function danger(s,ph){
    if(v>1.5)list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?WIDE[id]:.6,len:auto?SIZE[id][1]+.18:1.1,...(id==='tiller'?front():{})})
    else if(b){const p=b.translation(),q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1,[half,len,back]=SIZE[id]||SIZE.naked;list.push({who:s,mine:true,x:p.x+x/l*back,y:s.p.y,z:p.z+z/l*back,ux:x/l,uz:z/l,v,live:false,half,len})}
   }
+  // The tillers others plough with.
+  for(const u of ph.village?.tillers||[])if(u.of&&u.d<60)list.push({who:u,x:u.at.x,y:u.y,z:u.at.z,ux:sin(u.at.yaw),uz:cos(u.at.yaw),v:0,live:false,half:.42,len:1})
   // What stands parked is walked round, not through.
   for(const u of ph.transport?.all||[]){
    if(!u.slot||(s.riding||s.pushing)&&ph.transport.cart===u.cart)continue

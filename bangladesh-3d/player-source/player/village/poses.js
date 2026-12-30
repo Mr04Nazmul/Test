@@ -33,6 +33,16 @@ export const chores=({u,hipY,stand,wave})=>{
   // straight ahead or to either side; or shrinks back when he comes too close.
   ...Object.fromEntries([['seen',0],['seen-l',.85],['seen-r',-.85]].map(([n,side])=>[n,[16,3.2,(h,f)=>{const a=.5+.5*wave(f,2),w=wave(f);floor(h,.14+.02*w);h.head(-.34+.05*wave(f,3),side+.05*w);h.hold(0,[.12*u,.22*u,.27*u],[1,-.4,-.3]);h.hold(1,[(-.15+.04*a)*u,(.24+.16*a)*u,(.27+.08*a)*u],[1,-.5,-.3])}]])),
   shrink:[14,1.3,(h,f)=>{const w=wave(f,2);floor(h,-.12+.02*w);h.head(-.12,.38+.04*w);h.hold(0,[.10*u,(.62+.02*w)*u,.26*u],[1,-.6,-.2]);h.hold(1,[-.09*u,(.57-.02*w)*u,.29*u],[1,-.6,-.2])}],
+  // A handful out of the bag at his side, flung wide over the furrows.
+  sow:[24,2.6,(h,f)=>{const a=part(f,.05,.28)*(1-part(f,.40,.58)),b=part(f,.40,.58)*(1-part(f,.74,.98));h.hips((.02*b-.01*a)*u,hipY-.02*u,(.05*b)*u);h.pelvis(.05,-.12*a+.20*b);h.body(.10+.05*b,-.22*a+.42*b);h.head(.10,.15*b);for(const s of [0,1])h.step(s,[S(s)*.10*u,h.sole,(s?-.12:.12)*u],[.14,.15,1],0,.15);
+   h.hold(0,[.17*u,.86*u,.16*u],[1,-.4,-.4]);h.hold(1,[(-.26+.36*a-.22*b)*u,(.82+.08*a+.22*b)*u,(.12+.04*a+.38*b)*u],[1,-.6,-.3])}],
+  // Low over the stalks: the left hand takes hold of them, the right one cuts.
+  cut:[18,1.7,(h,f)=>{const a=wave(f),b=part(f,.25,.45)*(1-part(f,.55,.9));low(h,.62+.05*b);h.head(.30,.06*a);h.hold(0,[(.09-.02*b)*u,(.30+.03*b)*u,(.45-.03*b)*u],[1,-.3,-.3]);h.hold(1,[(-.16+.20*b)*u,(.22+.02*a)*u,(.33+.13*b)*u],[1,-.3,-.3])}],
+  // Setting a sheaf down on the heap and pressing it firm.
+  stack:[16,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY-.03*u,-.04*u);h.pelvis(.20);h.body(.24+.16*a);h.head(.16);stand(h);for(const s of [0,1])h.hold(s,[S(s)*.16*u,(.98-.10*a)*u,.42*u],[1,-.7,-.3])}],
+  // Standing with a load on his head, one hand up to it; and at the bars of the tiller.
+  loaded:[12,4,(h,f)=>{h.hips(.008*wave(f),hipY,0);h.body(.02);h.head(0);stand(h);h.hold(1,[-.17*u,1.60*u,.05*u],[1,.2,-.3]);h.arm(0,[.2,-1,.05],[.06,-1,.18])}],
+  steady:[10,1.4,(h,f)=>{h.hips(.006*wave(f,2),hipY-.01*u,0);h.pelvis(.06);h.body(.10+.005*wave(f,3));h.head(.10,.12*wave(f));stand(h);for(const s of [0,1])h.hold(s,[S(s)*.50,1.115+.004*wave(f,4),.46],[1,-.7,-.5])}],
   weed:[18,2.8,(h,f)=>{const a=part(f,.10,.30)*(1-part(f,.55,.80)),w=wave(f,3)*a;low(h,.55+.14*a);h.head(.34,.10*wave(f));h.hold(1,[(-.07+.02*w)*u,mix(.34,.10,a)*u,mix(.30,.46,a)*u],[1,-.3,-.3]);h.hold(0,[.12*u,mix(.36,.16,a)*u,mix(.26,.40,a)*u],[1,-.3,-.3])}],
  }
 }
