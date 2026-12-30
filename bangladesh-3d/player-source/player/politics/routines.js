@@ -13,6 +13,7 @@ export function routines({S,P,car,manor,s}){
  }
  const R={
   sleep:function*(m){yield*be(m,this.at,{time:60})},
+  station:function*(m){yield*be(m,this.at,{time:60})},
   away:function*(m){yield*be(m,this.at,{time:60})},
   wash:function*(m){yield*be(m,'bath',{time:40})},
   eat:function*(m){yield*be(m,this.at,{clip:P.at(this.at,m).seat?'eat':'idle',time:45})},

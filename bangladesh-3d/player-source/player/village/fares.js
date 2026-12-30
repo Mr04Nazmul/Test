@@ -400,6 +400,6 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
  // For the engine that is heard: the nearest that runs.
  const heard=()=>{const own=ph.politics?.heard?.(34);let b=null,d=own?.d??34;for(const f of list){const l=far(car(f).body.translation());if(l<d&&isMotor(f.id)&&!f.hit){d=l;b=f}}return b?{kind:b.id,at:car(b).body.translation(),speed:abs(b.v.ai?.speed||0),d}:own||null}
  // Eyes for others who drive here, and a machine for them.
- out.sense=f=>({ahead:ahead(f),clash:clash(f)});out.vehicle=vehicle;out.leftSide=leftSide
+ out.sense=f=>({ahead:ahead(f),clash:clash(f)});out.vehicle=vehicle;out.leftSide=leftSide;out.kinds=KINDS
  return Object.assign(out,{update,paint,heard,appear,vanish,rob,KINDS})
 }

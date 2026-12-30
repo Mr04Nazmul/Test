@@ -53,6 +53,8 @@ function map(canvas,s,large,patch){
    ctx.font='bold '+(large?26:27)+'px sans-serif';ctx.fillStyle='#fff6df'
    ctx.fillText(large?String(j+1):sign,r+(a-x)*scale,r+(b-z)*scale)
  }
+ // Where the story wants him.
+ const aim=s.aim?.();if(aim){const u=(aim.x-x)*scale,v=(aim.z-z)*scale,l=Math.hypot(u,v),k=!large&&l>r-20?(r-20)/l:1;ctx.beginPath();ctx.arc(r+u*k,r+v*k,large?17:19,0,7);ctx.fillStyle='#ffcf2e';ctx.fill();ctx.strokeStyle='#4a3000';ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#3a2400';ctx.font='900 24px sans-serif';ctx.fillText('M',r+u*k,r+v*k+1)}
  // The police after him, red and blue; and round what place they look for him.
  const law=s.law?.();if(law){
   if(law.around){ctx.beginPath();ctx.arc(r+(law.around.x-x)*scale,r+(law.around.z-z)*scale,20*scale,0,7);ctx.fillStyle='#4f8dff55';ctx.fill()}

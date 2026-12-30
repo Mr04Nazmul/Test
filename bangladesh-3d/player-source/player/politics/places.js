@@ -32,6 +32,8 @@ export function places(manor,ground){
   if(name==='kyard')return off(R,2.5,9.5,PI)
   if((k=/^whome(\d+)$/.exec(name)))return Object.assign(door(near[+k[1]]),{inside:true})
   if((k=/^rhome(\d+)$/.exec(name)))return Object.assign(door(near[6+ +k[1]]),{inside:true})
+  if(name==='station')return Object.assign(W(102+(who?.id==='police2'?1.2:who?.id==='police3'?-1.2:0),97.5,0),{inside:true})
+  if((k=/^ohome(\d+)$/.exec(name)))return Object.assign(door(near[14+ +k[1]]),{inside:true})
   if(name==='pahome'||name==='anis')return Object.assign(door(near[5]),{inside:true})
   try{return manor.at(name)}catch{console.error('no such place',name,who?.id);return manor.at('porch')}
  }})

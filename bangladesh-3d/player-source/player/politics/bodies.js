@@ -21,7 +21,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
  }
  function dropLo(m){const p=out.lo.get(m);if(!p)return;const i=school.guests.indexOf(p);if(i>=0)school.guests.splice(i,1);if(p.down)ph.runover.free(p);out.lo.delete(m)}
  // What the clips of the crowd are called for each thing he may be at.
- const CLIP={idle:'idle',talk:'talk',watch:'watch',cheer:'cheer',chant:'cheer',cower:'cower',angry:'scold',film:'watch',phone:'chat',stop:'f-stop',help:'attend',work:'crank',poster:'teach',carry:'load',salam:'salam',show:'show',pay:'pay',laugh:'laugh',lean:'lean',sweep:'sweep',cook:'cook',dishes:'dishes',write:'write',hail:'hail',speech:'teach',guard:'f-guard',jab:'f-jab',sore:'f-sore',vote:'write',surrender:'cower',steer:'steer',ride:'seat',pillion:'seat'}
+ const CLIP={idle:'idle',talk:'talk',watch:'watch',cheer:'cheer',chant:'cheer',cower:'cower',angry:'scold',film:'watch',phone:'chat',stop:'f-stop',help:'attend',work:'crank',poster:'teach',carry:'load',salam:'salam',show:'show',pay:'pay',laugh:'laugh',lean:'lean',sweep:'sweep',cook:'cook',dishes:'dishes',write:'write',hail:'hail',speech:'teach',block:'f-guard',guard:'idle',jab:'f-jab',sore:'f-sore',vote:'write',surrender:'cower',steer:'steer',ride:'seat',pillion:'seat'}
  function drawLo(m,p){
   const sit=m.seat,speed=hypot(m.vx,m.vz)
   if(!p.down&&!p.act){p.px=m.x;p.pz=m.z;p.py=sit?sit.y:m.y;p.yaw=m.yaw}else{m.x=p.px;m.z=p.pz;m.y=p.ground??m.y;m.yaw=p.yaw||m.yaw}
@@ -33,7 +33,7 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
  // ---- a figure of his own ----------------------------------------------------------------
  const pose=[]
  function hi(m){
-  const spec=m.spec,a=people.officer('npc-'+m.id,m.x,m.z,{police:false,figure:spec.figure,appearance:spec.appearance??5,h:spec.h||1.68,i:10,facing:m.yaw,y:m.y+.02,name:m.name,role:m.job,far:true,mind_:m,brave:m.traits.courage>.6})
+  const spec=m.spec,a=people.officer('npc-'+m.id,m.x,m.z,{police:!!spec.police,rank:spec.rank,figure:spec.figure,appearance:spec.appearance??5,h:spec.h||1.68,i:10,facing:m.yaw,y:m.y+.02,name:m.name,role:m.job,far:true,mind_:m,brave:m.traits.courage>.6})
   a.duty=(a,p,range,dt)=>{
    m.x=p.x;m.z=p.z;m.y=p.y-a.h/2;m.yaw=a.model.rotation.y;m.turned=true
    if(a.fall){if(!m.fell){m.fell=true;m.halted?.('struck');m.health=Math.max(.15,m.health-.12)}return null}m.fell=false
@@ -80,6 +80,9 @@ export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
   if(m.gw<=0||a.fall||m.vexed)return;const k=ease(m.gw),t=m.gt+m.id.length,b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),S=n=>pos(b[n+'Arm']),out_=[l(.8,-1,-.3),l(-.8,-1,-.3)]
   const L=(x,y,z,w=k)=>arms(b,'Left',S('Left').add(l(x,y,z)),out_[0],w),R=(x,y,z,w=k)=>arms(b,'Right',S('Right').add(l(-x,y,z)),out_[1],w)
   switch(m.gc){
+   case'jab':{const u=m.gt<.18?ease(m.gt,0,.18):1-ease(m.gt,.22,.5);R(-.06,.02+.02*u,.12+.40*u);L(-.02,.04,.24);b.Spine.rotateY(.25*u*k);break}
+   case'block':R(-.10,.12,.26);L(-.08,.10,.28);b.Spine.rotateX(.12*k);break
+   case'sore':R(-.02,-.02,.12);L(-.06,-.30,.16);b.Spine.rotateX(.34*k);b.Head.rotateX(.25*k);break
    case'talk':case'speech':{const u=.5+.5*sin(t*2.3),w=.5+.5*sin(t*1.7+1),big=m.gc==='speech'?1.5:1;R(.02+.08*u,-.20+.16*u*big,.36);if(w>.35||big>1)L(.02+.07*w,-.24+.12*w*big,.34,k*ease(w,.3,.6));b.Head.rotateX(.05*sin(t*2.1)*k);break}
    case'cheer':case'chant':{const u=.5+.5*sin(t*5.2);R(.06,.20+.24*u,.12);if(m.id.length%2)L(.06,.16+.22*u,.12);break}
    case'phone':R(-.05,.21,.10);b.Head.rotateY(-.10*k);b.Head.rotateZ(-.10*k);break

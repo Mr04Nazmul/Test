@@ -11,6 +11,12 @@ import {bodies} from './bodies.js'
 import {routines} from './routines.js'
 import {chauffeur} from './chauffeur.js'
 import {paths} from './nav.js'
+import {fights} from './fight.js'
+import {props} from './props.js'
+import {ui} from './ui.js'
+import {stagecraft} from './stagecraft.js'
+import {mission} from './mission.js'
+import {vehicles} from './vehicles.js'
 const {hypot,min,max,abs}=Math
 export async function politics(G){
  const {scene,ph,s,c,cam,man,people,school,village,fares,manor,now,ground,tier}=G,R=ph.R
@@ -25,13 +31,14 @@ export async function politics(G){
  const S=out.S=society({now:()=>time,hour,dark,sight,path:paths(ph,ground),player:()=>me,lines:{
   flee:['পালাই! পালাই!','ও মাগো! বাঁচান!','কে আছেন, বাঁচান!'],intervene:['থামেন ভাই, থামেন! মারামারি কইরেন না!','আরে করেন কী! ছাড়েন ওরে!'],police:['হ্যালো পুলিশ! তাড়াতাড়ি আসেন ভাই!'],record:['ওই দেখেন, পুলিশ দৌড়াইতেছে!'],help:['আরে আরে! লাগছে নাকি ভাই?','কেউ পানি আনো! জ্ঞান আছে?'],shelter:['পালাই! পালাই!'],watch:['কী হইছে ভাই? পুলিশ কেন?']},
   say(m,line){const k=out.B.actor(m)?.id??out.B.lo.get(m)??m,v=s.voice?.say(k,voice(m),line,()=>out.B.at(m),m.id==='motaleb'?.92:1);out.said?.(m,line,v)},
-  step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:undefined,routine:(m,t)=>out.life.routine(m,t),
+  step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:(m,f,e)=>out.fights.fight(m,f,e),routine:(m,t)=>out.life.routine(m,t),
   open:(m,x,z)=>m.lod===2||ph.ways.level(Math.round(x*2),Math.round(z*2),2)>=0,
   greet(m,kind,opinion){if(m.frozen||m.inCar||m.seat&&m.id!=='mofiz')return;if(out.greet?.(m,kind,opinion))return;const l=opinion<.25&&m.has?'এই লোকটা ভালো না, খালি মারামারি করে।':opinion>.62?'আপনি মানুষটা ভালো ভাই!':'আসসালামু আলাইকুম!';S.say(m,l);if((m.doing()?.pri??0)<2)m.order({name:'greet',pri:2.6,*run(){m.face=Math.atan2(s.p.x-m.x,s.p.z-m.z);m.clip=opinion<.25?'angry':'salam';yield*S.wait(2);m.clip=null;m.face=undefined}})},
   unstick(m,to){if(!m.shown){m.x=to.x;m.z=to.z;if(to.y)m.y=to.y}},budget:[10,16,22,28,34][tier]??20})
  S.hour=hour;S.of=id=>S.minds.get(id);S.grid??=S.grid
  out.B=bodies({scene,ph,s,cam,people,school,ground,manor,tier})
  for(const spec of [...CAST,...voters(HOMES.map(h=>({id:h.id,x:h.door[0],z:h.door[1],y:ground(h.door[0],h.door[1])})))])join(S,spec,P)
+ out.fights=fights({G,S,B:out.B,out})
  S.topic=(m,o)=>{const l=out.topics?.(m,o)||['কতদিন পরে দেখলাম! মনটা ভইরা গেল ভাই।','বাজারের অবস্থা ভালো না, হিসাব কইরা চলতে হইব।','বৃষ্টি হইব নাকি আজকে?','এইবার ফলন ভালো, আল্লাহর রহমত।','সবজির দাম তো আকাশে উঠছে!'];return l[Math.random()*l.length|0]}
  const wav=(id,at,gain=1)=>c.a.world?.once?.(id,{at:{...at,y:(at.y||2)+1},gain,rate:1})
  out.sound=wav
@@ -55,6 +62,7 @@ export async function politics(G){
  const nearest=(p,r,ok=()=>true)=>{let b=null,d=r;S.grid.near(p.x,p.z,r,m=>{const l=hypot(m.x-p.x,m.z-p.z);if(l<d&&!m.inside&&ok(m)){d=l;b=m}});return b}
  out.nearest=nearest
  out.police=(m,e)=>{if(e.who==='player')ph.law?.call({name:m.name});out.called?.(m,e)}
+ out.U=ui();out.K=await props({scene,ph,ground});out.X=stagecraft({G,S,B:out.B,U:out.U});out.parts=[];out.shoutLine=(m,id)=>out.X.shout(m,id);out.traffic=[];out.fleet=vehicles({G,S,out});out.mission=mission({G,S,out,P});out.parts.push(out.K.tick,out.U.tick,out.fleet.tick,out.mission.tick)
  // ---- every frame -----------------------------------------------------------------------------------
  let first=true
  out.update=dt=>{
@@ -67,10 +75,10 @@ export async function politics(G){
   if((keep-=dt)<0){keep=5;s.politics=out.save()}
  }
  let keep=5
- out.parts=[];out.film=()=>{}
+ out.film=dt=>out.X.film(dt)
  out.heard=d=>out.car.heard(d)
- out.traffic=[]
  out.save=()=>({v:1,minds:S.save(),...out.more?.()})
  out.load=o=>{if(o?.v!==1)return;S.load(o.minds);out.restore?.(o)}
+ out.offers=add=>{if(out.ready)out.mission.offers(add)};s.aim=()=>out.mission.mark();out.more=()=>({mission:out.mission.save()});out.restore=o=>out.mission.load(o.mission)
  return out
 }
