@@ -459,6 +459,11 @@ export async function manual(scene, s, ph, man, id) {
       approach = 0;
       return speed;
     }
+    // He cannot get round to the place meant for it: from where he has got to.
+    if (approach < 6 && lying(current.cart.body) && s.p.distanceTo(current.ride.lift.spot().p) < 1.4 && current.ride.setUp(again)) {
+      approach = 0;
+      return speed;
+    }
     const last = !path.length,
       d = (path[0]?.clone() || current.target()).sub(s.p).setY(0),
       l = d.length();
@@ -473,8 +478,10 @@ export async function manual(scene, s, ph, man, id) {
       return speed;
     }
     // On his own legs: the walk he always has, steered from here.
+    // Round one that lies there he goes with care, or he shoves it about.
+    const pace = down ? 1.35 : 2.6;
     s.walkTo = {
-      go: d.multiplyScalar((last ? T.MathUtils.clamp(l * 3.2, l > 0.05 ? 0.3 : 0, 2.6) : 2.6) / Math.max(0.01, l)),
+      go: d.multiplyScalar((last ? T.MathUtils.clamp(l * 3.2, l > 0.05 ? 0.3 : 0, pace) : pace) / Math.max(0.01, l)),
       face: last && l < 0.55 ? face : null,
     };
     return speed;
