@@ -1,6 +1,6 @@
 // What he does by himself, without being told: he greets whoever stands before
-// him, waves to one a little further off, eats and drinks at the hours for it,
-// lights a cigarette if he has any, takes a call. Only while he is left standing
+// him, waves to one a little further off, eats and drinks where there is something to
+// be had: seated at the tea stall, the eating house or the sweet shop. He lights a cigarette if he has any, takes a call. Only while he is left standing
 // or sitting; one move of the stick and he is off again.
 import {now as air} from './sense.js'
 const {hypot,abs,atan2,sin,cos,random}=Math
@@ -8,6 +8,11 @@ const within=(a,b)=>air.t>=a&&air.t<b
 // The meals of a day, in minutes from midnight.
 export const MEALS=[[450,560],[770,880],[1190,1300]]
 export const TEATIME=()=>within(400,690)||within(950,1140)
+// What is served near here: tea (1), rice (10), sweets (11).
+export function serves(ph,x,z,far=5){
+ let best=null,d=far;for(const b of ph.village?.stores||[]){if(b.type!==1&&b.type!==10&&b.type!==11)continue;const e=b.matrix.elements,l=hypot(e[12]-x,e[14]-z);if(l<d){d=l;best=b.type}}
+ return best
+}
 export function instinct(s,ph,c){
  const known=new Map();let clock=0,still=0,look=0,met=-99,waved=-99,meal=null,tea=-400,smoke=-400,call=-280,drank=-200,hot=0
  const watched=!location.search.includes('logic')
@@ -25,11 +30,12 @@ export function instinct(s,ph,c){
   // People come first.
   if(!s.rest&&still>1.1&&clock-met>25){const a=ahead(0,2.4);if(a&&clock-(known.get(a.id)??-999)>300){known.set(a.id,clock);met=clock;if(ph.greet?.(a)){still=0;return}}}
   if(!s.rest&&still>1.1&&clock-waved>45){const a=ahead(2.8,8);if(a&&clock-(known.get(a.id+'~')??-999)>240){known.set(a.id+'~',clock);waved=clock;if(does('wave'))return}}
-  // Then what the body asks for.
+  // Then what the body asks for, but only at a table: nobody pulls a plate out of his pocket.
+  const at=s.rest&&s.seated==='sit'?serves(ph,s.p.x,s.p.z):null
   const m=MEALS.findIndex(([a,b])=>within(a,b)),key=m<0?null:(s.school?.day||0)+'/'+m
-  if(still>3&&clock-drank>90&&(s.thirst>68||hot>14&&s.thirst>8)){drank=clock;hot=0;if(does('water'))return}
-  if(still>4&&(s.hunger>70||key&&key!==meal&&s.hunger>12)){if(does('eat')){meal=key;return}}
-  if(still>7&&TEATIME()&&clock-tea>420){tea=clock;if(does('tea'))return}
+  if(at&&still>3&&clock-drank>90&&(s.thirst>68||hot>14&&s.thirst>8)){drank=clock;hot=0;if(does('water'))return}
+  if(at>=10&&still>4&&(s.hunger>70||key&&key!==meal&&s.hunger>12)){if(does('eat')){meal=key;return}}
+  if(at===1&&still>7&&TEATIME()&&clock-tea>420){tea=clock;if(does('tea'))return}
   if(still>11&&s.cigs>0&&clock-smoke>420){smoke=clock;if(does('smoke'))return}
   if(still>18&&clock-call>300){call=clock;s.callTone=['happy','laugh','doubt','sad'][Math.floor(random()*4)];does('phone')}
  }

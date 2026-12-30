@@ -110,7 +110,7 @@ export function chauffeur({ph,s,S,manor,ground,B,fares,sound}){
  // What the passenger does: waits for the car, gets in; there he gets out again.
  out.ride=function*(m,trip,k){m.careful=true;let t=0;while(!trip.ready&&!trip.over&&t<150)t+=yield;if(trip.over)return false;yield*enter(m,k);while(!trip.arrived&&!trip.over)yield;yield*leave(m);m.careful=false;return true}
  out.return=function*(m,trip,k){trip.back=true;yield*enter(m,k);while(!trip.home&&!trip.over)yield;yield*leave(m)}
- out.tick=dt=>{for(const m of Object.values(out.riders))if(m.seat){m.x=m.seat.x;m.z=m.seat.z;m.y=at().y}
+ out.tick=dt=>{for(const [k,m] of Object.entries(out.riders)){/* a day plan that ends on the way takes nobody's seat */if(m.inCar===k)m.seat??=seat(k,m);if(!m.seat)continue;m.x=m.seat.x;m.z=m.seat.z;m.y=at().y}
   if(!out.a)return;const a=out.a;a.rear.tick(dt);out.blow=max(0,(out.blow||0)-dt)
   // Driven off by the player it is his affair; it is fetched back later.
   if(ph.police.seat.car===a&&ph.police.seat.state!=='out'){if(!out.lost){out.lost=true;a.ai&&out.ai.free();for(const m of Object.values(out.riders)){const p=beside(m.inCar);Object.assign(m,p);m.seat=null;m.inCar=null}out.riders={};if(out.trip)out.trip.lost=out.trip.over=true;S.of('jalil')?.drop('chauffeur');out.busy=false;S.emit('shout',{who:'jalil',x:at().x,z:at().z});out.stolen?.()}return}

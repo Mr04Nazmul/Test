@@ -9,10 +9,10 @@ const V=T.Vector3,Q=T.Quaternion,{floor,ceil,sin,cos,hypot,atan2,abs,min,max,PI,
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),LOCK=.62
 export const YARD={x:102,z:87,gate:96}
 // `front` and `rear`: where its axles are.
-export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,clash=null}){
+export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,clash=null,fits=null}){
  const BASE=A-B
  const {world,R}=ph,body=a.car.body,at={x:0,y:0,z:0,yaw:0,pitch:0},q=new Q(),e=new T.Euler(0,0,0,'YXZ')
- let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0,trail=null,plan=null,joins=null,shut=false,retreat=null,jams=0,stood=0,pause=0,aside=0,passing=0
+ let on=false,line=null,s=0,v=0,steer=0,turns=null,limit=13,wait=0,off=0,then=null,bed=[],spin=0,trail=null,plan=null,joins=null,shut=false,retreat=null,jams=0,stood=0,pause=0,aside=0,passing=0,dodge=null,think=0,tries=0,backed=false,held=0
  const level=(x,z)=>abs(x-YARD.x)<7.6&&z>82&&z<YARD.gate+.1?2.056:ground(x,z)
  function take(){
   if(on)return;on=true;a.ai=api
@@ -29,7 +29,7 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,
   at.y+=(back+(front-back)*(-B/BASE)-at.y)*k;at.pitch+=(atan2(back-front,BASE)-at.pitch)*k
   q.setFromEuler(e.set(at.pitch,at.yaw,0));body.setNextKinematicTranslation({x:at.x,y:at.y,z:at.z});body.setNextKinematicRotation(q)
  }
- const halt=()=>{line=turns=retreat=trail=joins=null;stood=pause=aside=passing=0;shut=false;if(plan){plan.dead=true;plan=null}}
+ const halt=()=>{line=turns=retreat=trail=joins=null;stood=pause=aside=passing=tries=0;dodge=null;shut=false;if(plan){plan.dead=true;plan=null}}
  // `points` as [x, z]; ends standing at the last of them.
  function follow(points,{speed=13,done=null,straight=false}={}){
   halt();jams=0
@@ -102,6 +102,25 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,
  // Room for his wheels beside the lane (to the left, or by so much to the right), for a little way on.
  const edge=(k=-1.6)=>{for(let d=0;d<7;d+=1.4){const p=sample(line,min(line.length,s+d),{}),h=headingAt(min(line.length,s+d)),x=p.x-cos(h)*k,z=p.z+sin(h)*k;if(!ph.ways.free(x,z,level(x,z)))return false}return true}
  const beside=()=>{if(!around)return true;for(let d=2;d<16;d+=2){const p=sample(line,min(line.length,s+d),{}),h=headingAt(min(line.length,s+d));if(!ph.ways.room(p.x-cos(h)*1.9,p.z+sin(h)*1.9,h))return false}return true}
+ // His own way past whatever stands before him. A few ways round are tried in the
+ // mind, to the right and to the left, swinging out sooner or later: each is
+ // driven through with the whole length of the vehicle, past people, vehicles,
+ // walls and ditches. The one that leaves the lane least is taken, or none.
+ const pose=(d,from,to,swing)=>{const u=clamp((d-.4)/swing,0,1),k=from+(to-from)*u*u*(3-2*u),e=min(line.length,s+d),p=sample(line,e,{}),h=headingAt(e),turn=d<.4+swing?atan2((to-from)*6*u*(1-u)/swing,1):0;return {x:p.x-cos(h)*k,z:p.z+sin(h)*k,yaw:h-turn,k}}
+ const drift=()=>{const p=sample(line,s,{}),h=headingAt(s);return -(at.x-p.x)*cos(h)+(at.z-p.z)*sin(h)}
+ const wheels=(q,wide)=>{for(const n of [-1,1])for(const m of [A*.8,B*.8]){const x=q.x+cos(q.yaw)*wide*n+sin(q.yaw)*m,z=q.z-sin(q.yaw)*wide*n+cos(q.yaw)*m;if(!ph.ways.free(x,z,level(x,z)))return false}return true}
+ // Room behind him?
+ const clear=d=>fits(at.x-sin(at.yaw)*d,at.z-cos(at.yaw)*d,at.yaw,true,.02,true)
+ function past(){
+  const from=drift(),far=min(line.length-s,12);let best=null,cost=1e9
+  for(const to of [0,-.7,.7,-1.3,1.3,1.9,-1.9,2.5,-2.5,3.1,3.7]){
+   for(const swing of [3.4,5.2,7.5]){
+    const c=abs(to)+abs(to-from)*.35+(dodge?abs(to-dodge.to)*.5:0)+(to<0?.15:0)+swing*.02;if(c>=cost)continue
+    let ok=true;for(let d=.8;d<=far&&ok;d+=.8){const q=pose(d,from,to,swing);ok=fits(q.x,q.z,q.yaw,false,.12,d<3)&&(abs(q.k)<.35||wheels(q,.62))}
+    if(ok){cost=c;best={to,swing,from,s0:s}}
+   }}
+  return best
+ }
  // Straight back, away from what is before it, as far as there is room.
  function back(far,speed=4){halt();then=null;retreat={left:far,speed,t:0}}
  // Forwards, back and forwards again, to face the other way.
@@ -143,10 +162,10 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,
   // It is still being thought about: it stands, or rolls on if it is not there yet.
   else if(plan&&!plan.later)drive(steer,0,dt)
   else if(retreat){
-   const shut=ahead(at,abs(v),0,-1,2.2+abs(v)*.5);retreat.t+=dt
-   const o={x:at.x+sin(at.yaw)*(B-1.4),z:at.z+cos(at.yaw)*(B-1.4)},sunk=abs(level(o.x,o.z)-at.y)>.45||ph.danger?.over?.(o.x,at.y,o.z,.9)
+   const shut=fits?!clear(.35+abs(v)*.35):ahead(at,abs(v),0,-1,2.2+abs(v)*.5);retreat.t+=dt;backed=!!fits
+   const o={x:at.x+sin(at.yaw)*(B-1.4),z:at.z+cos(at.yaw)*(B-1.4)},sunk=abs(level(o.x,o.z)-at.y)>.45||(fits?clash({x:at.x-sin(at.yaw)*.9,y:at.y,z:at.z-cos(at.yaw)*.9,yaw:at.yaw})>clash(at)+.15:ph.danger?.over?.(o.x,at.y,o.z,.9))
    if(shut||sunk||retreat.left<=0||retreat.t>6){drive(0,0,dt);if(abs(v)<.15){v=0;retreat=null}}
-   else{const u=v;drive(.12*retreat.speed/4,max(-retreat.speed,u-3.6*dt),dt);retreat.left-=abs(v)*dt}
+   else{const u=v,turned=!!fits&&abs(steer)>.1;drive(fits?0:.12*retreat.speed/4,turned?0:max(-retreat.speed,u-3.6*dt),dt);retreat.left-=abs(v)*dt}
   }else if(turns){
    const d=diff(turns.yaw,at.yaw)
    if(abs(d)<.5||turns.n>7){turns=null}
@@ -159,23 +178,45 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,
    }
   }else if(line){
    const fresh=!!around&&s-(line.from??=s)<18,narrow=!!around&&(fresh||line.length-s<45)&&!inYard(at.x,at.z)&&!inYard(line.x[line.n-1],line.z[line.n-1]),look=narrow?1.9+v*.22:2.6+v*.42;let gap=1e9,near=s
+   // One who has backed off begins again from where he is now.
+   if(backed){backed=false;s=max(0,s-7);near=s;for(let d=s;d<min(line.length,s+8);d+=.25){const o=sample(line,d,{}),l=hypot(o.x-at.x,o.z-at.z);if(l<gap){gap=l;near=d}}s=near}
    for(let d=max(0,s-1);d<min(line.length,s+3+v*.2);d+=.25){const o=sample(line,d,{}),l=hypot(o.x-at.x,o.z-at.z);if(l<gap){gap=l;near=d}}
    s=max(s,near)
    if(joins){const j=joins;if(j.cut!==undefined){if(s>=j.cut-4){line=cutAt(j.cut);joins=null}}else if(s>=j.at-.35){trail=j;joins=null;const keep=v;start();v=j.way[0][3]>0?keep:0;move(dt);return}}
    const stop=joins?joins.at??joins.cut:plan?.later?max(s,line.length-60):line.length,left=min(line.length,stop+(joins?.way?joins.way[0][3]>0?1.2:.2:0))-s,o=sample(line,min(line.length,s+look),{}),far=sample(line,min(line.length,s+look+v*1.1),{}),here=sample(line,s,{})
    // Round whoever is slower, on the right of him, if there is nobody there.
-   const block=ahead(at,v,0),room=block&&!block.stop&&block.d<14?!ahead(at,v,1.9)&&beside():false
+   let block=ahead(at,v,0)
+   if(fits&&(think-=dt)<0){
+    think=.3
+    if(dodge||block&&wait>.7&&abs(v)<2.5){
+     const w=past();if(w){if(!dodge||w.to!==dodge.to||abs(v)<.2)dodge=w;tries=0;if(!w.to&&abs(drift())<.25&&!block)dodge=null}
+     else{dodge=null;tries+=.3
+      // No room to swing out: a little back, and then he looks again.
+      if(tries>1.2&&abs(v)<.2&&clear(.7)){tries=-1-Math.random()*2;stood=0;retreat={left:2.4+Math.random()*2,t:0,speed:1.8}}}
+    }
+   }
+   if(dodge){
+    // On his way round only what comes right before him counts.
+    const d0=s-dodge.s0;block=null
+    for(let d=.8;d<1.7+abs(v)*.9;d+=.5){const u=clamp((d0+d-.4)/dodge.swing,0,1),k=dodge.from+(dodge.to-dodge.from)*u*u*(3-2*u),e=min(line.length,s+d),p=sample(line,e,{}),h=headingAt(e);const X=p.x-cos(h)*k,Z=p.z+sin(h)*k,W=h-(u<1?atan2((dodge.to-dodge.from)*6*u*(1-u)/dodge.swing,1):0);if(!fits(X,Z,W,false,.04,true)){block={d:d+1.6,stop:true};break}
+     // Those on foot are given time to step aside, and then passed at a crawl.
+     if(wait<2.5&&!fits(X,Z,W,true,.04,true)){block={d:d+1.6,stop:true};break}}
+   }
+   const room=!dodge&&block&&!block.stop&&block.d<14?!ahead(at,v,1.9)&&beside():false
+   api.dodging=!!dodge
    // Round one that stands there and does not go on, too, when nobody comes.
-   if(clash){
+   if(clash&&!dodge){
     if(passing>0)passing-=dt*(abs(v)>.4?1:.4)
     else if(block?.stop&&wait>3&&abs(v)<.2&&!ahead(at,v,1.9,1,9)&&edge(2.7)){passing=5.5;wait=0}
     // Nose to nose with another one: back a little, and by on the left.
-    else if(block?.stop&&wait>6&&abs(v)<.2&&block.d<3.2){wait=-2-Math.random()*3;pause=1.6+Math.random();aside=9;retreat={left:3.4,t:0,speed:1.8}}
+    else if(block?.stop&&wait>6&&abs(v)<.2&&block.d<3.2){wait=-2-Math.random()*3;pause=1.6+Math.random();aside=9;stood=0;retreat={left:3.4,t:0,speed:1.8}}
    }
    aside=max(0,aside-dt);off+=clamp((room||passing>0?1.9:aside>0&&edge()?-.8:block&&off>0?off:0)-off,-1.6*dt,1.6*dt)
+   if(dodge){const u=clamp((s-dodge.s0+look-.4)/dodge.swing,0,1);off=dodge.from+(dodge.to-dodge.from)*u*u*(3-2*u);passing=0}
    const h=o.yaw??atan2(o.x-here.x,o.z-here.z),tx=o.x-cos(h)*off,tz=o.z+sin(h)*off
    const ang=diff(atan2(tx-at.x,tz-at.z),at.yaw),bend=abs(diff(atan2(far.x-o.x,far.z-o.z),at.yaw))
    let want=min(narrow?min(limit,max(5.5,min(fresh?7:99,(line.length-s)*.32))):limit,sqrt(2*5.2*max(0,left-.1))+.25,bend>.12?max(3.4,limit*(1-bend*.8)):limit)
+   if(dodge)want=min(want,wait>2.5?1.1:3.2)
    if(pause>0){pause-=dt;want=0}
    if(block){
     wait+=dt;const gapTo=block.d-(block.stop?2.1:1.2)
@@ -188,14 +229,19 @@ export function patrol(a,ph,{ground,ahead,front:A=1.34,rear:B=-1.75,around=null,
    drive(atan2(2*BASE*sin(ang),max(1.5,hypot(tx-at.x,tz-at.z))),want,dt)
    // Cutting a corner it does not go through the hedge: there it keeps to the line.
    if(narrow&&off<.1&&!ph.ways.room(at.x,at.z,at.yaw)){const h=headingAt(s);if(ph.ways.room(here.x,here.z,h)){const k=min(1,dt*7);at.x+=(here.x-at.x)*k;at.z+=(here.z-at.z)*k;at.yaw+=diff(h,at.yaw)*k}}
-   if(!joins&&!plan&&(left<.35||left<1.2&&v<.3&&!block)){line=null;v=0;const f=then;then=null;f?.()}
+   if(!joins&&!plan&&(left<.35||left<1.2&&v<.3&&!block||fits&&v<.3&&(left<1.6&&wait>.8||left<7&&wait>2.5))){line=null;v=0;const f=then;then=null;f?.()}
   }else drive(steer*.9,0,dt)
   if(solid())jam()
   // Nor into another vehicle. Two that stand before each other: one backs off
   // a little and lets the other one by.
   if(clash&&(at.x!==seen.x||at.z!==seen.z||at.yaw!==seen.yaw)){
-   const c=clash(at);if(c>.02&&c>clash(seen)+.0005){at.x=seen.x;at.z=seen.z;at.yaw=seen.yaw;v=0;stood+=dt;if(stood>1.5+limit*.2&&line&&!retreat&&!trail&&!turns){stood=0;pause=2.6;aside=8;retreat={left:2.6,t:0,speed:1.8}}}
+   // Two that have touched already may brush along each other to get free.
+   held=line&&abs(v)<.12?held+dt:max(0,held-dt)
+   const c=clash(at);if(c>.02&&c>clash(seen)+.0005&&!(fits&&c<.3&&(retreat||held>4))){at.x=seen.x;at.z=seen.z;at.yaw=seen.yaw;v=0;stood+=dt;if(stood>1.5+limit*.2&&line&&!retreat&&!trail&&!turns){stood=0;pause=2.6;aside=8;retreat={left:2.6,t:0,speed:1.8}}}
    else stood=max(0,stood-dt*.5)
+   // Turning round between others: as far as it goes, then the other way.
+   if(turns&&fits&&stood>.5){stood=0;turns.k*=-1;turns.n++;turns.left=1}
+   if(retreat&&fits&&stood>.4&&retreat.t>.4){stood=0;retreat=null}
   }
   move(dt)
  }

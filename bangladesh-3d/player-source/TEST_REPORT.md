@@ -16,7 +16,7 @@ All runs were made in Chromium with a **software renderer** on a 4-core server. 
 | Loudspeaker vehicles | two vehicles on the round | passed |
 | Door to door | visits, answers, player's reply | passed; the whole stage: 13 residents spoken to |
 | Secret meeting, bribes | meeting, two bribes (one taken, one refused), video, report | passed |
-| Rally | stage, 41 seated, speech, motorcycles, march, quarrel, police | passed; the motorcycles wait behind the quarrel |
+| Rally | stage, 41 seated, speech, motorcycles, march, quarrel, police | passed; the motorcycles find their way past the crowd |
 | Voting | queue, identity check, booths, box, player's vote, count | passed; voters who had not come yet when the stage was skipped are calculated |
 | Result | `node check-vote.mjs`; two whole runs | passed: Karim won after a clean campaign with evidence, Motaleb after one for him; an even village goes either way (38 % / 62 % of 60 elections) |
 | The whole story without skipping | an automatic player goes to each mark and takes what is offered, at once, from the offer to the end | passed twice, no script errors; 33 minutes of play without any travelling time; won once by each side (43 : 45 and 46 : 39) |

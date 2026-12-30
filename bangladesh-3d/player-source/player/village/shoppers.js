@@ -11,7 +11,7 @@ const {sin,cos,hypot,min,max,floor,PI,round}=Math
 const random=k=>()=>{k=k+0x6D2B79F5|0;let t=Math.imul(k^k>>>15,1|k);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
 const door=(b,x,z)=>[b.x+x*cos(b.a)+z*sin(b.a),b.z-x*sin(b.a)+z*cos(b.a)]
 // [from, to, how busy], for each kind of shop. The day begins at 430, dusk is at 1730.
-const FOOD=[[440,720,1],[720,1080,.45],[1300,1740,1],[1740,2060,.5]],TRADE=[[560,1080,.55],[1290,1700,.85],[1700,2040,.4]]
+const FOOD=[[440,720,1],[720,1080,.45],[1300,1740,1],[1740,2060,.5]],TRADE=[[440,1080,.6],[1290,1700,.85],[1700,2040,.4]]
 const BUSY={0:[[440,1080,.6],[1290,1760,1],[1760,2330,.7]],1:[[435,720,1],[720,1080,.5],[1290,1620,1],[1840,2350,1]],2:FOOD,3:FOOD,4:FOOD,5:TRADE,6:TRADE,7:TRADE,8:[[500,1080,.5],[1290,1700,.6],[1700,2330,.7]],9:[[500,1080,.6],[1290,1700,1],[1840,2080,.6]],
  10:[[440,600,.7],[860,1080,1],[1290,1600,.4],[1860,2320,.9]],11:[[600,1080,.4],[1290,1700,.9],[1850,2280,.8]],12:TRADE,13:[[560,1080,.6],[1290,1760,.8],[1840,2280,.6]],14:TRADE,15:[[460,1080,.6],[1290,1720,.9]],16:TRADE,17:[[1290,1760,1],[1840,2120,.8]]}
 const rush=(type,t)=>{for(const [a,b,k] of BUSY[type]||TRADE)if(t>=a&&t<b)return k;return 0}
@@ -68,7 +68,7 @@ export function*open(c,{ways,level}){
   if(l.length)shops.push({b,spots:l})
  }
  c.open=shops;c.homes=yield*from(c)
- const r=random(c.i*991+17),n=c.homes.length?min(30,round(shops.length*2.8)+3):0
+ const r=random(c.i*991+17),n=c.homes.length?min(44,round(shops.length*4)+6):0
  c.people=Array.from({length:n},(_,k)=>{const woman=r()<.32,look=woman?r()<.5?'04':'02':['05','06','03'][k%3];return {k,woman,look,home:c.homes[(k*5+floor(r()*3))%c.homes.length],own:r(),shade:r(),phase:r(),pace:1.05+.3*r(),shirt:floor(r()*7)}})
  c.trips=new Map();return c
 }
@@ -76,19 +76,19 @@ export function*open(c,{ways,level}){
 // The day before ends with their coming.
 function early(c,day){
  const r=random(c.i*131+day*577+3),out=new Map(),left=c.people.map(a=>a.k)
- for(const [i,o] of c.open.entries()){const k=wanted(o.b.type,460,r);for(let n=0;n<min(2,k,o.spots.length)&&left.length>6;n++){const j=left.findIndex(k=>{const a=c.people[k];return !a.woman||!MEN.has(o.b.type)&&!o.spots[n].seat});if(j<0)break;out.set(left.splice(j,1)[0],[i,n])}}
+ for(const [i,o] of c.open.entries()){const k=wanted(o.b.type,460,r);for(let n=0;n<min(3,k,o.spots.length)&&left.length>8;n++){const j=left.findIndex(k=>{const a=c.people[k];return !a.woman||!MEN.has(o.b.type)&&!o.spots[n].seat});if(j<0)break;out.set(left.splice(j,1)[0],[i,n])}}
  return out
 }
 // ---- one day ---------------------------------------------------------------------
 export function*market(c,day,most=3){
  const r=random(c.i*7919+day*977+5),fri=friday(day),plan=new Map()
- // Nobody buys while the prayer is said; on Friday not during the sermon either.
- const quiet=PRAYERS.map(q=>[(fri&&q.id==='dhuhr'?SERMON.from:q.jamaat)-34,q.jamaat+48]),shut=(a,b)=>quiet.some(([x,y])=>a<y&&b>x)
+ // While the prayer is said only some still buy, the women and those of another faith; on Friday not during the sermon either.
+ const quiet=PRAYERS.map(q=>[(fri&&q.id==='dhuhr'?SERMON.from:q.jamaat)-34,q.jamaat+48]),stays=a=>a.woman||a.own<.34,shut=(a,b,who)=>!(who&&stays(who))&&quiet.some(([x,y])=>a<y&&b>x)
  const way=(A,B,own)=>{const id=A.p.slice(0,2).map(v=>v.toFixed(1))+'>'+B.p.slice(0,2).map(v=>v.toFixed(1))+floor(own*3);let p=c.trips.get(id);if(!p)c.trips.set(id,p=between(A,B,floor(own*3)/3));return p}
  const men=c.people.map(a=>({a,home:a.house??={key:a.home.id,p:[a.home.door[0],a.home.door[1],NaN,0],out:[[...a.home.gate]]},t:START,here:null,legs:[],been:[],bag:false}))
  for(const m of men)m.here=m.home
  const shops=c.open.map(o=>({...o,taken:o.spots.map(()=>START),n:0,until:0}))
- {const e=early(c,day);for(const m of men){const s=e.get(m.a.k);if(s){const o=shops[s[0]];m.here=o.spots[s[1]];m.t=START+20+70*r();m.legs.push({dress:'day',k:'stay',t0:START,t1:m.t,clip:m.here.seat?'bench':'idle',p:m.here.p,shop:o.b.id,type:o.b.type,...(m.here.seat?{bench:true,sociable:true}:{work:'buy',counter:true})});o.taken[s[1]]=m.t+2.5;m.been.push(o.b.id)}}}
+ {const e=early(c,day);for(const m of men){const s=e.get(m.a.k);if(s){const o=shops[s[0]];m.here=o.spots[s[1]];m.t=START+20+170*r();m.legs.push({dress:'day',k:'stay',t0:START,t1:m.t,clip:m.here.seat?'bench':'idle',p:m.here.p,shop:o.b.id,type:o.b.type,...(m.here.seat?{bench:true,sociable:true}:{work:'buy',counter:true})});o.taken[s[1]]=m.t+2.5;m.been.push(o.b.id)}}}
  const push=(m,g)=>{m.legs.push({dress:'day',...g});m.t=g.t1}
  const stay=(m,to,clip,o={})=>{if(to>m.t+.05)push(m,{k:'stay',t0:m.t,t1:to,clip,p:m.here.p,...o})}
  const walk=(m,to)=>{const p=way(m.here,to,m.a.own);if(p.length>.05)push(m,{k:'move',t0:m.t,t1:m.t+p.length/m.a.pace+.45,clip:'walk',path:p,ramp:.35,v:m.a.pace,...(m.bag&&{tool:'bag'})});m.here=to}
@@ -96,8 +96,8 @@ export function*market(c,day,most=3){
  function visit(m,o,i,now){
   const q=o.spots[i],far=way(m.here,q,m.a.own).length/m.a.pace+.45,start=max(m.t,now),there=start+far,long=q.seat?140+130*r():88+80*r()
   if(there<o.taken[i])return false
-  if(there+long>2390&&there<2700||shut(there-10,there+long)||!rush(o.b.type,there+long*.4))return false
-  stay(m,start,'idle',m.here===m.home?{hid:true}:m.idle||{});walk(m,q)
+  if(there+long>2390&&there<2700||shut(there-10,there+long,m.a)||!rush(o.b.type,there+long*.4))return false
+  stay(m,start,'idle',m.here===m.home?{hid:true}:m.here.gone?{hid:true}:m.idle||{});walk(m,q)
   const S={shop:o.b.id,type:o.b.type},end=m.t+long
   if(q.seat)while(m.t<end-1)stay(m,min(end,m.t+30+30*r()),r()<.5?'bench':'bench-talk',{...S,bench:true,sociable:true,chair:q.chair,...(o.b.type===1&&{cup:true}),...(o.b.type===10&&{plate:true}),...(o.b.type===11&&{plate:true})})
   else{stay(m,m.t+7+4*r(),'talk',{...S,work:'buy',counter:true});while(m.t<end-1)stay(m,min(end,m.t+9+12*r()),r()<.35?'talk':r()<.4?'chat':'idle',{...S,work:'buy',counter:true})}
@@ -115,9 +115,15 @@ export function*market(c,day,most=3){
    const free=men.filter(m=>m.t<=t+4&&!m.been.includes(o.b.id)&&m.been.length<8).map(m=>[(m.here===m.home?300:0)+hypot(m.here.p[0]-o.spots[0].p[0],m.here.p[1]-o.spots[0].p[1])+40*r(),m]).sort((a,b)=>a[0]-b[0])
    for(const [,m] of free.slice(0,4)){const l=open(o,m,t+50);if(!l.length)continue;yield;if(visit(m,o,l[floor(r()*l.length)],t))break}
   }
+  // Others only pass through: to see somebody in another house, and back again.
+  if(t>520&&t<2200&&c.homes.length>2)for(const m of men)if(m.here===m.home&&m.t<=t-20&&r()<.035&&!shut(t,t+120,m.a)){
+   const h=c.homes[floor(r()*c.homes.length)];if(h===m.a.home)continue
+   yield;stay(m,t,'idle',{hid:true});walk(m,h.call??={key:h.id,gone:true,p:[h.door[0],h.door[1],NaN,0],out:[[...h.gate]]});stay(m,m.t+60+120*r(),'idle',{hid:true})
+  }
   for(const m of men)if(m.here!==m.home&&m.t<=t+2){
+   if(m.here.gone){yield;goHome(m);continue}
    // Nothing free next door just now: he looks about a little longer, if it is still open.
-   const q=m.here;if(m.been.length<8&&(m.waits=(m.waits||0)+1)<4&&rush(q.type,t+30)&&!shut(t,t+30)&&!q.seat){const o=shops.find(o=>o.b.id===q.shop),i=o.spots.findIndex(e=>e===q);if(o.taken[i]<=m.t+3){stay(m,m.t+18,'chat',{shop:q.shop,type:q.type,work:'buy',counter:true});o.taken[i]=m.t+2.5;continue}}
+   const q=m.here;if(m.been.length<8&&(m.waits=(m.waits||0)+1)<4&&rush(q.type,t+30)&&!shut(t,t+30,m.a)&&!q.seat){const o=shops.find(o=>o.b.id===q.shop),i=o.spots.findIndex(e=>e===q);if(o.taken[i]<=m.t+3){stay(m,m.t+18,'chat',{shop:q.shop,type:q.type,work:'buy',counter:true});o.taken[i]=m.t+2.5;continue}}
    m.waits=0;yield;goHome(m)}
  }
  const next=early(c,day+1);for(const m of men){if(m.here!==m.home)goHome(m);const e=next.get(m.a.k);if(e){const q=c.open[e[0]].spots[e[1]],d=way(m.home,q,m.a.own).length/m.a.pace+.45;stay(m,BREAK-d-3-40*m.a.own,'idle',{hid:true});walk(m,q);stay(m,BREAK,q.seat?'bench':'idle',{...(q.seat&&{bench:true})})}else stay(m,BREAK,'idle',{hid:true});plan.set(m.a.k,m.legs)}
