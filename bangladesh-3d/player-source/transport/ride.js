@@ -8,6 +8,7 @@ import { solve } from "../player/pose.js";
 import { profile } from "../player/profile.js";
 import { gettingOff, gettingOn, neutral, posture } from "./mount.js";
 import { lifting, lying } from "./lift.js";
+import { aside, leads } from "./way.js";
 const V = T.Vector3,
   Q = T.Quaternion,
   up = new V(0, 1, 0);
@@ -45,7 +46,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     t = 0,
     brake = false,
     stopWeight = 1,
-    blocked = false,
+    waited = 0,
     crash = 0,
     ringing = 0;
   // The movement under way, and the crank angle it began at.
@@ -56,7 +57,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   const exit = () => {
     for (const k of [sides.k, -sides.k]) {
       const stand = ph.foothold(local(k * 0.555, 0, -0.12), cart.body);
-      if (stand) return { k, stand };
+      if (stand && leads(ph, stand)) return { k, stand };
     }
   };
   const inside = (p) =>
@@ -88,7 +89,6 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   function setUp(then) {
     if (state !== "walk" || s.pushing || !near() || !atRest() || !lift.begin(then)) return false;
     state = "lift";
-    blocked = false;
     return true;
   }
   function toggle() {
@@ -120,7 +120,6 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       state = "mount";
       t = 0;
       s.riding = true;
-      blocked = false;
       ph.onBoard(cart.body);
       cart.body.wakeUp();
       return true;
@@ -144,10 +143,10 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
   }
   // How deep the wheels stand in the water.
   const wet = () => -cart.body.translation().y;
-  // No firm ground beside it: off into the water.
-  function leave() {
+  // To `spot`, or with no firm ground beside it off into the water.
+  function leave(spot = local(sides.k * 0.7, 0.05, 0)) {
     s.poles = null;
-    s.p.copy(local(sides.k * 0.7, 0.05, 0));
+    s.p.copy(spot);
     ph.offBoard();
     cart.load(0);
     state = "walk";
@@ -191,7 +190,6 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       backing = pilot && !brake && input.y < -0.5 && cart.speed < 0.15 && !input.brake,
       slow = !backing && (!pilot || brake || input.brake > 0 || input.y < -0.1);
     const power = slow ? 0 : Math.min(1, Math.max(0, input.y)) * (0.38 + 0.62 * T.MathUtils.smoothstep(s.stamina, 0, 30));
-    if (power || backing || input.x) blocked = false;
     const turn = pilot
       ? -input.x
       : 0;
@@ -223,14 +221,13 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       thrown(new V().copy(cart.body.linvel()).setY(0).clampLength(0, 4).addScaledVector(over, 1.7), 0.15);
       return true;
     }
-    if (state === "braking" && atRest()) {
+    // Where it will not come quite to rest he gets off all the same.
+    waited = state === "braking" ? waited + dt : 0;
+    if (state === "braking" && (atRest() || (waited > 5 && Math.abs(cart.speed) < 1.2))) {
       const way = exit();
-      if (!way && wet() > 0.45) {
-        leave();
+      if (!way) {
+        leave((wet() > 0.45 ? null : aside(ph, cart.body, { x: 0, z: -0.17 }, sides.k)) || undefined);
         return true;
-      } else if (!way) {
-        state = "ride";
-        blocked = true;
       } else {
         state = "dismount";
         sides.k = way.k;
@@ -315,9 +312,7 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
       lift.paint();
       return true;
     }
-    say(readout, blocked
-      ? "নামার জায়গা নেই"
-      : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h");
+    say(readout, (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h");
     for (const [b, q] of saved) q.copy(b.quaternion);
     applied = true;
     const k = sides.k,
