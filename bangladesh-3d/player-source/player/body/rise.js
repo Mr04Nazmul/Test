@@ -134,6 +134,24 @@ function build({rig,root,setYaw,height,world,clear,solid=null,base=null,home=nul
     const hit=world.castRay(new R.Ray({x:p.x,y:level+.9,z:p.z},{x:0,y:-1,z:0}),1.4,true,R.QueryFilterFlags.ONLY_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,bare)
     return hit?M.clamp(level+.9-hit.timeOfImpact-level,0,.5):0
   }
+  // A leg he draws in from beyond a kerb or a step goes over it, not through it.
+  const raised=[0,0],went=[null,null]
+  function overSteps(dt,level){
+    ['Left','Right'].forEach((s,i)=>{
+      const [a,b,c]=['UpLeg','Leg','Foot'].map(n=>rig.bones[s+n]);if(!a||!b||!c)return
+      const p=pos(c),v=went[i]?p.clone().sub(went[i]).setY(0):new V();went[i]=p.clone();if(v.length()>.0015)v.setLength(.15);else v.set(0,0,0);let top=-1e9
+      for(const [x,z] of [[0,0],[v.x*.5,v.z*.5],[v.x,v.z]]){
+        const hit=world.castRay(new R.Ray({x:p.x+x,y:p.y+.52,z:p.z+z},{x:0,y:-1,z:0}),.52,true,R.QueryFilterFlags.ONLY_FIXED|R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,c=>!bare(c))
+        // The floor itself is seen to elsewhere, and on to a bed he does not climb.
+        const y=hit&&hit.timeOfImpact>.001?p.y+.52-hit.timeOfImpact:-1e9;if(y>level+.12&&y<level+.42)top=Math.max(top,y)
+      }
+      // No higher than the knee gives.
+      const h=pos(a),long=h.distanceTo(pos(b))+pos(b).distanceTo(p),flat=Math.hypot(p.x-h.x,p.z-h.z),least=long*.5,room=flat>=least?.5:Math.max(0,h.y-Math.sqrt(least*least-flat*flat)-p.y)
+      const need=M.clamp(top+.05-p.y,0,Math.min(.5,room));raised[i]+=M.clamp(need-raised[i],-1.6*dt,4.5*dt)
+      if(raised[i]<.004)return
+      const held=rot(c);reach(a,b,c,p.clone().setY(p.y+raised[i]),pos(b).sub(pos(a)));setRot(c,held);c.updateMatrixWorld(true)
+    })
+  }
   const span=rig.clips[pick.name].duration
   const ahead=new V(Math.sin(pick.yaw),0,Math.cos(pick.yaw))
   let t=0,time=0,lift=0
@@ -193,7 +211,7 @@ function build({rig,root,setYaw,height,world,clear,solid=null,base=null,home=nul
     for(const [[a,b,c],at,turned] of stand){
       reach(a,b,c,at,pos(b).sub(pos(a)));setRot(c,turned);c.updateMatrixWorld(true)
     }
-    restOnGround(rig,under,ahead)
+    restOnGround(rig,under,ahead);overSteps(dt,level)
     if(time>.3)tuckPelvis(rig)
     offWalls(rig,world)
     return t>=span

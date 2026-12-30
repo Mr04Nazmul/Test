@@ -4,7 +4,7 @@
 // to where it happened, and whoever has gone from there is not found. At the station itself they come out on foot; else a car comes by road; two policemen get out, look for him,
 // run after him, and lose him if he runs: only one who stands still or gives
 // himself up is taken. Caught, he is handcuffed behind his back, led
-// by the arm to the car, put on the bench in its back, driven to the station,
+// by the arm to the station if it is near, else to the car, put on the bench in its back, driven there,
 // asked what he did and locked in the cell until his time is over or bail paid.
 import {register} from './said.js'
 import * as T from 'three'
@@ -405,7 +405,10 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  const wheels=()=>s.riding?ph.transport?.cart:police.driving?police.seat.car?.car:null
  const moving=()=>{const w=wheels();return !!w&&abs(w.speed)>2.6}
  const fleeing=()=>!!wheels()&&!state.give&&(state.idle||0)<1.6
- const NEAR=52
+ // As far as this from the gate everything is done on foot: they come running, and
+ // he is walked in. Nobody starts a car for that.
+ const within=()=>abs(s.p.x-YARD.x)<=7.6&&s.p.z>79.5&&s.p.z<=YARD.gate-.6
+ const NEAR=70,near_=()=>hypot(s.p.x-YARD.x,s.p.z-YARD.gate)<NEAR
  function*sally(){
   state.calls++;state.car=null;state.close=true;state.fled=0;state.idle=0
   yield*until(()=>state.men.every(a=>a.model),.1)
@@ -413,6 +416,15 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   const men=state.men,off=()=>{for(const a of men)people.dismiss(a);state.men=[]}
   yield*until(()=>men.every(a=>a.model),12);if(!men.every(a=>a.model)){off();return 'car'}
   police.gate(true);say(men[0],LINES.seen,2.4);state.stage='chase'
+  // Out through the gate first, once it is open: or they look for a way round it
+  // while it is still shut, and stand behind the wall.
+  if(!within()){
+   for(const [i,a] of men.entries())a.task={k:'go',x:YARD.x+(i?-.9:.9),z:YARD.gate-1.4,pace:3.6,stop:.5}
+   yield*until(()=>police.gateOpen||within(),4)
+   for(const [i,a] of men.entries())a.task={k:'go',x:YARD.x+(i?-1:1),z:YARD.gate+2.6,pace:4.4,stop:.7}
+   yield*until(()=>within()||men.every(a=>!a.model||a.fall||a.task.done||far(a)<4),6)
+   for(const a of men)a.nav={}
+  }
   for(;;){
    for(const [i,a] of men.entries())a.task={k:'chase',side:i?1.1:-1.1}
    const end=yield*chase(men)
@@ -431,7 +443,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  function*pursuit(){
   state.stage='called';state.fled=0;state.tired=false;state.scene={x:s.p.x,y:s.p.y,z:s.p.z};yield*rest(1)
   // Here at their own door: they come out and run, no car is needed for that.
-  if(!wheels()&&!state.stolen&&hypot(s.p.x-YARD.x,s.p.z-YARD.z-6)<NEAR){const end=yield*sally();if(end!=='car')return end}
+  if(!wheels()&&!state.stolen&&near_()){const end=yield*sally();if(end!=='car')return end}
   const car=police.cars.filter(a=>!a.civil&&!(police.driving&&police.seat.car===a)&&(!police.seat.car||police.seat.state==='out'||police.seat.car!==a)).sort((a,b)=>hypot(a.g.position.x-YARD.x,a.g.position.z-91)-hypot(b.g.position.x-YARD.x,b.g.position.z-91))[0]
   if(!car){state.stage=null;return}
   state.car=car;state.calls++;state.close=false;state.idle=0
@@ -490,6 +502,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
  // A shut door does not keep them out: not where he is behind it.
  function knock(a){const p=foot(a),f=far(a)<14&&ph.moving.find(f=>!f.open&&abs(f.door.y-p.y)<1.6&&hypot(f.door.x-p.x,f.door.z-p.z)<1.5);if(f){c.door(f);say(a,'দরজা খোল! পুলিশ!',2)}}
  // Runs until he is caught, has got away, or is off on wheels.
+ ph.afield=()=>state.stage==='chase'||state.stage==='leaving'?state.men.filter(a=>a.model&&!a.aboard&&far(a)>12).map(a=>new V().copy(a.body.translation())):[]
  function*chase(men){try{return yield*chase_(men)}finally{state.grip=s.grabbed=0}}
  function*chase_(men){
   state.grip=0;let near=0,gone=0,off=0,cry=0,water=0,met=false,t=0,ran=0,long=0
@@ -533,6 +546,7 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
     continue}
    if(police.driving){if(abs(police.seat.car.car.speed)<.6&&police.seat.ready)police.seat.leave();continue}
    if(s.riding){if(abs(ph.transport?.cart?.speed||0)<1.4)ph.transport.ride.toggle();continue}
+   if(s.pushing&&ph.transport?.id==='tiller'){ph.transport.ride.toggle();continue}
    if(s.rest){if(s.rest==='down'&&s.seated)s.rest='up';continue}
    if(s.boating||s.swim||s.vault||s.jumpStage||s.pushing||!s.ground)continue
    if(s.fall>0){near=.5;continue}
@@ -622,10 +636,17 @@ export function law({scene,s,c,ph,man,people,police,cam,ground,school}){
   yield*cuff(A,B)
   yield*search(A);say(A,LINES.cuffed)
   A.task={k:'escort',grip:'arm'};film(clearView,.9,30)
-  // Taken at the station itself: there is nothing to drive for.
-  if(!car||hypot(s.p.x-YARD.x,s.p.z-YARD.z-3)<24){
-   police.gate(true);if(car)car.want={};B.task={k:'go',x:100.7,z:s.p.z>YARD.gate?98.2:84.6,pace:1.6}
-   if(s.p.z>YARD.gate-.6||abs(s.p.x-YARD.x)>7.6){yield*lead(YARD.x+1.7,YARD.gate+2.4);yield*lead(YARD.x+1.7,YARD.gate-1.6)}
+  // Taken near the station: there is nothing to drive for. The car they may have
+  // come in stays where it is, and is fetched while he is in the cell.
+  if(!car||near_()){
+   if(car){car.want={};car.tailWant=0;car.ai.ramp(false)}
+   const before={k:'go',x:100.7,z:s.p.z>YARD.gate?98.2:84.6,pace:1.6},outside=()=>hypot(s.p.x-YARD.x,s.p.z-YARD.gate)
+   if(outside()<14){police.gate(true);B.task=before}
+   if(!within()){
+    // Between the two of them as far as the gate; the second one opens it.
+    if(outside()>=14){B.task={k:'escort',off:[-.50,-.16],grip:'right',second:true,beside:true};say(A,LINES.walk[0])}
+    yield*both(lead(YARD.x+1.7,YARD.gate+2.4,{pace:2.7}),(function*(){yield*until(()=>outside()<13,60);police.gate(true);if(B.task!==before)B.task={...before,z:98.2,pace:3.6}})())
+    yield*lead(YARD.x+1.7,YARD.gate-1.6)}
    return yield*inside(A,B)
   }
   yield*place(A,B)

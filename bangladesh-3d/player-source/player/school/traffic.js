@@ -19,7 +19,7 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
   return list
  }
  // Does one stand in the other, as they are turned? Beside it is not in it.
- const HALF={roadster:[.25,.9],commuter:[.38,1],naked:[.38,1],sport:[.38,1],cng:[.7,1.45],easybike:[.68,1.36],porag:[.6,1.2],tractor:[.88,2.1]}
+ const HALF={roadster:[.25,.9],commuter:[.38,1],naked:[.38,1],sport:[.38,1],cng:[.7,1.45],easybike:[.68,1.36],porag:[.6,1.2],tractor:[.88,2.1],tiller:[.48,1.45]}
  function within(u,p,w,spare){
   const q=u.cart.body.translation(),dx=q.x-p.x,dz=q.z-p.z;if(hypot(dx,dz)>3.4)return false
   const r=u.cart.body.rotation(),a=atan2(2*(r.x*r.z+r.w*r.y),1-2*(r.x*r.x+r.y*r.y))-w,c=abs(cos(a)),n=abs(sin(a)),[half,len]=HALF[u.id]||[.62,1.45]
@@ -107,15 +107,33 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
  const at=r=>out.ricks.filter(k=>!k.taken&&!k.gone&&!k.over&&k.px===k.px&&abs((k.py??0)-me.y)<1).map(k=>[hypot(k.px-.5*sin(k.yaw)-me.x,k.pz-.5*cos(k.yaw)-me.z),k]).filter(a=>a[0]<r).sort((a,b)=>a[0]-b[0])[0]?.[1]
  const stoppable=()=>{const k=able()&&at(8.5);return k&&k.leg?.k==='move'&&!(k.halt>now())&&!k.stop?k:null}
  function stop(k){k.halt=now()+9;k.wait=0;mind.say(k,mind.pick(k.rider?.leg?.k==='aboard'?mind.LINES.full:mind.LINES.stop),3.2);return true}
+ // Struck at on the road: he jumps down and leaves it, or gets down to hit back.
+ // `x`, `z`: the part of it that is nearest to him.
+ function reachable(r){
+  if(!able())return null
+  let best=null;for(const k of out.ricks){
+   if(k.taken||k.gone||k.over||k.stray||k.clip==='seat'||k.px!==k.px||abs((k.py??0)-me.y)>1)continue
+   const c=cos(k.yaw),n=sin(k.yaw),dx=me.x-k.px,dz=me.z-k.pz,l=T.MathUtils.clamp(dx*c-dz*n,-.55,.55),g=T.MathUtils.clamp(dx*n+dz*c,-1.7,.95),x=k.px+l*c+g*n,z=k.pz-l*n+g*c,d=hypot(x-me.x,z-me.z)
+   if(d<r){r=d;best={k,x,z}}
+  }
+  return best
+ }
+ function attacked(k){
+  if(!k.rider)return false
+  const hot=k.nature==='tough'&&Math.random()<.6;return take(k,p=>{
+   if(hot){mind.say(p,mind.pick(mind.LINES.fight));const a=ph.fray?.enlist(p)&&ph.fray.actor(p);if(a){a.brave=true;a.angry=10}}
+   else{const a=mind.flee(p,mind.pick(mind.LINES.robAfraid));if(a)a.shock=.12}})
+ }
  const takeable=()=>{const k=able()&&at(2.4);return k&&ph.transport?.deliver?k:null}
- function take(k){
+ function take(k,left=null){
   if(k.taken||!ph.transport?.deliver)return false
   // He goes to the left of it, so the puller gets off to the other side.
   const side=((me.x-k.px)*cos(k.yaw)-(me.z-k.pz)*sin(k.yaw))>0?-1:1,yaw=k.yaw,spot={x:k.px,y:level(k.px,k.pz)+.03,z:k.pz}
   if(k.hull)free(k.hull);k.taken=true;k.knock=null
-  if(!ph.transport.deliver('rickshaw',spot,yaw)){k.taken=false;return false}
+  if(!ph.transport.deliver('rickshaw',spot,yaw,undefined,!!left)){k.taken=false;return false}
   for(const q of out.ricks)if(q!==k&&q.hull&&hypot(q.px-spot.x,q.pz-spot.z)<4){q.hull.fresh=3;q.halt=now()+3}
-  const p=down(k,side);k.rider.onfoot=true;if(k.rider.leg?.k==='aboard')mind.say(k.rider,mind.pick(mind.LINES.rider),3)
+  const p=down(k,side);k.rider.onfoot=true;if(k.rider.leg?.k==='aboard')mind.say(k.rider,left?'ও মাগো!':mind.pick(mind.LINES.rider),3)
+  if(left){p.stray={stray:p,taken:true,nature:k.nature,car:true,px:p.px,pz:p.pz,yaw};k.stray=null;left(p);listed=-1;return true}
   mind.begin(p,'reel',{dx:side*cos(yaw),dz:-side*sin(yaw),push:.9,next:()=>mind.rob(k,p)});listed=-1;out.robbed=(out.robbed||0)+1;return true
  }
  function tick(dt){
@@ -132,5 +150,5 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
   return lean.copy(a).multiply(b).multiply(a.invert())
  }
  out.unseat=k=>down(k,((me.x-k.px)*cos(k.yaw)-(me.z-k.pz)*sin(k.yaw))>.0===hypot(k.px+1.15*cos(k.yaw)-me.x,k.pz-1.15*sin(k.yaw)-me.z)>.7?1:-1);out.mount=drop
- return {carry,tick,reset,things,stoppable,stop,takeable,take,tilted,tip,off,beside}
+ return {reachable,attacked,carry,tick,reset,things,stoppable,stop,takeable,take,tilted,tip,off,beside}
 }

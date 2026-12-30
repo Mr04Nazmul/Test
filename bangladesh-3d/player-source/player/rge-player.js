@@ -198,7 +198,7 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
   return {rge:human,grasping:interact.hands,syncAppearance(state,dt){
     skin.visible=!player.fall&&!!special()
     human.group.visible=root.visible&&!skin.visible
-    if(!skin.visible)entry=null
+    if(!skin.visible)entry=carried=null
     if(skin.visible){
       interact(state,dt)
       if(entry){
@@ -213,9 +213,10 @@ export async function attachRgePlayer(loader,root,bones,solve,scene,ph,s){
       const h=Math.min(.05,Math.max(0,dt))
       if(h&&captures){
         root.updateMatrixWorld(true);folds.update()
-        const {Hips}=figure.bones,to=state.carrier
-        // In a car his own weight is felt against the car, not against the road.
-        if(to&&carried)human.inertia.carry(to.q.clone().multiply(carried.q.clone().invert()),carried.p,to.p)
+        const {Hips}=figure.bones,on=ph.carrier,to=on&&{on,p:new Vector3().copy(on.translation()),q:new Quaternion().copy(on.rotation())}
+        // Whatever he sits on takes him along: his own weight is felt against it, not
+        // against the road. Else a picture that comes late leaves him metres behind.
+        if(to&&carried?.on===on)human.inertia.carry(to.q.clone().multiply(carried.q.clone().invert()),carried.p,to.p)
         carried=to
         human.inertia.update(h,figure.bones,skin,by=>Hips.position.copy(Hips.parent.worldToLocal(Hips.getWorldPosition(new Vector3()).add(by))))
         skin.updateMatrixWorld(true)

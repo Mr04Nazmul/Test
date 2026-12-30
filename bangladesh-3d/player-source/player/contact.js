@@ -123,7 +123,7 @@ export function contacts(s,ph,residents,sound=()=>{}){
   }
   ph.contactAvailable=()=>!!target(1.15)
   // The buttons show while someone is near enough to go up to, or in a fight.
-  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!target(1.5,-1.1)||!!lying(1.8)||ready()&&(!!s.school?.mind?.ahead(2.2,.1)||!!ph.rouse?.(true))
+  ph.fightAvailable=()=>s.fight>0||!!target(2.6,-.2)||!!target(1.5,-1.1)||!!lying(1.8)||ready()&&(!!s.school?.mind?.ahead(2.2,.1)||!!ph.fares?.mark(1.9,.1)||!!ph.fares?.mark(1.4,-1.1)||!!ph.rouse?.(true))
   let last='',ago=9
   // ---- defence ------------------------------------------------------------------
   // The arms go up while the button is held. Pressed as a blow is on its way he
@@ -170,7 +170,7 @@ export function contacts(s,ph,residents,sound=()=>{}){
     if(!found&&kind!=='shove'&&(found=lying(2))){low=true;move=kind==='kick'?'stomp':'pound'}
     s.strike={kind,move,low,time:0,hit:false,a:found?.a||null,go:null,wait:0,missed:false,face:found?Math.atan2(found.d.x,found.d.z):s.angle}
     // Those of the school keep their own distance: he only turns to them.
-    const other=!found&&s.school?.mind?.ahead(2.2,-.2);if(other)s.strike.face=Math.atan2(other.x,other.z)
+    const other=!found&&(s.school?.mind?.ahead(2.2,-.2,p=>!p.guest)||ph.fares?.mark(1.8,-.2)||ph.fares?.mark(1.4,-1.1));if(other){s.strike.face=Math.atan2(other.x,other.z);s.strike.other=true}
     // Too far for the blow: take the steps first.
     if(low||found&&found.distance>moves[move].range+.10)s.strike.go=found.d
     s.fight=3.2
@@ -227,6 +227,12 @@ export function contacts(s,ph,residents,sound=()=>{}){
       const d=flat(there,s.p),l=d.length()||1,gap=l-(NEAR[strike.move]||.66)
       strike.hold=!strike.hit&&gap>.02?{x:d.x/l*Math.min(2.5,gap*9),z:d.z/l*Math.min(2.5,gap*9)}:null
     }
+    // The same towards a vehicle, which does not stand still for him.
+    if(strike.other&&!there&&!strike.hit){
+      const m=ph.fares?.mark(2,-.6),gap=m?m.d-.6:0
+      strike.hold=gap>.02?{x:m.x*Math.min(3.4,gap*9),z:m.z*Math.min(3.4,gap*9)}:null
+      if(m)strike.face=Math.atan2(m.x,m.z)
+    }
     if(!strike.hit&&strike.time>=move.at){
       strike.hit=true;const force=strength(s);s.stamina=Math.max(0,(s.stamina??100)-(COST[strike.move]||4))
       const down=strike.low&&there&&flat(there,s.p).length()<move.range+.4
@@ -236,7 +242,7 @@ export function contacts(s,ph,residents,sound=()=>{}){
         // For a moment everything stands still in the blow; longer when it was the last one.
         const over=held==='down'&&!all().some(b=>b!==contact.a&&b.model&&!b.fall&&b.angry>0&&flat(b.body.translation(),s.p).length()<7)
         s.stop=held==='block'?{t:.03,k:.15}:over&&move.heavy?{t:.5,k:.3}:{t:move.heavy||held==='down'||strike.counter?.085:.045,k:.08}}
-      else if(!strike.low&&s.school?.mind?.blow(strike.move)){sound(strike.move);strike.landed=true;s.fight=3.2}
+      else if(!strike.low&&(s.school?.mind?.blow(strike.move)||ph.fares?.strike(strike.move,strike.other))){sound(strike.move);strike.landed=true;s.fight=3.2}
       else if(!strike.low){strike.missed=true;sound('shove')}
     }
     if(strike.next&&strike.hit&&strike.time>move.at+({kick:.55,stomp:.55,front:.34,round:.40,swing:.30,upper:.22}[strike.move]||.17)||strike.time>=length(move)){

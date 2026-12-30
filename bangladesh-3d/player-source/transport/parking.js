@@ -1,6 +1,6 @@
 import * as T from "three";
 import layout from "../layout.json";
-import { sites, roads as lanes } from "../land.js";
+import { sites, fallow, roads as lanes } from "../land.js";
 import { lying } from "./lift.js";
 import spots from "./motor/spots.json";
 import { isMotor, make } from "./motor/drive.js";
@@ -30,6 +30,13 @@ export function parking(primary) {
   // Autos queue at their stand, motorcycles stand in rows between the shops, in
   // yards and before offices: each spot measured by motor/find-spots.mjs.
   for (const [id, place, x, z, yaw] of spots) if (id !== "family") add(id, place, x, z, yaw);
+  // The tiller and the tractor stand on the land they are meant to plough.
+  let field = 0;
+  for (const b of sites) if (fallow(b)) {
+    const at = (x, z) => [b.x + x * Math.cos(b.a) + z * Math.sin(b.a), b.z - x * Math.sin(b.a) + z * Math.cos(b.a)];
+    add("tiller", b.id, ...at(4, 8.6), b.a + Math.PI);
+    if (field++ % 2 === 0) add("tractor", b.id, ...at(9.4, 8), b.a + Math.PI);
+  }
   if (isMotor(primary)) add(primary, "bazaar", -32.01, 98.9, Math.PI / 2, true);
   // Face along the road with the mounting side away from the building.
   let home = 0,
@@ -81,6 +88,8 @@ export function parking(primary) {
         .addScaledVector(inward, -verge)
         .addScaledVector(side, shift);
       add(id, b.id, pos.x, pos.z, angle + Math.PI / 2);
+      const own = list.at(-1);
+      if (id !== "roadster" && own?.place === b.id && own.id === id) own.road = inward.clone();
     }
   }
   return list;
@@ -92,6 +101,27 @@ export function streamParking(all, list, s, ph) {
   const zero = new V();
   let prior = null,
     again = 0;
+  // Half as wide as it is, or as long where it may stand across.
+  const SIZE = { roadster: 0.5, commuter: 0.6, naked: 0.6, sport: 0.6, tractor: 1.5, family: 1.5, pickup: 1.5 };
+  // How far it can be ridden straight on: walls, trees and other vehicles count.
+  function clear(p, q, own, here) {
+    const hit = ph.world.castShape(
+      { x: p.x, y: p.y + 0.75, z: p.z }, q, new V(0, 0, 1).applyQuaternion(q),
+      new ph.R.Cuboid(0.62, 0.35, 0.3), 0, 8, true,
+      ph.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, own,
+      (c) => { const b = c.parent(); return !b?.isDynamic() || !!b.userData?.vehicle; },
+    );
+    let free = hit ? hit.time_of_impact : 8;
+    // One set out in this same step is not found by a cast, one farther off is not
+    // there yet; both will be by the time he rides.
+    const fw = new V(0, 0, 1).applyQuaternion(q);
+    for (const o of list) {
+      if (o.p === here || Math.abs(o.p.x - p.x) > 11 || Math.abs(o.p.z - p.z) > 11) continue;
+      const d = o.p.clone().sub(p).setY(0), on = d.dot(fw), room = SIZE[o.id] || 0.95;
+      if (on > 0 && Math.abs(d.x * fw.z - d.z * fw.x) < room + 0.62) free = Math.min(free, Math.max(0, on - 1.4 - room));
+    }
+    return free;
+  }
   function activate(slot, u) {
     const { p, q } = slot;
     if (!slot.used && !slot.first) {
@@ -106,11 +136,37 @@ export function streamParking(all, list, s, ph) {
         const m = make(slot.id), w = m.track || 0.4;
         probes.splice(0, probes.length, [0, m.front], [0, m.rear], [-w - 0.42, 0], [0, 0], [w + 0.1, m.rear], [-w - 0.1, m.rear]);
       } else if (slot.id !== "roadster") probes.push([-0.62, -1.1], [0.62, -1.1]);
-      const ground = probes.map(([x, z]) =>
-        ph.footing(new V(x, 0, z).applyQuaternion(q).add(p), u.cart.body),
-      );
-      if (ground.some((g) => !g || g.y < 1.84 || g.y > 2.38)) return false;
-      p.y = ground[3].y + 0.025;
+      const stand = (p, q) => {
+        const ground = probes.map(([x, z]) =>
+          ph.footing(new V(x, 0, z).applyQuaternion(q).add(p), u.cart.body),
+        );
+        return ground.some((g) => !g || g.y < 1.84 || g.y > 2.38) ? null : ground[3].y + 0.025;
+      };
+      if (slot.road) {
+        // Three wheels cannot be lifted out of a row. They stand turned a little to
+        // the road, so that straight ahead goes past whatever is parked in front.
+        let best = null;
+        for (const [turn, out, back = 0] of [[0.5, 0], [0.5, 0.45], [0.3, 0.2], [0.2, 0.6], [0.7, 0.8], [0, 0], [0.5, 1.1], [0.3, 1.4], [0.15, 1.4], [0.8, 1.4], [0.3, 0.2, 1.8], [0.5, 1.1, 1.8], [0, 0, 1.8]]) {
+          const at = p.clone().addScaledVector(slot.road, out).addScaledVector(new V(0, 0, 1).applyQuaternion(q), -back),
+            to = new T.Quaternion().setFromAxisAngle(up, -turn).multiply(q),
+            y = stand(at, to);
+          if (y === null) continue;
+          at.y = y;
+          const free = clear(at, to, u.cart.body, p);
+          if (!best || free > best.free + 0.5) best = { at, to, free };
+          if (free > 5.5) break;
+        }
+        if (!best) return false;
+        // Its place by the road may only not be there yet: look again before it is
+        // left behind something.
+        if (best.free <= 5.5 && (slot.looked = (slot.looked || 0) + 1) < 3) return false;
+        p.copy(best.at);
+        q.copy(best.to);
+      } else {
+        const y = stand(p, q);
+        if (y === null) return false;
+        p.y = y;
+      }
     }
     const body = u.cart.body;
     body.setEnabled(true);

@@ -51,14 +51,14 @@ export async function police(scene,s,c,ph,man){
  const apart=a=>{const q=a.g.worldToLocal(s.p.clone());return Math.hypot(Math.max(0,Math.abs(q.x)-.95),Math.max(0,-3.02-q.z,q.z-2.5),q.y)}
  const closest=()=>cars.filter(a=>(!a.ai||a.civil&&ph.fares?.halted(a))&&!a.away&&apart(a)<1.7).sort((a,b)=>apart(a)-apart(b))[0]
  const driven=()=>seat.driving?seat.car:null
+ // Asked to get out: it is braked first, whatever it was doing.
+ let out=false
  const enter=button('চালান',()=>{
   if(seat.state==='going')return seat.enter()
   if(seat.driving){
     const a=seat.car
     if(!seat.ready)return
-    if(Math.abs(a.car.speed)>.3)return c.tell('আগে থামুন')
-    if(!seat.leave())return c.tell('নামার জায়গা নেই')
-    a.siren=false
+    out=!out;if(out)a.siren=false
     return
   }
   const a=closest()
@@ -149,12 +149,12 @@ export async function police(scene,s,c,ph,man){
    const enabled=active||dist(p.x,p.z)<23
    if(enabled!==car.body.isEnabled())car.body.setEnabled(enabled)
    if(!enabled)continue
-   const throttle=active&&seat.ready&&a.opening<.1?input.y:0
+   const throttle=active&&seat.ready&&!out&&a.opening<.1?input.y:0
    car.running=active&&seat.ready&&!(stalled>0)
    // Against the way it rolls the pedal is the brake; let go, it rolls out on the engine.
    const against=throttle*car.speed<-.3,idle=Math.abs(throttle)<.05
    car.step(dt,{power:against||idle?0:throttle,turn:active&&seat.ready?-input.x:0,
-    brake:!active||!seat.ready||a.opening>.1||input.brake>0?1:against?Math.min(1,Math.abs(throttle)+.1):idle&&Math.abs(car.speed)<1.2?.5:0,
+    brake:!active||!seat.ready||out||a.opening>.1||input.brake>0?1:against?Math.min(1,Math.abs(throttle)+.1):idle&&Math.abs(car.speed)<1.2?.5:0,
     hand:active&&seat.ready&&(hand||input.hand)?1:0,wet:!!s.wetGround})
    if(active){ph.wreck?.through(car,dt);ph.wreck?.tyres(car,dt)}
    right(a,dt);anchor(a,active,dt)
@@ -174,6 +174,8 @@ export async function police(scene,s,c,ph,man){
   if(drive&&seat.ready&&!bumped){const jolt=had.clone().sub(drive.car.body.linvel()).setY(0).length();if(jolt>1.6)ph.wreck?.blow(drive.car,drive.g,had);if(jolt>1.2){bumped=.45;if(shaken(s,jolt,true))ph.temper?.wreck?.(jolt)}
    if(drive.car.whole<.1&&!(stalled>0))stalled=3}
   if(stalled>0&&(stalled-=dt)<=0&&drive)drive.car.whole=Math.max(.16,drive.car.whole)
+  if(!drive)out=false
+  else if(out&&seat.ready&&Math.abs(drive.car.speed)<.3&&seat.leave())out=false
   const done=seat.tick(dt)
   if(done&&done!==true){done.door=false;return true}
   if(seat.state==='in')seat.car.door=false
@@ -210,7 +212,7 @@ export async function police(scene,s,c,ph,man){
   const a=drive||closest()
   board.on=!drive&&(seat.state==='going'||idle()&&!!a);board.going=seat.state==='going';board.far=a?apart(a):9
   enter.hidden=!drive
-  say(enter,{going:'বাতিল',in:'উঠছেন…',over:'সরছেন…',leaving:'নামছেন…'}[seat.state]||(drive?'নামুন':'চালান'))
+  say(enter,{going:'বাতিল',in:'উঠছেন…',over:'সরছেন…',leaving:'নামছেন…'}[seat.state]||(drive?out?'থামছে…':'নামুন':'চালান'))
   siren.hidden=!drive||!seat.ready||drive.civil
   turn.hidden=lamp.hidden=hornKey.hidden=!drive||!seat.ready;handKey.hidden=true
   if(drive)s.horn=horn||!!c.input.horn

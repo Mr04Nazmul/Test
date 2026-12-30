@@ -143,6 +143,7 @@ export async function start({scene,cam,canvas,bank}){
  // What he has in his hands, for the arrows and pedals.
  function wheel(){
   if(s.custody)return null
+  if(s.pushing&&ph.transport?.id==='tiller')return ph.transport.grip===1?{kind:'tiller',speed:ph.transport.cart.speed}:null
   if(ph.police.driving)return ph.police.seat.ready?{kind:'car',speed:ph.police.seat.car.car.speed}:null
   const r=s.riding&&ph.transport?.ride;if(!r)return null
   const m=r.metrics;return m.state==='ride'||m.state==='braking'?{kind:r.motor?'motor':'cycle',speed:ph.transport.cart.speed}:null

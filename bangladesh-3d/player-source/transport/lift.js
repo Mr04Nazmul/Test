@@ -43,7 +43,7 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
   const place = ({ o, k, u }) => o.localToWorld(new V(k * u, 0.01, STEP));
   function begin(then) {
     const l = lies(),
-      stand = ph.footing(place(l), cart.body);
+      stand = ph.foothold(place(l), cart.body);
     if (!stand) return false;
     l.o.position.y = stand.y;
     l.o.updateMatrixWorld(true);
@@ -102,7 +102,7 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
       hold: { outer: (t) => smoothstep(t, 0.26, 0.56) * (1 - smoothstep(t, 1.74, 2.06)), inner: (t) => smoothstep(t, 0.32, 0.6) * (1 - smoothstep(t, 1.84, TIME)) },
     };
     s.riding = true;
-    ph.onBoard(body);
+    ph.onBoard(body, undefined, false);
     body.wakeUp();
     return true;
   }
@@ -110,7 +110,7 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
   // Whatever becomes of it, he is on his own feet again.
   function end(done) {
     const { then, k, o } = now;
-    const stand = ph.footing(o.localToWorld(new V(k * now.hips(now.t)[0], 0.01, STEP)), cart.body);
+    const stand = ph.foothold(o.localToWorld(new V(k * now.hips(now.t)[0], 0.01, STEP)), cart.body);
     if (stand) s.p.copy(stand);
     now = null;
     ph.offBoard();

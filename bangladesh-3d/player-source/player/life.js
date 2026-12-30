@@ -145,7 +145,7 @@ export function life(scene, cam, canvas, s, c, man, bank, ph) {
       message = no;
     }
     const a = b.goods.find((g) => g.id === detail);
-    let html = bag + (a ? btn("list", "সব পণ্য") : "") + "<p>আপনার কাছে ৳" + tasks.bn(s.money) + (s.due ? " · বাকি ৳" + tasks.bn(s.due) : "") + "</p>";
+    let html = bag + (a ? btn("list", "সব পণ্য") : "") + "<p>আপনার কাছে ৳" + (s.money === Infinity ? '∞' : tasks.bn(s.money)) + (s.due ? " · বাকি ৳" + tasks.bn(s.due) : "") + "</p>";
     if (message) html += '<p style="color:#ffe2a1">' + message + "</p>";
     if (a && [0, 1, 2, 4, 5, 170, 171, 172, 173, 174].includes(a.id))
       html += '<div id="packView"></div>';

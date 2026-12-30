@@ -11,6 +11,8 @@ import { running } from "./running.js";
 import { standSign } from "./motor/stand.js";
 import { driving, isMotor, make, motors } from "./motor/drive.js";
 import { motoring } from "./motor/rider.js";
+import { tilling, furrow, BEHIND, BAR } from "./motor/tiller.js";
+import { beam } from "./headlight.js";
 import { dress } from "./motor/paint.js";
 import { loadModel } from "./models.js";
 import pushURL from "./push.glb?url";
@@ -18,13 +20,14 @@ import { solve } from "../player/pose.js";
 const V = T.Vector3,
   Y = new V(0, 1, 0);
 // Driven from inside; the cars belong to player/police.js.
-const CARS = new Set(["pickup", "family"]), LATE = new Set(["easybike", "porag", "tractor"]);
+const CARS = new Set(["pickup", "family"]), LATE = new Set(["easybike", "porag", "tractor", "tiller"]);
 const wide = (id) => isMotor(id) && make(id).wheels > 2;
 // Half the width, front and back, and how far from it he walks round.
 const AROUND = { cng: [0.72, 1.4, -1.42, 0.36], easybike: [0.7, 1.35, -1.32, 0.36], porag: [0.62, 1.2, -1.16, 0.36], tractor: [0.86, 2.0, -2.45, 0.36] };
 let pushPack;
 async function unit(scene, s, ph, man, id, offset) {
-  const pushing = id === "handcart", motor = isMotor(id), auto = motor && make(id).wheels > 2;
+  // Walked behind, held by two bars: by hand, or pulled along by its own engine.
+  const tiller = id === "tiller", pushing = tiller || id === "handcart", motor = isMotor(id), auto = motor && make(id).wheels > 2;
   const label = {
     roadster: "সাইকেল",
     rickshaw: "রিকশা",
@@ -34,6 +37,7 @@ async function unit(scene, s, ph, man, id, offset) {
     easybike: "ইজিবাইক",
     porag: "অটোরিকশা",
     tractor: "ট্রাক্টর",
+    tiller: "পাওয়ার টিলার",
     commuter: "মোটরসাইকেল",
     naked: "মোটরসাইকেল",
     sport: "মোটরসাইকেল",
@@ -43,10 +47,10 @@ async function unit(scene, s, ph, man, id, offset) {
     (pushPack ??= new GLTFLoader(new T.LoadingManager()).loadAsync(pushURL)),
   ]);
   scene.add(model);
-  const cart = (motor ? driving : running)(
+  const cart = (tiller ? tilling : motor ? driving : running)(
     ph.world,
     id,
-    pushing ? [-30.16, 2.195, 100] : [-32.01 + offset, -100, 99.37],
+    id === "handcart" ? [-30.16, 2.195, 100] : [-32.01 + offset, -100, 99.37],
     Math.PI / 2,
     ph.surface,
   );
@@ -96,12 +100,12 @@ async function unit(scene, s, ph, man, id, offset) {
       if (pushing || s.riding || s.pushing) return;
       const x = s.p.clone().sub(cart.body.translation()).applyQuaternion(new T.Quaternion().copy(cart.body.rotation()).invert()).x;
       if (Math.abs(x) > 0.12) sides.k = Math.sign(x);
-      if (!ph.footing(sides.stand(sides.k), cart.body) && ph.footing(sides.stand(-sides.k), cart.body)) sides.k *= -1;
+      if (!ph.foothold(sides.stand(sides.k), cart.body) && ph.foothold(sides.stand(-sides.k), cart.body)) sides.k *= -1;
     },
   };
   const target = () =>
     ride && lying(cart.body) ? ride.lift.spot().p :
-    pushing ? local(0, 0.02, -1.84) : (sides.choose(), sides.stand(sides.k));
+    pushing ? local(0, 0.02, tiller ? BEHIND : -1.84) : (sides.choose(), sides.stand(sides.k));
   const facing = () =>
     new V(0, 0, 1).applyQuaternion(cart.body.rotation()).setY(0).normalize();
   let parked = 0,
@@ -124,7 +128,44 @@ async function unit(scene, s, ph, man, id, offset) {
       Math.abs(cart.speed) < 0.16
     );
   }
-  const ride = pushing
+  // The tiller has no saddle: what the others do with theirs is done on foot.
+  let heave = 0, then = null, lit = false, lift = false;
+  const earth = tiller && furrow(scene), glow = tiller && lights(model), spot = new V();
+  const afoot = tiller && {
+    toggle() { const was = !!s.pushing; toggle(); return !!s.pushing !== was || was; },
+    setUp(next) { if (heave || s.pushing) return false; heave = 1.4; then = next; return true; },
+    lift: { spot: () => ({ p: local(0, 0, 0).setY(s.p.y).add(s.p.clone().sub(local(0, 0, 0)).setY(0).setLength(1)), face: s.angle, model, solid: [], round: [] }), get active() { return heave > 0; } },
+    get metrics() { return { state: s.pushing ? (releasing ? "dismount" : grip < 1 ? "mount" : stopping ? "braking" : "ride") : heave ? "righting" : "walk", t: grip, side: 1, down: 0 }; },
+    tick: () => false, restore() {}, paint: () => false,
+  };
+  if (tiller) {
+    const lower = document.createElement("button"); lower.type = "button"; lower.className = "tines"; lower.onclick = () => (cart.lowered = !cart.lowered);
+    const lamp = document.createElement("button"); lamp.type = "button"; lamp.className = "ride-lamp"; lamp.textContent = "আলো" + key("L"); lamp.onclick = () => (lit = !lit);
+    const mount = document.createElement("button"); mount.type = "button"; mount.className = "mount";
+    panel.append(lower, lamp, mount);
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat || !s.pushing || !panel.isConnected) return;
+      if (e.code === "KeyF") lower.onclick(); else if (e.code === "KeyL") lamp.onclick();
+    });
+  }
+  function attend(input) {
+    // The view comes round behind him, as at any wheel.
+    const f = facing(), diff = Math.PI - Math.atan2(f.x, f.z) - s.yaw;
+    s.yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-input * (Math.abs(cart.speed) > 0.5 ? 2.6 : 1.2)));
+    if (!cart.digging) return;
+    // The broken earth of a field is drawn a little above what bears him.
+    earth(model, (p) => { const f = ph.floor(p.setY(s.p.y)); return f && f.y + (f.type === "soil" ? 0.065 : 0); }, s.wetGround);
+    if (Math.random() < input * 7 && !s.wetGround) ph.wreck?.dust.emit(model.localToWorld(spot.set((Math.random() - 0.5) * 0.7, 0.1, -1.15)), new V((Math.random() - 0.5) * 0.4, 0.4, (Math.random() - 0.5) * 0.4), { size: 0.12, grow: 0.9, life: 1.1, alpha: 0.2 });
+  }
+  function shine() {
+    const now = !!s.pushing;
+    if (glow.LampHead) glow.LampHead.emissiveIntensity = lit && now ? 4 : 0;
+    if (!now) { if (beam.owner === cart) { beam.intensity = 0; beam.owner = null; } return; }
+    beam.owner = cart; beam.intensity = lit ? 90 : 0;
+    model.getObjectByName("Lamp").getWorldPosition(beam.position);
+    beam.target.position.copy(beam.position).addScaledVector(facing(), 10).addScaledVector(Y, -0.9); beam.target.updateMatrixWorld();
+  }
+  const ride = tiller ? afoot : pushing
     ? null
     : motor
       ? await motoring(s, ph, man, cart, model, id, local, near, panel, sides, scene)
@@ -149,7 +190,16 @@ async function unit(scene, s, ph, man, id, offset) {
   function tick(dt, input, standby = false) {
     const delta = target().sub(s.p);
     delta.y = 0;
+    if (heave) {
+      // Four hundred kilos: whoever is about lends a hand.
+      const q = new T.Quaternion().copy(cart.body.rotation()), e = new T.Euler().setFromQuaternion(q, "YXZ");
+      heave = Math.max(0, heave - dt);
+      cart.body.setRotation(q.slerp(new T.Quaternion().setFromAxisAngle(Y, e.y), 1 - Math.exp(-dt * 5)), true);
+      cart.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      if (!heave) then?.();
+    }
     if (standby || !s.pushing) {
+      if (tiller) cart.running = false;
       if (parked >= 35 && cart.body.isSleeping()) return null;
       if (parked >= 35) parked = 0;
       const n = cart.step(dt, { brake: 1 });
@@ -158,7 +208,7 @@ async function unit(scene, s, ph, man, id, offset) {
       if (parked >= 35) cart.body.sleep();
       return null;
     }
-    if (delta.length() > 0.85 || lying(cart.body) || !s.ground || s.stamina < 1 || s.swim) {
+    if (delta.length() > (tiller ? 1.1 : 0.85) || lying(cart.body) || !s.ground || (!tiller && s.stamina < 1) || s.swim) {
       stopping = true;
       releasing = true;
     }
@@ -177,23 +227,29 @@ async function unit(scene, s, ph, man, id, offset) {
     else if (aligned || grip > 0.1) grip = Math.min(1, grip + dt * 2);
     if (!grip && releasing) {
       s.pushing = false;
+      if (tiller) cart.running = cart.lowered = false;
       cart.step(dt, { brake: 1 });
       return new V();
     }
-    const active = grip === 1 && !stopping && delta.length() < 0.24;
-    const power = active ? T.MathUtils.clamp(input.y, 0, 1) : 0;
+    const active = grip === 1 && !stopping && delta.length() < (tiller ? 0.45 : 0.24);
+    const power = active ? T.MathUtils.clamp(input.y, tiller ? -1 : 0, 1) : 0;
+    if (tiller) {
+      if (grip === 1 && !cart.running && !stopping) { cart.running = true; s.ignition = true; }
+      attend(dt);
+    }
     if (motor) cart.stand = 1 - grip;
     cart.step(dt, {
       walking: !pushing,
       held: grip > 0.32,
       power,
       turn: active ? -input.x : 0,
-      brake: power ? 0 : 1,
+      brake: tiller ? (active ? input.brake || 0 : 1) : power ? 0 : 1,
+      wet: !!s.wetGround,
     });
-    if (power) s.stamina = Math.max(0, s.stamina - dt * 7);
+    if (power && !tiller) s.stamina = Math.max(0, s.stamina - dt * 7);
     phase = (phase + (Math.max(0, cart.speed) * dt) / 1.51) % 1;
     const u = new V().copy(cart.body.velocityAtPoint(target())).setY(0);
-    return delta.multiplyScalar(10).add(u).clampLength(0, 1.67);
+    return delta.multiplyScalar(10).add(u).clampLength(0, tiller ? 3.1 : 1.67);
   }
   function restore() {
     ride?.restore();
@@ -202,6 +258,12 @@ async function unit(scene, s, ph, man, id, offset) {
   }
   function paint() {
     cart.sync(model);
+    if (tiller) {
+      shine();
+      for (const b of panel.querySelectorAll(".tines,.ride-lamp")) b.hidden = !s.pushing;
+      say(panel.querySelector(".tines"), (cart.lowered ? "ফাল তুলুন" : "ফাল নামান") + key("F"));
+      panel.querySelector(".ride-lamp").classList.toggle("lit", lit);
+    }
     panel.hidden = !s.pushing && !near();
     document.body.classList.toggle("cart-active", !!s.pushing);
     say(button, s.pushing
@@ -214,7 +276,7 @@ async function unit(scene, s, ph, man, id, offset) {
         ? "ছাড়ছেন"
         : grip < 1
           ? "হাতল ধরছেন"
-          : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h" + (thumb ? "" : "  ·  ↑ W  ◀ A  D ▶")
+          : (Math.abs(cart.speed) * 3.6).toFixed(1) + " km/h" + (tiller && cart.lowered ? cart.digging ? " · চাষ হচ্ছে" : " · জমিতে নিন" : "") + (thumb || tiller ? "" : "  ·  ↑ W  ◀ A  D ▶")
       : "");
     for (const [bone, q] of clean) q.copy(bone.quaternion);
     button.hidden = !!s.riding;
@@ -234,7 +296,7 @@ async function unit(scene, s, ph, man, id, offset) {
     );
     const axis = shoulders.sub(spine.getWorldPosition(new V())).normalize();
     const want = facing()
-      .multiplyScalar(pushing ? 0.2 : 0.05)
+      .multiplyScalar(tiller ? 0.1 : pushing ? 0.2 : 0.05)
       .addScaledVector(Y, pushing ? 0.98 : 1)
       .normalize();
     const bend = new T.Quaternion().setFromUnitVectors(axis, want);
@@ -256,14 +318,14 @@ async function unit(scene, s, ph, man, id, offset) {
         b = man.bones,
         h = b["Hand" + k];
       const point = pushing
-        ? model.localToWorld(new V(0.32 * a, 0.72, -1.44))
+        ? model.localToWorld(tiller ? new V(BAR[0] * a, BAR[1], BAR[2]) : new V(0.32 * a, 0.72, -1.44))
         : motor
         ? model.getObjectByName(sides.k > 0 ? "GripL" : "GripR").getWorldPosition(new V())
         : model
             .getObjectByName("Fork")
             .localToWorld(new V(0.27 * sides.k, 0.769, -0.274));
       s.grips[k] = pushing
-        ? barGrip(a === 1 ? "Left" : "Right", point, turned(0, 0, 1), turned(a, 0, 0), Y, grip, { r: 0.0285, tilt: 0.5 })
+        ? barGrip(a === 1 ? "Left" : "Right", point, turned(0, 0, 1), turned(a, 0, 0), Y, grip, { r: tiller ? 0.019 : 0.0285, tilt: 0.5 })
         : barGrip(a === 1 ? "Left" : "Right", point, turned(0, 0, 1), turned(-a, 0, 0), Y, grip);
       const goal = h.getWorldPosition(new V()).lerp(point, grip);
       solve(
@@ -321,6 +383,12 @@ async function unit(scene, s, ph, man, id, offset) {
   };
 }
 
+// Its own copy of the lamp, that it may be lit alone.
+function lights(model) {
+  const out = {};
+  model.traverse((o) => { if (o.isMesh && /^Lamp/.test(o.material.name)) o.material = out[o.material.name] ??= o.material.clone(); });
+  return out;
+}
 // One shared selector. Keep the selected vehicle pinned until release.
 export async function manual(scene, s, ph, man, id) {
   if (id === "handcart") {
@@ -356,7 +424,9 @@ export async function manual(scene, s, ph, man, id) {
   current = list[0].live || all[0];
   let path = [];
   const distance = (u) =>
-    u.slot ? new V().copy(u.cart.body.translation()).distanceTo(s.p) : Infinity;
+    !u.slot ? Infinity : Math.min(new V().copy(u.cart.body.translation()).distanceTo(s.p),
+      // The tiller is reached at its bars, not at its wheels.
+      u.id === "tiller" ? u.target().distanceTo(s.p) + 0.7 : Infinity);
   const available = () =>
     !s.jumpStage &&
     !s.action &&
@@ -367,12 +437,14 @@ export async function manual(scene, s, ph, man, id) {
     !s.pushing &&
     !s.boating &&
     !s.riding;
-  // A vehicle put down here for him, whose it was before: he gets on it.
-  function deliver(id, at, yaw, bent) {
+  // A vehicle put down here for him, whose it was before: he gets on it, or
+  // it is only `left` standing there by one who ran.
+  function deliver(id, at, yaw, bent, left = false) {
     const u = all.filter((u) => u.id === id && (u !== current || !(s.riding || s.pushing)))
       .sort((a, b) => !!a.slot - !!b.slot || distance(b) - distance(a))[0];
     if (!u) return false;
     stream.put(u, { id, bent, place: "taken", p: new V(at.x, at.y, at.z), q: new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), yaw), used: true });
+    if (left) return true;
     current = u;
     path = route(u);
     approach = 9;
@@ -383,9 +455,9 @@ export async function manual(scene, s, ph, man, id) {
     current = all.reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
   // One that lies there is reached from its ends too, which are further from the saddle.
-  const reach = (u) => (wide(u.id) || lying(u.cart.body) ? 2.8 : 2.15);
+  const reach = (u) => (wide(u.id) || u.id === "tiller" || lying(u.cart.body) ? 2.8 : 2.15);
   function mount() {
-    if (s.riding) return current.ride.toggle();
+    if (s.riding || (s.pushing && current.id === "tiller")) return current.ride.toggle();
     if (approach) {
       approach = 0;
       return;
@@ -408,6 +480,8 @@ export async function manual(scene, s, ph, man, id) {
       const { p, model, solid, round } = u.ride.lift.spot();
       return wayRound(ph, model, u.cart.body, s.p, p, solid, round);
     }
+    if (u.id === "tiller")
+      return wayRound(ph, u.model, u.cart.body, s.p, u.target(), [[-0.46, 0.46, -1.5, 1.4]], [1, -1].flatMap((k) => [[k * 0.85, 1.75], [k * 0.88, 0], [k * 0.88, -1.8]]));
     if (isMotor(u.id)) {
       const [w, front, back, m] = AROUND[u.id] ? AROUND[u.id] : [0.42, 1.05, -1.08, 0.34];
       return wayRound(ph, u.model, u.cart.body, s.p, u.target(), [[-w, w, back, front]],
@@ -471,7 +545,7 @@ export async function manual(scene, s, ph, man, id) {
     // Beside it: half turned to the vehicle, and on without a pause.
     const f = new V(0, 0, 1).applyQuaternion(current.cart.body.rotation()),
       down = lying(current.cart.body),
-      face = down ? current.ride.lift.spot().face : Math.atan2(f.x, f.z) - current.sides.k * 0.5,
+      face = down ? current.ride.lift.spot().face : Math.atan2(f.x, f.z) - (current.id === "tiller" ? 0 : current.sides.k * 0.5),
       off = Math.atan2(Math.sin(face - s.angle), Math.cos(face - s.angle));
     if (last && l < 0.2 && Math.abs(off) < 0.6 && s.speed < 0.44 && (down ? current.ride.setUp(again) : current.ride.toggle())) {
       approach = 0;
@@ -570,7 +644,7 @@ export async function manual(scene, s, ph, man, id) {
           approach ? "বাতিল" : current.label + " চালান" + key("R"),
         );
         current.panel.querySelector(".mount").hidden = true;
-        current.button.hidden = !!approach || !current.near() || wide(current.id);
+        current.button.hidden = !!approach || !current.near() || wide(current.id) || current.id === "tiller";
       }
     },
   };

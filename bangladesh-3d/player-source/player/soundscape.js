@@ -22,7 +22,7 @@ const flocks={
 // little faster or slower to meet the revs. Made by transport/motor/bake-engines.py.
 const ENGINES={bike:[1400,2500,4200,6500,9500],sport:[1400,2500,4200,6500,9500],cng:[1250,2100,3400,5000],diesel:[800,1300,2100,3300],ev:[2200]}
 const CAR=new Set(['pickup','family','tractor'])
-const VOICE={commuter:'bike',naked:'bike',sport:'sport',cng:'cng',pickup:'diesel',family:'diesel',tractor:'diesel',easybike:'ev',porag:'ev'}
+const VOICE={commuter:'bike',naked:'bike',sport:'sport',cng:'cng',pickup:'diesel',family:'diesel',tractor:'diesel',tiller:'diesel',easybike:'ev',porag:'ev'}
 export function soundscape(s,c,ph,cam){
  const w=c.a.world,{homes,spots}=places(c.life.stalls),heard=new Set(),next=new Map()
  let around=[],look=0,bird=.6,second=0,beast=4,duck=5,frog=2,owl=12,dog=20,cock=3,storm=6,sip=0
@@ -42,7 +42,7 @@ export function soundscape(s,c,ph,cam){
  }
  // One that goes by with somebody else at the wheel, from where it is.
  function passing(own){
-  const f=ph.fares?.heard();if(!f)return
+  const a=ph.fares?.heard(),b=ph.village?.heard?.(),f=a&&(!b||a.d<b.d)?a:b;if(!f)return
   const set=VOICE[f.kind];if(!set||set===own)return
   const at=ENGINES[set],i=min(1,at.length-1),n=at[i]*(.62+.06*f.speed);w.bed(set+i,(set==='ev'?.3:.5)*near(f.d,5,32),min(1.5,max(.6,n/at[i])),f.at,.1)
  }
@@ -151,9 +151,9 @@ export function soundscape(s,c,ph,cam){
 
   // Wheels.
   w.bed('chain',cart&&s.riding&&!VOICE[cart.id]?(cart?.id==='roadster'?.5:.28)*go:0,.72+.13*v)
-  w.bed('cart',cart&&cart.id!=='roadster'&&!['commuter','naked','sport','tractor'].includes(cart.id)?(VOICE[cart.id]?.25:.6)*go:0,.75+.12*v)
+  w.bed('cart',cart&&cart.id!=='roadster'&&!['commuter','naked','sport','tractor','tiller'].includes(cart.id)?(VOICE[cart.id]?.25:.6)*go:0,.75+.12*v)
   if(s.bell){s.bell=false;w.once('bell',{gain:.8,rate:vary(.02)})}
-  const motor=car?car.car:s.riding&&cart?.ride?.motor?cart.cart:null
+  const motor=car?car.car:s.riding&&cart?.ride?.motor||s.pushing&&cart?.id==='tiller'?cart.cart:null
   engines(motor);passing(motor?VOICE[motor.kind]:'')
   if(motor?.running&&ran!==motor&&CAR.has(motor.kind))w.once('start-car',{gain:.5})
   ran=motor?.running?motor:null

@@ -12,7 +12,7 @@ import { lurch } from "./accident.js";
 import * as T from "three";
 import { track } from "./mount.js";
 import { createFigure } from "./figure.js";
-import { wayRound } from "./way.js";
+import { aside, wayRound } from "./way.js";
 import { HELM } from "../player/precinct.js";
 import { lay } from "../player/body/grip.js";
 const V = T.Vector3,
@@ -361,7 +361,7 @@ export function cabin(s, ph, man) {
   // Room for him to stand, and for the door to swing.
   const room = (a, side, wide) => {
     const p = (u, y, z) => new V(side * u, y, z).applyQuaternion(a.car.body.rotation()).add(a.car.body.translation());
-    if (![[STAND.u, STAND.z], [1.28, -0.12]].every(([u, z]) => ph.footing(p(u, 0.12, z), a.car.body))) return false;
+    if (![[STAND.u, STAND.z], [1.28, -0.12]].every(([u, z]) => ph.foothold(p(u, 0.12, z), a.car.body))) return false;
     if (!wide) return true;
     const from = p(0.98, 1, -0.1),
       dir = p(2.05, 1, 0.1).sub(from),
@@ -447,10 +447,19 @@ export function cabin(s, ph, man) {
     ph.onBoard(a.car.body, 0);
     sway.speed = 0;
   }
+  let bail = null;
   function leave() {
     if (state !== "in-seat") return false;
     const to = side(car);
-    if (to === undefined) return false;
+    if (to === undefined) {
+      // Neither door has room to open: out as best he can.
+      bail = aside(ph, body(), { x: k * SEAT[0], z: SEAT[2] }, k);
+      if (!bail) return false;
+      state = "leaving";
+      clip = gettingOut({ floor });
+      t = clip.time;
+      return true;
+    }
     next = to;
     t = 0;
     if (to !== k) {
@@ -555,7 +564,8 @@ export function cabin(s, ph, man) {
       } else if (state === "leaving" && t >= clip.time) {
         const { u, z, turn } = clip.end,
           spot = at(u, 0.12, z);
-        s.p.copy(ph.footing(spot, body()) || spot);
+        s.p.copy(bail || ph.foothold(spot, body()) || spot);
+        bail = null;
         s.angle = yaw() - k * turn * rad;
         s.riding = false;
         s.ground = true;
@@ -566,7 +576,7 @@ export function cabin(s, ph, man) {
         doorAt(0);
         state = "out";
         const was = car;
-        car = s.carrier = null;
+        car = null;
         return was;
       }
       const moving = state !== "in-seat",
@@ -648,7 +658,6 @@ export function cabin(s, ph, man) {
       });
       lag = report.foot;
       man.bones.Head.getWorldPosition(eyes).add(new V(0, 0.072, 0.16).applyQuaternion(frame));
-      s.carrier = { p: new V().copy(body().translation()), q: frame };
     },
   };
 }

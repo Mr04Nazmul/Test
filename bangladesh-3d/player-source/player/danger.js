@@ -5,6 +5,8 @@ const {sin,cos,abs,hypot}=Math
 const SIZE={roadster:[.2,.92,0],rickshaw:[.56,1.3,-.35],van:[.6,1.4,-.4],handcart:[.6,1.1,0],cng:[.66,1.42,0],commuter:[.32,1,0],naked:[.32,1,0],sport:[.32,1,0],easybike:[.64,1.32,0],porag:[.56,1.16,0],tractor:[.86,1.95,-.2],tiller:[.42,1,0]}
 const WIDE={cng:.72,easybike:.7,porag:.64,tractor:.92}
 export function danger(s,ph){
+ // He walks behind it: what meets people is the machine in front of him.
+ const front=()=>{const p=ph.transport.cart.body.translation();return {x:p.x,z:p.z,half:.45,len:1.4}}
  const list=[],was={x:NaN,z:0,vx:0,vz:0}
  function tick(dt){
   list.length=0
@@ -28,15 +30,17 @@ export function danger(s,ph){
   if(car){
    const b=ph.police.seat.car.car.body,p=b.translation(),q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=(hypot(x,z)||1)*(x*was.vx+z*was.vz<0?-1:1)
    list.push({who:s,own:true,x:p.x,y:p.y,z:p.z,ux:x/l,uz:z/l,v,live:v>.8,half:.96,len:2.55})
-  }else if(s.riding){
+  }else if(s.riding||s.pushing&&ph.transport?.id==='tiller'){
    // Slow or standing it lies as its frame does; driving, it goes where it goes.
    const id=ph.transport?.id,auto=!!WIDE[id],b=ph.transport?.cart?.body
-   if(v>1.5)list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?WIDE[id]:.6,len:auto?SIZE[id][1]+.18:1.1})
+   if(v>1.5)list.push({who:s,mine:true,x:s.p.x,y:s.p.y,z:s.p.z,ux:was.vx/v,uz:was.vz/v,v,live:true,half:auto?WIDE[id]:.6,len:auto?SIZE[id][1]+.18:1.1,...(id==='tiller'?front():{})})
    else if(b){const p=b.translation(),q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1,[half,len,back]=SIZE[id]||SIZE.naked;list.push({who:s,mine:true,x:p.x+x/l*back,y:s.p.y,z:p.z+z/l*back,ux:x/l,uz:z/l,v,live:false,half,len})}
   }
+  // The tillers others plough with.
+  for(const u of ph.village?.tillers||[])if(u.of&&u.d<60)list.push({who:u,x:u.at.x,y:u.y,z:u.at.z,ux:sin(u.at.yaw),uz:cos(u.at.yaw),v:0,live:false,half:.42,len:1})
   // What stands parked is walked round, not through.
   for(const u of ph.transport?.all||[]){
-   if(!u.slot||s.riding&&ph.transport.cart===u.cart)continue
+   if(!u.slot||(s.riding||s.pushing)&&ph.transport.cart===u.cart)continue
    const b=u.cart.body,p=b.translation();if(hypot(p.x-s.p.x,p.z-s.p.z)>26)continue
    const q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1,[half,len,back]=SIZE[u.id]||SIZE.naked
    list.push({who:u,x:p.x+x/l*back,y:p.y,z:p.z+z/l*back,ux:x/l,uz:z/l,v:0,live:false,half,len})

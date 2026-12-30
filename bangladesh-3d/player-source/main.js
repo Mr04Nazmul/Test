@@ -232,7 +232,7 @@ Object.assign(places,{
   "নতুন বাড়ি":plotView("home",1,[0,1.6,.11],[1,1.2,-3.5]),
   "সরিষা ক্ষেত":plotView("farm",2,[6,5,18],[0,0,0]),
   "মাদ্রাসা":plotView("madrasa",0,[5,4,15],[0,2,0]),
-  "বাস স্টপ":plotView("bus",0,[7,3,11],[0,2,0]),
+  "সিএনজি স্ট্যান্ড":plotView("bus",0,[7,3,11],[0,2,0]),
   "রিকশা স্ট্যান্ড":plotView("stand",0,[4,3,9],[0,1,0]),
   "ঘাট":[[219,6,82],[231,1,88]]
 })
@@ -249,7 +249,9 @@ let q = eco ? 0 : hd ? 2 : matchMedia('(pointer:coarse)').matches || innerWidth 
   fps = 0,
   ratio = 1,
   flight = 0;
+let shownWide = 0, shownHigh = 0;
 function resize() {
+  shownWide = innerWidth; shownHigh = innerHeight;
   renderer.setPixelRatio(
     transport ? Math.min(devicePixelRatio,eco?1:hd?2.5:1.6,Math.sqrt((hd?2400000:1650000)/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
   );
@@ -597,7 +599,7 @@ function advance(dt){
 }
 function draw(ms) {
   if(phonePortrait.matches&&playing&&!capture){last=ms;lastDisplay=displayFrames=0;requestAnimationFrame(draw);return}
-  if (pendingResize) { resize(); pendingResize = false; }
+  if (pendingResize || shownWide !== innerWidth || shownHigh !== innerHeight) { resize(); pendingResize = false; }
   let dt = T.MathUtils.clamp((ms - last) * 0.001, 0, 0.15);
   last = ms;
   time.value += dt;
