@@ -94,7 +94,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return
-   if(s.visit||mind().mishap||ph.fray?.tense||s.fight>0||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
+   if(s.visit||mind().mishap||ph.fray?.tense||ph.brain?.scene||s.fight>0||ph.law?.state.stage==='chase'||s.custody==='held'){next=clock+2;return}
    next=clock+1
    // Whoever had no turn last time comes first.
    for(const f of [...kinds].sort((a,b)=>(a===last)-(b===last))){if(f===yard&&!school.ready)continue;const t=f();if(t){last=f;next=clock+t+1+random()*2.6;return}}

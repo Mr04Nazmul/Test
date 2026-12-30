@@ -386,6 +386,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   let best=null,d=7;for(const p of out.people)if(p.leg.k==='stay'&&p.leg.clip==='scold'&&p.dist<d){best=p;d=p.dist}
   if(best){if(best.word!==out.day){best.word=out.day;said=clockTime;mind.say(best,any(CALLS.scold),3.2);return}const kid=out.of(best.leg.scold);if(kid.word!==out.day&&kid.leg.scold){kid.word=out.day;said=clockTime;mind.say(kid,any(CALLS.sorry),3)}return}
   if(clockTime-said<13)return
+  if(ph.brain?.scene)return
   for(const p of out.sellers)if(p.here&&p.dist<6.5&&clockTime-(p.said||-99)>45){said=p.said=clockTime;mind.say(p,p.a.seller.say,3);return}
   for(const p of out.people)if(p.dist<3.4&&['talk','chat','ground'].includes(p.clip)&&!p.act&&!p.a.teacher){said=clockTime
    const pal=out.today.news.find(n=>n.includes(p.a));mind.say(p,(pal?'আজকে নতুন '+(p.a.kind==='girl'?'বান্ধবী':'বন্ধু')+' পাইছি!':any(p.a.kind==='girl'?CALLS.girls:CALLS.boys)));return}

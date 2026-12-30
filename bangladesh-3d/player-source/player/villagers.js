@@ -177,8 +177,10 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       model.name=a.id
       model.traverse(o=>{
         if(a.face&&o.morphTargetInfluences?.length>=a.face)o.morphTargetInfluences[a.face-1]=1
-        if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}
+        // Buttons, belt and badge throw no shadow of their own.
+        if(o.isMesh){const g=o.geometry;o.receiveShadow=true;o.castShadow=(g.index?g.index.count:g.attributes.position.count)>1500;o.frustumCulled=false}
       })
+      model.userData.slim=4.8
       // Villagers share the player's captures. A rig without the full set of
       // joints keeps the simpler recovery.
       let rig=null

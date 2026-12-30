@@ -117,6 +117,13 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
    const w=f.tend,l=hypot(w.px-p.px,w.pz-p.pz);if(!w.down||w.down.k==='stand'||a.angry>0||(f.tended=(f.tended||0)+dt)>26)f.tend=null
    else{f.calm=0;f.home=false;const g=l>1.05&&mind().walk.toward(f.nav,{x:p.px,y:p.ground,z:p.pz},w.px,w.pz,dt,{stop:1});mood=g&&!g.waiting?{face:false,go:true,dx:g.x,dz:g.z,pace:min(3.1,1+l)}:{yaw:atan2(w.px-p.px,w.pz-p.pz),go:false,low:l<1.5};if(mood.low&&!f.cared){f.cared=true;line(a,'care')}}
   }
+  // Something is going on: what he does about it he has thought out himself.
+  if(!mood&&f.mind){
+   const q=f.home?null:ph.brain.aim(f.mind,p.px,p.ground,p.pz,dt)
+   if(!q)f.mind=null
+   else{f.calm=0;const g=q.go&&mind().walk.toward(f.nav,{x:p.px,y:p.ground,z:p.pz},q.x,q.z,dt,{stop:.25});if(q.go&&(!g||g.waiting)||f.blocked>.8)f.mind.stuck+=dt
+    mood=g&&!g.waiting?{face:false,go:true,dx:g.x,dz:g.z,pace:min(q.pace,.5+g.l*2)}:{yaw:q.yaw,go:false,clip:q.go?'idle':q.clip}}
+  }
   if(!mood&&f.watch>0&&!f.home){f.watch-=dt;f.calm=0;mood={face:true,go:false}}
   let clip='idle',sp=0,yaw=p.yaw,x=p.px,z=p.pz
   if(!mood&&!f.hit){
@@ -156,6 +163,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
   else if(sp>.12)clip='walk'
   else if(a.away)clip=a.away.k==='run'&&a.away.t<(a.away.shock||0)||a.away.k==='hide'&&a.away.t<3.4&&d<14?'cower':a.away.rings&&!a.away.called?'talk':'idle'
   else if(mood?.low)clip='attend'
+  else if(mood?.clip)clip=mood.clip
   else if(a.quarrel)clip=a.calls_?'f-stop':'scold'
   else if(a.sore>0)clip='f-sore'
   else if(a.fearful>mind().clock&&d<4)clip='cower'
@@ -200,5 +208,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
   for(const p of active)if(p.px===undefined||!folk(p)&&!p.down&&p.act?.k!=='fray'){active.delete(p);p.fray=null}
  }
  ph.fray={guest,rouse,up,downed:cry,near,all,mates,alarm,enlist,fell,jolt,actor,get tense(){return s.fight>0||now()-scare<14},active}
- return {drive,up,tick,enlist,release,active,FRAY}
+ // He leaves what he is doing and goes where his own head tells him.
+ function join(p,m){const f=enlist(p),a=actor(p);a.fearful=0;a.away=a.quarrel=null;f.watch=0;f.tend=null;f.mind=m}
+ return {join,drive,up,tick,enlist,release,active,FRAY}
 }

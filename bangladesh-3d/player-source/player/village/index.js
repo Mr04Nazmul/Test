@@ -183,7 +183,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const hurried=(v,u)=>!!v?.calls?.some(c=>u>c.azan&&u<c.jamaat&&c.jamaat-u<70)
  function heed(p,g,dt,u,v){
   if(p.astray){p.heed=null;return null}
-  if(p.heed){const h=p.heed,d=hypot(p.px-me.x,p.pz-me.z);h.t+=dt;if(h.t>h.long||d>4.6||!me.on||s.visit||g.pray||g.bed||p.hid){p.heed=null;p.heeds=clockTime+(g.k==='move'?40:9)}return p.heed}
+  if(p.heed){const h=p.heed,d=hypot(p.px-me.x,p.pz-me.z);h.t+=dt;if(h.t>h.long||d>(h.far||4.6)||!me.on||s.visit||g.pray||g.bed||p.hid){p.heed=null;p.heeds=clockTime+(g.k==='move'?40:9)}return p.heed}
   if(!me.on||!p.near||p.hid||p.px===undefined||s.visit||s.sleep||s.fall||s.custody||s.fight>0||g.pray||g.bed||g.recite||g.listens||g.sermon||g.wet||g.bathing||g.room||!(clockTime>(p.heeds||0)||!(p.recalled>clockTime)&&(ph.memory?.bad(p)||0)>3))return null
   const d=hypot(p.px-me.x,p.pz-me.z);if(d>((p.recalled>clockTime?0:ph.memory?.bad(p)||0)>3?5:g.k==='move'?2.5:3.3)||me.speed>4.5||abs(me.y-(p.ground??me.y))>1.1||s.riding||ph.police?.driving)return null
   // A wall between them, not just a post: neither from one shoulder nor the other.
@@ -203,6 +203,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   return p.heed
  }
  const fight=frays({out,s,ph,me,cam,level,now:()=>clockTime})
+ out.join=(p,m)=>fight.join(p,m);out.active=fight.active
  function speak(p,line){if(school.mind.say(p,line,3)){p.said=spoke=clockTime;ph.chatter?.met({id:p},line)}}
  // His own salam is returned by whoever stands nearest.
  out.salute=()=>{let best=null,d=4.2;for(const p of out.people){if(p.hid||p.px===undefined||p.leg?.pray||p.leg?.bed||abs(me.y-(p.ground??me.y))>1.1)continue;const l=hypot(p.px-me.x,p.pz-me.z);if(l<d){d=l;best=p}}
@@ -264,7 +265,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   tune(p,stop?p.side:want?p.side+want:0,dt)
   let x=o.x+fz*p.side,z=o.z-fx*p.side,yaw=o.yaw
   if(me.on&&!s.visit&&!(me.wide>.5&&me.speed>2.1)&&p.near&&!p.hid&&!g.bed&&!(g.bench&&g.k!=='move')&&!(g.k==='stay'&&(g.room||SEATED.test(p.clip)))&&abs(me.y-(p.ground??me.y))<.9){const R0=me.wide>.5?.95:.52,dx=x-me.x,dz=z-me.z,d=hypot(dx,dz);if(d<R0){const n=d>.02?[dx/d,dz/d]:[1,0];x=me.x+n[0]*R0;z=me.z+n[1]*R0}}
-  if(p.near&&!p.hid&&!g.pray&&!g.room){const w=ph.danger.inside(x+(p.evX||0),p.ground??me.y,z+(p.evZ||0),.3);if(w){p.evX=(p.evX||0)+w.x*.2;p.evZ=(p.evZ||0)+w.z*.2}else if(p.evX||p.evZ){p.evX*=.97;p.evZ*=.97;if(hypot(p.evX,p.evZ)<.02)p.evX=p.evZ=0}x+=p.evX||0;z+=p.evZ||0}
+  if(p.near&&!p.hid&&!g.pray&&!g.room){const w=ph.danger.inside(x+(p.evX||0),p.ground??me.y,z+(p.evZ||0),.38);if(w){p.evX=(p.evX||0)+w.x*.2;p.evZ=(p.evZ||0)+w.z*.2}else if(p.evX||p.evZ){p.evX*=.97;p.evZ*=.97;if(hypot(p.evX,p.evZ)<.02)p.evX=p.evZ=0}x+=p.evX||0;z+=p.evZ||0}
   // Back on his feet he walks to where he had been going.
   let back=false
   // Afraid of him: backwards out of his way, as far as there is room.
@@ -431,7 +432,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const bound=(p,g)=>{const m=p.par.m,w=g.path,n=w.n-1;return !!m&&hypot(w.x[n]-m.x,w.z[n]-m.z)<17}
  function words(){
   if(pending&&clockTime>pending.at){const {p,line,say}=pending;pending=null;if(say)say();else if(p.dist<14&&!p.hid)school.mind.say(p,line,3);spoke=clockTime;return}
-  if(pending||clockTime-spoke<2.4||!school.mind||s.fight>0||ph.fray?.tense)return
+  if(pending||clockTime-spoke<2.4||!school.mind||s.fight>0||ph.fray?.tense||ph.brain?.scene)return
   let best=null,line='';for(const p of out.people){if(p.dist>11||clockTime-(p.said??-99)<38)continue;const g=p.leg,d=hypot(p.px-me.x,p.pz-me.z)
    if(p.fray||p.stranger&&!(p.guest>clockTime)||p.dread>clockTime||!g.sermon&&!g.bathing&&d<6&&(ph.memory?.bad(p)||0)>3)continue
    if(g.bathing&&d<4.2&&me.on){best=p;line=any(LINES.curtain);break}

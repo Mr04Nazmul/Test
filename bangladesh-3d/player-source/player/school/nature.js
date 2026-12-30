@@ -188,6 +188,12 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    const d=hypot(me.x-a.x,me.z-a.z);if(d>2&&a.t<13&&d<30){walk(p,a,me.x,me.z,3.7,dt,1.5);if(a.t>(a.cry||0)){a.cry=a.t+3.2;say(p,pick(p.stray?.car?LINES.robCar:LINES.robChase))}if(a.stuck>1)a.t=13;return}
    stand(a,'scold',dt);if(a.t>18||d>30){a.k='idle';a.t=0}else if(!a.end){a.end=true;say(p,pick(LINES.scolds))}
   },
+  // The police have somebody: he goes and looks (brain.js).
+  gawk(p,a,dt){
+   const q=ph.brain.aim(a.m,a.x,p.ground??p.py,a.z,dt);if(!q){home(a);return}
+   if(q.go&&!a.still){if(walk(p,a,q.x,q.z,q.pace,dt,.2)||a.stuck>.6){a.m.stuck=2;a.stuck=0}return}
+   a.v=0;a.clip=q.clip;face(a,dt,q.yaw)
+  },
   idle(p,a,dt){a.v=0;a.clip='idle';if(gap(p)<5)face(a,dt)},
   // A seller stays with his goods: he staggers, ducks behind his arms, then has his say.
   // Attacked, or in a fight with him: see village/fray.js.

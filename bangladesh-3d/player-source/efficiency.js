@@ -87,7 +87,8 @@ export function onlyNear(cam,reach){
     if(b){ball.copy(b).applyMatrix4(o.matrixWorld);d=ball.center.distanceTo(cam.position)-ball.radius}
     else d=o.position.distanceTo(cam.position)-14
     // Too far to throw a shadow before him, and not where he looks: not either.
-    if(d>reach||!b&&d>52&&!lens.intersectsSphere(ball.set(o.position,14))){o.visible=false;away.push(o)}
+    const slim=!b&&o.userData.slim
+    if(d>reach||!b&&(slim||d>52)&&!lens.intersectsSphere(ball.set(o.position,slim||14))){o.visible=false;away.push(o)}
   }
 }
 export function bringBack(){for(const o of away)o.visible=true;away.length=0}
