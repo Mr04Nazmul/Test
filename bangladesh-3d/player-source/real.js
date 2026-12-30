@@ -47,7 +47,7 @@ export const wader={value:new T.Vector4(0,0,0,0)}
 // Rings on the water: x, z, the moment they began, strength.
 export const rings={value:Array.from({length:12},()=>new T.Vector4(0,0,-99,0))}
 let ring=0
-export function ripple(x,z,t,strength=1){rings.value[ring].set(x,z,t,strength);ring=(ring+1)%12}
+export function ripple(x,z,t,strength=1){if(!(Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(t)&&Number.isFinite(strength)))return;rings.value[ring].set(x,z,t,strength);ring=(ring+1)%12}
 // A piece of rough water that repeats without a seam: waves of whole numbers of
 // lengths across it, running mostly one way. rg: slope, b: height.
 export function waves(n=256){

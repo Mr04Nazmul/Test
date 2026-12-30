@@ -39,6 +39,8 @@ const makes = {
     idle: 800, red: 4300, torque: [[800, 190], [1600, 310], [2200, 325], [3400, 285], [4300, 190]], gears: [15.2, 8.7, 5.4, 3.75, 3.1], shift: 0.34,
     boxes: [[0.91, 0.37, 2.72, 0, 0.75, -0.29], [0.8, 0.36, 1.13, 0, 1.5, -0.27]] },
 };
+// The wheels stand on the ground, not on somebody lying or standing there.
+const people = new Set([0x2, 0x4, 0x10]), bare = (c) => !people.has(c.collisionGroups() >>> 16) && c.solverGroups() >>> 16 !== 0x10;
 export const motors = Object.keys(makes);
 export const isMotor = (id) => id in makes;
 export const make = (id) => makes[id];
@@ -141,7 +143,7 @@ export function driving(world, id, origin, yaw = 0, material = () => "asphalt") 
     let contacts = 0;
     for (const w of axles) {
       const from = new V(w.x, m.r + reach, w.z).applyQuaternion(rot).add(p);
-      const hit = world.castRayAndGetNormal(new R.Ray(from, normal.clone().negate()), 2 * m.r + reach + m.sag - m.r, true, undefined, undefined, undefined, body);
+      const hit = world.castRayAndGetNormal(new R.Ray(from, normal.clone().negate()), 2 * m.r + reach + m.sag - m.r, true, undefined, undefined, undefined, body, bare);
       w.ground = !!hit && hit.normal.y > 0.45 && normal.y > 0.35;
       w.part = mass * (w.front ? share / fronts : (1 - share) / rears);
       if (!w.ground) { w.press = -m.sag; w.y = m.r - m.sag; w.load = 0; continue; }

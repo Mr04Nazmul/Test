@@ -1,5 +1,6 @@
 import {fits} from '../sense.js'
 import {moodIn,POSE} from '../moods.js'
+import {register} from '../said.js'
 // What kind of person each of them is, and what they do about him: one says
 // salaam, one wants to show his marks, one is afraid, one plays a trick, a
 // teacher tells him off, and three of the big boys look for a quarrel. Whoever
@@ -43,6 +44,7 @@ export const LINES={
  halt:['জি ভাইয়া, বলেন?','জি, দাঁড়াইছি ভাইয়া','কী হইছে ভাইয়া?'],
  bye:['আচ্ছা ভাইয়া, আসি','যাই ভাইয়া, ক্লাস আছে'],
 }
+{const {stop,...rest}=LINES;register(rest);register({stop})}
 // Seeded, so everybody stays who he is.
 const share=(i,k)=>{const x=sin(i*127.1+k*311.7)*43758.5453;return x-floor(x)}
 export function temper(people,ricks,sellers){
@@ -70,8 +72,9 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  function say(p,line,time=2.7){
   line=grown(p,line)
   if(!line||p.dist>16||p.leg?.bed||s.visit&&!p.leg?.sermon||!fits(line))return false
+  if(ph.said&&!(line=ph.said.choose(p,kindOf(p),line)))return false
   let b=boxes.find(b=>b.p===p)||boxes.find(b=>!b.p)||(p.act&&boxes.reduce((a,b)=>a.until<b.until?a:b));if(!b)return false
-  time=max(time,.3+(s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0))
+  {const l=s.voice?.say(p,kindOf(p),line,()=>({x:p.px,y:p.py+1.3,z:p.pz}),.95+.1*share(p.a.i??0,3))||0;if(l)ph.said?.done(p,line);time=max(time,.3+l)}
   p.airs=p.par?POSE[moodIn(line)]||null:null;b.p=p;b.until=now()+time;p.spoke=now();out.words.push([p.a.i,p.nature,line]);if(out.words.length>40)out.words.shift();return true
  }
  // Girls and the women who teach do not quarrel with him: they are afraid.
@@ -220,6 +223,15 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  function meet(p){
   // One who was frightened or hit remembers it: he gives him a wide berth.
   if((p.shunned||0)>now()&&!p.a.seller&&!p.a.teacher&&p.nature!=='fighter'){p.seen=now()+7;if(free(p)&&gap(p)<4.2){flee(p,pick(LINES.again));return true}return false}
+  // What he did to them, or to somebody before their eyes.
+  const w=ph.memory?.bad(p)||0
+  if(w>1&&ph.memory.age(p)>12&&!(p.recalled>now())&&!s.riding&&!p.rider&&gap(p)<4.6){
+   p.recalled=now()+70;p.seen=now()+30;const sort=!adult(p)?'child':lady(p)?'woman':'bold',l=ph.memory.word(p,sort)
+   if(p.nature==='fighter'&&free(p)&&p.o.y!==p.o.y&&s.health>25){if(begin(p,'fight',{long:12}))return say(p,l)}
+   if(sort==='bold')return begin(p,'tell',{line:l})?true:say(p,l)
+   if(free(p)&&(w>3||share(p.a.i,9)<.6)){flee(p,l);return true}
+   return say(p,l)
+  }
   const n=p.nature,d=gap(p),calm=busy()<3&&me.speed<2.2&&!s.riding&&!s.strike
   p.seen=now()+50+share(p.a.i,floor(now()))*60
   if(p.a.seller)return false
@@ -252,7 +264,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   else if(n==='tough'){say(left,pick(LINES.robFight));left.act={...blank(left),k:'fight',long:16,runs:true,wait:.4}}
   else if(n==='kindly'){say(left,pick(LINES.robKind),4);left.act={...blank(left),k:'idle'}}
   else{left.act={...blank(left),k:'chase'}}
-  ph.law?.other('rob',3)
+  ph.law?.other('rob',3);ph.memory?.wrong('rob',left)
   for(const a of ph.residents||[])if(a.police&&a.model&&!a.fall){const q=a.body.translation();if(hypot(q.x-me.x,q.z-me.z)<16){a.angry=12;out.wanted=now()}}
   alarm(8,left)
  }

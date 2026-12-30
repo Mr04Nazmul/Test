@@ -81,7 +81,7 @@ export function impact(a,world,direction,kind='hit'){
         .setRotation(new Q().setFromUnitVectors(up,along.clone().applyQuaternion(inverse)))
     // Arms and legs meet the rest of the body instead of passing through it.
     // The waist overlaps its neighbours in a deep bend, so it stays out.
-    world.createCollider(shape.setCollisionGroups(part==='spine'?0x0002fffd:0x0002ffff).setFriction(part==='foot'||part==='hand'?.95:.7)
+    world.createCollider(shape.setCollisionGroups(part==='spine'?0x0002fffd:0x0002ffff).setSolverGroups(0x0010ffdf).setFriction(part==='foot'||part==='hand'?.95:.7)
       .setMass(a.cfg.mass*profile.boneMassesKg[part]/total),body)
     // Whoever knocked them down stands closer than the shapes allow. Ignore
     // standing people until each limb is clear of them, or it is flung away.

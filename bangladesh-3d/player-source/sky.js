@@ -218,13 +218,24 @@ c=mix(c,haze,1.-exp(-pow(min(dist,5000.)*min(.005,.35/max(cameraPosition.y,1.)),
 vec2 there=wp.xz-d.xz/max(.12,d.y)*min(depth,.55);
 float body2=wader.w*(1.-smoothstep(.2,mix(1.,.72,step(wader.z,-.9)),min(length(wp.xz-wader.xy),length(there-wader.xy))));
 float alpha=1.-body2*.66*(1.-smoothstep(.35,.9,fres));
+if(!(alpha>=.3))alpha=1.;
+if(!(c.r+c.g+c.b>=0.&&c.r+c.g+c.b<1e4))c=vec3(.06,.14,.15)*power;
 gl_FragColor=vec4(c,alpha);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
+// Under it a plain sheet of water with a stock material. It is not to be seen
+// while the surface above is drawn; should a phone ever fail at that, there is
+// water in the pond all the same, and he swims in it and not over its bed.
+const sheet = new T.Mesh(lakeMesh, new T.MeshBasicMaterial({ color: 0x2f6a70, transparent: true, opacity: .5, depthWrite: false }));
+sheet.rotation.x = -Math.PI / 2;
+sheet.position.y = -.035;
+sheet.renderOrder = -1;
+sheet.name = "surface";
+sheet.userData.preserve = true;
 water.name = "surface";
 sky.name = "atmosphere";
-scene.add(water);
+scene.add(sheet);scene.add(water);
 export const climates = {
   Sunset: [0.076, 0xffc479, 6.2, 0xc49180, 0x424d86, 0.007, 0.35],
   Daylight: [0.78, 0xfff1d8, 3.1, 0xd4deda, 0x6190bc, 0.007, 0.54],
@@ -305,14 +316,16 @@ export function sunlight(cam, q) {
   let v = cam.position,
     high = v.y > 180;
   flotilla.forEach(({ group }, i) =>
-    wakes[i].set(group.position.x, group.position.z, group.rotation.y),
+    Number.isFinite(group.position.x + group.position.z + group.rotation.y) && wakes[i].set(group.position.x, group.position.z, group.rotation.y),
   );
   cam.updateMatrixWorld()
   visibleWater.setFromProjectionMatrix(waterMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   grade=q
   reflectionInterval=[.14,.1,0,0,0][q]
   const reach=Math.max([176,270,355,440,520][q],v.y*4)
-  water.visible=regions.some(t=>v.distanceToSquared(t.center)<reach*reach&&visibleWater.intersectsSphere(t))
+  const shore=v.y<40?bank(v.x,v.z):99
+  water.visible=shore<9||regions.some(t=>v.distanceToSquared(t.center)<reach*reach&&visibleWater.intersectsSphere(t))
+  sheet.visible=water.visible&&shore<30;if(sheet.visible)sheet.material.color.setRGB(.045,.13,.14).multiplyScalar(Math.min(1.6,uniforms.power.value))
   let rt = water.getRenderTarget(),
     w = [128, 256, 480, 1024, 1536][q];
   if (rt.width !== w) rt.setSize(w, Math.floor(w * 0.625));

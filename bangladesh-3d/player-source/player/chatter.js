@@ -5,7 +5,10 @@ import {calls} from './keepers'
 import {now as air,fits,reply} from './sense.js'
 import {hour,weather} from '../sky.js'
 import {secondOf} from './school/clock.js'
-import {line as spirit} from './moods.js'
+import {line as spirit,LINES as SPIRIT,BACK} from './moods.js'
+import {register} from './said.js'
+import {RECALL,ROOM} from './recall.js'
+register([SPIRIT,BACK,RECALL,ROOM,calls.slice()].map(x=>({...x})));for(const k of ['SOLO','KEEP','SE','RK','T'])register(book[k]);register(book.ME)
 const {hypot,max,random,floor}=Math
 // What is said to him when nobody else is there, and what he has an answer to.
 const TOHIM=['কী ভাই, ভালো? চা খাইবেন?','শরীরটা কেমন এখন?','ভালো আছো? বাসার সবাই ভালো?']
@@ -62,7 +65,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
  function police(){
   const a=people.residents.filter(a=>a.police&&a.model&&!a.aboard&&!a.fall&&!a.strike&&free(a.id)&&off(a.model.position)<11&&!(a.talked>clock)).sort((x,y)=>off(x.model.position)-off(y.model.position))[0]
   if(!a||s.fight>0||ph.law?.state.stage)return 0
-  a.talked=clock+25;const line=fresh(book.PL.slice(0,3));mind().say(a,line);return length(line)
+  a.talked=clock+25;const L=ph.law?.state,line=(L?.hurt?.size>1||s.lived-(s.freed??-1e9)<900)&&random()<.7?pick(RECALL.police):fresh(book.PL.slice(0,3));mind().say(a,line);return length(line)
  }
  // ---- himself --------------------------------------------------------------------
  function himself(dt){
@@ -85,7 +88,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
   for(const [k,on] of [['tired',s.stamina<9],['hungry',s.hunger>78],['thirsty',s.thirst>78]])if(on&&clock-(used.get(k)??-999)>(k==='tired'?45:150)){used.set(k,clock);own(k,.2);break}
  }
  const kinds=[village,yard,police]
- return {met(a,line){answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
+ return {met(a,line){line=ph.said?.last(a.id)??line;answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
   tick(dt){
    clock+=dt;{const h=hour();air.dark=h>.25&&h<.71;air.rain=weather==='Rain';air.t=secondOf(h)}
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}

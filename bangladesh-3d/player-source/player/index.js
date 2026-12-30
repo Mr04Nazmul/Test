@@ -2,6 +2,8 @@ import {melee} from './melee.js'
 import {danger} from './danger'
 import {runover} from './runover'
 import {voices} from './voice'
+import {memory} from './memory.js'
+import {sayings} from './said.js'
 import {chatter} from './chatter'
 import {beam} from '../transport/headlight.js'
 import {onRoad} from './school/plan.js'
@@ -20,7 +22,7 @@ import {hud} from './hud'
 import {soundscape} from './soundscape'
 import {schoolLife} from './school/index.js'
 import {second,setSecond} from '../sky.js'
-import {height} from '../world.js'
+import {height,bank} from '../world.js'
 import {sight} from '../sight.js'
 import {blocking} from './blocking.js'
 import {roadLevel} from './school/road.js'
@@ -87,6 +89,7 @@ export async function start({scene,cam,canvas,bank}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
+ ph.memory=memory(s,ph);ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -150,7 +153,8 @@ export async function start({scene,cam,canvas,bank}){
   if(s.boating||ph.police.driving)press.value[0].w=0;else tread('player',s.p.x,s.p.z,.46,dt)
   brush(s.p.x,s.p.y,s.p.z,s.motionX||0,s.motionZ||0)
   const deep=!s.boating&&!s.riding&&(s.swim||s.p.y<-.03)
-  wader.value.set(s.p.x,s.p.z,s.p.y,deep?Math.min(1,wader.value.w+dt*4):Math.max(0,wader.value.w-dt*4))
+  // One bad number here and the whole surface would be gone.
+  {const w=wader.value.w||0,k=Number.isFinite(dt)?dt*4:0;if(Number.isFinite(s.p.x+s.p.y+s.p.z))wader.value.set(s.p.x,s.p.z,s.p.y,T.MathUtils.clamp(deep?w+k:w-k,0,1))}
   const wheels=s.riding||s.pushing?ph.transport?.cart?.body:ph.police.driving?ph.police.seat.car?.car.body:null
   if(wheels){
    const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:['roadster','commuter','naked','sport'].includes(ph.transport.id)?.42:.85
@@ -269,7 +273,8 @@ export async function start({scene,cam,canvas,bank}){
   man.root.visible=d>.47&&!s.first
   man.syncAppearance?.(s,dt)
   cam.position.copy(focus).addScaledVector(dir,d)
-  if(s.swim)cam.position.y=Math.max(.22,cam.position.y)
+  // Never under the water: from below it is not to be seen, and the bed lies bare.
+  if(cam.position.y<.24&&!s.visit&&bank(cam.position.x,cam.position.z)<.6)cam.position.y=.24
   if(s.jar){const t=s.t-s.jar.at,k=s.jar.k*.03*Math.exp(-t*11);if(t<0||t>.5)s.jar=null;else{cam.position.y+=k*Math.sin(t*62);cam.position.x+=k*.7*Math.sin(t*51+1);cam.position.z+=k*.7*Math.cos(t*57)}}
   cam.lookAt(focus.clone().addScaledVector(dir,-.04))
   if(!s.first&&aim>wish)cam.rotateX(aim-wish)
@@ -287,7 +292,7 @@ export async function start({scene,cam,canvas,bank}){
   visit.tick(dt);visit.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||veiling)){const p=a.model.position,k=veils(p.x,p.y,p.z);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}
   school.update(dt);village.update(dt)
-  s.voice.tick(dt);ph.chatter?.tick(dt)
+  s.voice.tick(dt);ph.memory.tick(dt);ph.chatter?.tick(dt)
   ui.paint()
   c.glass.hide()
  }

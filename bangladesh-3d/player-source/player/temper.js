@@ -1,4 +1,5 @@
 import {fits,now as air} from './sense.js'
+import {register} from './said.js'
 import {mood,moodIn,line as spirit} from './moods.js'
 // What goes on in the people of the village: gladness, fear, anger, and what
 // they remember of him. One who is afraid runs to some other place, hides there,
@@ -28,6 +29,7 @@ export const SAY={
  quarrel:['মুখ সামলাইয়া কথা কন!','ভদ্রলোকের এই ব্যবহার?','দিনে-দুপুরে মাস্তানি!','মানুষ ডাকুম কইলাম!','এখনই থানায় ফোন দিতেছি!'],
  back:['দোকান খুললাম, আসেন ভাই','আর ঝামেলা কইরেন না ভাই'],
 }
+register(SAY)
 // The old and the women get away; the young men and the police do not.
 // A woman never quarrels and never raises a hand: she is afraid, and runs.
 const lady=a=>!a.police&&(a.appearance===2||a.appearance===4)
@@ -47,13 +49,15 @@ export function temper(s,ph,residents,cam){
   // In a brawl not everybody shouts at once: the view stays free.
   if(s.fight>0&&!a.police&&boxes.filter(b=>b.a&&b.a!==a&&clock<b.until).length>=2)return false
   if(HARSH.has(line)&&lady(a))line=pick(SAY.afraid)
+  if(ph.said&&!(line=ph.said.choose(a.id,voiceOf(a),line)))return false
   const b=boxes.find(b=>b.a===a)||boxes.find(b=>!b.a)||boxes.reduce((x,y)=>x.until<y.until?x:y)
   // Heard from his mouth, as long as he speaks.
-  time=max(time,.3+voiced(a,line));a.tone=moodIn(line);a.toned=clock+time
+  {const l=voiced(a,line);if(l)ph.said?.done(a.id,line);time=max(time,.3+l)}a.tone=moodIn(line);a.toned=clock+time
   b.a=a;b.until=clock+time;words.push([a.id,line]);if(words.length>40)words.shift();return true
  }
  const VOICE={1:'m1',2:'w',3:'m2',4:'w',5:'m2',6:'m1'}
- const voiced=(a,line)=>s.voice?.say(a.id,a.voice||(a.police?'pl':VOICE[a.appearance]||'m1'),line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
+ const voiceOf=a=>a.voice||(a.police?'pl':VOICE[a.appearance]||'m1')
+ const voiced=(a,line)=>s.voice?.say(a.id,voiceOf(a),line,()=>{const p=a.model?.position;if(p)a.mouth={x:p.x,y:p.y+1.5,z:p.z};return a.mouth||{x:s.p.x,y:s.p.y+99,z:s.p.z}},a.police?/আলম|রফিক/.test(a.name)?1.09:/হাসান/.test(a.name)?.93:1:a.appearance===3?.93:a.id==='05-Nahid'?1.05:1)||0
  function hush(){for(const b of boxes)if(b.a&&(clock>b.until||!b.a.model||s.visit))b.a=null}
  const foot=(a,p)=>({x:p.x,y:p.y-a.h/2,z:p.z})
  const go=(a,p,x,z,dt,pace,stop,y)=>{const q=walk.toward(a.nav??={},foot(a,p),x,z,dt,{self:a.body,collider:a.collider,stop,y});return q&&(q.waiting?{face:true,go:false,dx:0,dz:0,free:false}:{face:false,go:true,dx:q.x,dz:q.z,free:true,pace:min(pace,.7+q.l*1.8)})}
@@ -122,7 +126,7 @@ export function temper(s,ph,residents,cam){
  // Pushed about: first he is told off, and the second time he gets it hot.
  function pushed(a){
   if(a.police||a.away||a.quarrel||a.fall||a.angry>0||s.fight>0)return
-  a.nudges=clock-(a.nudged??-99)<70?(a.nudges||0)+1:1;a.nudged=clock;a.joy=max(0,(a.joy||.4)-.2)
+  a.nudges=clock-(a.nudged??-99)<70?(a.nudges||0)+1:1;a.nudged=clock;a.joy=max(0,(a.joy||.4)-.2);ph.memory?.wrong('push',a)
   const l=spirit(a.id,lady(a),a.nudges>1?'curse':'scold',a.brave);a.wave=0;if(say(a,l,3)){spoke=clock;a.talk={who:s,until:a.toned+2.2};ph.chatter?.met(a,l)}
  }
  const HEATED=new Set(['cross','scold','curse'])
@@ -216,6 +220,19 @@ export function temper(s,ph,residents,cam){
    return stay()
   }
   a.joy=max(0,(a.joy??.35+.1*(a.i%4))-dt*.0008)
+  // They meet again, and he has not forgotten.
+  if(range<7.5&&range>.6&&!a.meet&&!a.talk&&!a.keeper&&!s.custody&&!s.sleep&&!s.fall&&!(s.fight>0)&&!a.angry&&!(a.sore>0)&&!(clock<(a.recalled??0))&&abs(p.y-a.h/2-s.p.y)<1.5&&!wheels()){
+   const m=ph.memory?.recall(a)
+   if(!m)a.recalled=clock+4
+   else if(ph.memory.age(a)<14)a.recalled=clock+3
+   else{
+    const w=ph.memory.bad(a),sort=lady(a)?'woman':a.brave||(a.i*5+a.id.length)%4?'bold':'timid',l=ph.memory.word(a,sort)
+    a.recalled=clock+75+20*(a.i%3);spoke=clock;a.acting?.stop();a.wave=0
+    if(w>=4&&sort==='bold'){a.fearful=0;scold(a,[l,pick(SAY.quarrel)]);return quarrel(a,p,range,dt)}
+    if(w>=4||w>=2&&sort!=='bold'&&range<4.5){flee(a,l);a.away.shock=.35;return away(a,p,range,dt)}
+    if(say(a,l,3)){a.talk={who:s,until:a.toned+1.6};if(!w)ph.chatter?.met(a,l);if(w>1)a.point=.01}
+   }
+  }
   // Whom he has hurt once keeps away from him.
   if((a.fearful||0)>clock&&!a.meet&&!s.custody){
    if(range<4.2){if(!bold(a))flee(a,pick(SAY.shy));return null}
@@ -229,7 +246,7 @@ export function temper(s,ph,residents,cam){
   return null
  }
  // A friendly word or hand does him good.
- function please(a){a.joy=min(1,(a.joy||.4)+.4);a.trust=(a.trust||0)+1;a.fearful=0;say(a,pick(SAY.glad),3.2)}
+ function please(a){a.joy=min(1,(a.joy||.4)+.4);a.trust=(a.trust||0)+1;a.fearful=0;const was=ph.memory?.amends(a);a.recalled=clock+120;say(a,was?ph.memory.sorry(lady(a)?'woman':'man'):pick(SAY.glad),3.2)}
  // What a blow does to him.
  function hurt(a,name){
   if(a.police)return
