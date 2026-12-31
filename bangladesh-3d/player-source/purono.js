@@ -58,10 +58,37 @@ export const rong=()=>inWorld(new T.MeshStandardMaterial({roughness:.72,side:T.D
  {vec2 on=vec2((stand.x+stand.z)*.7,stand.y);vec3 k=texture2D(khosha,on*.31).rgb,f=texture2D(khosha,stand.xz*.09).rgb;float run=texture2D(khosha,vec2(on.x*.43,on.y*.03)).g,lum=dot(k,vec3(.33));
  vec3 c=diffuseColor.rgb*(.62+1.25*lum)+vec3(.035,.045,.040)*(f.r*2.);c=mix(c,vec3(.36,.36,.32)*(.5+1.2*lum),smoothstep(.20,.34,abs(lum-.27))*.7);
  diffuseColor.rgb=c*(1.-.5*smoothstep(.27,.13,run));}`)
+/** A public building's wall: oil paint, a darker band at the foot, streaks below the
+ *  eaves, mud splashed up by the rain. `dado`: colour of the band, `base`: the floor
+ *  (null: each wall's own foot). */
+export const rangin=(dado,base=2.32,high=.95,storey=3.6)=>{const m=new T.MeshStandardMaterial({roughness:.82,side:T.DoubleSide}),band=new T.Color(dado)
+ m.onBeforeCompile=s=>{const own=base===null;s.uniforms.khosha={value:khosha()};s.uniforms.band={value:band};s.uniforms.sizes={value:new T.Vector3(base,high,storey)}
+  s.vertexShader='varying vec3 stand,N3;varying float foot;\n'+s.vertexShader.replace('#include <begin_vertex>',WORLD+`
+ foot=${own?'(modelMatrix*instanceMatrix*vec4(0.,-.5,0.,1.)).y':'0.'};
+ #ifdef USE_INSTANCING
+ N3=abs(normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal));
+ #else
+ N3=abs(normalize(mat3(modelMatrix)*normal));
+ #endif`)
+  s.fragmentShader='varying vec3 stand,N3;varying float foot;uniform sampler2D khosha;uniform vec3 band,sizes;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ {vec2 at=N3.y>.7?stand.xz:N3.x>N3.z?stand.zy:stand.xy;vec3 k=texture2D(khosha,at/2.3).rgb,f=texture2D(khosha,at*.071+.3).rgb;float lum=dot(k,vec3(.33)),h=stand.y-sizes.x-foot,up=h;
+ if(h>sizes.z)h-=sizes.z;float wall=1.-smoothstep(.6,.8,N3.y);
+ vec3 c=mix(diffuseColor.rgb,band,wall*step(h,sizes.y)*step(-.05,h));c*=1.-.5*wall*(1.-smoothstep(.008,.02,abs(h-sizes.y)));
+ c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.20)*.86;c*=.74+.80*lum+.55*(f.g-.25);                                                   // patchy, painted over many times
+ float bald=smoothstep(.17,.27,abs(lum-.27)+.10*f.r-.05*min(up,1.6));c=mix(c,vec3(.42,.39,.33)*(.55+1.4*lum),bald*.55*wall);  // chips, plaster behind
+ float run=texture2D(khosha,vec2(at.x*.83,at.y*.03)).g,fall=smoothstep(1.4,3.5,mod(up,sizes.z));c*=1.-.24*wall*smoothstep(.34,.08,run+.25*(k.g-.25))*fall;
+ c=mix(c,vec3(.15,.12,.075)*(.6+1.5*lum),wall*(1.-smoothstep(.02,.20+.7*k.r,up))*.72);   // splashed mud
+ diffuseColor.rgb=N3.y>.7?c*mix(vec3(1.),vec3(.62,.63,.55),.7):c;}`)}
+ m.customProgramCacheKey=()=>'rangin'+(base===null);m.userData.preserve=true;return m}
 /** A path of bricks laid flat in sand (soling): worn, dusty, no two alike. */
-export const soling=()=>inWorld(new T.MeshStandardMaterial({roughness:.95}),'soling',`
+export const soling=()=>{const m=inWorld(new T.MeshStandardMaterial({roughness:.95}),'soling',`
  {vec2 q=stand.xz/vec2(.128,.255);q.y+=.5*mod(floor(q.x),2.);vec2 id=floor(q),e=abs(fract(q)-.5);float one=fract(sin(dot(id,vec2(12.99,78.23)))*43758.5);
  vec3 k=texture2D(khosha,stand.xz*.55+one).rgb,f=texture2D(khosha,stand.xz*.10).rgb;float lum=dot(k,vec3(.33)),w=fwidth(q.x);
  float gap=max(smoothstep(.40-.05*k.r,.49,e.x),smoothstep(.45-.03*k.r,.49,e.y))*(1.-smoothstep(.25,.7,w))+.35*smoothstep(.25,.7,w);
- vec3 c=mix(vec3(.25,.105,.066),vec3(.33,.175,.115),one)*(.45+1.5*lum),dust=vec3(.36,.30,.22)*(.6+.9*lum);
- c=mix(c,dust,clamp(gap*.8+.6*smoothstep(.36,.66,f.r+.35*k.r),0.,.9));diffuseColor.rgb=c;}`)
+ if(abs(edgeOf)>.452+.16*(k.r-.30)+.10*(f.r-.30)+.022*sin(stand.z*3.1+stand.x*2.3))discard;  // the edge has crumbled
+ vec3 c=mix(vec3(.135,.052,.034),vec3(.21,.105,.068),one)*(.40+1.9*lum),dust=vec3(.21,.165,.115)*(.55+1.3*lum);
+ // Silt has washed over it from both sides, bricks are gone, moss sits in the joints.
+ float lost=step(.955,fract(one*7.31+.13*floor(f.g*9.))),side=smoothstep(.37,.53,abs(edgeOf)+.30*(k.r-.28)+.36*(f.r-.32)+.05*sin(stand.x*2.1+stand.z*1.7));
+ c=mix(c,vec3(.085,.105,.04)*(.6+1.6*lum),gap*.5*smoothstep(.2,.34,f.b+.1*k.g));
+ c=mix(c,dust,clamp(gap*.60+.55*smoothstep(.42,.80,f.r+.45*k.r)+.9*lost+side,0.,.95));diffuseColor.rgb=c;}`),lay=m.onBeforeCompile
+ m.onBeforeCompile=s=>{lay(s);s.vertexShader='varying float edgeOf;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nedgeOf=0.;\n#ifdef USE_INSTANCING\nedgeOf=position.x;\n#endif');s.fragmentShader='varying float edgeOf;\n'+s.fragmentShader};return m}

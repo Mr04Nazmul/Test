@@ -10,6 +10,7 @@ import plan from "./parcels.json";
 import owners from "./televisions.json";
 import { sites, fallow, outer } from "./land.js";
 import { measured } from "./film.js";
+import { rangin } from './purono.js';
 import { brick, lime, sheet, plank, iron, packets, bottle } from "./market.js";
 import { saf, front, musalla } from "./civic.js";
 const carpet = saf(21, 7),
@@ -25,13 +26,19 @@ const paint = [
   0x47a8a2, 0xf3c574, 0xe26943, 0xa1c779, 0x6797c4, 0xd68396, 0x3c736d,
 ];
 const civic = {
-  madrasa: "নূরানী মাদ্রাসা",
-  hall: "সমাজ কল্যাণ কেন্দ্র",
-  eidgah: "ঈদগাহ মাঠ",
-  graves: "কবরস্থান",
-  bus: "সিএনজি স্ট্যান্ড",
-  stand: "রিকশা স্ট্যান্ড",
-  masjid: "পাড়া জামে মসজিদ",
+  madrasa: "রূপনগর নূরানী মাদ্রাসা",
+  hall: "রূপনগর সমাজ কল্যাণ কেন্দ্র",
+  eidgah: "রূপনগর ঈদগাহ মাঠ",
+  graves: "রূপনগর কবরস্থান",
+  bus: "রূপনগর সিএনজি স্ট্যান্ড",
+  stand: "রূপনগর রিকশা স্ট্যান্ড",
+  masjid: "রূপনগর পাড়া জামে মসজিদ",
+};
+// How the small public buildings are painted: wall, its colour, shutters.
+const COATS = {
+  masjid: [rangin(0x2f7d5b, null, 1, 99), 0xf1f0e4, 0x4a6b5a],
+  madrasa: [rangin(0x2e6b4c, null, 1, 99), 0xeee0a8, 0x50707e],
+  hall: [rangin(0x8f3b2c, null, 1, 99), 0xf0d2a0, 0x5f6b4c],
 };
 const LAZY = [];
 const cube = measured(new T.BoxGeometry()),
@@ -142,7 +149,8 @@ function sign(label, x, y, z, w, h) {
     ctx.fillStyle = letters;
     ctx.font = 'bold 54px "Noto Sans Bengali",sans-serif';
     ctx.textAlign = "center";
-    ctx.fillText(label, 256, 71, 460);
+    if (label.length > 14) ctx.font = 'bold 42px "Noto Sans Bengali",sans-serif';
+    ctx.fillText(label, 256, label.length > 14 ? 67 : 71, 460);
     const luck = (k) => { const v = sin(k * 91.7 + label.length * 13.1) * 43758.5; return v - Math.floor(v); };
     for (let k = 0; k < 46; k++) { const x = luck(k) * 512, l = 20 + 84 * luck(k + 60); ctx.fillStyle = `rgba(62,50,34,${0.03 + 0.07 * luck(k + 9)})`; ctx.fillRect(x, 0, 1 + 5 * luck(k + 30), l); }
     for (let k = 0; k < 26; k++) { ctx.fillStyle = `rgba(96,52,26,${0.16 + 0.3 * luck(k + 5)})`; ctx.beginPath(); ctx.arc(luck(k + 200) * 512, k % 2 ? luck(k + 70) * 9 : 104 - luck(k + 70) * 9, 1 + 4 * luck(k + 90), 0, 7); ctx.fill(); }
@@ -352,12 +360,20 @@ function facility(s) {
     return;
   }
   block(plaster, wash, 0, 0, -2, 15, 0.27, 12);
-  block(plaster, wash, 0, 2, -8, 15, 4, 0.22);
+  const [coat, colour, leaf] = COATS[k] || COATS.hall;
+  block(coat, colour, 0, 2, -8, 15, 4, 0.22);
   for (let a of [-1, 1]) {
-    block(plaster, wash, a * 7.45, 2, -2, 0.2, 4, 12);
-    block(plaster, wash, a * 5.64, 2, 2, 3.68, 4, 0.2);
+    block(coat, colour, a * 7.45, 2, -2, 0.2, 4, 12);
+    block(coat, colour, a * 5.64, 2, 2, 3.68, 4, 0.2);
     for (let i = 0; i < 3; i++)
-      block(plaster, 0xe7e2d2, a * (1.54 + i * 2.76), 2, 3.81, 0.32, 4, 0.32);
+      block(coat, 0xf3efe2, a * (1.54 + i * 2.76), 2, 3.81, 0.32, 4, 0.32);
+  }
+  // Windows with their steel shutters closed, a sill below and a sunshade above.
+  for (const at of [-5.6, -2, 1.6].flatMap((z) => [[-1, 0, z], [1, 0, z]]).concat([-4.9, -1.6, 1.6, 4.9].map((x) => [0, x, 0]))) {
+    if (at[0] && at[2] > 1) at[2] = 0.4;
+    const side = at[0], bar = (m, c, u, y, out, w, h, t) => side ? box(m, c, side * (7.45 + out), y, at[2] + u, t, h, w) : box(m, c, at[1] + u, y, -8 - out, w, h, t);
+    for (const e of [-1, 1]) { bar(iron, leaf, e * 0.36, 2.1, 0.115, 0.69, 1.4, 0.05); bar(iron, leaf, e * 0.36, 2.1, -0.115, 0.69, 1.4, 0.05); for (const y of [1.62, 1.94, 2.26, 2.58]) bar(iron, leaf, e * 0.36, y, 0.15, 0.6, 0.04, 0.03); }
+    bar(plaster, 0xe9e4d4, 0, 1.34, 0.15, 1.7, 0.08, 0.2); bar(plaster, 0xe9e4d4, 0, 2.94, 0.3, 1.8, 0.08, 0.5);
   }
   block(plaster, moss, 0, 4.06, -2, 15.52, 0.31, 12.63);
   sign(s.label || civic[k], 0, 3.62, 4.19, 4.4, 0.86);
@@ -365,7 +381,7 @@ function facility(s) {
     put(dome, plaster, 0x6f9c86, 0, 4.2, -2, 7.4, 6.14, 7.4);
     post(iron, 0xb99a58, 0, 7.55, -2, 0.13, 1.4);
     for (let a of [-1, 1]) {
-      post(plaster, wash, a * 7.14, 4.8, 3, 1.29, 9.68);
+      post(coat, colour, a * 7.14, 4.8, 3, 1.29, 9.68);
       for (let y of [4.34, 8.18, 9.6])
         post(plaster, moss, a * 7.14, y, 3, 1.74, 0.22);
       put(dome, plaster, 0x6f9c86, a * 7.14, 9.7, 3, 1.79, 2.19, 1.79);

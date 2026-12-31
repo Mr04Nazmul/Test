@@ -4,7 +4,7 @@ import {mire} from './mire.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
-import {turf,agacha,kochugach,bichuti,fuljhar,jhorapata} from "./flora.js"
+import {maath,NEAR,dwindle,turf,agacha,kochugach,bichuti,fuljhar,jhorapata} from "./flora.js"
 import grove from "./grove.js"
 import {press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
@@ -65,7 +65,7 @@ export function wear(spots){
  for(const [key,parts] of tiles)if(hit.has(key.slice(0,key.lastIndexOf('/')+1)))for(const o of parts){const a=o.instanceMatrix.array;let n=0;for(let i=0;i<a.length;i+=16)if(bareAt(a[i+12],a[i+14])){none.makeScale(0,0,0).setPosition(a[i+12],a[i+13],a[i+14]).toArray(a,i);n++}if(n)o.instanceMatrix.needsUpdate=true}
 }
 // How much of the grass is left, of what the ground could carry.
-const SPARSE=.42
+const SPARSE=.27
 function tuft(kind){
  const p=[],c=[],index=[]
  for(let i=0;i<(kind===0?13:kind===1?23:11);i++){
@@ -119,18 +119,16 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   ready=true
   mat.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*.37;\n#include <opaque_fragment>')
-   airUniforms(s);s.uniforms.pressed=press;s.uniforms.wader=wader
-   s.vertexShader=presses+airCode+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   `+airStalk(.95,2.4)+trodden+aside)
+   airUniforms(s);s.uniforms.pressed=press;s.uniforms.wader=wader;s.uniforms.reach=NEAR
+   s.vertexShader='uniform float reach;\n'+presses+airCode+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   `+dwindle()+airStalk(.95,2.4)+trodden+aside)
   }
  }
- const {x,y,z}=cam.position,range=[12,18,24,30,36][q],wanted=new Set(),all=!tiles.size||hypot(x-lastX,z-lastZ)>7
+ const {x,y,z}=cam.position,range=[15,20,26,32,38][q],wanted=new Set(),all=!tiles.size||hypot(x-lastX,z-lastZ)>7
  // Stable seeded prefixes. Thin individual instances instead of swapping a tile.
  function densityAt(parts,d){
-  const t=T.MathUtils.smoothstep(d,range*.38,range+4)
   for(const o of parts){
-   o.count=Math.round(o.instanceMatrix.count*(1-t))
-   o.visible=o.count>0
+   o.visible=d<range+6
   }
  }
  const altitude=Math.max(0,y-height(x,z)-2);let best=null,wait=1e9,empty=0
@@ -141,7 +139,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   wanted.add(key)
   if(tiles.has(key)){densityAt(tiles.get(key),dist);continue}
   // While he walks they are sown one at a time, the nearest first.
-  if(!all){empty++;if(dist<wait){wait=dist;best=[i,j]}if(!(sow&&sow[0]===i&&sow[1]===j))continue}
+  if(!all){empty++;if(dist<wait){wait=dist;best=[i,j,best]}if(!(sow&&(sow[0]===i&&sow[1]===j||sow[2]?.[0]===i&&sow[2][1]===j)))continue}
   const free=clearance(X,Z),groups=Array.from({length:12},()=>[])
   let seed=(i*73856093 ^ j*19349663)^173
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -174,7 +172,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   let parts=[]
   groups.forEach((g,k)=>{
    if(!g.length)return
-   const weed=k===2||k===5?kochugach:k===3?bichuti:k===4?fuljhar:k>=10?jhorapata[k-10]:null,card=k===0||k>=6&&k<9,o=new T.InstancedMesh(weed||(card?turf:grasses.Dry&&k===9?grasses.Dry:shapes[k]),weed||card?agacha:mat,g.length)
+   const weed=k===2||k===5?kochugach:k===3?bichuti:k===4?fuljhar:k>=10?jhorapata[k-10]:null,card=k===0||k>=6&&k<9,o=new T.InstancedMesh(weed||(card?turf:grasses.Dry&&k===9?grasses.Dry:shapes[k]),weed||card?maath:mat,g.length)
    o.name='Meadow '+key;o.layers.set(1);o.receiveShadow=true;o.userData.preserve=true
    g.forEach(([u,h,v,r,a,c,tall],idx)=>{
     tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(weed)tmp.scale.setScalar(k>=10?r:r*[0,0,.75,.62,.5,.6][k]);else if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);if(k<10)tmp.scale.y*=weed?.8+.3*tall:tall;tmp.updateMatrix()
@@ -187,7 +185,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   densityAt(parts,dist)
   tiles.set(key,parts)
  }
- sow=best;lastX=x;lastZ=z
+ sow=best;if(best?.[2])best[2]=best[2].slice(0,2);lastX=x;lastZ=z;NEAR.value=range
  for(const [key,parts] of tiles)if(!wanted.has(key)){
   for(const o of parts){o.removeFromParent();o.dispose()}
   tiles.delete(key)

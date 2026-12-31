@@ -30,19 +30,24 @@ const through=`#include <lights_fragment_end>
  {float s=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
   reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.045+.12*s);}
  #endif`
-const green=(wind,tree,map=sheet)=>{
+// Each plant dwindles to nothing at a distance of its own: none is there one
+// moment and gone the next. `reach`: a uniform, metres; from `sure` of it on they thin out.
+export const dwindle=(sure=.5)=>`{float own=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);transformed*=1.-smoothstep(.84,1.,distance(cameraPosition.xz,instanceMatrix[3].xz)/(reach*(${sure.toFixed(2)}+${(1-sure).toFixed(2)}*own)));}`
+const green=(wind,tree,map=sheet,reach=null,sure=.5)=>{
  const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
- m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}s.vertexShader=(tree?'':presses)+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)
+ m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}if(reach)s.uniforms.reach=reach;s.vertexShader=(tree?'':presses)+(reach?'uniform float reach;\n':'')+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(reach?dwindle(sure):'')+wind)
   if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.42+.34,instanceColor.g*.24+.46,.66);\n#endif')
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',map===dal?edge.replace('1024.','2560.'):edge).replace('#include <lights_fragment_end>',through)
    // Both sides of a leaf are lit as the crown is, not as the card.
    .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
   clearView(s)}
- m.customProgramCacheKey=()=>'pata'+wind.length+!!tree+(map===dal);m.userData.preserve=true;return m
+ m.customProgramCacheKey=()=>'pata'+wind.length+!!tree+(map===dal)+(reach?sure:'');m.userData.preserve=true;return m
 }
 const plainWind=airStalk(.17,1.4)+trodden+aside
 const AG={bichuti:[0,0,512,512],fuljhar:[512,0,512,512],kochu:[1024,0,512,512],kochuTola:[1536,0,512,512],ghash:[0,512,512,512],tola:[512,512,512,512],pata:[1024,512,512,512],patla:[1536,512,512,512]}
 export const agacha=here?green(plainWind,false,load('agacha.webp')):null
+export const NEAR={value:18},maath=here?green(plainWind,false,agacha.map,NEAR):null
+const SHORT={value:24},MID={value:40},LONG={value:56},vergeM=here?green(plainWind,false,agacha.map,SHORT):null,jhopM=here?green(plainWind,false,dal,MID,.8):null,bonM=here?green(plainWind,false,dal,LONG,.97):null,herbM=here?green(plainWind,false,sheet,MID,.7):null
 export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null,dalpata=here?green(airTree(.05),true,dal):null,lota=here?green(plainWind,false,dal):null
 // Bamboo fences: the same sheet, but they stand still.
 export const bera=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.5,side:T.DoubleSide}):null
@@ -306,7 +311,7 @@ export function verges(scene,roads,line,test,shore=[],open=()=>false,ponds=[],gr
  ask=test;thick=(x,z)=>!open(x,z)
  for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),760],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:k==='pana'||k==='kash'?herb:agacha,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),760],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'?jhopM:k==='bon'?bonM:k==='pana'||k==='kash'?herbM:vergeM,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
  scrub(scene,ponds,ground)
 }
 const spot=new T.Object3D(),tone=new T.Color()
@@ -314,9 +319,9 @@ function sow(s){ // what grows in one square is found out once, when he comes ne
  const out={grass:[],kochu:[],ful:[],jhop:[],kash:[],bon:[],pana:[]},a=s.at
  for(let i=0;i<a.length;i+=5)for(const e of [-1,1])for(let row=0;row<6;row++){
   const [X,Z,u,w,W]=[a[i],a[i+1],a[i+2],a[i+3],a[i+4]],k=lot(X*3+row,Z*3+e),o=e*(W/2+.12+row*.62+.5*k),x=X+w*o+u*(lot(X,Z,row)-.5)*.8,z=Z-u*o+w*(lot(X,Z,row)-.5)*.8
-  if(lot(x,z,5)<[.05,.1,.2,.34,.52,.72][row])continue
+  if(lot(x,z,5)<[.40,.46,.55,.66,.78,.90][row]+.42*sin(x*.31+1.3*sin(z*.17))*sin(z*.27+x*.05))continue  // in clumps, with bare soil between
   const y=ask(x,z);if(y===null)continue
-  const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.7+.6*lot(x,z,8)):.55+.4*lot(x,z,8)
+  const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.58+.52*lot(x,z,8)):.55+.4*lot(x,z,8)
   spot.position.set(x,y,z);spot.rotation.set(0,lot(x,z,9)*6.3,0);spot.scale.set(kind==='grass'?.8+.5*lot(x,z,3):h,h,kind==='grass'?.8+.5*lot(x,z,3):h);spot.updateMatrix()
   const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(1.02+.30*g+.28*c,.92+.18*g+.14*c,.68+.16*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
  }
@@ -333,12 +338,12 @@ export function streamVerges(cam,q){
  if(!ask)return
  const p=cam.position,R=REACH[q];if(p.y>60){for(const o of [...Object.values(beds),dense])o.visible=false;wasQ=-1;return}
  if(q===wasQ&&p.distanceToSquared(wasAt)<9)return
- wasQ=q;wasAt.copy(p);const n={grass:0,kochu:0,ful:0,jhop:0,kash:0,bon:0,pana:0};let left=6
+ wasQ=q;wasAt.copy(p);SHORT.value=REACH[q];MID.value=FAR[q]*.7;LONG.value=FAR[q];const n={grass:0,kochu:0,ful:0,jhop:0,kash:0,bon:0,pana:0};let left=6
  const F=FAR[q],i0=floor((p.x-F)/SQ),i1=floor((p.x+F)/SQ),j0=floor((p.z-F)/SQ),j1=floor((p.z+F)/SQ),near=[]
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const s=squares.get(i*4096+j);if(s)near.push([hypot(s.x-p.x,s.z-p.z),s])}
  near.sort((a,b)=>a[0]-b[0])
  for(const [d,s] of near){if(!s.sown){if(left--<=0){wasQ=-1;continue}s.sown=sow(s)}
-  for(const k in n){const R=k==='bon'?FAR[q]:k==='jhop'||k==='kash'||k==='pana'?FAR[q]*.7:REACH[q];if(d>R+15)continue;for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);if(f>R*.75)for(let j=4;j<7;j++)o.instanceMatrix.array[n[k]*16+j]*=max(.05,(R-f)/(R*.25));c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}}
+  for(const k in n){const R=k==='bon'?FAR[q]:k==='jhop'||k==='kash'||k==='pana'?FAR[q]*.7:REACH[q];if(d>R+15)continue;for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R+3||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}}
  {let far=0;const o=beds.bon,R=FAR[q]*.8;for(const [x,z,m,c,M,C] of belt){const f=hypot(x-p.x,z-p.z);if(f>330||!m&&f<44)continue
   if(m&&f<R&&n.bon<o.instanceMatrix.count){m.toArray(o.instanceMatrix.array,n.bon*16);c.toArray(o.instanceColor.array,n.bon*3);n.bon++}
   else{M.toArray(dense.instanceMatrix.array,far*16);C.toArray(dense.instanceColor.array,far*3);far++}}
