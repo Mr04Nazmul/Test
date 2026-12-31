@@ -6,6 +6,7 @@ import {guiseFor,shadeFor} from '../guise.js'
 import * as T from 'three'
 import {locate,find,DAY,clock} from '../school/plan.js'
 import {frame} from '../school/poses.js'
+import {riverFolk} from './river.js'
 import {crowd} from '../school/crowd.js'
 import {colours} from '../school/students.js'
 import {bank,river} from '../../world.js'
@@ -59,7 +60,7 @@ const LINES={
 register(FRAY);register([ORDERS,{HAGGLE},KEEPER])
 const linesOf=g=>g.work==='buy'?(Math.random()<.22&&![9,10,1].includes(g.type)?HAGGLE:ORDERS[g.type]):LINES[g.work]
 register({ask:['জি ভাই, কিছু কইবেন?',...LINES.salam]})
-export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1}){
+export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1,night=()=>false}){
  const {world,R}=ph,out={ready:false,live:[],people:[],cost:{},errors:[]},draw=crowd(scene,tier>0);draw.group.name='Village people'
  const far=[70,130,150,180,210][tier];let coats,women,shirts,tools,call,reading,clockTime=0,t=0,last=null,looked=-9,working=null
  const seen=new Map(),level=(x,z,near)=>{if(near!==undefined){const h=ph.floor({x,y:near+.3,z,clone(){return new V(x,near+.3,z)}},.7,1.7);if(h&&abs(h.y-near)<.8)return h.y}const k=floor(x*4)*8192+floor(z*4);let y=seen.get(k);if(y===undefined){if(seen.size>20000)seen.clear();y=max(height(x,z),road(x,z));seen.set(k,y)}return y}
@@ -71,6 +72,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   const mesh=(g,n)=>{let m;g.traverse(o=>{if(o.isMesh&&o.name===n)m=o});return m},pair=(n,l)=>['a2','a3'].map((k,i)=>{const m=mesh(adult[n],k);return draw.batch(m.geometry,m.material.map,lib[n],l,'cloth',{shadow:!i,face:i?null:String(+n),drop:skinnedLips(m)})})
   women={'02':pair('02',44),'04':pair('04',44)};shirts={'05':pair('05',16),'06':pair('06',16),'03':null}
   tools=props(draw);out.lib=lib;out.tones=tones
+  out.river=riverFolk({ph,s,cam,level,night:()=>night()||t>1660||t<40,person:(a,par)=>{const p=person(a,par);p.leg={k:'stay',clip:'idle'};p.lib=lib['03'];p.py=p.ground=0;return p},say:(p,l)=>school.mind?.say(p,l,3),splash:(x,z,g)=>out.splash(x,z,g),lines:LINES})
  }
  const TONE={b1:.55,b2:.35,b3:.5,b4:.7}
  function person(a,par){
@@ -183,14 +185,14 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  // ---- every one of them, every frame ---------------------------------------------------
  const me={x:0,y:0,z:0,speed:0,on:true,wide:.3},was=new V(NaN),turnQ=new Q(),f1={},order=[],grid=new Map()
  const tune=(p,want,dt)=>{p.aside=T.MathUtils.damp(p.aside,want,want?6:2.2,dt);p.side=T.MathUtils.damp(p.side,p.aside,9,dt)}
- // Whoever he comes up to takes notice of him: stops on his way, or lets the work
- // rest for a moment, turns to him and says a word. After that he goes on, and
- // looks up again when he is still there a while later. Not in prayer, not in bed.
+ // Everybody goes on with what he does when somebody comes by. Whom he stands
+ // before and looks at lets the work rest for a moment, turns to him and says a
+ // word; now and then a neighbour greets him first. Not in prayer, not in bed.
  const SQUAT=/^(cook|dishes|weed|cut)$/,SEATED=/cook|dishes|weed|cut|meal|quilt|basket|linen|book|mat|ground|attend|seen|shrink|angle|wudu/
  const hurried=(v,u)=>!!v?.calls?.some(c=>u>c.azan&&u<c.jamaat&&c.jamaat-u<70)
  function heed(p,g,dt,u,v){
   if(p.astray){p.heed=null;return null}
-  if(p.heed){const h=p.heed,d=hypot(p.px-me.x,p.pz-me.z);h.t+=dt;if(h.t>h.long||d>(h.far||4.6)||!me.on||s.visit||g.pray||g.bed||p.hid){p.heed=null;p.heeds=clockTime+(g.k==='move'?40:9)}return p.heed}
+  if(p.heed){const h=p.heed,d=hypot(p.px-me.x,p.pz-me.z);h.t+=dt;if(h.t>h.long||d>(h.far||4.6)||!me.on||s.visit||g.pray||g.bed||p.hid){p.heed=null;p.heeds=clockTime+45}return p.heed}
   if(!me.on||!p.near||p.hid||p.px===undefined||s.visit||s.sleep||s.fall||s.custody||s.fight>0||g.pray||g.bed||g.recite||g.listens||g.sermon||g.wet||g.bathing||g.room||!(clockTime>(p.heeds||0)||!(p.recalled>clockTime)&&(ph.memory?.bad(p)||0)>3))return null
   const d=hypot(p.px-me.x,p.pz-me.z);if(d>((p.recalled>clockTime?0:ph.memory?.bad(p)||0)>3?5:g.k==='move'?2.5:3.3)||me.speed>4.5||abs(me.y-(p.ground??me.y))>1.1||s.riding||ph.police?.driving)return null
   // A wall between them, not just a post: neither from one shoulder nor the other.
@@ -202,11 +204,12 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    speak(p,ph.memory.word(p,sort));return p.heed
   }
   if(grudge>3)return null
-  const first=!p.known,bound_=g.k==='move'&&bound(p,g)&&hurried(v,u);p.known=true
+  const asked=ph.attention.spoken(p.px,p.pz,p.ground);if(!asked&&!(!p.known&&!p.a.student&&d>1&&p.a.i%4===1&&g.k!=='move'&&cos(atan2(me.x-p.px,me.z-p.pz)-p.yaw)>.5&&ph.attention.hello()))return null
+  const first=!asked,bound_=g.k==='move'&&bound(p,g)&&hurried(v,u),was_=p.known;p.known=true
   // The rows are filling: a word over the shoulder is all he has time for.
   if(bound_){p.heeds=clockTime+60;speak(p,p.a.student?LINES.late[0]:'নামাজটা পইড়া আসি ভাই, তারপর কথা কই');return null}
   p.heed={t:0,long:g.k==='move'?3.6:5.2,salam:first||p.greeted};p.greeted=false
-  if(clockTime-spoke>1.1&&s.voice?.quiet){s.voice.aired();const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&g.work!=='buy'&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
+  if(clockTime-spoke>1.1&&s.voice?.quiet){s.voice.aired();const woman=p.a.role==='woman';if(p.a.student)speak(p,'ভাইয়া, কেমন আছেন?');else if(first||!was_)speak(p,woman?(Math.random()<.5?'কেমন আছো বাবা?':LINES.guest[0]):'আসসালামু আলাইকুম!');else if(g.work&&g.work!=='buy'&&LINES[g.work]&&Math.random()<.5)speak(p,any(g.work==='cook'?[...LINES.cook,...LINES.guest]:LINES[g.work]));else if(!woman&&Math.random()<.3)speak(p,'জি ভাই, কিছু কইবেন?');else told(p)}
   return p.heed
  }
  const fight=frays({out,s,ph,me,cam,level,now:()=>clockTime})
@@ -287,7 +290,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   }
   const e=cam.position,d0=hypot(x-me.x,z-me.z)
   if(host){const a=diff(atan2(me.x-x,me.z-z),yaw);yaw+=up?a:T.MathUtils.clamp(a,-.75,.75)}
-  if(g.k==='stay'&&['talk','chat','idle'].includes(g.clip)&&d0<2.6&&!g.pray&&me.on)yaw+=T.MathUtils.clamp(diff(atan2(me.x-x,me.z-z),yaw),-1.1,1.1)*.8
+  if(p.heed&&g.k==='stay'&&['talk','chat','idle'].includes(g.clip)&&d0<2.6&&!g.pray&&me.on)yaw+=T.MathUtils.clamp(diff(atan2(me.x-x,me.z-z),yaw),-1.1,1.1)*.8
   if(p.heed){const a=diff(atan2(me.x-x,me.z-z),yaw);yaw+=g.rig?0:SQUAT.test(g.clip)?T.MathUtils.clamp(a,-.9,.9):g.k==='move'||/sweep|hoe|sow|stack|talk|chat|idle/.test(g.clip)?a:0}
   // He makes room on the bench for him who sits there already.
   if(g.bench&&g.k!=='move'&&s.rest){const ax=cos(yaw),az=-sin(yaw),dx=x-me.x,dz=z-me.z,l=dx*ax+dz*az;if(abs(dx*az-dz*ax)<.5&&abs(l)<.52&&abs(me.y-o.y)<.8){const w=(l<0?-.52:.52)-l;x+=ax*w;z+=az*w}}
@@ -345,6 +348,15 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const GRIP={Left:new V(.80,1.42,.03),Right:new V(-.80,1.42,.03)}
  const n0=new M(),side=new V(),fore=new V()
  const bar=(b,from,to,len)=>{dir.subVectors(to,from);const l=dir.length();q2.setFromUnitVectors(Y,dir.divideScalar(l||1));b.put(n.compose(from,q2,size.set(1,len||l,1)))}
+ // Those with a fare who wear a lungi as the villagers do: the clothes from here,
+ // the place and the pose from the school's guests.
+ out.vest=p=>{if(!out.lib)return p;const w=person({i:p.a.i,phase:p.a.phase,shade:random(),own:random(),look:pick(['05','06','06','05','03']),lungi:true,shirt:pick(SHIRTS),role:'man'},null);for(const k of ['low','beard','shirt','hand','cap'])p[k]=w[k];p.wears=w.a.look;p.lib=out.lib['03'];p.topi=random()<.18;return p.vest=true,p}
+ function vested(p){
+  const L=p.lib;frame(L.clips[p.clip]||L.clips.idle,p.phase,f1);let f=f1;if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
+  f.lip=p.lip||0;f.face=p.pulls;if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else{pos.set(p.px,p.py-L.seat*p.k*p.sat,p.pz);q.setFromAxisAngle(Y,p.yaw)}m.compose(pos,q,size.setScalar(p.k))
+  coats.put(p.wears,m,f,p.dist<(tier?24:14)?0:1,{cloth:p.shirt,skin:p.hand,cap:p.topi?p.cap:null,low:p.low,beard:p.beard})
+ }
+ const pick=l=>l[floor(random()*l.length)],random=Math.random,SHIRTS=['#ffffff','#c9b48c','#8fa7b5','#a9b58a','#b98a78','#d9cfb6','#7d8896','#9c7f68','#cfd8dc','#86a08f','#b7a0b0']
  function paint(p){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
@@ -370,6 +382,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    hand(p,f,'Right',h1);const fx=sin(p.yaw),fz=cos(p.yaw)
    if(g.k==='stay'){q2.setFromUnitVectors(Y,dir.set(fx*.80,.60,fz*.80).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)));h2.copy(h1).addScaledVector(dir,2.68);const w=g.water,b=.012*sin(clockTime*2.1+p.a.i),pull=max(0,sin(clockTime*.37+p.a.i*2))**24;pos.set(h2.x+(w[0]-h2.x)*.55,b-.08*pull,h2.z+(w[1]-h2.z)*.55);bar(tools.line,h2,pos);tools.float.put(n.makeTranslation(pos.x,pos.y,pos.z))}
    else{q2.setFromUnitVectors(Y,dir.set(fx*-.5,.86,fz*-.5).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)))}
+  }else if(g.tool==='oar'){
+   // From the upper hand through the lower one into the water behind.
+   hand(p,f,'Left',h1);hand(p,f,'Right',h2);dir.subVectors(h2,h1);if(dir.lengthSq()<.01)dir.set(-cos(p.yaw),-.6,sin(p.yaw));dir.normalize();tools.oar.put(n.compose(h1.addScaledVector(dir,-.2),q2.setFromUnitVectors(Y,dir),size.set(1,1,1)))
   }else if(g.tool==='net'){
    hand(p,f,'Right',h1);hand(p,f,'Left',h2);const u=g.k==='stay'?p.phase:0,w=g.water
    const fly=g.clip==='net-throw'?T.MathUtils.clamp((u*1.7-.85)/.85,0,1):0
@@ -403,6 +418,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function show(){
   cam.updateMatrixWorld();frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));draw.begin();order.length=0
   for(const p of out.people)if(!p.hid&&p.dist<(p.leg?.room?28:far)&&inview(p.px,p.py+.8,p.pz)&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz)))order.push(p)
+  for(const p of out.river?.people||[])if(!p.hid&&p.dist<far*1.25&&inview(p.px,p.py+.8,p.pz))order.push(p)
+  for(const p of s.school.guests)if(p.vest&&p.px===p.px&&p.px!==undefined&&p.dist<far*1.25&&!s.unseen?.has(p)&&inview(p.px,p.py+.8,p.pz)&&!(p.dist<3&&s.veils?.(p.px,p.py,p.pz)))vested(p)
   order.sort((a,b)=>a.dist-b.dist);for(const p of order)paint(p);out.drawn=order.length
   // The pupils and the sellers of the school sit on mats too.
   for(const l of [s.school.people,s.school.sellers])for(const p of l||[])if(p.dist<45&&p.clip==='ground'&&!p.act&&p.px===p.px&&inview(p.px,p.py+.3,p.pz))out.mat(p.px,p.py,p.pz,p.yaw)
@@ -471,7 +488,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   clockTime+=dt;if(!out.ready){if(!school.ready||!school.kit||!ph.ways)return;if((out.wait=(out.wait||0)+1)<30)return;try{make()}catch(e){console.warn('No village',e);out.errors.push(String(e));out.ready=null}if(out.ready===null){update.off=true;return}call=azan({s,cam,world:sound});reading=tilawat({s,world:sound});out.ready=true}
   const from=performance.now();t=now();const u=turn(t),day=dayOf(school.day,t),jump=last===null||abs(t-last)>5&&!(last>DAY-4&&t<4);last=t
   if(was.x===was.x&&dt>0)me.speed=hypot(s.p.x-was.x,s.p.z-was.z)/dt;was.copy(s.p);me.x=s.p.x;me.y=s.p.y;me.z=s.p.z;me.on=!s.boating&&!s.swim;me.wide=s.riding||ph.police?.driving?.8:.3
-  if(clockTime-looked>.5||jump){looked=clockTime;neighbours();lodgers();fields();shopping(day)}work();shopwork_()
+  if(clockTime-looked>.5||jump){looked=clockTime;neighbours();lodgers();fields();shopping(day)}work();shopwork_();out.river?.update(dt)
   out.people=[];for(const l of out.live){let v=l.days.get(day);if(!v)continue;for(const p of l.group){if(p.src.role==='friday'&&!v.friday){p.hid=true;p.dist=999;continue}p.day0=day;out.people.push(p)}}
   for(const p of out.lodgers){p.day0=day;out.people.push(p)}
   for(const p of out.hands){p.day0=day;out.people.push(p)}

@@ -314,7 +314,10 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       a.cooldown-=dt
       a.wave-=dt
       if(struck(a,p))continue
-      const near=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
+      // By him, and with a reason: he has come up and stands before that one, they are
+      // talking, or it is one who greets him of his own accord.
+      const beside=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
+      const near=beside&&(ph.attention.spoken(p.x,p.z,p.y-a.h/2,2.1)||a.meet||a.cooldown>27||a.talk?.until>mind.clock||!a.greeted&&a.i%3===0&&!a.police&&a.cooldown<=0&&ph.attention.hello())
       // A stop has a reason: a call. Whoever is spoken to puts the thing away.
       if(a.calls){if(!(a.pause>0)||near||a.fall||a.away||a.quarrel||a.angry>0){a.calls=false;if(a.acting?.id===a.does)a.acting.stop()}}
       else if(a.pause>6&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper){a.does=pastime(a,mind.lady(a),ph);if(a.does){a.calls=true;a.acting.start(a.does)}else a.pause=6}

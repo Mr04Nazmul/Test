@@ -71,7 +71,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
    for(const b of ['pack','satchel','sling']){const m=mesh(base[k],b+'2');m.geometry.computeBoundingBox();parts[k+b]=draw.batch(m.geometry,m.material.map,lib[k],60,'dye',{shadow:false});parts[k+b].box=m.geometry.boundingBox}
    for(let i=1;i<7;i++){const id=k[0]+i;parts[id]=['2','3'].map((l,j)=>{const m=mesh(base[id],id+l);return draw.batch(crowdHead(m.geometry,k,lib[k].index,id),m.material.map,lib[k],18,'skin',{low:'.07',high:'.17',shadow:!j,face:j?null:id,drop:new T.Vector3(0,1,0)})})}
   }
-  grown.forEach((n,i)=>{lib[n].id=n;parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'?60:30)})
+  grown.forEach((n,i)=>{lib[n].id=n;parts[n]=pair(old[i],'a',lib[n],'cloth',n==='05'||n==='06'?60:30)})
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18}),thing=(name,n,sh)=>draw.things(mesh(cyc,name).geometry,paint,n,sh)
   parts.frame=[thing('roadster_frame0',14),thing('roadster_frame1',80,false)];parts.fork=[thing('roadster_fork0',14),thing('roadster_fork1',80,false)];parts.crank=[thing('crank0',26),thing('crank1',130,false)]
   parts.rick=[thing('rickshaw_frame0',8),thing('rickshaw_frame1',50)];parts.plate=draw.things(boards(),paintMany(),50,false);parts.rfork=[thing('rickshaw_fork0',8),thing('rickshaw_fork1',50,false)];parts.wheel=[thing('wheel_src0',44),draw.things(simpleWheel(),paint,320,false)]
@@ -80,13 +80,13 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   out.ball=new T.Mesh(new T.SphereGeometry(BALL,18,12),new T.MeshStandardMaterial({map:leather(),roughness:.6}));out.ball.castShadow=true;out.ball.visible=false;out.ball.userData.preserve=true;scene.add(out.ball)
   person=(a,kind)=>({a,kind,hint:0,lag:0,side:0,aside:0,held:0,offX:0,offZ:0,easeX:0,easeZ:0,yaw:null,clip:'idle',phase:a.phase??(a.i*.37%1),old:null,fade:1,o:{},v:0,sat:0,roll:0})
   out.people=[...roll.people.map(a=>Object.assign(person(a,a.kind),{lib:lib[a.kind],k:a.scale,tone:colours(a,tones),half:.24})),...roll.staff.map(a=>Object.assign(person(a,a.look),{lib:lib[a.look],k:ADULT,half:.27,cloth:new T.Color().setHSL(a.shade,.22,.78+.16*(a.shade*7%1))}))]
-  out.ricks=roll.ricks.map(k=>Object.assign(person(k,'05'),{lib:lib['05'],k:ADULT,half:.62,cloth:new T.Color().setHSL(k.i*.31%1,.3,.86)}))
+  out.ricks=roll.ricks.map(k=>Object.assign(person(k,k.i%2?'06':'05'),{lib:lib[k.i%2?'06':'05'],k:ADULT,half:.62,cloth:new T.Color().setHSL(k.i*.31%1,.3,.86)}))
   // The sellers stand at their stalls all day; at night they are at home.
   out.sellers=SELLERS.map((v,i)=>{const [x,z]=at(v.x,v.z);return Object.assign(person({i:i*7+3,seller:v,build:1},v.look),{lib:lib[v.look],k:ADULT,half:.27,px:x,pz:z,py:level(x,z),yaw:0,leg:{k:'stay',clip:v.clip},clip:v.clip,cloth:new T.Color().setHSL(v.shade,.25,.8),here:false})})
   parts.snack=draw.things(new T.ConeGeometry(.034,.13,8,1,true).rotateX(PI),new T.MeshStandardMaterial({color:0xe6dcc2,roughness:.9,side:T.DoubleSide}),40,false)
   const by=new Map([...out.people,...out.ricks].map(p=>[p.a,p]));out.of=a=>by.get(a);for(const k of out.ricks){k.rider=by.get(k.a.rider);k.rider.rick=k}
   for(const p of out.people)p.house=homes.find(h=>h.id===p.a.home.id)
-  temper(out.people,out.ricks,out.sellers);for(const p of [...out.people,...out.ricks,...out.sellers])if(p.a.teacher||p.a.seller||p.kind==='05')dressUp(p)
+  temper(out.people,out.ricks,out.sellers);for(const p of [...out.people,...out.ricks,...out.sellers])if(p.a.teacher||p.a.seller||p.kind==='05'||p.kind==='06')dressUp(p)
   // What the village's own people are made of too.
   if(renderer)out.guise=guises({scene,renderer,lib,adult:Object.fromEntries(grown.map((n,i)=>[n,old[i].scene])),tier,residents,cam,level})
   out.kit={lib,tones,adult:Object.fromEntries(grown.map((n,i)=>[n,old[i].scene])),kids:base}
@@ -273,9 +273,9 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   // In the distance a change of pose is one short glide between two frames.
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
-  f.lip=p.lip||0;f.face=p.pulls;place(p);const l=out.guise?out.guise.fine(p.dist):p.dist<(tier?26:15)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;if(p.vest)return;/* drawn with the villagers' clothes */place(p);const l=out.guise?out.guise.fine(p.dist):p.dist<(tier?26:15)?0:1
   if(p.guise&&out.guise?.put(p.guise,m,f,l,p.shade))return
-  if(p.a.teacher||p.a.seller||p.kind==='05'){parts[p.kind][l].put(m,f,p.cloth,one);return}
+  if(p.a.teacher||p.a.seller||p.kind==='05'||p.kind==='06'){parts[p.kind][l].put(m,f,p.cloth,one);return}
   parts[p.kind][l].put(m,f,p.tone.skin,black,p.leg.home&&!(p.leg.clip==='change'&&p.act)?outfit(p.a):null);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
   if(g.carry&&p.dist<70){
    if(p.a.carry!=='books')parts[p.kind+p.a.carry].put(m,f,p.tone.bag,p.tone.mean)

@@ -155,7 +155,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
   p.py=T.MathUtils.damp(p.py??p.ground,p.ground,14,dt);p.yaw+=diff(yaw,p.yaw||0)*(1-Math.exp(-dt*(a.strike||a.tell?14:9)))
   p.dist=hypot(p.px-cam.position.x,p.pz-cam.position.z,p.py+1-cam.position.y)
   // ---- how it looks
-  const L=(folk(p)?p.lib=out.lib[p.day||'03']:p.lib).clips,man=!!L['f-guard'];let phase=null
+  const L=(folk(p)&&!p.guest?p.lib=out.lib[p.day||'03']:p.lib).clips,man=!!L['f-guard'];let phase=null
   if(a.strike&&man){const q=moves[a.strike.move];clip='f-'+a.strike.move;phase=min(.999,a.strike.time/(q.to-q.from))}
   else if(f.hit){clip=f.hit.clip;phase=min(.999,f.hit.t/L[clip].dur)}
   else if(a.knock)clip=man&&a.knock.block?'f-guard':'f-sore'

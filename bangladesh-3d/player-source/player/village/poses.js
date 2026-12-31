@@ -118,6 +118,8 @@ export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
   'net-hold':[10,3.4,(h,f)=>{h.hips(.012*wave(f),hipY-.01*u,0);h.pelvis(0,-.35);h.body(.10,-.42);h.head(.16,.05);stand(h);h.hold(0,[.12*u,1.02*u,.26*u],[1,-.7,-.3]);h.hold(1,[-.24*u,.92*u,.20*u],[1,-.7,-.4])}],
   'net-throw':[20,1.7,(h,f)=>{const a=part(f,0,.30),b=part(f,.34,.60),t=-.42-.55*a+1.75*b;h.hips(0,hipY-(.03+.05*a*(1-b))*u,.05*b*u);h.pelvis(0,t*.55);h.body(.12+.20*b,t);h.head(.08,.12);stand(h)
    h.hold(0,[(.12-.14*a+.42*b)*u,(1.02-.04*a+.10*b)*u,(.26-.10*a+.22*b)*u],[1,-.7,-.3]);h.hold(1,[(-.24-.12*a+.38*b)*u,(.92-.04*a+.18*b)*u,(.20-.18*a+.42*b)*u],[1,-.7,-.4])}],
+  // Standing at the stern, the long oar in both hands, the weight going with it.
+  row:[20,2.7,(h,f)=>{const w=wave(f),b=wave(f,1,.25);h.hips(.01*w,hipY-(.04+.015*w)*u,.035*w*u);h.pelvis(.06+.05*w,-.10);h.bend(.10+.07*w,.13+.09*w,.15+.10*w,.08,.04);h.head(-.10,.05*b);stand(h);h.hold(0,[.04*u,(1.10+.05*b)*u,(.31+.13*w)*u],[1,-.7,-.3]);h.hold(1,[-.29*u,(.90+.03*b)*u,(.25+.06*w)*u],[1,-.7,-.4])}],
   'net-pull':[16,1.8,(h,f)=>{const a=.5+.5*wave(f),c=1-a;h.hips(0,hipY-.05*u,-.06*u);h.body(.42+.05*wave(f));h.head(.34);stand(h);h.hold(0,[.04*u,(.72+.10*a)*u,(.42-.22*a)*u],[1,-.7,-.3]);h.hold(1,[-.04*u,(.72+.10*c)*u,(.42-.22*c)*u],[1,-.7,-.3])}],
   // In the water to the waist: pouring it over the head, and washing the hair.
   pour:[20,4.6,(h,f)=>{const a=part(f,.10,.34)*(1-part(f,.62,.88)),b=part(f,.32,.42)*(1-part(f,.60,.70));h.hips(.01*wave(f),hipY-.02*u,0);h.body(.16-.02*a+.10*(1-a));h.head(.34*b+.12);stand(h);h.hold(0,[.10*u,(.80+.30*b)*u,.24*u],[1,-.7,-.3]);h.hold(1,[(-.16+.12*a)*u,(.70+.86*a)*u,(.32-.20*a)*u],[1,-.5,-.1])}],
