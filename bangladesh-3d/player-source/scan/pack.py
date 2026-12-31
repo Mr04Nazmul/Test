@@ -8,7 +8,7 @@ def lift(im,gain,warm=(1,1,1),red=0,gamma=.86):
     if red:
         g=c.mean(-1,keepdims=True);n=np.random.default_rng(3).random((8,8));n=np.asarray(Image.fromarray((n*255).astype('u1')).resize(im.size,3))/255.
         leaf=(a[...,1]>a[...,0]*.93)[...,None];h=np.linspace(1.25,.25,im.size[1])[:,None] if red>1 else 1
-        m=(np.clip((n*h-.30)*6,0,1))[...,None]*leaf;c=c*(1-m)+m*(g*np.array([3.1,.62,.30])+np.array([.05,0,0]))
+        m=(np.clip((n*h-.40)*6,0,1))[...,None]*leaf;c=c*(1-m)+m*(g*np.array([2.35,.66,.34])+np.array([.05,0,0]))
     return np.clip(c,0,1),a[...,3]
 def bleed(c,al): # colour runs on under the clear parts, so small pictures get no dark rims
     k=(al>.5).astype(float)[...,None];f=c*k;w=k.copy();out=f.copy();got=k>0

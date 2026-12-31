@@ -154,7 +154,7 @@ function bash(seed,far){
 // ---- trees from scans ---------------------------------------------------------
 const bytes=t=>{const s=atob(t),a=new Uint8Array(s.length);for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i);return a.buffer}
 // [name in kath.js, row in dal.webp, half the width of a spray, size against the plan, tone]
-const SCANS={Koroi:['koroi',0,1.25,1.32,[.62,.70,.60]],Aam:['aam',1,.55,1.08,[.74,.80,.70]],Jhau:['mehgoni',2,.42,1.2,[.80,.86,.74]],Krishnachura:['koroi',4,1.25,1.25,[.78,.70,.62]]}
+const SCANS={Koroi:['koroi',0,1.25,1.32,[.62,.70,.60]],Aam:['aam',1,.55,1.08,[.74,.80,.70]],Jhau:['mehgoni',2,.42,1.2,[.80,.86,.74]],Krishnachura:['koroi',4,1.25,1.25,[.62,.80,.80]]}
 function scanned(id,low){
  const [name,row,half,,rgb]=SCANS[id],K=kath[name],q=K.S/32767,r=chance(id.length*77+low),scale=8.5/K.size[1]/1.5,w=mesh(),l=mesh()
  const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=new Uint16Array(bytes(K.wood[low][2])),made=new Map()
@@ -168,7 +168,8 @@ function scanned(id,low){
  const foot=K.size[1]*(name==='aam'?.36:name==='koroi'?.27:.3);for(let i=C.length;i--;)if(C[i].y<foot)C.splice(i,1)
  const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
  const step=low?1.5:1,size=half*2*(low?1.42:1.12)
- for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.15+r()*.75,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
+ for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.5+r()*.7,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
+  c.y=max(c.y,foot+abs(y.y)*s*.5) // nor does a spray
   l.card(c,r()<.5?x:x.negate(),y,s,s,spray(row,floor(r()*4)),heart,R,k,rgb)}
  return [w,l]
 }
