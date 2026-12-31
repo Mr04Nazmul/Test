@@ -70,7 +70,7 @@ function avenue(there) {
   for (const s of sites) if (s.access?.[1]) add(...s.access[1], 5);
   for (const r of roads) {
     if (r.width < 2.6) continue;
-    const p = line(r), wide = r.width >= 4.4, step = wide ? 9 : 15;
+    const p = line(r), wide = r.width >= 4.4, step = wide ? 7.2 : 10.5;
     for (const side of [-1, 1]) { let left = step * dice(...p[0], side); for (let i = 1; i < p.length; i++) {
       const [x, z] = p[i - 1], u = p[i][0] - x, v = p[i][1] - z, L = hypot(u, v); let d = left;
       for (; d < L; d += step) {
@@ -79,7 +79,7 @@ function avenue(there) {
         if (fields.some(([a, b, c, g]) => X > a - 1 && X < c + 1 && Z > b - 1 && Z < g + 1)) continue;
         const free = clearance(X, Z); if (![[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].every(([a, b]) => free(X + a, Z + b))) continue;
         add(X, Z, 6.5); const k = dice(X, Z, 1);
-        out.push({ id: "path-" + out.length, x: X, z: Z, height: 7.2 + 4 * k, radius: 2.6 + k, rotation: 6.28 * dice(X, Z, 2), asset: "tree_small_02", group: "roadside", outer: true });
+        out.push({ id: "path-" + out.length, x: X, z: Z, height: 7.2 + 4 * k, radius: 2.6 + k, lane: !wide, rotation: 6.28 * dice(X, Z, 2), asset: "tree_small_02", group: "roadside", outer: true });
       }
       left = d - L;
     } }
@@ -90,8 +90,9 @@ function avenue(there) {
 function named(t) {
   if (t.height < 4) return t;
   const k = dice(t.x, t.z, 6), by = abs(t.x - river(t.z)) < 60;
-  const look = t.group === "orchard" ? "Aam" : by ? (k < 0.5 ? "Jhau" : k < 0.75 ? "Khejur" : "Koroi") : k < 0.21 ? "Jhau" : k < 0.45 ? "Khejur" : k < 0.68 ? "Koroi" : k < 0.84 ? "Aam" : k < 0.93 ? "Krishnachura" : "Shukna";
-  const height = { Khejur: 6.4, Aam: 6.8, Jhau: 7.8, Koroi: 7.8, Krishnachura: 7, Shukna: 7.2 }[look] + 2.8 * dice(t.x, t.z, 8);
+  const clump = sin(t.x * 0.019 + 2 * sin(t.z * 0.013)) > 0.25;
+  const look = t.group === "roadside" ? (t.lane && clump ? (k < 0.86 ? "Bash" : "Aam") : k < 0.55 ? "Koroi" : k < 0.76 ? "Aam" : k < 0.84 ? "Krishnachura" : k < 0.96 ? "Khejur" : "Koroi") : t.group === "orchard" ? "Aam" : by ? (k < 0.12 ? "Jhau" : k < 0.5 ? "Bash" : k < 0.75 ? "Khejur" : "Koroi") : k < 0.24 ? "Bash" : k < 0.45 ? "Khejur" : k < 0.68 ? "Koroi" : k < 0.84 ? "Aam" : k < 0.90 ? "Krishnachura" : "Shukna";
+  const height = { Khejur: 6.4, Bash: 8.2, Aam: 6.8, Jhau: 7.8, Koroi: 7.8, Krishnachura: 7, Shukna: 7.2 }[look] + 2.8 * dice(t.x, t.z, 8) + (t.group === "roadside" && look === "Koroi" ? 1.8 : 0);
   return { ...t, look, height };
 }
 const stand = thinned(all).filter((t) => !yarded(t.x, t.z, 1.5));

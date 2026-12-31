@@ -1,7 +1,7 @@
 import {clearView,HAZE} from './sight.js'
 import {shadowOf} from './efficiency.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
-import trees from "./grove.js"
+import trees,{yards} from "./grove.js"
 import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
 import {rise,meadow,tea,clearance} from './nature.js'
@@ -92,6 +92,8 @@ const [grass, soil, roof, straw, wood, wall, bark] = [
   "plastered_wall_02",
   "bark_brown_01",
 ].map(surface);
+// The land is under short grass, from a scan of real turf.
+grass.map=tex("ghash.jpg",true);grass.normalMap=tex("ghash_nor.jpg");{const k=compressed.findIndex(([m])=>m===grass);compressed.splice(k,1)}
 roof.map.repeat.set(1.2, 1);
 roof.map.colorSpace = T.NoColorSpace;
 
@@ -216,10 +218,15 @@ grass.onBeforeCompile = (s) => {
       .replace(
         "#include <color_fragment>",
         `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.62,.6,.38),.32*soilPatch);diffuseColor.rgb*=vec3(.80,.90,.74);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
+  float wide=texture2D(grainMap,land.xz*.0117).r,patchy=texture2D(grainMap,land.zx*.047+.4).g;
+  vec3 lawn=mix(texture2D(map,land.xz*.41).rgb,texture2D(map,mat2(.8,.6,-.6,.8)*land.xz*.107).rgb,.42);
+  lawn*=mix(vec3(.46,.62,.36),vec3(.86,.82,.50),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
+  diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
-  float bare=smoothstep(.47,.63,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.38+.35*ao+.22*vColor.r+.30*gateGround(land.xz))*dryLand;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.165,.122,.072)*(.45+1.*lie.x)*(1.-.45*ao),bare*.74*low);
+  vec3 clod=texture2D(dirt,land.xz*.43).rgb;float blade=dot(lawn,vec3(.3,.6,.1));
+  float bare=smoothstep(.60,.68,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.30+.35*ao+.22*vColor.r+.42*gateGround(land.xz)-1.1*(blade-.09)+.25*(clod.g-.3))*dryLand;
+  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.50,.60,.66)*(.62+.6*lie.x)*(1.-.45*ao),bare*.88*low);
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
@@ -334,6 +341,19 @@ export function build(){
  outskirts()
  addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush})
 }
+// Where the kans grass stands: in long drifts at the edge of the river.
+function kashBank(){
+ const out=[],free=(x,z)=>clearance(x,z)(x,z)&&!worn(x,z)
+ for(let z=4-LIMIT;z<LIMIT-4;z+=1.15)for(const e of [-1,1]){
+  if(sin(z*.031+e*1.9)+.7*sin(z*.083+e)<.35)continue
+  for(let k=0;k<2;k++){const a=sin(z*127.1+k*311.7+e*74.7)*43758.5453,l=a-Math.floor(a),x=river(z)+e*(width(z)+.4+l*4.6),Z=z+(l*7%1-.5)*1.6,d=bank(x,Z);if(d>.25&&d<6&&free(x,Z)&&!fields.some(([a,b,c,g])=>x>a-1&&x<c+1&&Z>b-1&&Z<g+1))out.push([x,height(x,Z),Z])}
+ }
+ // Rafts of water hyacinth by the bank and in the corners of the ponds.
+ const raft=(x,z)=>{const d=bank(x,z),a=sin(x*127.1+z*311.7)*43758.5453,l=a-Math.floor(a);if(d<-.7&&d>-3.1-2.2*sin(x*.21+z*.17)&&!(abs(z-88)<12&&x>200&&x<290)&&!worn(x,z))out.push([x+l*.5,.03,z+(l*13%1)*.5,1])}
+ for(let z=4-LIMIT;z<LIMIT-4;z+=.62)for(const e of [-1,1]){if(sin(z*.047+e*2.6)+.6*sin(z*.13+e*.7)<.62)continue;for(let k=.5;k<5;k+=.62)raft(river(z)+e*(width(z)-k),z)}
+ for(const [cx,cz,w,h] of ponds)for(let a=(cx*.37)%6.28,n=0;n<1.5;n+=.62/max(w,h),a+=.62/max(w,h))for(let k=.6;k<4.6;k+=.62)raft(cx+(w-k)*Math.cos(a),cz+(h-k)*sin(a))
+ return out
+}
 export function expand(){
  kit=makeKit({scene,put,rod,box,parent,grid,plain,flush,time,straw,bamboo:weave,clay})
  layout.buildings.filter(b=>b.type==='home').forEach(b=>kit.path(b))
@@ -352,7 +372,7 @@ export function expand(){
  banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
  settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  gram(scene,{bank,height})
- verges(scene,[...roads],line,(x,z)=>bank(x,z)<1.1||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z))
+ verges(scene,[...roads],line,(x,z)=>bank(x,z)<2.2||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z),kashBank(),(x,z)=>bank(x,z)<13||yards.some(y=>Math.hypot(x-y.x,z-y.z)<14.5))
  flush()
  // Thousands of these stand where they are for ever: nobody need ask each of
  // them in every frame whether it has moved.

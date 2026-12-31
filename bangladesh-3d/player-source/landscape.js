@@ -371,8 +371,8 @@ export function gardens(ctx, kit) {
     for (let x = a; x < c; x += 11)
       for(let z=b;z<d;z+=18){
         const len=Math.min(18,d-z),span=Math.min(11,c-x)
-        put(berm,turf,0xc6ce79,x,2.017,z+len/2,1,1,len)
-        put(berm,turf,0xc3c574,x+span/2,2.012,z,1,.96,span,0,PI/2)
+        put(berm,turf,0x93ad5c,x,2.017,z+len/2,1,1,len)
+        put(berm,turf,0x8fa85a,x+span/2,2.012,z,1,.96,span,0,PI/2)
         if((x-a)%33===0)put(bed,wet,0xb5b99b,x+.53,2.068,z+len/2,.47,1,len-.75)
         for(let j=0;j<len*1.5;j++){
           const t=(j+.5)/1.5
@@ -391,12 +391,12 @@ export function gardens(ctx, kit) {
         const mustard=phase===2,garden=phase===4
         const flood=phase===1
         const mud=phase===5
-        const ripe=phase===3||phase===6||phase===0
-        const tone=[0xb99a45,0x88ac57,0x839732,0xc8923a,0x90a640,0xa57a43,0xc49a42][phase]
+        const ripe=phase===3||phase===0
+        const tone=[0xa39a42,0x79b42c,0x7b9133,0xb39c44,0x86a03e,0x94814a,0x6fa82c][phase]
         const baseCount=scene.children.length
-                put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xa88a4e:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
+                put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0x9a8a52:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
         if(!flood && !mud){
-          const tint=mustard?0xd3b12a:garden?0x618837:ripe?0xa87a2e:0x6c9238
+          const tint=mustard?0xd3b12a:garden?0x618837:ripe?0x93853a:0x5b8a26
           put(crop,mass,tint,x-.26+width*.46,2.05,z-.25+depth*.48,width*.92,garden?.19:mustard?.6:ripe?.69:.55,depth*.96)
         }
         // Out in the country a whole field is a few draws, not two to every bed.
@@ -411,17 +411,17 @@ export function gardens(ctx, kit) {
                 const X = x + k * 0.46 + 0.077 * sin(j * 2+k*4.74),
                   Z = z + j * 0.48 + 0.081 * cos(k+j*8.2),
                   h = 0.88 + 0.09 * sin(X * 23 + Z)+.09*cos(X*.76+Z*1.45);
-                const size=(mud?.16:flood?.38:ripe?1.14:1.04)*h
+                const size=(mud?.16:flood?.62:ripe?1.14:1.04)*h
                 const twist=j*2.36+k*.92
                 if(garden||mustard){
                   put(grasses.Brassica||leaves,mat,garden?0x6b943e:0x809b32,X,2.05,Z,.89,h*1.3,.89,0,twist)
                   if(mustard)put(grasses.Mustard,mat,0xffcf27,X,2.052,Z,1,h,1,0,twist)
                   continue
                 }
-                const spread=flood?.82:1.56
+                const spread=flood?1.25:1.56
                 put(grasses.Dhan||reed,mat,tone,X,2.045,Z,spread,size,spread,0,twist)
                 if(ripe && grasses.Grain && (j+2*k)%2===0)
-                  put(grasses.Grain,mat,0xe0a044,X,2.045,Z,1.14,size,1.14,0,twist)
+                  put(grasses.Grain,mat,0xc9ab58,X,2.045,Z,1.14,size,1.14,0,twist)
               }
             flush();
             return scene.children.slice(first);

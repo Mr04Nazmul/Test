@@ -33,4 +33,4 @@ if(cube>.5){
 `
 // Boxes that are measured. The negative ones have a grain, which runs lengthwise.
 export const measured=g=>{g.setAttribute('cube',new T.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1),1));return g}
-export const SIZE={brick:'1.25',lime:'2.6',earth:'2.4',plank:'-1.6',moss:'2.4',sheet:'2.'}
+export const SIZE={brick:'1.25',deyal:'2.6',earth:'2.4',plank:'-1.6',moss:'2.4',sheet:'2.'}

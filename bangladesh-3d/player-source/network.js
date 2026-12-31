@@ -58,15 +58,15 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   s.fragmentShader='uniform float wetness;uniform sampler2D grainMap;varying float lateral;varying float along;varying vec2 pathXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   float g1=texture2D(grainMap,pathXZ*.047).g,g2=texture2D(grainMap,pathXZ*.41).r,g3=texture2D(grainMap,pathXZ*2.3).b;
   float side=abs(lateral),grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-  diffuseColor.rgb=mix(vec3(grey),diffuseColor.rgb,.35)*vec3(.95,.98,1.03)*(.62+.55*g1);
+  diffuseColor.rgb=mix(vec3(grey),diffuseColor.rgb,.35)*vec3(1.04,1.,.93)*(.66+.55*g1);
   diffuseColor.rgb*=1.+.16*(1.-smoothstep(.05,.2,abs(side-.42)))*(g1-.2);
   float w=fwidth(lateral)*.7,l=fwidth(along)*.7,wear=smoothstep(.28,.5,.55*g3+.45*g2+.12);
   float dash=(1.-smoothstep(.017-w*.5,.017+w,side))*smoothstep(-l,l,1.45-abs(mod(along,7.5)-3.75))*min(1.,.03/(.017+w));
   float rim=(1.-smoothstep(.013-w*.5,.013+w,abs(side-.80)))*min(1.,.026/(.013+w));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.62,.585),max(dash,rim)*wear*.86);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.62,.585),max(dash,rim*.7)*wear*.55);
   // Earth from the shoulder, ragged where the tar has broken away.
   float torn=side+.11*(g2-.45)+.05*(g3-.45);
-  float dust=smoothstep(.80,.96,side+.25*(g2-.45))*.5;
+  float dust=smoothstep(.80,.96,side+.25*(g2-.45))*.7+.30*smoothstep(.45,.75,g2*.6+g1*.6)*smoothstep(.2,.9,side);
   vec3 earth=vec3(.150,.112,.066)*(.55+.95*g3);
   earth=mix(earth,vec3(.075,.105,.030)*(.5+g3),smoothstep(.42,.6,g2+.25*(side-.9)));
   diffuseColor.rgb=mix(diffuseColor.rgb,earth,dust);
@@ -104,9 +104,9 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
     let Z=z+s*w*.5
     for(let k=0;k<=count;k++){
      let x=a+len*k/count
-     box(wall,0xe7dfcd,x,2.66,Z,.23,1.18,.26)
+     box(wall,0xb5b0a2,x,2.66,Z,.23,1.18,.26)
      if(k%4===0)box(wall,0x908979,x,-1.7,Z*.999,.68,6.84,.68)
-     if(k)for(let y of [2.58,3.12])box(plain,k%2?0x99402a:0xf5e5d1,x-len/count*.5,y,Z,len/count,.135,.153)
+     if(k)for(let y of [2.58,3.12])box(plain,0xa9a596,x-len/count*.5,y,Z,len/count,.135,.153)
     }
    }
  }

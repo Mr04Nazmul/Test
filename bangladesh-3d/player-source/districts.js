@@ -1,4 +1,4 @@
-import { TILE, bera } from './flora.js';
+import { TILE, bera, herb, turf } from './flora.js';
 import {clearView,glance} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
@@ -40,6 +40,15 @@ const cube = measured(new T.BoxGeometry()),
   dome = new T.SphereGeometry(0.5, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2),
   ring = new T.TorusGeometry(0.43, 0.06, 6, 20),
   plane = new T.PlaneGeometry();
+const gable = (() => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0], 3)); g.setAttribute("normal", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2)); return g; })();
+// A grave: earth heaped up long and low, slumped by the rains.
+const heap = (() => { const g = new T.SphereGeometry(0.5, 14, 7, 0, PI * 2, 0, PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.05 * sin(x * 17 + z * 9) + 0.05 * cos(z * 21 - x * 6); p.setXYZ(i, Math.sign(x) * Math.abs(x * 2) ** 0.7 / 2 * k, y * k + 0.03 * sin(x * 31 + z * 27), z * k); } g.computeVertexNormals(); return g; })();
+// Straw thrown round a pole (chal.jpg).
+const rick = new T.LatheGeometry([[0.94, 0], [1, 0.1], [1.03, 0.26], [0.97, 0.42], [0.84, 0.58], [0.6, 0.76], [0.32, 0.9], [0.03, 1]].map(([x, y]) => new T.Vector2(x, y)), 18);
+{ const p = rick.attributes.position, u = rick.attributes.uv; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.045 * sin(a * 3 + p.getY(i) * 5) + 0.03 * sin(a * 7 + p.getY(i) * 13); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); u.setXY(i, u.getX(i) * 3, p.getY(i)); } rick.computeVertexNormals(); }
+let thatch = null;
+const strawed = () => thatch ??= (() => { const map = new T.TextureLoader().load("./chal.jpg"); map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; const m = new T.MeshStandardMaterial({ map, roughness: 1 }); m.userData.preserve = true; return m; })();
+const wash = 0xf4f0e6, moss = 0x5f8d72;
 const tinBounds=new V(6.08,.044,2.74);
 const up = new V(0, 1, 0),
   temp = new T.Object3D(),
@@ -126,17 +135,17 @@ function sign(label, x, y, z, w, h) {
     canvas.width = 512;
     canvas.height = 104;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = ["#08554e", "#1a4475", "#a42e1c", "#54356a"][
-      signs.size % 4
-    ];
-    ctx.fillRect(0, 0, 512, 104);
-    ctx.strokeStyle = "#ffc858";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(5, 5, 502, 94);
-    ctx.fillStyle = "#fff2c4";
-    ctx.font = 'bold 56px "Noto Sans Bengali",sans-serif';
+    // A board painted by hand, years in the sun and rain.
+    const [ground, letters] = [["#20584a", "#e9e4cf"], ["#dcd8c8", "#1d3f75"], ["#d8d3c0", "#8c2a1f"], ["#27486f", "#ece7d3"]][signs.size % 4];
+    ctx.fillStyle = ground; ctx.fillRect(0, 0, 512, 104);
+    ctx.strokeStyle = letters; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.7; ctx.strokeRect(7, 7, 498, 90); ctx.globalAlpha = 1;
+    ctx.fillStyle = letters;
+    ctx.font = 'bold 54px "Noto Sans Bengali",sans-serif';
     ctx.textAlign = "center";
-    ctx.fillText(label, 256, 72, 474);
+    ctx.fillText(label, 256, 71, 460);
+    const luck = (k) => { const v = sin(k * 91.7 + label.length * 13.1) * 43758.5; return v - Math.floor(v); };
+    for (let k = 0; k < 46; k++) { const x = luck(k) * 512, l = 20 + 84 * luck(k + 60); ctx.fillStyle = `rgba(62,50,34,${0.03 + 0.07 * luck(k + 9)})`; ctx.fillRect(x, 0, 1 + 5 * luck(k + 30), l); }
+    for (let k = 0; k < 26; k++) { ctx.fillStyle = `rgba(96,52,26,${0.16 + 0.3 * luck(k + 5)})`; ctx.beginPath(); ctx.arc(luck(k + 200) * 512, k % 2 ? luck(k + 70) * 9 : 104 - luck(k + 70) * 9, 1 + 4 * luck(k + 90), 0, 7); ctx.fill(); }
     const map = new T.CanvasTexture(canvas);
     map.colorSpace = T.SRGBColorSpace;
     signs.set(label, new T.MeshStandardMaterial({ map, roughness: 0.74 }));
@@ -177,20 +186,7 @@ function roof(x, z, y, w, d, c) {
     );
   }
   box(iron, 0xb7afa2, x, y + rise + 0.06, z, 0.23, 0.12, d + 0.1);
-  for (let i = -5; i <= 5; i++) {
-    const h = rise * (1 - Math.abs(i) / 5.6);
-    for (let k of [-1, 1])
-      box(
-        plank,
-        timber,
-        x + (w * i) / 12,
-        y + h / 2,
-        z + k * (d / 2 - 0.36),
-        w / 12 + 0.01,
-        h,
-        0.1,
-      );
-  }
+  for (const k of [-1, 1]) put(gable, tinWall, 0xb9bcb8, x, y, z + k * (d / 2 - 0.3), w * 0.97, rise, 1);
 }
 function bench(x, z, w) {
   block(plank, 0xb47a42, x, 0.54, z, w, 0.13, 0.47);
@@ -286,13 +282,21 @@ function board(s) {
   sign(s.label, 0, 2.05, 0.06, 4.4, 0.92);
   roof(0, 0, 2.66, 5, 0.9, red);
 }
+// Low walls, plastered and whitewashed, with a pillar every few metres.
+function lowWall(a) {
+  block(plaster, wash, a * 9.9, 0.42, 0, 0.16, 0.94, 20);
+  box(plaster, 0xc9c4b4, a * 9.9, 0.91, 0, 0.25, 0.06, 20.1);
+  for (let j = 0; j < 6; j++) { box(plaster, wash, a * 9.9, 0.5, -9.9 + j * 3.96, 0.3, 1.12, 0.3); box(plaster, 0xc9c4b4, a * 9.9, 1.08, -9.9 + j * 3.96, 0.38, 0.07, 0.38); }
+}
 function facility(s) {
   const k = s.kind;
   if (k === "board") return board(s);
   if (k === "bus" || k === "stand") {
-    for (let a of [-1, 1]) block(iron, jade, a * 5, 1.57, -2, 0.2, 3.24, 0.2);
-    box(sheet, jade, 0, 3.23, -2, 11, 0.12, 4, 0.12);
-    sign(civic[k], 0, 3.01, 0.07, 4, 0.83);
+    // An open shed: posts out of the wood, rafters, old tin.
+    for (let a of [-1, 1]) { block(plank, 0x9a8468, a * 5, 1.57, -2, 0.13, 3.24, 0.13); post(plank, 0x8d7a5e, a * 5, 1.5, -3.6, 0.12, 3.1); post(plank, 0x8d7a5e, a * 5, 1.62, -0.3, 0.12, 3.3); pole([a * 5, 3.0, -3.8], [a * 5, 3.24, -0.1], 0.1, 0x83705a); }
+    for (const z of [-3.6, -2, -0.3]) pole([-5.3, 3.02 + (z + 3.6) * 0.06, z], [5.3, 3.02 + (z + 3.6) * 0.06, z], 0.085, 0x83705a);
+    box(tinWall, 0xb4b6b0, 0, 3.21, -2, 11, 0.035, 4.2, -0.06);
+    sign(civic[k], 0, 3.01, 0.17, 3.2, 0.66);
     if (k === "stand") for (let j = 0; j < 3; j++) cycle(-3 + j * 3, -1, true);
     else {
       bench(-3, -1, 3);
@@ -302,48 +306,67 @@ function facility(s) {
   }
   const prayer = k === "masjid",
     yard = k === "graves" || k === "eidgah";
-  for (let a of [-1, 1]) block(brick, white, a * 9.9, 0.42, 0, 0.22, 0.94, 20);
+  for (let a of [-1, 1]) lowWall(a);
   if (yard) {
-    for (let a of [-1, 1]) block(lime, jade, a * 2, 1.66, 9, 0.36, 3.45, 0.4);
-    sign(civic[k], 0, 3.17, 9, 4.6, 0.98);
+    for (let a of [-1, 1]) {
+      block(plaster, wash, a * 2, 1.66, 9, 0.36, 3.45, 0.4);
+      for (const [y, h, w] of [[0.3, 0.6, 0.48], [2.62, 0.1, 0.46], [3.42, 0.12, 0.54]]) box(plaster, y > 3 ? moss : 0xd9d3c2, a * 2, y, 9, w, h, w + 0.04);
+    }
+    sign(civic[k], 0, 3.0, 9, 3.6, 0.76);
     if (k === "graves") {
+      const luck = (n) => { const v = sin(n * 12.9898 + s.x * 0.37) * 43758.5453; return v - Math.floor(v); };
       for (let a of [-1, 1])
         for (let j = 0; j < 15; j++) {
           const x = a * (2.5 + (j % 3) * 2.76),
-            z = -7 + Math.floor(j / 3) * 3.2;
-          block(soil, 0xac8a57, x, 0.13, z, 2, 0.33, 1.18);
-          box(lime, white, x - 0.91, 0.4, z, 0.13, 0.88, 0.56);
+            z = -7 + Math.floor(j / 3) * 3.2, n = j + (a > 0 ? 20 : 0), old = luck(n), turn = (luck(n + 50) - 0.5) * 0.12;
+          put(null, soil, 0, x, 0.13, z, 2, 0.33, 1.18, 0, 0, 0, true);
+          put(heap, soil, old < 0.3 ? 0x8d7a62 : old < 0.7 ? 0x6f6450 : 0x5e5a43, x, 0, z, 2.15, 0.62 - 0.26 * old, 1.25, 0, turn);
+          // The older the grave, the more grass is on it.
+          for (let i = 0; i < 4 + old * 15; i++) { const u = (luck(n * 31 + i) - 0.5) * 2.2, v = (luck(n * 17 + i + 99) - 0.5) * 1.5, r = Math.min(1, (u / 1.05) ** 2 + (v / 0.6) ** 2); put(turf, herb, [0xb5c08a, 0x9fb070, 0xc2bd86][i % 3], x + u, (0.62 - 0.26 * old) * 0.42 * Math.sqrt(1 - r), z + v, 0.62, 0.55 + 0.6 * luck(i + n), 0.62, 0, i * 2.1); }
+          // A short concrete post with a black plate for the name.
+          post(plaster, 0xb9b4a6, x - 1.12, 0.36, z, 0.1, 0.82);
+          if (j % 2) box(plain, 0x15181a, x - 1.05, 0.66, z, 0.02, 0.2, 0.44, 0, turn);
+          // Some are fenced with split bamboo, a few are walled and whitewashed.
+          if (old > 0.78) { for (const b of [-1, 1]) { box(plaster, wash, x, 0.24, z + b * 0.72, 2.5, 0.52, 0.12); box(plaster, wash, x + b * 1.25, 0.24, z, 0.12, 0.52, 1.56); } }
+          else if (old < 0.42) for (const b of [-1, 1]) { put(panel, bera, 0xf2e8d2, x, 0, z + b * 0.8, 2.6, 0.78, 1); put(panel, bera, 0xe6dcc6, x + b * 1.3, 0, z, 1.6, 0.74, 1, 0, PI / 2); }
         }
     } else {
-      block(lime, white, 0, 1, -9, 19, 2, 0.28);
-      roof(0, -7, 3, 5, 3, jade);
+      // The wall to pray towards, a niche in the middle and steps to preach from.
+      block(plaster, wash, 0, 1, -9, 19, 2, 0.28);
+      box(plaster, moss, 0, 2.03, -9, 19.1, 0.1, 0.38);
+      for (let j = 0; j < 9; j++) { const x = -9.2 + j * 2.3; box(plaster, wash, x, 1.12, -9, 0.34, 2.3, 0.42); put(dome, plaster, moss, x, 2.27, -9, 0.42, 0.5, 0.42); }
+      box(plaster, wash, 0, 1.6, -9, 3.4, 3.2, 0.36); box(plaster, moss, 0, 3.24, -9, 3.6, 0.12, 0.5);
+      for (const a of [-1, 1]) { post(plaster, wash, a * 1.75, 1.9, -9, 0.42, 3.9); post(plaster, moss, a * 1.75, 3.85, -9, 0.56, 0.12); put(dome, plaster, moss, a * 1.75, 3.9, -9, 0.5, 0.9, 0.5); }
+      box(plain, 0x50776a, 0, 1.05, -8.81, 1.1, 1.9, 0.03); put(dome, plain, 0x50776a, 0, 1.98, -8.83, 1.1, 1, 0.06);
+      for (let j = 0; j < 3; j++) box(plaster, 0xd9d3c2, 1.15, 0.12 + j * 0.2, -8.05 - j * 0.28, 0.9, 0.24 + j * 0.4, 0.3);
+      roof(0, -7, 3, 5, 3, 0xa9aba4);
     }
     return;
   }
-  block(lime, white, 0, 0, -2, 15, 0.27, 12);
-  block(lime, white, 0, 2, -8, 15, 4, 0.22);
+  block(plaster, wash, 0, 0, -2, 15, 0.27, 12);
+  block(plaster, wash, 0, 2, -8, 15, 4, 0.22);
   for (let a of [-1, 1]) {
-    block(lime, white, a * 7.45, 2, -2, 0.2, 4, 12);
-    block(lime, white, a * 5.64, 2, 2, 3.68, 4, 0.2);
+    block(plaster, wash, a * 7.45, 2, -2, 0.2, 4, 12);
+    block(plaster, wash, a * 5.64, 2, 2, 3.68, 4, 0.2);
     for (let i = 0; i < 3; i++)
-      block(lime, jade, a * (1.54 + i * 2.76), 2, 3.81, 0.32, 4, 0.32);
+      block(plaster, 0xe7e2d2, a * (1.54 + i * 2.76), 2, 3.81, 0.32, 4, 0.32);
   }
-  block(lime, jade, 0, 4.06, -2, 15.52, 0.31, 12.63);
-  sign(s.label || civic[k], 0, 3.62, 4.19, 5.6, 1.09);
+  block(plaster, moss, 0, 4.06, -2, 15.52, 0.31, 12.63);
+  sign(s.label || civic[k], 0, 3.62, 4.19, 4.4, 0.86);
   if (prayer) {
-    put(dome, iron, 0x3f957c, 0, 4.2, -2, 7.4, 6.14, 7.4);
-    post(iron, 0xe9b554, 0, 7.55, -2, 0.13, 1.4);
+    put(dome, plaster, 0x6f9c86, 0, 4.2, -2, 7.4, 6.14, 7.4);
+    post(iron, 0xb99a58, 0, 7.55, -2, 0.13, 1.4);
     for (let a of [-1, 1]) {
-      post(lime, white, a * 7.14, 4.8, 3, 1.29, 9.68);
+      post(plaster, wash, a * 7.14, 4.8, 3, 1.29, 9.68);
       for (let y of [4.34, 8.18, 9.6])
-        post(lime, jade, a * 7.14, y, 3, 1.74, 0.22);
-      put(dome, iron, jade, a * 7.14, 9.7, 3, 1.79, 2.19, 1.79);
+        post(plaster, moss, a * 7.14, y, 3, 1.74, 0.22);
+      put(dome, plaster, 0x6f9c86, a * 7.14, 9.7, 3, 1.79, 2.19, 1.79);
     }
     box(carpet, white, 0, 0.142, -2.83, 13.86, 0.03, 8.96);
     box(ahead, white, 0, 0.142, -7.6, 13.86, 0.03, 0.58);
     box(musalla, white, 0, 0.16, -6.9, 0.82, 0.014, 1.38);
   } else {
-    roof(0, -2, 4.24, 15.6, 12.7, red);
+    roof(0, -2, 4.24, 15.6, 12.7, 0xb0a59a);
     for (let a of [-1, 1])
       for (let j = 0; j < 5; j++) bench(a * 3.4, -5 + j * 1.53, 4.45);
     box(plain, 0x17433b, 0, 1.74, -7.83, 5, 2, 0.11);
@@ -437,7 +460,7 @@ const tilth = (() => {
   const at = (i, j) => [(i / nx - 0.5) * 12.6 + (n(j, i) - 0.5) * 0.1, h(i, j), (j / nz - 0.5) * 28 + (n(i + 9, j) - 0.5) * 0.2];
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const t of [[[0, 0], [0, 1], [1, 0]], [[1, 0], [0, 1], [1, 1]]]) {
     const l = 0.75 + 0.35 * n(i * 3 + t[1][0], j * 7 + t[2][1]) + h(i, j) * 2.4;
-    for (const [a, b] of t) { p.push(...at(i + a, j + b)); uv.push(0, 0); colors.push(...c.set(0x7a5134).multiplyScalar(l).toArray()); }
+    for (const [a, b] of t) { p.push(...at(i + a, j + b)); uv.push(0, 0); colors.push(...c.set(0x66523f).multiplyScalar(l).toArray()); }
   }
   const g = new T.BufferGeometry();
   for (const [k, v, m] of [["position", p, 3], ["color", colors, 3], ["uv", uv, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m));
@@ -446,7 +469,7 @@ const tilth = (() => {
 })();
 
 function farm(s, i) {
-  block(soil, 0x916443, 0, 0, 0, 29, 0.1, 32);
+  block(soil, 0x6f6352, 0, 0, 0, 29, 0.1, 32);
   // Every second farmer has half his land bare, waiting for the plough: there the
   // tiller and the tractor stand (transport/parking.js).
   const bare = fallow(s);
@@ -458,7 +481,7 @@ function farm(s, i) {
   for (let a of bare ? [-1] : [-1, 1])
     for (let j = 0; j < 9; j++) {
       const x = a * (1.58 + j * 1.41);
-      box(soil, 0x796134, x, 0.11, -1, 1.19, 0.18, 28);
+      box(soil, 0x5f5545, x, 0.11, -1, 1.19, 0.18, 28);
       range = 1;
       for (let l = 0; l < 37; l++) {
         const z = -14 + l * 0.74,
@@ -483,12 +506,13 @@ function farm(s, i) {
       box(plain, 0x637834, x, 0.18, -1, 1.04, 0.08, 27.8);
       put(null, soil, 0, x, 0.11, -1, 1.19, 0.22, 28, 0, 0, 0, true);
     }
-  box(iron, 0x549492, 0, 0.06, 14.12, 28, 0.04, 1.07);
+  box(iron, 0x3f4537, 0, 0.06, 14.12, 28, 0.04, 0.86);
+  for (const e of [-1, 1]) { box(soil, 0x6a5f4c, 0, 0.09, 14.12 + e * 0.52, 28.2, 0.16, 0.26); range = 1; for (let l = 0; l < 26; l++) put(turf, herb, l % 3 ? 0xa9b878 : 0xc0bb84, -13.6 + l * 1.08, 0.12, 14.12 + e * (0.6 + 0.12 * sin(l * 5)), 0.9, 0.8 + 0.5 * sin(l * 3) ** 2, 0.9, 0, l * 2.3); range = 0; }
   block(plank, timber, 0, 0.13, 14.12, 2.08, 0.19, 1.45);
   pump(5, 15.6);
   for (let a of [-1, 1]) {
-    post(straw, 0xe2c07a, a * 9, 1.06, 15.26, 2.1, 2.03);
-    put(ball, straw, 0xe1be78, a * 9, 2, 15.26, 2.16, 1.8, 2.16);
+    put(rick, strawed(), a > 0 ? 0xf0dcae : 0xd9c498, a * 9, 0, 15.26, 1.12, 3.05, 1.12, 0, a);
+    post(plank, 0x9a8a62, a * 9, 1.7, 15.26, 0.07, 3.5);
     // Nobody walks into the stack: eight sides, four slabs across each other.
     for (let k = 0; k < 4; k++) put(null, soil, 0, a * 9, 1.4, 15.26, 1.94, 2.7, 0.8, 0, (k * PI) / 4, 0, true);
   }
@@ -662,12 +686,12 @@ function landing() {
     diffuseColor*=grit;
     diffuseColor.rgb*=mix(vec3(.71,.70,.65),vec3(.28,.55,.17),smoothstep(.32,.51,edge));`)
   }
-  block(track, 0xdec196, -5.92, 2.013, 5.94, 2.16, 0.103, 12.15);
+  block(track, 0x8f8470, -5.92, 2.013, 5.94, 2.16, 0.103, 12.15);
   block(plank, timber, -4.78, 2.005, 0, 0.54, 0.2, 2.46);
   for (let j = 0; j < 10; j++)
     block(
       plank,
-      0xc18b54,
+      0x9a8871,
       -4.34 + j * 0.45,
       2.005 - 0.16 * j,
       0,
@@ -678,7 +702,7 @@ function landing() {
   for (let j = 0; j < 20; j++)
     block(
       plank,
-      j % 2 ? 0xb78853 : 0xad794c,
+      j % 2 ? 0x97866f : 0x8a7a65,
       0.098 + j * 0.34,
       0.54,
       0,

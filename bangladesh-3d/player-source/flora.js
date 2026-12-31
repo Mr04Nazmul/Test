@@ -131,12 +131,27 @@ function khejur(seed,far){
  }
  return [w,l]
 }
+// A clump of bamboo: many poles out of one foot, bent over by their own leaves.
+function bash(seed,far){
+ const r=chance(seed),w=mesh(),l=mesh(),n=far?11:30,heart=new V(0,4.5,0)
+ for(let i=0;i<n;i++){
+  const a=i*2.39996+r()*.5,o=.12+.95*Math.sqrt((i+.5)/n),H=6.2+3*r(),out=.5+2.3*r()*o,s=far?4:8,P=[]
+  for(let j=0;j<=s;j++){const t=j/s,g=t*t;P.push([cos(a)*(o+out*g),-.25+H*(t-.16*g*t),sin(a)*(o+out*g),(far?.075:.05)*(1-.72*t)])}
+  w.limb(P,far?3:5,0,.75+.5*r())
+  for(let k=0;k<(far?3:9);k++){const t=.34+.66*(k+r())/(far?3:9),j=min(s-1,floor(t*s)),f=t*s-j,q=new V(P[j][0]+(P[j+1][0]-P[j][0])*f,P[j][1]+(P[j+1][1]-P[j][1])*f,P[j][2]+(P[j+1][2]-P[j][2])*f),b=a+(r()-.5)*4,L=(far?2.1:1.35)*(.7+.6*r()),S=new V(-sin(b),.3*(r()-.5),cos(b)),pts=[]
+   for(let m=0;m<4;m++){const e=m/3;pts.push(new V(q.x+cos(b)*L*.8*e,q.y+.25*e-L*.75*e*e,q.z+sin(b)*L*.8*e))}
+   const g=.62+.4*r();l.strip(pts,()=>S,far?1.25:.72,TILE.twigs,p=>new V(p.x,(p.y-heart.y)*.4+1.2,p.z).normalize(),e=>g*(.75+.35*e),0,[.92+.2*r(),1.,.62])}
+ }
+ return [w,l]
+}
+// Green poles: the colour goes on after the bark is made.
 export const KINDS={
  Jhau:{bark:'bark',make:(s,far)=>weeping(s,far)},
  Khejur:{bark:'scales',make:(s,far)=>khejur(s,far)},
- Koroi:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:1.9,girth:.32,boughs:3,start:.55,len:2.9,depth:far?2:3,bend:.6,rise:.03,leafy:1,split:2,open:.62,flat:.32,cards:330,size:1.25,tile:TILE.leaf,tone:g=>[.72+.22*g,.86+.14*g,.62]})},
- Aam:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:2.1,girth:.36,boughs:5,start:.72,len:2.1,depth:far?1:2,bend:.5,rise:.06,leafy:2,split:3,open:.7,flat:0,cards:400,size:1.3,tile:TILE.leaf,tone:g=>[.55+.2*g,.72+.16*g,.5]})},
- Krishnachura:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:1.8,girth:.26,boughs:3,start:.62,len:2.8,depth:far?2:3,bend:.7,rise:.01,leafy:1,split:2,open:.66,flat:.42,cards:210,size:1.1,tile:TILE.bloom,tone:g=>[.95+.2*g,.8,.88]})},
+ Koroi:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:1.9,girth:.32,boughs:3,start:.55,len:2.9,depth:far?2:3,bend:.6,rise:.03,leafy:1,split:2,open:.62,flat:.30,cards:430,size:1.35,tile:TILE.leaf,tone:g=>[.72+.22*g,.86+.14*g,.62]})},
+ Aam:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:2.1,girth:.36,boughs:5,start:.72,len:2.1,depth:far?1:2,bend:.5,rise:.06,leafy:2,split:3,open:.7,flat:0,cards:470,size:1.35,tile:TILE.leaf,tone:g=>[.55+.2*g,.72+.16*g,.5]})},
+ Krishnachura:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:1.8,girth:.26,boughs:3,start:.62,len:2.8,depth:far?2:3,bend:.7,rise:.01,leafy:1,split:2,open:.66,flat:.42,cards:210,size:1.1,tile:TILE.bloom,tone:g=>[1.0+.2*g,.70+.12*g,.42]})},
+ Bash:{bark:'bark',make:(s,far)=>bash(s,far)},
  Shukna:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:2.0,girth:.23,boughs:3,start:.5,len:2.5,depth:far?2:4,bend:.75,rise:.05,leafy:0,split:2,open:.6,flat:0,cards:0})},
 }
 const LOW=20 // metres from which the simple shape does
@@ -144,6 +159,7 @@ export function plantFlora(scene,stock,groups){
  const kinds=new Map();for(const t of stock)if(t.look){const k=t.look+(floor(abs(t.rotation)*17)&1);if(!kinds.has(k))kinds.set(k,[]);kinds.get(k).push(t)}
  for(const [id,trees] of kinds){
   const kind=KINDS[id.slice(0,-1)],seed=id.charCodeAt(1)*131+id.charCodeAt(id.length-1)*977,shapes=[false,true].map(far=>kind.make(seed,far).map(m=>m.p.length?m.done():null))
+  if(id.startsWith('Bash'))for(const [g] of shapes){const c=g.attributes.color;for(let i=0;i<c.count;i++)c.setXYZ(i,c.getX(i)*.95,c.getY(i)*1.35,c.getZ(i)*.55);g.attributes.uv.array.forEach((v,i,a)=>a[i]=v*.2)}
   const g=shapes[0].find((s,i)=>i===1&&s)||shapes[0][0];g.computeBoundingBox();const metrics={height:g.boundingBox.max.y,min:[0,0,0]}
   for(let level=0;level<4;level++)for(const part of [0,1]){
    const geom=shapes[level>1?1:0][part];if(!geom)continue
@@ -158,23 +174,40 @@ export function plantFlora(scene,stock,groups){
 const lot=(x,z,k=0)=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-floor(v)}
 const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*PI+.3,S=new V(cos(a),0,sin(a)),F=new V(-sin(a),0,cos(a)).multiplyScalar(lean*(i%2?1:-1)),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const k=j?1.05:.42;ids.push(m.add(S.clone().multiplyScalar(e*w*.5).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(e*S.x*.15,1,e*S.z*.15).normalize(),at(t,.5+e*.5,1-j),k))}m.quad(...ids)}return m.done()}
 // Short grass of yards and open ground (nature.js sows it).
-export const turf=here?cross(3,.62,.27,TILE.grass,.07):null
-const SQ=20,REACH=[24,32,42,52,62],squares=new Map(),beds={};let ask=null,wasAt=new V(1e9,0,0),wasQ=-1
-export function verges(scene,roads,line,test){
- ask=test
- for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.72){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',cross(3,1,.62,TILE.grass,.12),6400],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260]]){const o=new T.InstancedMesh(g,herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+export const turf=here?cross(5,.46,.2,TILE.grass,.09):null
+// Undergrowth: a heap of leaves as high as a man, dark inside.
+function jhop(n,R,H,size){const r=chance(77+n),m=mesh(),heart=new V(0,H*.3,0),far=max(R,H);for(let i=0;i<n;i++){const a=i*2.39996,e=r(),lump=1+.22*sin(a*2.3)+.14*sin(e*9+a),N=new V(cos(a)*(1.05-e*.6),.08+e*1.1,sin(a)*(1.05-e*.6)).normalize(),q=new V(N.x*R*lump,N.y*H*lump,N.z*R*lump).multiplyScalar(.66+.34*r()).add(new V(0,.2,0)),k=N.clone().add(new V(r()-.5,r()*.7-.2,r()-.5)).normalize(),x=new V(r()-.5,r()-.5,r()-.5).cross(k).normalize(),y=new V().crossVectors(k,x),s=size*(.75+.5*r()),g=r();m.card(q,x,y,s,s,TILE.leaf,heart,far,.66+.42*r(),[.58+.3*g,.78+.2*g,.5])}return m.done()}
+// Water hyacinth (কচুরিপানা): rosettes of round leaves lying close on the water.
+function pana(){const r=chance(19),m=mesh();for(let i=0;i<15;i++){const a=i*2.39996,d=.08+.5*Math.sqrt(i/15),t=.5+.5*r(),x=new V(-sin(a),0,cos(a)),y=new V(cos(a)*t,.55,sin(a)*t).normalize();m.card(new V(cos(a)*d,.10+.10*r(),sin(a)*d),x,y,.34,.34,TILE.kochu,new V(0,-.6,0),1,.8+.4*r(),[.58,.70,.50])}
+ for(let i=0;i<2;i++){const a=i*2+.6;m.card(new V(.2*cos(a),.33,.2*sin(a)),new V(cos(a),0,sin(a)),new V(0,1,0),.16,.24,TILE.ful,new V(0,0,0),.5,1.1,[1.05,.75,1.6])}return m.done()}
+// Kans grass (কাশফুল): long bent blades and pale plumes, on the banks of rivers.
+function kash(){const r=chance(41),m=mesh();for(let i=0;i<11;i++){const a=i*2.39996,h=.9+.8*r(),b=.35+.5*r(),S=new V(-sin(a),0,cos(a)),P=[];for(let j=0;j<4;j++){const t=j/3;P.push(new V(cos(a)*(.1+b*t*t),h*t*(1-.18*t),sin(a)*(.1+b*t*t)))}m.strip(P,()=>S,.34,TILE.grass,()=>new V(0,1,0),t=>.4+.6*t,0,[.95,.9,.55])}
+ for(let i=0;i<8;i++){const a=i*2.39996+.7,h=1.7+.7*r(),b=.25+.35*r(),S=new V(-sin(a),0,cos(a)),at=t=>new V(cos(a)*(.05+b*t*t),h*t-.08*t*t,sin(a)*(.05+b*t*t));m.strip([at(0),at(.4),at(.75)],()=>S,.035,[1100,300,60,200],()=>new V(0,1,0),t=>.7+.3*t,0,[1.1,1.05,.7]);m.strip([at(.7),at(.8),at(.9),at(1).add(new V(cos(a)*.1,-.03,sin(a)*.1))],()=>S,.17,TILE.frond,()=>new V(0,1,0),()=>1.5,0,[2.7,1.75,3.6])}return m.done()}
+const SQ=20,REACH=[24,32,42,52,62],FAR=[56,78,104,134,164],squares=new Map(),beds={};let ask=null,wasAt=new V(1e9,0,0),wasQ=-1
+let thick=()=>true
+export function verges(scene,roads,line,test,shore=[],open=()=>false){
+ ask=test;thick=(x,z)=>!open(x,z)
+ for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
+ for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
+ for(const [k,g,n] of [['grass',cross(4,.66,.52,TILE.grass,.14),8600],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260],['jhop',jhop(70,1.0,1.05,.6),620],['bon',jhop(150,2.7,3.1,1.15),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
 }
 const spot=new T.Object3D(),tone=new T.Color()
 function sow(s){ // what grows in one square is found out once, when he comes near
- const out={grass:[],kochu:[],ful:[]},a=s.at
+ const out={grass:[],kochu:[],ful:[],jhop:[],kash:[],bon:[],pana:[]},a=s.at
  for(let i=0;i<a.length;i+=5)for(const e of [-1,1])for(let row=0;row<6;row++){
   const [X,Z,u,w,W]=[a[i],a[i+1],a[i+2],a[i+3],a[i+4]],k=lot(X*3+row,Z*3+e),o=e*(W/2+.12+row*.62+.5*k),x=X+w*o+u*(lot(X,Z,row)-.5)*.8,z=Z-u*o+w*(lot(X,Z,row)-.5)*.8
   if(lot(x,z,5)<[.05,.1,.2,.34,.52,.72][row])continue
   const y=ask(x,z);if(y===null)continue
   const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.7+.6*lot(x,z,8)):.55+.4*lot(x,z,8)
   spot.position.set(x,y,z);spot.rotation.set(0,lot(x,z,9)*6.3,0);spot.scale.set(kind==='grass'?.8+.5*lot(x,z,3):h,h,kind==='grass'?.8+.5*lot(x,z,3):h);spot.updateMatrix()
-  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.62+.22*g+.12*c,.74+.12*g,.5+.12*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
+  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.60+.20*g+.12*c,.78+.12*g,.46+.12*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
+ }
+ for(const [x,y,z,wet] of s.shore||[]){const k=.75+.6*lot(x,z,31);spot.position.set(x,y-.06,z);spot.rotation.set(0,lot(x,z,32)*6.3,0);spot.scale.set(k,k,k);spot.updateMatrix();const g=lot(x,z,33);tone.setRGB(.8+.25*g,.8+.2*g,.72+.2*g);out[wet?'pana':'kash'].push([x,z,spot.matrix.clone(),tone.clone()])}
+ for(let band=0;band<3;band++)for(let i=0;i<a.length;i+=[15,25,35][band])for(const e of [-1,1]){
+  const [X,Z,u,w,W]=[a[i],a[i+1],a[i+2],a[i+3],a[i+4]],o=e*(W/2+[3.9,7.6,13][band]+[1.9,3.4,6][band]*lot(X,Z,21+band)),x=X+w*o,z=Z-u*o,big=[1,.72,1][band]*(.7+.6*lot(x,z,23))
+  if(sin(x*.071+1.7*sin(z*.043))+.6*sin(z*.13+x*.05)<[.35,-.25,-.6][band]||lot(x,z,22)<.22)continue
+  const q=[1.3,3.2,3.2][band]*big;if(!thick(x,z)||[[0,0],[q,0],[-q,0],[0,q],[0,-q],[q*.7,q*.7],[-q*.7,q*.7],[q*.7,-q*.7],[-q*.7,-q*.7]].some(([b,c])=>ask(x+b,z+c)===null))continue
+  const k=big,g=lot(x,z,24);spot.position.set(x,ask(x,z)-.05,z);spot.rotation.set(0,lot(x,z,25)*6.3,0);spot.scale.set(k*1.15,k*(.9+.25*g),k*1.15);spot.updateMatrix();tone.setRGB(.8+.3*g,.85+.2*g,.75);out[band?'bon':'jhop'].push([x,z,spot.matrix.clone(),tone.clone()])
  }
  return out
 }
@@ -182,11 +215,11 @@ export function streamVerges(cam,q){
  if(!ask)return
  const p=cam.position,R=REACH[q];if(p.y>60){for(const o of Object.values(beds))o.visible=false;wasQ=-1;return}
  if(q===wasQ&&p.distanceToSquared(wasAt)<9)return
- wasQ=q;wasAt.copy(p);const n={grass:0,kochu:0,ful:0};let left=6
- const i0=floor((p.x-R)/SQ),i1=floor((p.x+R)/SQ),j0=floor((p.z-R)/SQ),j1=floor((p.z+R)/SQ),near=[]
+ wasQ=q;wasAt.copy(p);const n={grass:0,kochu:0,ful:0,jhop:0,kash:0,bon:0,pana:0};let left=6
+ const F=FAR[q],i0=floor((p.x-F)/SQ),i1=floor((p.x+F)/SQ),j0=floor((p.z-F)/SQ),j1=floor((p.z+F)/SQ),near=[]
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const s=squares.get(i*4096+j);if(s)near.push([hypot(s.x-p.x,s.z-p.z),s])}
  near.sort((a,b)=>a[0]-b[0])
  for(const [d,s] of near){if(!s.sown){if(left--<=0){wasQ=-1;continue}s.sown=sow(s)}
-  for(const k in n)for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);if(f>R*.75)for(let j=4;j<7;j++)o.instanceMatrix.array[n[k]*16+j]*=max(.05,(R-f)/(R*.25));c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}
+  for(const k in n){const R=k==='bon'?FAR[q]:k==='jhop'||k==='kash'||k==='pana'?FAR[q]*.7:REACH[q];if(d>R+15)continue;for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);if(f>R*.75)for(let j=4;j<7;j++)o.instanceMatrix.array[n[k]*16+j]*=max(.05,(R-f)/(R*.25));c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}}
  for(const k in n){const o=beds[k];o.count=n[k];o.visible=n[k]>0;for(const a of [o.instanceMatrix,o.instanceColor]){a.clearUpdateRanges();a.addUpdateRange(0,n[k]*a.itemSize);a.needsUpdate=true}}
 }

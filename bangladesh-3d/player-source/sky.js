@@ -60,7 +60,7 @@ let sky = new T.Mesh(
 void main(){
 vec3 d=normalize(wp);
 float y=max(0.,d.y),r=length(d-sunDir);
-float air=exp(-y*7.9);
+float air=exp(-y*mix(3.6,2.2,dull));
 float glow=exp(-r*4.);
 vec3 c=mix(zenith,haze,air);
 c+=power*mix(vec3(1.,.31,.085),lightCol*.55,dull)*(.56*glow+.0035/(r*r+.001));
@@ -74,7 +74,7 @@ if(y>.004){
   float t=float(i)/5.;
   vec2 q=uv*(1.+.095*t);
   float density=fb(q+vec2(.015*t,-.016*t))-.55-.21*(t-.55)*(t-.55);
-  float a=(1.-exp(-max(0.,density)*5.2))*smoothstep(.008,.084,y);
+  float a=mix(.42,.10,dull)*(1.-exp(-max(0.,density)*3.4))*smoothstep(.008,.084,y);
   float edge=clamp(.5+7.*(density-fb(q+sunDir.xz*.09)+.48),0.,1.);
   vec3 light=mix(zenith*.62+haze*.18,haze*.85+lightCol*power*(.24+.72*glow),edge*(1.-t*.48));
   cloudLight+=a*trans*light;
@@ -244,10 +244,10 @@ water.name = "surface";
 sky.name = "atmosphere";
 scene.add(sheet);scene.add(water);
 export const climates = {
-  Sunset: [0.076, 0xffb45e, 6, 0xd9954e, 0x8a6a62, 0.0085, 0.36, 0.35],
-  Daylight: [0.78, 0xfff1d8, 3.1, 0xcfd8d6, 0x6f97b8, 0.0085, 0.54, 0.12],
-  Sunrise: [0.11, 0xffd9a2, 2.6, 0xe6dcc6, 0x9fb0bd, 0.013, 0.43, 0.85],
-  Fog: [0.28, 0xfff0dc, 1.2, 0xcdd3d4, 0xaab4ba, 0.021, 0.5, 0.9],
+  Sunset: [0.076, 0xffbf74, 5, 0xd6a164, 0x9b8474, 0.0098, 0.38, 0.5],
+  Daylight: [0.78, 0xfff1d8, 3.1, 0xd3dad8, 0x8fa9bb, 0.0092, 0.54, 0.20],
+  Sunrise: [0.11, 0xffd9a2, 2.6, 0xe2d3b2, 0xb3b6b0, 0.012, 0.43, 0.8],
+  Fog: [0.28, 0xfff0dc, 1.2, 0xc4cdd3, 0xa3b1bc, 0.019, 0.5, 0.9],
   Rain: [0.4, 0xcfdfff, 0.55, 0x7f8c97, 0x48566b, 0.014, 0.29, 0.15],
   Night: [0.26, 0x9fc0ff, 0.34, 0x2b4270, 0x0a1430, 0.0085, 0.045, 0.35],
 };
@@ -311,7 +311,7 @@ export function climate(name) {
   uniforms.zenith.value.set(z);
   uniforms.lightCol.value.set(c);
   uniforms.power.value = b * 2;
-  scene.fog = new T.FogExp2(name === "Sunset" ? 0xb69e96 : f, d);
+  scene.fog = new T.FogExp2(name === "Sunset" ? 0xc2a27c : f, d);
 }
 climate(weather);
 const toSun = new V(), across = new V(), along = new V(), nudge = new V();

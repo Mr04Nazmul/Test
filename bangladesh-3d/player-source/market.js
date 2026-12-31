@@ -38,11 +38,28 @@ function pbr(name, amt) {
   return m;
 }
 const brick = pbr("brick", 0.022),
-  lime = pbr("lime", 0.012),
+  lime = pbr("deyal", 0.012),
   sheet = pbr("sheet", 0.006),
   earth = pbr("earth", 0.033),
   plank = pbr("plank", 0.005),
   moss = pbr("moss", 0.03);
+// Rain runs down whitewash, and green climbs up it from the ground.
+lime.onBeforeCompile = (s) => {
+  s.vertexShader = "varying vec3 stand;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+ #ifdef USE_INSTANCING
+ stand=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+ #else
+ stand=(modelMatrix*vec4(position,1.)).xyz;
+ #endif`);
+  s.fragmentShader = "varying vec3 stand;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+ #ifdef USE_MAP
+ {float along=stand.x+stand.z,run=texture2D(map,vec2(along*.21,stand.y*.016)).g,blot=texture2D(map,vec2(along,stand.y)*.057+.3).g;
+ float damp=(1.-smoothstep(2.1,2.42+1.6*max(0.,.86-blot),stand.y))*step(1.2,stand.y);
+ diffuseColor.rgb*=mix(1.,.66,smoothstep(.79,.66,run))*mix(1.,.80,smoothstep(.80,.70,blot));
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.47,.33),damp*.85);}
+ #endif`);
+};
+lime.customProgramCacheKey = () => "deyal";
 // The scan is of a red wood; ours has weathered to brown grey.
 plank.color.setRGB(0.84, 1.03, 1.14);
 const packets = Array.from(
