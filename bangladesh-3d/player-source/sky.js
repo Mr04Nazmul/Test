@@ -30,7 +30,9 @@ new RGBELoader().load("./dawn.hdr", (t) => {
   t.mapping = T.EquirectangularReflectionMapping;
   scene.environment = handOver(t);
 });
+const akash=new T.TextureLoader().load('./akash.webp');akash.colorSpace=T.SRGBColorSpace;akash.wrapS=T.RepeatWrapping
 const uniforms = {
+  akash:{value:akash},
   clock: time,
   sunDir: { value: new V() },
   haze: { value: new T.Color() },
@@ -56,7 +58,7 @@ let sky = new T.Mesh(
     vertexShader: `varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
     fragmentShader:
       noise +
-      `
+      `uniform sampler2D akash;
 void main(){
 vec3 d=normalize(wp);
 float y=max(0.,d.y),r=length(d-sunDir);
@@ -65,21 +67,11 @@ float glow=exp(-r*4.);
 vec3 c=mix(zenith,haze,air);
 c+=power*mix(vec3(1.,.31,.085),lightCol*.55,dull)*(.56*glow+.0035/(r*r+.001));
 if(y>.004){
- // Sample the cloud deck at successively higher altitudes, integrating
- // transmittance towards the light through each slab.
- vec2 uv=d.xz/(y+.16)*1.17+clock*vec2(.004,.001);
- float trans=1.;
- vec3 cloudLight=vec3(0.);
- for(int i=0;i<6;i++){
-  float t=float(i)/5.;
-  vec2 q=uv*(1.+.095*t);
-  float density=fb(q+vec2(.015*t,-.016*t))-.55-.21*(t-.55)*(t-.55);
-  float a=mix(.42,.10,dull)*(1.-exp(-max(0.,density)*3.4))*smoothstep(.008,.084,y);
-  float edge=clamp(.5+7.*(density-fb(q+sunDir.xz*.09)+.48),0.,1.);
-  vec3 light=mix(zenith*.62+haze*.18,haze*.85+lightCol*power*(.24+.72*glow),edge*(1.-t*.48));
-  cloudLight+=a*trans*light;
-  trans*=1.-a;
- }
+ // Clouds from a photograph of a real sky (Poly Haven, CC0), lit by the hour.
+ vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5+clock*.00035,.004+.992*asin(min(1.,y))/1.5707963);
+ vec3 ph=textureGrad(akash,uv,vec2(.0005,0.),vec2(0.,.001)).rgb;float top=max(ph.r,max(ph.g,ph.b)),white=min(1.,ph.r/max(.02,ph.b));
+ float a=smoothstep(.42,.92,white)*mix(.95,.55,dull)*smoothstep(.0,.10,y),trans=1.-a;
+ vec3 cloudLight=a*mix(zenith*.7+haze*.12,haze*.80+lightCol*power*(.20+.72*glow),smoothstep(.22,.95,top));
  c=c*trans+cloudLight+power*mix(vec3(.82,.16,.039),lightCol*.42,dull)*exp(-r*3.3)*exp(-y*2.5);
  c+=power*lightCol*(.0025/(r*r+.0008))*(.23+.77*trans);
  c+=lightCol*power*(1.-smoothstep(.015,.017,r))*(5.+20.*trans);
@@ -245,7 +237,7 @@ sky.name = "atmosphere";
 scene.add(sheet);scene.add(water);
 export const climates = {
   Sunset: [0.076, 0xffbf74, 5, 0xd6a164, 0x9b8474, 0.0098, 0.38, 0.5],
-  Daylight: [0.78, 0xfff1d8, 3.1, 0xd3dad8, 0x8fa9bb, 0.0092, 0.54, 0.20],
+  Daylight: [0.78, 0xfff0d2, 3.7, 0xcfdce0, 0x5d8dbd, 0.0062, 0.5, 0.12],
   Sunrise: [0.11, 0xffd9a2, 2.6, 0xe2d3b2, 0xb3b6b0, 0.012, 0.43, 0.8],
   Fog: [0.28, 0xfff0dc, 1.2, 0xc4cdd3, 0xa3b1bc, 0.019, 0.5, 0.9],
   Rain: [0.4, 0xcfdfff, 0.55, 0x7f8c97, 0x48566b, 0.014, 0.29, 0.15],

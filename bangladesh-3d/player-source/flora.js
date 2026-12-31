@@ -5,6 +5,7 @@
 import * as T from 'three'
 import {airUniforms,airCode,airTree as swaying,airStalk} from './wind.js'
 import {clearView,liftCode} from './sight.js'
+import kath from './kath.js'
 import {press,presses,trodden,aside,wader} from './real.js'
 // These grow to their own height: no crown is raised on a stretched trunk.
 const airTree=k=>swaying(k).replace(liftCode,'')
@@ -12,11 +13,14 @@ const {sin,cos,PI,min,max,abs,hypot,sqrt,floor}=Math,V=T.Vector3
 const chance=seed=>()=>((seed=Math.imul(seed^seed>>>15,2246822519)+0x9e3779b9|0)>>>0)/4294967296
 // Where things lie in gachpala.webp, in pixels of 2048 x 1024: x, y, width, height.
 export const TILE={twigs:[0,0,256,1024],frond:[256,0,256,1024],leaf:[512,0,512,512],bloom:[512,512,512,512],grass:[1024,0,512,512],bera:[1536,0,512,512],kochu:[1024,512,512,512],ful:[1536,512,512,512]}
-const at=([x,y,w,h],u,v)=>[(x+1.5+u*(w-3))/2048,1-(y+1.5+v*(h-3))/1024] // v from above down
+const at=([x,y,w,h,H=1024],u,v)=>[(x+1.5+u*(w-3))/2048,1-(y+1.5+v*(h-3))/H] // v from above down
 const load=(id,color=true)=>{const t=new T.TextureLoader().load('./'+id);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
 const here=typeof document!=='undefined'
 export const sheet=here?load('gachpala.webp'):null
-if(sheet)sheet.wrapS=sheet.wrapT=T.ClampToEdgeWrapping
+// dal.webp: sprays cut out of scanned trees; dur.webp: those trees whole, from eight sides.
+const dal=here?load('dal.webp'):null,dur=here?load('dur.webp'):null
+for(const t of [sheet,dal,dur])if(t)t.wrapS=t.wrapT=T.ClampToEdgeWrapping
+const spray=(row,i)=>[i*512,row*512,512,512,2560]
 // Small pictures of leaves lose their edges; what is left is taken for more.
 const edge=`#include <map_fragment>
  {vec2 px=fwidth(vMapUv)*vec2(2048.,1024.);diffuseColor.a*=1.+.28*max(0.,log2(max(px.x,px.y)));}`
@@ -26,18 +30,18 @@ const through=`#include <lights_fragment_end>
  {float s=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
   reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.035+.13*s);}
  #endif`
-const green=(wind,tree)=>{
- const m=new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
+const green=(wind,tree,map=sheet)=>{
+ const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
  m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}s.vertexShader=(tree?'':presses)+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)
   if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.45+.42,instanceColor.g*.3+.58,.9);\n#endif')
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge).replace('#include <lights_fragment_end>',through)
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',map===dal?edge.replace('1024.','2560.'):edge).replace('#include <lights_fragment_end>',through)
    // Both sides of a leaf are lit as the crown is, not as the card.
    .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
   clearView(s)}
- m.customProgramCacheKey=()=>'pata'+wind.length+!!tree;m.userData.preserve=true;return m
+ m.customProgramCacheKey=()=>'pata'+wind.length+!!tree+(map===dal);m.userData.preserve=true;return m
 }
 const plainWind=airStalk(.17,1.4)+trodden+aside
-export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null
+export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null,dalpata=here?green(airTree(.05),true,dal):null,lota=here?green(plainWind,false,dal):null
 // Bamboo fences: the same sheet, but they stand still.
 export const bera=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.5,side:T.DoubleSide}):null
 if(bera)bera.userData.preserve=true
@@ -56,13 +60,13 @@ const wood=(map,nor,key)=>{
 }
 export const bark=here?wood('chhal.jpg','chhal_nor.jpg','a'):null,scales=here?wood('khejur.jpg',null,'b'):null
 const shade=(map,wind,leafy)=>{const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:map?.45:0,side:T.DoubleSide});m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)};m.customProgramCacheKey=()=>'patashade'+leafy;return m}
-export const leafShade=here?shade(sheet,airTree(.05),1):null,woodShade=here?shade(null,airTree(0),0):null
+export const leafShade=here?shade(sheet,airTree(.05),1):null,dalShade=here?shade(dal,airTree(.05),2):null,woodShade=here?shade(null,airTree(0),0):null
 
 // ---- how they grow ----------------------------------------------------------
 function mesh(){
  const p=[],n=[],u=[],c=[],ix=[]
  const add=(P,N,U,k,g=k,b=k)=>{p.push(P.x,P.y,P.z);n.push(N.x,N.y,N.z);u.push(U[0],U[1]);c.push(k,g,b);return p.length/3-1}
- return {p,add,quad(a,b,d,e){ix.push(a,b,d,a,d,e)},
+ return {p,add,tri(a,b,d){ix.push(a,b,d)},quad(a,b,d,e){ix.push(a,b,d,a,d,e)},
   // A limb along points, each [x, y, z, radius]. The foot spreads into roots.
   limb(pts,sides,roots=0,tone=1){
    const P=pts.map(q=>new V(q[0],q[1],q[2]));let dir=new V(),x=new V(1,0,0),z=new V(),long=0,last=null
@@ -74,7 +78,7 @@ function mesh(){
   },
   // Cards of leaves, lit as part of the round crown about `heart`.
   card(o,right,up,w,h,t,heart,R,tone=1,rgb=[1,1,1]){
-   const ids=[];for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){const P=o.clone().addScaledVector(right,(i-.5)*w).addScaledVector(up,(j-.5)*h),N=P.clone().sub(heart),deep=min(1,N.length()/R);N.normalize();N.y+=.35;N.normalize();const k=tone*(.42+.62*deep*deep)*(.86+.14*N.y);ids.push(add(P,N,at(t,i,1-j),k*rgb[0],k*rgb[1],k*rgb[2]))}
+   const ids=[];for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){const P=o.clone().addScaledVector(right,(i-.5)*w).addScaledVector(up,(j-.5)*h),N=P.clone().sub(heart),deep=min(1,N.length()/R);N.normalize();N.y+=.35;N.normalize();const k=tone*(.50+.54*deep*deep)*(.86+.14*N.y);ids.push(add(P,N,at(t,i,1-j),k*rgb[0],k*rgb[1],k*rgb[2]))}
    this.quad(...ids)
   },
   // A strip of a picture along points; `side` is across, given per point.
@@ -145,6 +149,39 @@ function bash(seed,far){
  return [w,l]
 }
 // Green poles: the colour goes on after the bark is made.
+// ---- trees from scans ---------------------------------------------------------
+const bytes=t=>{const s=atob(t),a=new Uint8Array(s.length);for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i);return a.buffer}
+// [name in kath.js, row in dal.webp, half the width of a spray, size against the plan, tone]
+const SCANS={Koroi:['koroi',0,1.25,1.32,[.62,.70,.60]],Aam:['aam',1,.55,1.08,[.74,.80,.70]],Jhau:['mehgoni',2,.42,1.2,[.80,.86,.74]],Krishnachura:['koroi',4,1.25,1.25,[.78,.70,.62]]}
+function scanned(id,low){
+ const [name,row,half,,rgb]=SCANS[id],K=kath[name],q=K.S/32767,r=chance(id.length*77+low),scale=8.5/K.size[1]/1.5,w=mesh(),l=mesh()
+ const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=new Uint16Array(bytes(K.wood[low][2])),made=new Map()
+ for(let i=0;i<I.length;i+=3){ // the bark is laid on from the side each face looks to
+  let a=[0,0,0];for(let k=0;k<3;k++)for(let e=0;e<3;e++)a[e]+=N[I[i+k]*3+e];a=a.map(abs);const ax=a[0]>a[2]?(a[1]>a[0]*1.6?1:0):a[1]>a[2]*1.6?1:2,ids=[]
+  for(let k=0;k<3;k++){const v=I[i+k],key=v*3+ax;if(!made.has(key)){const p=new V(P[v*3]*q,P[v*3+1]*q,P[v*3+2]*q),U=[[p.z,p.y],[p.x,p.z],[p.x,p.y]][ax].map(t=>t*scale);made.set(key,w.add(p,new V(N[v*3],N[v*3+1],N[v*3+2]).normalize(),U,.62+.38*min(1,p.y/K.size[1]*5)))}ids.push(made.get(key))}
+  w.tri(...ids)
+ }
+ const A=new Int16Array(bytes(K.at)),C=[];for(let i=0;i<A.length;i+=3)C.push(new V(A[i]*q,A[i+1]*q,A[i+2]*q))
+ const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
+ const step=low?1.5:1,size=half*2*(low?1.42:1.12)
+ for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.15+r()*.75,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
+  l.card(c,r()<.5?x:x.negate(),y,s,s,spray(row,floor(r()*4)),heart,R,k,rgb)}
+ return [w,l]
+}
+// Far off a tree is its own photograph, from the side one looks at it.
+const picture=here?new T.MeshLambertMaterial({map:dur,alphaTest:.42,side:T.DoubleSide}):null
+if(picture){picture.userData.preserve=true;picture.customProgramCacheKey=()=>'dur';picture.onBeforeCompile=s=>{
+ s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`vec3 X=normalize(instanceMatrix[0].xyz),Z=normalize(instanceMatrix[2].xyz),to=cameraPosition-instanceMatrix[3].xyz;
+  vec2 l=normalize(vec2(dot(to,X),dot(to,Z))+1e-5);float side=mod(floor(atan(l.x,l.y)/.7853982+.5),8.),tip=.75*atan(max(0.,to.y-8.),length(to.xz));
+  vec3 transformed=vec3(l.y,0.,-l.x)*position.x+(vec3(0.,cos(tip),0.)-vec3(l.x,0.,l.y)*sin(tip))*position.y;
+  vMapUv=vec2((side+.01+uv.x*.98)/8.,uv.y);
+  vNormal=normalize((viewMatrix*vec4(normalize(to)*.35+vec3(0.,.9,0.)+(X*l.y-Z*l.x)*(uv.x-.5)*1.2,0.)).xyz);`)
+  .replace('#include <color_vertex>','vColor=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\nvColor=vec3(mod(instanceColor.r,2.)*.45+.42,instanceColor.g*.3+.58,.9);\n#endif')
+ s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge.replace('1024.','1280.')).replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+ clearView(s)}}
+function upright(id){const [name,row]=SCANS[id],h=kath[name].half,g=new T.BufferGeometry(),v=y=>1-(row+1-y)/5
+ g.setAttribute('position',new T.Float32BufferAttribute([-h,0,0,h,0,0,h,2*h,0,-h,2*h,0],3));g.setAttribute('normal',new T.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,v(.004),1,v(.004),1,v(.996),0,v(.996)],2));g.setIndex([0,1,2,0,2,3]);g.computeBoundingSphere();return g}
+
 export const KINDS={
  Jhau:{bark:'bark',make:(s,far)=>weeping(s,far)},
  Khejur:{bark:'scales',make:(s,far)=>khejur(s,far)},
@@ -156,15 +193,16 @@ export const KINDS={
 }
 const LOW=20 // metres from which the simple shape does
 export function plantFlora(scene,stock,groups){
- const kinds=new Map();for(const t of stock)if(t.look){const k=t.look+(floor(abs(t.rotation)*17)&1);if(!kinds.has(k))kinds.set(k,[]);kinds.get(k).push(t)}
+ const kinds=new Map();for(const t of stock)if(t.look){const k=t.look+(SCANS[t.look]?0:floor(abs(t.rotation)*17)&1);if(!kinds.has(k))kinds.set(k,[]);kinds.get(k).push(t)}
  for(const [id,trees] of kinds){
-  const kind=KINDS[id.slice(0,-1)],seed=id.charCodeAt(1)*131+id.charCodeAt(id.length-1)*977,shapes=[false,true].map(far=>kind.make(seed,far).map(m=>m.p.length?m.done():null))
+  const type=id.slice(0,-1),kind=KINDS[type],scan=SCANS[type],seed=id.charCodeAt(1)*131+id.charCodeAt(id.length-1)*977,shapes=[0,1].map(far=>(scan?scanned(type,far):kind.make(seed,!!far)).map(m=>m.p.length?m.done():null))
   if(id.startsWith('Bash'))for(const [g] of shapes){const c=g.attributes.color;for(let i=0;i<c.count;i++)c.setXYZ(i,c.getX(i)*.95,c.getY(i)*1.35,c.getZ(i)*.55);g.attributes.uv.array.forEach((v,i,a)=>a[i]=v*.2)}
-  const g=shapes[0].find((s,i)=>i===1&&s)||shapes[0][0];g.computeBoundingBox();const metrics={height:g.boundingBox.max.y,min:[0,0,0]}
+  const g=shapes[0].find((s,i)=>i===1&&s)||shapes[0][0];g.computeBoundingBox();const metrics={height:scan?kath[scan[0]].size[1]/scan[3]:g.boundingBox.max.y,min:[0,0,0]},far=scan&&upright(type)
   for(let level=0;level<4;level++)for(const part of [0,1]){
-   const geom=shapes[level>1?1:0][part];if(!geom)continue
-   const batch=new T.InstancedMesh(geom,part?leaves:kind.bark==='scales'?scales:bark,trees.length)
-   batch.name='stand/Gach '+id+(part?'Leaf':'Wood');batch.count=0;batch.frustumCulled=false;batch.castShadow=level<3;batch.receiveShadow=true;batch.customDepthMaterial=part?leafShade:woodShade
+   if(far&&level>1&&!part)continue
+   const flat=far&&level>1,geom=flat?far:shapes[scan?level:level>1?1:0][part];if(!geom)continue
+   const batch=new T.InstancedMesh(geom,flat?picture:part?scan?dalpata:leaves:kind.bark==='scales'?scales:bark,trees.length)
+   batch.name='stand/Gach '+id+(part?'Leaf':'Wood');batch.count=0;batch.frustumCulled=false;batch.castShadow=level<3&&!flat;batch.receiveShadow=!flat;batch.customDepthMaterial=part?scan?dalShade:leafShade:woodShade
    batch.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(batch);groups.push({trees,parts:[{batch,source:new T.Matrix4()}],level,metrics,native:true})
   }
  }
@@ -174,9 +212,12 @@ export function plantFlora(scene,stock,groups){
 const lot=(x,z,k=0)=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-floor(v)}
 const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*PI+.3,S=new V(cos(a),0,sin(a)),F=new V(-sin(a),0,cos(a)).multiplyScalar(lean*(i%2?1:-1)),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const k=j?1.05:.42;ids.push(m.add(S.clone().multiplyScalar(e*w*.5).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(e*S.x*.15,1,e*S.z*.15).normalize(),at(t,.5+e*.5,1-j),k))}m.quad(...ids)}return m.done()}
 // Short grass of yards and open ground (nature.js sows it).
-export const turf=here?cross(5,.46,.2,TILE.grass,.09):null
+// Little pieces strewn over a patch, so that no tuft is a star from above.
+const patch=(n,R,w,h,seed=5)=>{const r=chance(seed),m=mesh();for(let i=0;i<n;i++){const a=r()*6.283,d=R*Math.sqrt((i+.5)/n),b=i*2.4,k=.7+.6*r(),S=new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),F=new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.5),flip=r()<.5,u0=flip?1:0,u1=flip?0:1,c=new V(cos(b)*d,0,sin(b)*d),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(c.clone().addScaledVector(S,e).addScaledVector(F,j).add(new V(0,j*h*k-.02,0)),new V(0,1,0),at(TILE.grass,e<0?u0:u1,1-j*.96),j?1.05:.6));m.quad(...ids)}return m.done()}
+export const turf=here?patch(9,.46,.30,.23):null
 // Undergrowth: a heap of leaves as high as a man, dark inside.
-function jhop(n,R,H,size){const r=chance(77+n),m=mesh(),heart=new V(0,H*.3,0),far=max(R,H);for(let i=0;i<n;i++){const a=i*2.39996,e=r(),lump=1+.22*sin(a*2.3)+.14*sin(e*9+a),N=new V(cos(a)*(1.05-e*.6),.08+e*1.1,sin(a)*(1.05-e*.6)).normalize(),q=new V(N.x*R*lump,N.y*H*lump,N.z*R*lump).multiplyScalar(.66+.34*r()).add(new V(0,.2,0)),k=N.clone().add(new V(r()-.5,r()*.7-.2,r()-.5)).normalize(),x=new V(r()-.5,r()-.5,r()-.5).cross(k).normalize(),y=new V().crossVectors(k,x),s=size*(.75+.5*r()),g=r();m.card(q,x,y,s,s,TILE.leaf,heart,far,.66+.42*r(),[.58+.3*g,.78+.2*g,.5])}return m.done()}
+function jhop(n,R,H,size){const r=chance(77+n),m=mesh(),heart=new V(0,H*.2,0),far=max(R,H);for(let i=0;i<n;i++){const a=i*2.39996,d=Math.sqrt((i+.4)/n),s=size*(.75+.5*r()),up=new V(cos(a)*d*.45+(r()-.5)*.3,1,sin(a)*d*.45+(r()-.5)*.3).normalize(),F=new V(cos(a+(r()-.5)*2),0,sin(a+(r()-.5)*2)),x=new V().crossVectors(up,F).normalize(),k=i%3?0:max(0,H-s)*(1-d*d)*(.4+.6*r())
+ m.card(new V(cos(a)*d*R,k,sin(a)*d*R).addScaledVector(up,s*.46),x,up,s,s,i%5===4?spray(2,1):spray(3,[1,2,3,2][i%4]),heart,far,.78+.35*r(),[.66,.76,.62])}return m.done()}
 // Water hyacinth (কচুরিপানা): rosettes of round leaves lying close on the water.
 function pana(){const r=chance(19),m=mesh();for(let i=0;i<15;i++){const a=i*2.39996,d=.08+.5*Math.sqrt(i/15),t=.5+.5*r(),x=new V(-sin(a),0,cos(a)),y=new V(cos(a)*t,.55,sin(a)*t).normalize();m.card(new V(cos(a)*d,.10+.10*r(),sin(a)*d),x,y,.34,.34,TILE.kochu,new V(0,-.6,0),1,.8+.4*r(),[.58,.70,.50])}
  for(let i=0;i<2;i++){const a=i*2+.6;m.card(new V(.2*cos(a),.33,.2*sin(a)),new V(cos(a),0,sin(a)),new V(0,1,0),.16,.24,TILE.ful,new V(0,0,0),.5,1.1,[1.05,.75,1.6])}return m.done()}
@@ -189,7 +230,7 @@ export function verges(scene,roads,line,test,shore=[],open=()=>false){
  ask=test;thick=(x,z)=>!open(x,z)
  for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',cross(4,.66,.52,TILE.grass,.14),8600],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260],['jhop',jhop(70,1.0,1.05,.6),620],['bon',jhop(150,2.7,3.1,1.15),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ for(const [k,g,n] of [['grass',patch(9,.5,.52,.5,9),8600],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
 }
 const spot=new T.Object3D(),tone=new T.Color()
 function sow(s){ // what grows in one square is found out once, when he comes near

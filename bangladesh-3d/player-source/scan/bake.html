@@ -1,0 +1,36 @@
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {MeshoptSimplifier as M} from '/meshopt_simplifier.js'
+const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.setClearColor(0,0)
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647
+const V=T.Vector3
+window.bake=async(id,o)=>{
+ await M.ready
+ const g=await new GLTFLoader().loadAsync(`/${id}/${id}.gltf`);g.scene.updateMatrixWorld(true)
+ const cutout=await new T.TextureLoader().loadAsync(`/${id}/textures/${o.alpha}`);cutout.flipY=false;cutout.wrapS=cutout.wrapT=T.RepeatWrapping
+ const parts=[];g.scene.traverse(m=>{if(!m.isMesh||o.only&&!new RegExp(o.only).test(m.name))return;const G=m.geometry.clone().applyMatrix4(m.matrixWorld);parts.push({leaf:new RegExp(o.leaf).test(m.material.name),wood:new RegExp(o.wood).test(m.material.name),geo:G,mat:m.material,name:m.name})})
+ const box=new T.Box3();for(const p of parts){p.geo.computeBoundingBox();box.union(p.geo.boundingBox)}
+ const c=box.getCenter(new V()),lo=box.min.y+(o.ground||0),fx=[0,0,0];for(const p of parts)if(p.wood){const a=p.geo.attributes.position;for(let i=0;i<a.count;i++)if(a.getY(i)>lo&&a.getY(i)<lo+(box.max.y-lo)*.08){fx[0]+=a.getX(i);fx[1]+=a.getZ(i);fx[2]++}}
+ const shift=fx[2]?new V(fx[0]/fx[2],lo,fx[1]/fx[2]):new V(c.x,lo,c.z)
+ if(o.ground)for(const p of parts){const a=p.geo.attributes.position.array,ix=p.geo.index.array,k=[];for(let i=0;i<ix.length;i+=3)if(Math.max(a[ix[i]*3+1],a[ix[i+1]*3+1],a[ix[i+2]*3+1])>lo)k.push(ix[i],ix[i+1],ix[i+2]);p.geo.setIndex(k)}
+ for(const p of parts){p.geo.translate(-shift.x,-shift.y,-shift.z);if(p.leaf){p.mat.transparent=false;p.mat.alphaTest=.4;p.mat.alphaMap=cutout;p.mat.side=T.DoubleSide;p.mat.depthWrite=true}p.mat.metalness=0}
+ box.min.y=lo;box.translate(shift.clone().negate());const size=box.getSize(new V())
+ // where the leaves are
+ const pts=[];for(const p of parts)if(p.leaf){const a=p.geo.attributes.position,ix=p.geo.index.array,n=ix.length/3;p.cen=new Float32Array(n*3);for(let i=0;i<n;i++)for(let e=0;e<3;e++)p.cen[i*3+e]=(a.array[ix[i*3]*3+e]+a.array[ix[i*3+1]*3+e]+a.array[ix[i*3+2]*3+e])/3;for(let i=0;i<Math.min(n,40000/parts.length);i++){const k=Math.floor(rnd()*n);pts.push([p.cen[k*3],p.cen[k*3+1],p.cen[k*3+2]])}}
+ let K=o.k,cs=[];for(let i=0;i<K;i++)cs.push([...pts[Math.floor(rnd()*pts.length)],0])
+ for(let it=0;it<9;it++){const s=cs.map(()=>[0,0,0,0]);for(const q of pts){let b=1e9,j=0;for(let i=0;i<K;i++){const c=cs[i],d=(c[0]-q[0])**2+(c[1]-q[1])**2+(c[2]-q[2])**2;if(d<b){b=d;j=i}}const t=s[j];t[0]+=q[0];t[1]+=q[1];t[2]+=q[2];t[3]++}cs=s.map((t,i)=>t[3]?[t[0]/t[3],t[1]/t[3],t[2]/t[3],t[3]]:cs[i])}
+ const scene=new T.Scene();scene.add(new T.HemisphereLight(0xf2f6ff,0x8f8a68,2.3));const L=new T.DirectionalLight(0xfff4e2,2.2);L.castShadow=true;L.shadow.mapSize.set(4096,4096);L.shadow.bias=-.001;scene.add(L,L.target)
+ const light=(at,r)=>{L.target.position.copy(at);L.position.copy(at).add(new V(.25,1,.35).normalize().multiplyScalar(r*4));Object.assign(L.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:.1,far:r*8});L.shadow.camera.updateProjectionMatrix()}
+ const out={size:size.toArray(),centres:cs.map(c=>c.map(v=>+v.toFixed(3))),chunks:[],views:[],wood:[]}
+ const cut=(p,at,r)=>{const a=p.geo.attributes.position.array,ix=p.geo.index.array,keep=[],rr=r*r;for(let i=0;i<ix.length;i+=3){const k=ix[i]*3,dx=a[k]-at.x,dy=a[k+1]-at.y,dz=a[k+2]-at.z;if(dx*dx+dy*dy+dz*dz<rr)keep.push(ix[i],ix[i+1],ix[i+2])}const g=p.geo.clone();g.setIndex(keep);return g}
+ // Four pieces of the real crown, as pictures.
+ const order=[...cs].sort((a,b)=>b[3]-a[3]);R.setSize(o.px||512,o.px||512,false)
+ for(let n=0;n<4;n++){const q=order[Math.floor((n+.2)*K/(o.pick||14))],at=new V(q[0],q[1],q[2]),r=o.chunk,grp=new T.Group();for(const p of parts){const m=new T.Mesh(cut(p,at,r),p.mat);m.castShadow=m.receiveShadow=true;grp.add(m)}scene.add(grp);light(at,r*1.3)
+  const cam=new T.OrthographicCamera(-r,r,r,-r,.01,r*6),out2=new V(at.x,0,at.z).normalize();if(out2.lengthSq()<.1)out2.set(0,0,1);cam.position.copy(at).addScaledVector(out2,r*3).add(new V(0,r*1.1,0));cam.lookAt(at);R.render(scene,cam);out.chunks.push(R.domElement.toDataURL());scene.remove(grp);grp.children.forEach(m=>m.geometry.dispose())}
+ // The whole of it from eight sides.
+ const all=new T.Group();for(const p of parts){const m=new T.Mesh(p.geo,p.mat);m.castShadow=m.receiveShadow=true;all.add(m)}
+ const half=Math.max(size.y/2,...[box.min.x,box.max.x].flatMap(x=>[box.min.z,box.max.z].map(z=>Math.hypot(x,z))))*(o.fit||.9);out.half=half;scene.add(all);light(new V(0,size.y/2,0),half*1.3)
+ for(let n=0;n<(o.views??8);n++){all.rotation.y=-n*Math.PI/4;const cam=new T.OrthographicCamera(-half,half,half*2,0,.01,half*8);cam.position.set(0,half*.0,half*4);cam.lookAt(0,0,0);R.render(scene,cam);out.views.push(R.domElement.toDataURL())}
+ for(const p of parts)if(p.wood){for(const [lv,want] of (o.trunks&&/trunk|_0[123]$/.test(p.mat.name)?o.trunks:o.boughs||[3000,900]).entries()){const G=p.geo,ix=new Uint32Array(G.index.array),target=Math.min(ix.length,want*3);let [res,err]=M.simplify(ix,G.attributes.position.array,3,target,.08,['Prune']);if(res.length>target*1.6)[res,err]=M.simplifySloppy(ix,G.attributes.position.array,3,null,target,.06);const map=new Map(),P=[],N=[],U=[],I=[];for(const i of res){let k=map.get(i);if(k===undefined){k=P.length/3;map.set(i,k);for(let e=0;e<3;e++){P.push(+G.attributes.position.array[i*3+e].toFixed(3));N.push(+G.attributes.normal.array[i*3+e].toFixed(2))}U.push(+G.attributes.uv.array[i*2].toFixed(4),+G.attributes.uv.array[i*2+1].toFixed(4))}I.push(k)}out.wood.push({lv,name:p.name,mat:p.mat.name,err,P,N,U,I})}}
+ for(const w of out.wood){let a=[9,9,-9,-9];for(let i=0;i<w.U.length;i+=2){a=[Math.min(a[0],w.U[i]),Math.min(a[1],w.U[i+1]),Math.max(a[2],w.U[i]),Math.max(a[3],w.U[i+1])]}w.uv=a}
+ return out}
+window.ready=1</script>
