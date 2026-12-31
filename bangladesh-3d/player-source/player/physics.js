@@ -52,6 +52,11 @@ export async function physics(scene,p){
    const g=o.geometry;g.computeBoundingBox()
    tiles.push({g,surface:o.userData.siteID,b:g.boundingBox.clone(),type:o.name==='ground'?'grass':'road'})
   }
+  // A wall made in one piece, with its openings: the parts of it that are solid.
+  if(o.isInstancedMesh&&o.geometry.userData.solids)for(let i=0;i<o.count;i++){
+   o.getMatrixAt(i,m);const q=new T.Quaternion();m.decompose(new V(),q,new V())
+   for(const [x,y,z,w,h,d] of o.geometry.userData.solids)add(new V(x,y,z).applyMatrix4(m),new V(w,h,d),q,'concrete')
+  }
   if(o.isInstancedMesh&&['BoxGeometry','CylinderGeometry'].includes(o.geometry.type)){
    for(let i=0;i<o.count;i++){
     o.getMatrixAt(i,m)

@@ -309,7 +309,13 @@ export function civic(
       if (door) { out.lineTo(door[0], 0); out.lineTo(door[0], door[3]); out.lineTo(door[0] + door[2], door[3]); out.lineTo(door[0] + door[2], 0); }
       out.lineTo(w / 2, 0); out.lineTo(w / 2, h); out.lineTo(-w / 2, h); out.closePath();
       for (const [x, y, a, b] of holes) if (y) { const p = new T.Path(); p.moveTo(x, y); p.lineTo(x, y + b); p.lineTo(x + a, y + b); p.lineTo(x + a, y); p.closePath(); out.holes.push(p); }
-      slabs.set(key, new T.ExtrudeGeometry(out, { depth: t, bevelEnabled: false }).translate(0, 0, -t / 2));
+      const g = new T.ExtrudeGeometry(out, { depth: t, bevelEnabled: false }).translate(0, 0, -t / 2);
+      // What stops him (player/physics.js): the wall between, below and above the openings.
+      const solids = g.userData.solids = [], part = (x, X, y, Y) => { if (X - x > 0.01 && Y - y > 0.01) solids.push([(x + X) / 2, (y + Y) / 2, 0, X - x, Y - y, t]); };
+      let at = -w / 2;
+      for (const [x, y, a, b] of [...holes].sort((p, q) => p[0] - q[0])) { part(at, x, 0, h); part(x, x + a, 0, y); part(x, x + a, y + b, h); at = x + a; }
+      part(at, w / 2, 0, h);
+      slabs.set(key, g);
     }
     return slabs.get(key);
   }
