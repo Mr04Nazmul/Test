@@ -6,7 +6,7 @@ import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
 import {maath,NEAR,dwindle,turf,agacha,kochugach,bichuti,fuljhar,jhorapata} from "./flora.js"
 import grove from "./grove.js"
-import {press,presses,trodden,aside,wader} from './real.js'
+import {bent,middle,press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
 import layout from './layout.json' with {type:'json'}
 const {sin,cos,abs,hypot,max,min}=Math
@@ -119,7 +119,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   ready=true
   mat.onBeforeCompile=s=>{
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*.37;\n#include <opaque_fragment>')
-   airUniforms(s);s.uniforms.pressed=press;s.uniforms.wader=wader;s.uniforms.reach=NEAR
+   airUniforms(s);s.uniforms.pressed=press;s.uniforms.bent=bent;s.uniforms.middle=middle;s.uniforms.wader=wader;s.uniforms.reach=NEAR
    s.vertexShader='uniform float reach;\n'+presses+airCode+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    `+dwindle()+airStalk(.95,2.4)+trodden+aside)
   }
@@ -162,8 +162,8 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    if(grasses.Short&&kind!==2&&kind!==5&&rand()<.38)kind=d<4?8:sin(u*.5)+cos(v*.45)>1.27?9:7
    const wild=.5+.27*sin(u*.41+1.7*sin(v*.23))+.23*sin(v*.67-u*.19+sin(u*.9))
    // As thin as the trees: small clumps here and there, open ground between them.
-   if(rand()>SPARSE*(wild>.56?1.9:.45))continue
-   const scale=(.69+.74*rand()+.38*density)*(.80+.36*wild)
+   const inside=min(1,max(0,(wild-.38)/.34)),thick=inside*inside*(3-2*inside);if(rand()>SPARSE*(.28+1.82*thick))continue
+   const scale=(.69+.74*rand()+.38*density)*(.80+.36*wild)*(.72+.34*thick)
    if(barren(u,v)||matted(u,v)){rand();rand();rand();continue}
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand(),.70+.85*wild*wild+.3*rand()])
   }

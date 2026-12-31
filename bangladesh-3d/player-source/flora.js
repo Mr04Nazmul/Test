@@ -6,7 +6,7 @@ import * as T from 'three'
 import {airUniforms,airCode,airTree as swaying,airStalk,airFrond} from './wind.js'
 import {clearView,liftCode} from './sight.js'
 import kath from './kath.js'
-import {press,presses,trodden,aside,wader} from './real.js'
+import {bent,middle,press,presses,trodden,aside,wader} from './real.js'
 // These grow to their own height: no crown is raised on a stretched trunk.
 const airTree=k=>swaying(k).replace(liftCode,'')
 const {sin,cos,PI,min,max,abs,hypot,sqrt,floor}=Math,V=T.Vector3
@@ -42,7 +42,7 @@ const through=`#include <lights_fragment_end>
 export const dwindle=(sure=.5)=>`{float own=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);transformed*=1.-smoothstep(.84,1.,distance(cameraPosition.xz,instanceMatrix[3].xz)/(reach*(${sure.toFixed(2)}+${(1-sure).toFixed(2)}*own)));}`
 const green=(wind,tree,map=sheet,reach=null,sure=.5,how=tree?'leaf':'low')=>{
  const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
- m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}if(reach)s.uniforms.reach=reach;s.vertexShader=(tree?'':presses)+(reach?'uniform float reach;\n':'')+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(reach?dwindle(sure):'')+wind)
+ m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.bent=bent;s.uniforms.middle=middle;s.uniforms.wader=wader}if(reach)s.uniforms.reach=reach;s.vertexShader=(tree?'':presses)+(reach?'uniform float reach;\n':'')+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(reach?dwindle(sure):'')+wind)
   if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.42+.34,instanceColor.g*.24+.46,.66);\n#endif')
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',(map===dal?edge.replace('1024.','2560.'):edge)+(tree?sidelong+(map===dal?lace:''):'')).replace('#include <lights_fragment_end>',through+(tree?'\nreflectedLight.directDiffuse*=.80;reflectedLight.indirectDiffuse*=1.45;':''))
    // Both sides of a leaf are lit as the crown is, not as the card.
@@ -266,11 +266,17 @@ const lot=(x,z,k=0)=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return
 const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*PI+.3,S=new V(cos(a),0,sin(a)),F=new V(-sin(a),0,cos(a)).multiplyScalar(lean*(i%2?1:-1)),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const k=j?1.05:.42;ids.push(m.add(S.clone().multiplyScalar(e*w*.5).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(e*S.x*.15,1,e*S.z*.15).normalize(),at(t,.5+e*.5,1-j),k))}m.quad(...ids)}return m.done()}
 // Short grass of yards and open ground (nature.js sows it).
 // Little pieces strewn over a patch, so that no tuft is a star from above.
-const patch=(n,R,w,h,seed=5)=>{const r=chance(seed),m=mesh(),card=(c,S,F,y0,y1,t,N,k0,k1,f)=>{const ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(c.clone().addScaledVector(S,q).addScaledVector(F,j).add(new V(0,j?y1:y0,0)),N,at(t,q<0?f:1-f,1-j*.97),j?k1:k0));m.quad(...ids)}
- for(let i=0;i<n;i++){const b=i*2.4+.5,d=R*Math.sqrt((i+.5)/n)*.9,k=.65+.7*r(),a=r()*6.28,t=.85+.3*r();card(new V(cos(b)*d,0,sin(b)*d),new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.3),-.02,h*k,AG.ghash,new V(0,1,0),.55*t,1.1*t,r()<.5?1:0)}
+// Loose blades stand out of it and beyond its edge, each bowed its own way: no
+// carpet with a rim, but grass that thins out into bare earth.
+const patch=(n,R,w,h,seed=5,loose=22)=>{const r=chance(seed),m=mesh(),card=(c,S,F,y0,y1,t,N,k0,k1,f,foot=1)=>{const ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const g=j?1:foot;ids.push(m.add(c.clone().addScaledVector(S,q*g).addScaledVector(F,j).add(new V(0,j?y1:y0,0)),N,at(t,.5+(q<0?f-.5:.5-f)*g,1-j*.97),j?k1:k0))}m.quad(...ids)}
+ // A tuft grows out of a narrow foot; a wide one would end in a straight cut on the earth.
+ for(let i=0;i<n;i++){const b=i*2.4+.5,d=R*Math.sqrt((i+.5)/n)*.9,k=.65+.7*r(),a=r()*6.28,t=.85+.3*r();card(new V(cos(b)*d,0,sin(b)*d),new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.3),-.02,h*k,AG.ghash,new V(0,1,0),.55*t,1.1*t,r()<.5?1:0,.34)}
+ for(let i=0;i<loose;i++){const b=i*2.39996,d=R*(.25+1.15*Math.sqrt((i+.5)/loose)),a=b+1.3*(r()-.5),l=h*(.42+.62*r()),o=l*(.25+.6*r()),e=.0032+.0026*r(),k=.8+.4*r(),X=cos(b)*d,Z=sin(b)*d,u=.42+.12*r(),v=.80+.08*r()
+  const p=(t,q)=>m.add(new V(X+cos(a)*o*t*t-sin(a)*e*q*(1-t*.8),l*(t-.22*t*t)-.01,Z+sin(a)*o*t*t+cos(a)*e*q*(1-t*.8)),new V(cos(a)*.3,1,sin(a)*.3).normalize(),at(AG.ghash,u+q*.004,v-.03*t),(.55+.6*t)*k),row=[0,.55,1].map(t=>[p(t,-1),p(t,1)])
+  m.quad(row[0][0],row[0][1],row[1][1],row[1][0]);m.quad(row[1][0],row[1][1],row[2][1],row[2][0])}
  // From above one looks down on the blades, not on the edges of cards.
- for(let i=0;i<2;i++){const a=r()*6.28,b=i*3.14+r(),q=R*(.95+.3*i),S=new V(cos(a),0,sin(a)).multiplyScalar(q),F=new V(-sin(a),0,cos(a)).multiplyScalar(q*2),c=new V(cos(b)*R*.35,0,sin(b)*R*.35).addScaledVector(F,-.5);card(c,S,F,h*(.10+.12*i),h*(.16+.05*i),AG.tola,new V(0,1,0),.92,.92,0)}return m.done()}
-export const turf=here?patch(5,.40,.42,.24):null
+ for(let i=0;i<1;i++){const a=r()*6.28,b=i*3.14+r(),q=R*(.68+.2*i),S=new V(cos(a),0,sin(a)).multiplyScalar(q),F=new V(-sin(a),0,cos(a)).multiplyScalar(q*2),c=new V(cos(b)*R*.35,0,sin(b)*R*.35).addScaledVector(F,-.5);card(c,S,F,h*(.10+.12*i),h*(.16+.05*i),AG.tola,new V(0,1,0),.92,.92,0)}return m.done()}
+export const turf=here?patch(7,.40,.38,.24):null
 // Weeds: three cards from the side and, for the broad-leaved ones, one from above.
 const weed=(side,w,h,top)=>{const m=mesh();for(let i=0;i<3;i++){const a=i*1.047+.3,S=new V(cos(a),0,sin(a)).multiplyScalar(w/2),F=new V(-sin(a),0,cos(a)).multiplyScalar(.12*h*(i-1)),ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(S.clone().multiplyScalar(q).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(0,1,0),at(side,i%2?.5+q*.5:.5-q*.5,1-j*.98),j?1.1:.5));m.quad(...ids)}
  if(top){const ids=[];for(const [x,z] of [[-1,1],[1,1],[1,-1],[-1,-1]])ids.push(m.add(new V(x*w*.55,h*(.40+.05*x*z),z*w*.55),new V(x*.3,1,z*.3).normalize(),at(top,.5+x*.5,.5+z*.5),1));m.quad(...ids)}return m.done()}
@@ -321,7 +327,7 @@ export function verges(scene,roads,line,test,shore=[],open=()=>false,ponds=[],gr
  ask=test;thick=(x,z)=>!open(x,z)
  for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),760],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'?jhopM:k==='bon'?bonM:k==='pana'||k==='kash'?herbM:vergeM,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ for(const [k,g,n] of [['grass',patch(7,.46,.46,.48,9,12),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),760],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'?jhopM:k==='bon'?bonM:k==='pana'||k==='kash'?herbM:vergeM,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
  scrub(scene,ponds,ground)
 }
 const spot=new T.Object3D(),tone=new T.Color()

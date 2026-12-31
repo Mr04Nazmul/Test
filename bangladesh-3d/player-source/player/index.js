@@ -14,7 +14,7 @@ import {chatter} from './chatter'
 import {beam} from '../transport/headlight.js'
 import {onRoad} from './school/plan.js'
 import {ways} from './ways.js'
-import {press,tread,springBack,wader} from '../real.js'
+import {tread,walkIn,nobody,springBack,wader} from '../real.js'
 import {brush} from '../rural.js'
 import {life} from './life'
 import {villagers} from './villagers'
@@ -92,6 +92,7 @@ const crate=new T.Group();scene.add(crate)
   portion.scale.y=.4*(1-(s.action?.id==='rice'?s.action.elapsed/s.action.duration:0))
  }
 }
+const sole=new T.Vector3(),soles=[{x:0,z:0,up:9},{x:0,z:0,up:9}]
 export async function start({scene,cam,canvas,bank,renderer}){
  const s=state(),manor=mansion(scene)
  const ph=await physics(scene,s.p)
@@ -175,8 +176,16 @@ export async function start({scene,cam,canvas,bank,renderer}){
   man.update(s,dt,s.riding||s.boating||s.swim?null:ph.floor);display();c.life.update(dt);ph.police.paint(dt);seated=ph.law.present();air(dt)
   ph.transport?.paint();ph.boats?.paint();fares_.paint();ph.wreck.tick(dt)
   // Grass gives way to him and to wheels, and the water shows his legs.
-  springBack(dt)
-  if(s.boating||ph.police.driving)press.value[0].w=0;else tread('player',s.p.x,s.p.z,.46,dt)
+  springBack(dt,s.p.x,s.p.z)
+  if(s.boating||s.riding||ph.police.driving)nobody()
+  else{
+   const b=man.rge?.group?.visible!==false&&man.rge?.bones||man.bones,go=Math.hypot(s.motionX||0,s.motionZ||0)
+   for(const [i,f] of [b.LeftFoot||b.FootL,b.RightFoot||b.FootR].entries())if(f){f.getWorldPosition(sole);const o=soles[i];o.x=sole.x;o.z=sole.z;o.up=sole.y-s.p.y}
+   walkIn(s.p.x,s.p.z,go>.1?s.motionX/go:Math.sin(man.root.rotation.y),go>.1?s.motionZ/go:Math.cos(man.root.rotation.y),go,soles)
+  }
+  for(const p of village.people||[])if(!p.hid&&p.px!==undefined)tread(p,p.px,p.pz,.2,.85)
+  for(const a of people.residents){const m=a.model;if(m?.visible!==false&&m?.position)tread(a,m.position.x,m.position.z,.2,.85)}
+  for(const b of c.life.herd.animals)if(!b.fly)tread(b,b.x,b.z,b.kind==='cattle'?.42:b.kind==='hen'?.1:.2,b.kind==='hen'?.5:.85)
   brush(s.p.x,s.p.y,s.p.z,s.motionX||0,s.motionZ||0)
   const deep=!s.boating&&!s.riding&&(s.swim||s.p.y<-.03)
   // One bad number here and the whole surface would be gone.
@@ -184,7 +193,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
   const wheels=s.riding||s.pushing?ph.transport?.cart?.body:ph.police.driving?ph.police.seat.car?.car.body:null
   if(wheels){
    const o=wheels.translation(),f=new V(0,0,1).applyQuaternion(wheels.rotation()),wide=ph.police.driving?1.15:['roadster','commuter','naked','sport'].includes(ph.transport.id)?.42:.85
-   for(const [i,k] of [wide>1?1.5:.6,wide>1?-1.5:-.75].entries())tread('wheel'+i,o.x+f.x*k,o.z+f.z*k,wide,dt)
+   for(const [i,k] of [wide>1?1.5:.6,wide>1?-1.5:-.75].entries())tread('wheel'+i,o.x+f.x*k,o.z+f.z*k,wide*.8,1)
   }
   s.drive=wheel()
   const yaw=s.yaw+(s.look?Math.PI:0)

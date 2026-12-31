@@ -13,7 +13,14 @@ const pic=id=>{const t=new T.TextureLoader().load('./'+id);t.colorSpace=T.SRGBCo
 const mats={}
 function materials(){
  const m=(id,o={})=>{const q=new T.MeshStandardMaterial({map:id?pic(id):null,roughness:.95,side:T.DoubleSide,vertexColors:true,...o});q.userData.preserve=true;return q}
- Object.assign(mats,{tin:m('dheutin.jpg',{roughness:.55,metalness:.25}),chal:m('chal.jpg',{shadowSide:T.BackSide}),mati:m('brown_mud_dry.jpg'),clay:m('clay_plaster_diff.jpg'),bamboo:m('bamboo_wall_diff.jpg'),plain:m(null)})
+ Object.assign(mats,{tin:m('dheutin.jpg',{roughness:.55,metalness:.25}),chal:m('chal.jpg',{shadowSide:T.BackSide}),mati:m('brown_mud_dry.jpg'),clay:m('clay_plaster_diff.jpg'),bamboo:m('bamboo_wall_diff.jpg'),plain:m(null),dhan:m(null,{map:grains(),roughness:.8})})
+}
+// Paddy: thousands of grains, each with its light and its dark side.
+function grains(){
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#6d4a1c';g.fillRect(0,0,256,256)
+ const tone=['#b58436','#c89a4a','#a3742c','#d5ab5d','#93672a','#bd8d40','#7f5822']
+ for(let i=0;i<5200;i++){const x=lot(i,1)*256,y=lot(i,2)*256,a=lot(i,3)*PI,l=3.4+1.4*lot(i,4);for(const X of [x-256,x,x+256])for(const Y of [y-256,y,y+256]){if(X<-6||X>262||Y<-6||Y>262)continue;g.fillStyle='rgba(50,30,8,.55)';g.beginPath();g.ellipse(X+.7,Y+.9,l,1.5,a,0,2*PI);g.fill();g.fillStyle=tone[i%7];g.beginPath();g.ellipse(X,Y,l,1.35,a,0,2*PI);g.fill()}}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t
 }
 // Boxes, sheets and rods, a list of corners for each material.
 function builder(){
@@ -33,11 +40,27 @@ function builder(){
    for(let i=0;i<m;i++)for(let j=0;j<n;j++){const s=w/3,U=(i,j)=>[i/m*s+seed*.13,j/n*.97];tri('chal',at(i,j),at(i+1,j),at(i+1,j+1),U(i,j),U(i+1,j),U(i+1,j+1),0xd8d2c4);tri('chal',at(i,j),at(i+1,j+1),at(i,j+1),U(i,j),U(i+1,j+1),U(i,j+1),0xd8d2c4)}
    const k=Math.round(w*64);for(let i=0;i<k;i++){const t=(i+lot(i,seed))/k,p=[0,1,2].map(e=>a[e]+(b[e]-a[e])*t),h=.05+.17*lot(i,seed,1)**2+.05*lot(i,seed,4),o=[(b[0]-a[0])/w*.010,0,(b[2]-a[2])/w*.010],out=.05*(lot(i,seed,2)-.3);tri('plain',[p[0]-o[0],p[1]+.05,p[2]-o[2]],[p[0]+o[0],p[1]+.05,p[2]+o[2]],[p[0]+out*o[2]*88,p[1]-h,p[2]-out*o[0]*88],[0,0],[0,0],[0,0],[0x8e7f5c,0x75664a,0xa3946c][i%3])}},
   hip(x,z,w,d,y,h,over,seed){const X=w/2+over,Z=d/2+over,r=max(0,X-Z)*.9,P=(a,b)=>[x+a,y,z+b],R=[[x-r,y+h,z],[x+r,y+h,z]];me.thatch(P(-X,Z),P(X,Z),R[1],R[0],seed);me.thatch(P(X,-Z),P(-X,-Z),R[0],R[1],seed+1);me.thatch(P(X,Z),P(X,-Z),R[1],R[1],seed+2);me.thatch(P(-X,-Z),P(-X,Z),R[0],R[0],seed+3);me.rod('chal',[x-r-.2,y+h+.02,z],[x+r+.2,y+h+.02,z],.13,0xb9ad93,8)},
-  heap(x,z,R,H){const n=20,rows=[[1,0],[1.05,.1],[1.07,.26],[1,.42],[.86,.58],[.62,.75],[.34,.89],[.07,1]],at=(j,i)=>{const [r,y]=rows[j],q=(i%n)/n*2*PI,k=1+.045*sin(q*3+j)+.03*sin(q*7+j*2.1);return [x+R*r*k*cos(q),H*y+LIFT,z+R*r*k*sin(q)]}
-   for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){const U=(j,i)=>[i/n*2.4,.04+rows[j][1]*.85],a=at(j-1,i+1),b=at(j-1,i),c=at(j,i),d=at(j,i+1);tri('chal',a,b,c,U(j-1,i+1),U(j-1,i),U(j,i),0xe6cf9c);tri('chal',a,c,d,U(j-1,i+1),U(j,i),U(j,i+1),0xe6cf9c)}
-   for(let i=0;i<520;i++){const v=lot(i,1)*(rows.length-1.01),j=floor(v),f=v-j,a=i*2.39996,r=R*(rows[j][0]+(rows[j+1][0]-rows[j][0])*f)*1.03,y=LIFT+H*(rows[j][1]+(rows[j+1][1]-rows[j][1])*f),l=.10+.2*lot(i,2),w=.007,e=a+.3*(lot(i,3)-.5),o=.03+.07*lot(i,4);tri('plain',[x+r*cos(a)-w*sin(a),y,z+r*sin(a)+w*cos(a)],[x+r*cos(a)+w*sin(a),y,z+r*sin(a)-w*cos(a)],[x+(r+o)*cos(e),max(LIFT,y-l),z+(r+o)*sin(e)],[0,0],[0,0],[0,0],[0x8a7444,0xa58c55,0x6f5c36,0xb79e66][i%4])}
-   me.rod('bamboo',[x,H*.9,z],[x+.05,H+.6,z],.035,0xaab09c)},
-  done(){return Object.entries(parts).map(([k,g])=>{const o=new T.BufferGeometry();for(const [n,a,s] of [['position',g.p,3],['uv',g.u,2],['color',g.c,3]])o.setAttribute(n,new T.Float32BufferAttribute(a,s));if(k==='chal')return [k,toCreasedNormals(o,1.1)];o.computeVertexNormals();return [k,o]})}
+  // A straw stack as it is thrown up round a bamboo: armful laid over armful, each
+  // hanging out over the one below, combed down by the rain, eaten hollow at the
+  // foot where the cows pull at it, and what fell off lying about.
+  heap(x,z,R,H){
+   const n=44,rows=[],T_=9,out=t=>t<.42?.93+.17*sin(t/.42*PI*.62):max(.045,1.09*Math.pow(max(0,1-(t-.42)/.60),.80))
+   for(let j=0;j<=T_*3;j++)rows.push(j/(T_*3))
+   const ring=(t,q)=>{const l=t*T_+.42*sin(q*2+1)+.30*sin(q*5+t*7)+.25*sin(q*3-t*19),f=l-floor(l),lay=floor(l);return R*(out(t)*(1+.05*sin(q*3+t*4)+.028*sin(q*7+lay*2.1))+.034*(1-f)*min(1,f/.42)*(t>.03&&t<.96?1:0)+.03*(lot(floor(q*9),lay)-.5)-(t<.16?.14*(1-t/.16)*max(0,sin(q*1.5+.6)):0))}
+   const at=(j,i)=>{const t=rows[j],q=(i%n)/n*2*PI,r=ring(t,q);return [x+.05*t+r*cos(q),LIFT+H*(t-.012*sin(q*4+j)*(j?1:0)),z+r*sin(q)]}
+   const tones=[0xd9c18c,0xc7ab74,0xe2cd9b,0xb79b68,0xcdb684]
+   for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){const lay=floor((j-1)/3),U=(j,i)=>[i/n*2.6+.21*lay,.03+rows[j]*.88],p=at(j-1,i+1),q=at(j-1,i),r=at(j,i),d=at(j,i+1),c=rows[j]<.12?0x9a7f55:tones[floor(lot(floor(i/3),lay,5)*5)];tri('chal',p,q,r,U(j-1,i+1),U(j-1,i),U(j,i),c);tri('chal',p,r,d,U(j-1,i+1),U(j,i),U(j,i+1),c)}
+   // Single straws: those that hang from the edge of each armful, and some that stick out.
+   const straw=(a,b,w,c)=>{const dx=b[0]-a[0],dz=b[2]-a[2],l=hypot(dx,dz)||1,ox=-dz/l*w,oz=dx/l*w;tri('plain',[a[0]-ox,a[1],a[2]-oz],[a[0]+ox,a[1],a[2]+oz],b,[0,0],[0,0],[0,0],c)}
+   const dry=[0x9c8149,0xae9358,0x7d6438,0xbfa76c,0x6a5530,0x8f7542]
+   for(let i=0;i<3600;i++){const t=.02+.95*Math.pow(lot(i,1),1.12),q=i*2.39996+.1*lot(i,7),r=ring(t,q),stray=lot(i,6)>.86,l=(stray?.16:.09)+.17*lot(i,2),e=q+(stray?1.1:.35)*(lot(i,3)-.5)*l/max(r,.12)*2,o=stray?.05+.09*lot(i,4):.012+.03*lot(i,4),t2=t-l/H,r2=(t2>0?ring(t2,e):ring(0,e)+.05)+o,y=LIFT+H*t
+    straw([x+.05*t+(r-.012)*cos(q),y,z+(r-.012)*sin(q)],[x+.05*t+r2*cos(e),max(LIFT+.012,y-l*(stray?.55:1)),z+r2*sin(e)],.0026+.0020*lot(i,8),dry[i%6])}
+   // Fallen straw round the foot.
+   for(let i=0;i<620;i++){const q=i*2.39996,r=R*(.98+.85*Math.pow(lot(i,11),2.1)),e=lot(i,12)*2*PI,l=.10+.2*lot(i,13),y=LIFT+.008+.03*lot(i,14)*max(0,1.5-r/R);straw([x+r*cos(q),y,z+r*sin(q)],[x+r*cos(q)+l*cos(e),y+.006,z+r*sin(q)+l*sin(e)],.0045,dry[(i*5)%6])}
+   me.rod('bamboo',[x+.05,H*.93,z],[x+.09,H+.62,z+.02],.032,0xaab09c)
+   // The knot of straw bound round the pole keeps the rain out.
+   me.turn('chal',x+.05,LIFT+H*.96,z,[[.13,0],[.15,.05],[.10,.13],[.045,.17]],0xc7ab74,10)},
+  done(){return Object.entries(parts).map(([k,g])=>{const o=new T.BufferGeometry();for(const [n,a,s] of [['position',g.p,3],['uv',g.u,2],['color',g.c,3]])o.setAttribute(n,new T.Float32BufferAttribute(a,s));if(k==='chal'||k==='dhan')return [k,toCreasedNormals(o,1.1)];o.computeVertexNormals();return [k,o]})}
  };return me
 }
 const LIFT=.09
@@ -58,8 +81,12 @@ function homestead(){
  // The mud house beside it is one of the village's own (structures.js), with its door,
  // its room and whoever lives there.
  // Paddy drying on a mat, a heap not yet spread.
- b.quad('bamboo',[.6,LIFT+.02,4.9],[4.2,LIFT+.02,4.7],[4.3,LIFT+.02,2.6],[.7,LIFT+.02,2.8],4,2.4,0xc8b896);for(let i=0;i<16;i++)for(let j=0;j<8;j++){const P=(i,j)=>[.92+i*.187,LIFT+.035+.018*(i%2)*(j%8?1:0)+.008*lot(i,j),4.6-j*.215-.012*i];const c=[0xa87a30,0x9a6d2a,0xb1853a][floor(lot(i,j,2)*3)];b.quad('plain',P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),1,1,c)}
- b.turn('plain',5.2,LIFT,4.4,[[.62,0],[.5,.14],[.27,.31],[0,.42]],0xa0742c,16)
+ b.quad('bamboo',[.6,LIFT+.02,4.9],[4.2,LIFT+.02,4.7],[4.3,LIFT+.02,2.6],[.7,LIFT+.02,2.8],4,2.4,0xc8b896);
+ // Raked into furrows with the foot, thin towards the edge.
+ {const n=60,m=26,P=(i,j)=>{const u=i/n,v=j/m,e=min(1,8*min(u,1-u,v,1-v)),w=.03*sin(i*.7)+.025*sin(j*1.9+i*.3);return [.88+u*3.05+(e<.3?w:0),LIFT+.024+e*(.016+.012*sin(u*82+.5*sin(v*9))+.005*lot(i,j)),4.66-v*1.78-.19*u+(e<.3?w:0)]},U=p=>[p[0]*2.2,p[2]*2.2];for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=P(i,j),b_=P(i+1,j),c=P(i+1,j+1),d=P(i,j+1);b.tri('dhan',a,b_,c,U(a),U(b_),U(c),0xf4ead8);b.tri('dhan',a,c,d,U(a),U(c),U(d),0xf4ead8)}}
+ // Poured out of a basket: it slides until it lies as steep as grain will lie.
+ {const n=40,m=12,R=.66,P=(j,i)=>{const t=j/m,q=(i%n)/n*2*PI,k=1+.06*sin(q*2+1)+.03*sin(q*5)+.018*sin(q*11+j);return [5.2+R*t*k*cos(q),LIFT+.44*Math.pow(1-t,.92)*(1-.12*(1-t))+.012*(lot(i%n,j)-.5)*(t<1?1:0),4.4+R*t*k*sin(q)]},U=p=>[p[0]*2.2,p[2]*2.2+p[1]*1.4];for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=P(j,i),b_=P(j,i+1),c=P(j+1,i+1),d=P(j+1,i);b.tri('dhan',a,b_,c,U(a),U(b_),U(c),0xffffff);b.tri('dhan',a,c,d,U(a),U(c),U(d),0xffffff)}
+  for(let i=0;i<240;i++){const q=i*2.39996,r=R*(1+.45*lot(i,21)**2),e=lot(i,22)*2*PI,x=5.2+r*cos(q),z=4.4+r*sin(q),l=.011;b.tri('plain',[x-l*cos(e),LIFT+.012,z-l*sin(e)],[x+l*cos(e),LIFT+.012,z+l*sin(e)],[x-l*.6*sin(e),LIFT+.02,z+l*.6*cos(e)],[0,0],[0,0],[0,0],0xb08038)}}
  // The straw, thrown round a bamboo.
  b.heap(7.2,4,1.12,2.45)
  // The thresher trodden by foot: a drum with wire teeth between two cheeks.

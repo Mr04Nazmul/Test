@@ -5,7 +5,7 @@ import { bank } from "../world";
 import { weather } from "../sky";
 const { sin, cos, atan2, PI, hypot } = Math;
 // Sections run along the bird's axis. Each is [forward, elevation, width radius, vertical radius].
-export function form(sections, paint) {
+export function form(sections, paint, n = 24) {
   const path = new T.CatmullRomCurve3(
     sections.map(([z, y, w]) => new T.Vector3(z, y, w)),
     false,
@@ -19,12 +19,12 @@ export function form(sections, paint) {
   const p = [],
     idx = [],
     colors = [];
-  for (let j = 0; j <= 24; j++) {
-    const t = j / 24,
+  for (let j = 0; j <= n; j++) {
+    const t = j / n,
       { x: z, y, z: w } = path.getPoint(t),
       h = r.getPoint(t).y;
-    for (let i = 0; i < 24; i++) {
-      let a = (i * PI) / 12,
+    for (let i = 0; i < n; i++) {
+      let a = (i * PI * 2) / n,
         k = p.length / 3;
       p.push(w * cos(a), y + h * sin(a), z);
       const c = new T.Color(
@@ -33,8 +33,8 @@ export function form(sections, paint) {
       c.multiplyScalar(0.89 + 0.11 * sin(a) + 0.046 * cos(7 * a + j));
       colors.push(c.r, c.g, c.b);
       if (j) {
-        let q = i === 23 ? k - 23 : k + 1;
-        idx.push(k - 24, q - 24, k, q - 24, q, k);
+        let q = i === n - 1 ? k - n + 1 : k + 1;
+        idx.push(k - n, q - n, k, q - n, q, k);
       }
     }
   }

@@ -50,7 +50,7 @@ vec4 shed(vec2 p,float one){vec2 q=p/.8,i=floor(q),f=q-i;float h=fract(sin(dot(i
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.077,.043)*(.22+1.5*lie.x),mud*.93);
   {vec4 A=shed(pathXZ,1.),B=shed(mat2(.8,.6,-.6,.8)*pathXZ+7.3,2.);float side=.25+.75*smoothstep(.25,.85,abs(lateral));diffuseColor.rgb=mix(diffuseColor.rgb,A.rgb*.9,step(.5,A.a)*step(.45,side));diffuseColor.rgb=mix(diffuseColor.rgb,B.rgb,step(.5,B.a));}
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.074,.043),water*.85);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-  normal=normalize(mix(mix(normal,mudTilt(pathXZ,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  normal=normalize(mix(mix(normal,mudTilt(pathXZ,grainMap,.085),mud),mat3(viewMatrix)[1],water*.97));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(mix(roughnessFactor,.34,pool),.5,mud),.08,water);`).replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
  }
  

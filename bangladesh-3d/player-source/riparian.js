@@ -3,7 +3,7 @@ import {airUniforms,airCode,airStalk} from './wind.js'
 import * as T from 'three'
 import {clearance} from './nature.js'
 import {ponds,LIMIT} from './land.js'
-import {press,presses,trodden,aside,wader} from './real.js'
+import {bent,middle,press,presses,trodden,aside,wader} from './real.js'
 const {sin,cos,PI}=Math
 const cells=new Map()
 // Retain a narrow strip of vegetation on the far shore beyond the meadow radius.
@@ -27,7 +27,7 @@ export function banks(scene,height,bank,river,time){
  g.setIndex(faces);g.computeVertexNormals()
  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  m.onBeforeCompile=s=>{
-  airUniforms(s);s.uniforms.pressed=press;s.uniforms.wader=wader
+  airUniforms(s);s.uniforms.pressed=press;s.uniforms.bent=bent;s.uniforms.middle=middle;s.uniforms.wader=wader
   s.vertexShader=presses+airCode+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   `+airStalk(.5,.8)+trodden+aside)
   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*.27;\n#include <opaque_fragment>')

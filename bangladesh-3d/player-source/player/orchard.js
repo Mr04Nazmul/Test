@@ -1,10 +1,13 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { form, join } from "./waterfowl";
+import { form as fine, join as whole } from "./waterfowl";
 import trees from "../grove";
 import { bank, height } from "../world";
 import { weather } from "../sky";
 const { sin, cos, PI, hypot } = Math;
+// A hand long and never nearer than some metres: a third of the rings do, and no shadow.
+const form = (sections, paint) => fine(sections, paint, 9);
+const join = (parts) => { const m = whole(parts); m.castShadow = false; return m; };
 // Back, breast, bill, approximate adult length and bill length.
 const birds = [
   ["দোয়েল", 0x14202f, 0xf6f4e9, 0x222126, 0.21, 0.042],

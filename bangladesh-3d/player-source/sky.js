@@ -1,3 +1,4 @@
+import {undevelop} from './film.js'
 import { handOver } from "./lean.js";
 import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
 import { ponds, LIMIT } from "./land.js";
@@ -125,9 +126,15 @@ let water = new Reflector(lakeMesh, {
   multisample: 0,
 });
 water.rotation.x = -Math.PI / 2;
+// Drawn into an ordinary target every shader of the game would be made a second
+// time, without the film's curve: a hundred of them, just when he comes to the pond.
+// So the mirror is developed like the picture itself, and the water undoes that.
+{const t=water.getRenderTarget();t.isXRRenderTarget=true;t.texture.colorSpace=T.SRGBColorSpace}
+const exposure={value:1};
 const wakes = Array.from({ length: 3 }, () => new T.Vector3());
 const mist = { value: 0 };
 Object.assign(water.material.uniforms, uniforms, {
+  exposure,
   mist,
   mudBed: { value: mud.map },
   wakes: { value: wakes },
@@ -157,7 +164,7 @@ const underRoof = (p) => p.y < 7.6 && p.y > 2 && homes.some((h) => {
 const ridingView=new URLSearchParams(location.search).has("transport")
 
 water.onBeforeRender = function (...args) {
-  const p = args[2].position;
+  const p = args[2].position;exposure.value=args[0].toneMappingExposure;
   if(!water.visible)return;
   if (
     p.y < 180 &&
@@ -171,6 +178,7 @@ void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(posit
 water.material.fragmentShader =
   noise +
   `
+uniform float exposure;${undevelop}
 uniform sampler2D mudBed,waveMap;uniform vec4 rings[12],wader;uniform vec3 wakes[3];uniform sampler2D tDiffuse;varying vec4 proj;uniform float mist;
 ${mistCode}
 void main(){
@@ -219,7 +227,7 @@ vec3 normal=normalize(vec3((slope.x*.037+roll.x*.085)*calm,1.,(slope.y*.068+roll
 float incidence=clamp(dot(d,normal),0.,1.);
 float fres=.021+.979*pow(1.-incidence,5.);
 vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005)+roll*vec2(.010,.024)*(.4+.6*close);
-vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
+vec3 ref=undevelop(texture2D(tDiffuse,clamp(coords,.001,.999)).rgb);
 float depth=max(.005,.46*margin-.07*sin(wp.x*1.25-wp.z*.96));
 vec3 ray=refract(-d,normal,.7504);
 float path=min(6.,depth/max(.16,-ray.y));

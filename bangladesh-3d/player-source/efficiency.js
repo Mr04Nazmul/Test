@@ -167,29 +167,45 @@ function thinner(g){
   return null
 }
 const like=(g,index)=>{const o=new T.BufferGeometry();for(const k of Object.keys(g.attributes))o.setAttribute(k,g.attributes[k]);o.setIndex(index);o.boundingSphere=g.boundingSphere;o.boundingBox=g.boundingBox;return o}
-export function asSeen(cam,height){
-  step=(step+1)%6;let i=0,asked=false
+// Shadows are thrown by the thinnest weave there is: on the ground nobody can tell.
+export function slimShadows(renderer){
+  const map=renderer.shadowMap,draw=map.render
+  map.render=function(...args){
+    if(!(map.enabled&&(map.autoUpdate||map.needsUpdate)))return draw.apply(this,args)
+    const was=[]
+    for(const [o,e] of fine){
+      if(!o.castShadow||!o.visible||e.level===2||o.geometry!==e.full&&o.geometry!==e.thin)continue
+      let q=e.shade;if(!q||q.attributes.position!==e.full.attributes.position){const ix=weaves.get(e.sign??=sign(e.full))?.[1];if(!ix)continue;q=e.shade=like(e.full,ix)}
+      was.push(o,o.geometry);o.geometry=q
+    }
+    try{return draw.apply(this,args)}finally{for(let i=0;i<was.length;i+=2)was[i].geometry=was[i+1]}
+  }
+}
+export function asSeen(cam,height,keen=1){
+  step=(step+1)%6;let i=0,best=null,most=0
+  // What costs most before his eyes is thinned first, some at a time.
+  const ask=(e,o,g,d)=>{const w=g.index.count/(1+d*.15)*(o.isSkinnedMesh?2:1);if(w>most&&!waiting.has(e.sign??=sign(g))){most=w;best=e}}
   const k=height/(2*Math.tan(cam.fov*Math.PI/360))
   for(const [o,e] of fine){
     if(i++%6!==step||!o.layers.mask)continue
-    let top=o;while(top.parent)top=top.parent
+    let top=o,shown=o.visible;while(top.parent){top=top.parent;shown&&=top.visible}
     if(!top.isScene){fine.delete(o);continue}
     // Somebody gave it another body meanwhile.
-    if(o.geometry!==e.full&&o.geometry!==e.thin){e.full=o.geometry;e.thin=null;e.level=0;if(!(e.full.index?.count>=12000)){fine.delete(o);continue}}
+    if(o.geometry!==e.full&&o.geometry!==e.thin){e.full=o.geometry;e.thin=null;e.shade=e.sign=null;e.level=0;if(!(e.full.index?.count>=12000)){fine.delete(o);continue}}
     const g=e.full;if(!g.boundingSphere)g.computeBoundingSphere()
     const b=o.isSkinnedMesh&&o.boundingSphere||g.boundingSphere,s=o.matrixWorld.elements
     const size=b.radius*Math.sqrt(s[0]*s[0]+s[1]*s[1]+s[2]*s[2]),d=Math.max(.3,middle.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(cam.position))
-    const px=2*size*k/d,faces=px*px*.55*(e.level?1:.85)*(o.userData.shadow?.12:1),n=g.index.count/3
+    const px=2*size*k/d,faces=px*px*.55*keen*(e.level?1:.85)*(o.userData.shadow?.12:1),n=g.index.count/3
     const level=faces>n*.6?0:faces>n*SHARE[0]*.5?1:2
-    if(level===e.level)continue
+    if(level===e.level){if(shown&&o.castShadow&&d<30&&level<2)ask(e,o,g,d);continue}
     if(level){
-      if(asked)continue
-      const list=thinner(g);asked=true;if(!list)continue
+      const list=weaves.get(e.sign??=sign(g));if(!list){if(shown)ask(e,o,g,d);continue}
       const ix=list[level-1];if(!ix)continue
       e.thin=(e.kept??=[])[level]?.attributes.position===g.attributes.position?e.kept[level]:e.kept[level]=like(g,ix)
     }
     e.level=level;o.geometry=level?e.thin:g
   }
+  if(best&&waiting.size-weaves.size<3)thinner(best.full)
 }
 
 // In the mirror of the water there are trees, banks, boats and people, but not

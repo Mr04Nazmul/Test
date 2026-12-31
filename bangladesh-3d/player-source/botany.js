@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import grove from './grove.js'
 import {LIMIT} from './land.js'
 import {botanical} from './nature.js'
-import {press,presses,trodden,aside,wader} from './real.js'
+import {bent,middle,press,presses,trodden,aside,wader} from './real.js'
 const loader=new GLTFLoader()
 export function plants(clock){
  for(const [i,id] of ['grass_medium_01','grass_medium_02','periwinkle_plant'].entries()){
@@ -24,7 +24,7 @@ export function plants(clock){
    Object.assign(m,{transparent:false,depthWrite:true,alphaMap:mask,alphaTest:.33,side:T.DoubleSide,metalness:0,roughness:.76})
    m.color.setRGB(1.3,1.22,.92)
    m.onBeforeCompile=shader=>{
-    airUniforms(shader);shader.uniforms.pressed=press;shader.uniforms.wader=wader
+    airUniforms(shader);shader.uniforms.pressed=press;shader.uniforms.bent=bent;shader.uniforms.middle=middle;shader.uniforms.wader=wader
     shader.vertexShader=presses+airCode+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
      `+airStalk(.7,2.4)+trodden+aside)
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`

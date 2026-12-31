@@ -35,3 +35,10 @@ if(cube>.5){
 // Boxes that are measured. The negative ones have a grain, which runs lengthwise.
 export const measured=g=>{g.setAttribute('cube',new T.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(1),1));return g}
 export const SIZE={brick:'1.25',deyal:'2.6',earth:'2.4',plank:'-1.6',moss:'2.4',sheet:'2.'}
+// From the finished picture back to the light (the curve above, solved for c).
+export const undevelop=`vec3 undevelop(vec3 s){
+ vec3 y=mix(s/12.92,pow((s+.055)/1.055,vec3(2.4)),step(.04045,s));
+ y=min(pow(max((y-vec3(.0028,.0026,.0022))/1.07,0.),vec3(1./1.13)),vec3(.985));
+ vec3 a=2.35-2.25*y,b=.05-.62*y;
+ return min((sqrt(b*b+.54*a*y)-b)/(2.*a),vec3(6.))/(vec3(1.025,1.01,.94)*.92*exposure);
+}`
