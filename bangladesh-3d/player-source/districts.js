@@ -187,6 +187,14 @@ function roof(x, z, y, w, d, c) {
   }
   box(iron, 0xb7afa2, x, y + rise + 0.06, z, 0.23, 0.12, d + 0.1);
   for (const k of [-1, 1]) put(gable, tinWall, 0xb9bcb8, x, y, z + k * (d / 2 - 0.3), w * 0.97, rise, 1);
+  // The camera keeps out of the gable as well (see put): in strips, as it narrows.
+  for (let i = -5; i <= 5; i++) for (const k of [-1, 1]) {
+    const h = rise * (1 - Math.abs(i) / 5.6), pos = new V(), size = new V(), q = new T.Quaternion();
+    if (h < 0.8 || y < 1.5) continue;
+    temp.position.set(x + (w * i) / 12, y + h / 2, z + k * (d / 2 - 0.3)); temp.scale.set(w / 12 + 0.01, h, 0.1); temp.rotation.set(0, 0, 0, "YXZ"); temp.updateMatrix();
+    temp.matrix.clone().premultiply(basis).decompose(pos, q, size);
+    solid?.push({ pos, size, q, cover: true });
+  }
 }
 function bench(x, z, w) {
   block(plank, 0xb47a42, x, 0.54, z, w, 0.13, 0.47);
@@ -963,7 +971,7 @@ export function districts(scene, materials) {
       packed,
       0xd6d1c0,
       0,
-      0.049,
+      0.018, // under the rim of the road, not through it
       (len + s.d * 0.25) / 2,
       s.kind === "shop" ? 5.95 : 2.4,
       0.133,

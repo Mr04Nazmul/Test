@@ -12,7 +12,7 @@ import {districts,streamDistricts} from './districts.js'
 import {measured} from "./film.js";import {mireCode} from './mire.js';import {grain as cloudy} from './real.js';import {civic} from "./civic.js";import {vendors} from "./vendors.js";import {manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
-import {ponds,LIMIT,OLD,roads,line,fields} from './land.js'
+import {ponds,LIMIT,OLD,roads,line,fields,sites as plots} from './land.js'
 import {teaGarden,streamTea} from './tea.js'
 import {teaHouse,streamHouse} from './teahouse.js'
 import {addNetwork} from './network.js'
@@ -381,7 +381,11 @@ export function expand(){
  banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
  settle(scene);malpatra(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  gram(scene,{bank,height})
- verges(scene,[...roads],line,(x,z)=>bank(x,z)<2.2||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z),kashBank(),(x,z)=>bank(x,z)<13||yards.some(y=>Math.hypot(x-y.x,z-y.z)<14.5))
+ // Where customers walk from the road to a shop, no grass stands (districts.js lays that path).
+ const doors=new Map(),cell=(x,z)=>Math.floor(x/24)*4096+Math.floor(z/24)
+ for(const s of plots)if(s.kind==='shop'){const [x,z]=s.access[1],l=Math.hypot(x-s.x,z-s.z)||1,p=[s.x,s.z,(x-s.x)/l,(z-s.z)/l,l];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=cell(s.x+i*24,s.z+j*24);(doors.get(k)||doors.set(k,[]).get(k)).push(p)}}
+ const walked=(x,z)=>doors.get(cell(x,z))?.some(([a,b,u,w,l])=>{const t=(x-a)*u+(z-b)*w;return t>0&&t<l&&Math.abs((x-a)*w-(z-b)*u)<3.3})
+ verges(scene,[...roads],line,(x,z)=>walked(x,z)||bank(x,z)<2.2||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z),kashBank(),(x,z)=>bank(x,z)<13||yards.some(y=>Math.hypot(x-y.x,z-y.z)<14.5))
  flush()
  // Thousands of these stand where they are for ever: nobody need ask each of
  // them in every frame whether it has moved.
