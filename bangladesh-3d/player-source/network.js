@@ -24,6 +24,8 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.45);
   diffuseColor.rgb*=vec3(1.05,.99,.74);
   float silt=texture2D(map,pathXZ*.16+stone.rg*.13).r;
+  // It runs out into the ground beside it, grain by grain and nowhere in a line.
+  if(smoothstep(.70,.99,abs(lateral)+.16*(silt-.3)+.12*(stone.g-.35)+.035*roughEdge)>fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
   diffuseColor.rgb*=mix(.81,1.17,smoothstep(.08,.55,silt));
   float pool=(1.-smoothstep(.01,.14,tread))*smoothstep(.63,.81,wet+.23*silt+.09*roughEdge);
   pool*=.25+.75*wetness;

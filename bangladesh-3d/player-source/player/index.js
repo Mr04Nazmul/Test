@@ -307,7 +307,7 @@ export async function start({scene,cam,canvas,bank}){
   cam.near=near;cam.fov=T.MathUtils.damp(cam.fov<40||cam.fov>78?47:cam.fov,cam.aspect<1?67+6*tight:47+15*tight,5,dt);cam.updateProjectionMatrix()
   // Whoever stands right before the camera, between it and him, is not drawn:
   // a back that fills the picture is no use to anybody.
-  cut=near;sight.value.x=s.first||s.boating||s.swim?0:d;hides(d)
+  cut=near;sight.value.x=s.first||s.boating||s.swim?0:d;hides(dt)
   veiling=!s.first&&!manual&&d>1.2&&!s.visit
   visit.tick(dt);visit.film(dt);politics.film(dt)
   for(const a of people.residents)if(a.model&&(a.veiled||!s.first)){const p=a.model.position,k=veils(p.x,p.y,p.z)||leans(a);if(k!==!!a.veiled){a.veiled=k;a.model.visible=!k}}

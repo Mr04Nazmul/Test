@@ -617,7 +617,7 @@ function draw(ms) {
     const now = Math.max(0, q - load);
     sunlight(cam, now);
     stream(cam, now, q);
-    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1?30:load>1?8:load?11:16)}
+    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1?30:load>1?6.5:load?8.5:11)}
     if(eco&&!hd)economy(scene)
     takeTurns(renderer, now, load);
     if (survey) renderPlan(renderer, scene);

@@ -54,7 +54,9 @@ export function runover(s,ph,level){
    // Under the wheels or against the side of it: it shoves him along and out to
    // the side, he does not lift it.
    {const c=ph.danger.over(t.x,t.y-.3,t.z,.22);if(c&&c.v>.6){const side=c.l<0?-1:1,o=1.4+c.v*.22,f=c.v*.55;b_.setLinvel({x:c.car.ux*f+c.car.uz*side*o,y:min(v.y,.2),z:c.car.uz*f-c.car.ux*side*o},true);b_.setAngvel({x:c.car.ux*side*2.2,y:side*1.2,z:c.car.uz*side*2.2},true)
-    if(!d.under){d.under=true;if(c.car.mine||c.car.own)s.jar={at:s.t,k:.5};if(d.k==='lie'){d.t=0;say('hit')}}}else if(!c)d.under=false}
+    if(!d.under){d.under=true;if(c.car.mine||c.car.own)s.jar={at:s.t,k:.5};if(d.k==='lie'){d.t=0;say('hit')}}}else if(!c)d.under=false
+    // Nor does he lie through one that stands: its frame is as solid as he is.
+    if(!c||c.v<=.6)for(const u of [.15,.86,1.6]){a.set(0,(u-MID)*k,0).applyQuaternion(d.q);const w=ph.danger.inside(t.x+a.x,t.y-.3,t.z+a.z,.18);if(w){const l=hypot(w.x,w.z)||1,f=min(1.9,.5+l*3);b_.setLinvel({x:w.x/l*f,y:min(v.y,.3),z:w.z/l*f},true);break}}}
    const n=hypot(v.x,v.y,v.z);if(n>11)b_.setLinvel({x:v.x*11/n,y:v.y*11/n,z:v.z*11/n},true)
    if(d.k==='fly'){p.clip_='flail';d.quiet=n<.35?d.quiet+dt:0;if(d.t>.35&&!d.cried){d.cried=true;say('hit')}if(d.t>.5&&n<2.2)p.clip_='limp';if(d.quiet>.3||d.t>5){d.k='lie';d.t=0;d.at={x:t.x,z:t.z}}}
    else{p.clip_='limp';

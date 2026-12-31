@@ -81,7 +81,7 @@ export function mission({G,S,out,P}){
  // 1. The word goes round.
  D.news={*run(){
   yield*day()
-  K.camp('tal',camp('tal'));K.camp('ana',camp('ana'));for(const k of ['tal','ana'])for(const m of [...men(k),of(k==='tal'?'rashed':'anis')])loops(m,'campaign',function*(m){for(;;){yield*S.go(m,P.camp(camp(k),1+floor(m.seed()*7)),{pace:1.5});yield*S.stay(m,{time:10+10*random(),clip:any(['work','talk','poster','talk']),state:'working'})}})
+  K.camp('tal',camp('tal'));K.camp('ana',camp('ana'));for(const k of ['tal','ana'])for(const m of [...men(k),of(k==='tal'?'rashed':'anis')])loops(m,'campaign',function*(m){for(;;){yield*S.go(m,P.camp(camp(k),1+P.slot(k==='tal'?'camp':'kcamp',m,7,floor(m.seed()*7))),{pace:1.5});yield*S.stay(m,{time:10+10*random(),clip:any(['work','talk','poster','talk']),state:'working'})}})
   atCamp()
   // People come together over tea and at the stalls, and they have one thing to talk of.
   const l=voters().filter(m=>+m.id.slice(1)%8<2);l.forEach((m,i)=>loops(m,'news',function*(m){const a=i/12*2*PI,C=i<12?[-13,97.3]:i<18?[16,102.4]:[46,97.6],r=i<12?1.6+.5*(i%2):1.3,p=W(C[0]+r*sin(a)*1.35,C[1]+r*cos(a)*.75);yield*S.go(m,p,{pace:1.35});for(;;){yield*S.stay(m,{time:9+6*random(),clip:any(['talk','talk','watch','idle']),yaw:atan2(C[0]-p.x,C[1]-p.z),state:'talking'});if(random()<.3&&me(m)<14&&s.voice?.quiet&&(s.voice.aired(),true))X.shout(m,m.woman?any(['v2','v20','v17']):any(['v5','v6','v13','v18']),false);sway(m,random()<.5?'tal':'ana',.02)}}))

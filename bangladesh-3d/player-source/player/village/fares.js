@@ -60,7 +60,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  const dress=(p,k=.5)=>{if(random()<k&&p.a.role!=='woman'&&!p.vest)ph.village?.vest?.(p);return p}
  const rider=()=>random()<.35?someone(pick(['02','04']),'woman'):dress(someone(pick(['05','06','03']),'man'))
  const drop=p=>{const i=school.guests.indexOf(p);if(i>=0)school.guests.splice(i,1);if(p.down)ph.runover.free(p)}
- const place=(p,q,yaw,sat,clip)=>{p.px=q.x;p.py=q.y;p.pz=q.z;p.yaw=yaw;p.sat=sat;p.leg.clip=clip;p.leg.seat=sat>.5}
+ const place=(p,q,yaw,sat,clip)=>{p.px=q.x;p.py=q.y;p.pz=q.z;p.yaw=yaw;p.sat=sat;p.leg.clip=clip;p.leg.seat=sat>.5;p.ground=q.y;p.solid=sat<.05&&clip!=='ride'&&clip!=='drive'}
  // ---- the vehicles ------------------------------------------------------------
  const stock=new Map(),busy=new Set()
  async function vehicle(id){
@@ -82,6 +82,10 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  const others=f=>ph.danger.list.filter(c=>c.who!==f&&c.who!==f.v)
  const clash=f=>at=>{const K=KINDS[f.id],u=sin(at.yaw),w=cos(at.yaw),b=(K.f-K.b)/2;let m=0;for(const c of others(f))if(abs(c.y-at.y)<1.5)m=max(m,deep(at.x+u*b,at.z+w*b,u,w,K.w,(K.f+K.b)/2,c));return m}
  const touch=m=>m>0?m+.13:0
+ // Where one lies, from his feet to his head; a resident only as long as he
+ // lies: getting up he has his own body again and those parts are gone.
+ const stretched=p=>[.1,.6,1.1,1.65].map(u=>new V(0,u*(p.k||1),0).applyQuaternion(p.down.q).add(p.down.pos))
+ const limbs=a=>a.fall?.parts?.length&&!a.body.isEnabled()?a.fall.parts.filter((q,i)=>i%3===0).map(q=>q.body.translation()):null
  // Would he fit there, turned so? `moving`: those who walk count as well, or
  // only what stands about. `slip`: out of what he touches already he may go.
  const fits=f=>(x,z,yaw,moving,spare,slip)=>{
@@ -89,9 +93,9 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   for(const c of ph.danger.list)if(c.who!==f&&c.who!==f.v&&(moving||c.v<1.2)&&abs(c.y-y)<1.5&&deep(x+u*b,z+w*b,u,w,K.w+spare,(K.f+K.b)/2+spare,c)>(slip&&at?touch(deep(at.x+U*b,at.z+W*b,U,W,K.w+spare,(K.f+K.b)/2+spare,c)):0))return false
   const free=(px,pz,r)=>{const dx=px-x,dz=pz-z;if(dx*dx+dz*dz>16)return true;const g=dx*u+dz*w,l=dx*w-dz*u;return g>K.f+r||g<-K.b-r||abs(l)>K.w+r||!!slip&&!!at&&hypot(at.x+U*b-px,at.z+W*b-pz)<hypot(x+u*b-px,z+w*b-pz)-.05}
   if(!s.custody&&!s.riding&&!free(s.p.x,s.p.z,.3+spare))return false
-  for(const a of ph.residents||[])if(a.model&&!a.aboard&&(moving||a.pause>0)){const p=a.body.translation();if(!free(p.x,p.z,.2+spare))return false}
-  for(const set of [school.people,school.ricks,school.strays,school.guests])for(const p of set)if(p.dist<100&&p.px===p.px&&!(p.sat>.5&&p.guest)&&p!==f.driver&&p.leg?.k!=='aboard'&&(moving||p.leg?.k!=='move')&&!free(p.px,p.pz,(p.half>.4?.6:.2)+spare))return false
-  for(const p of ph.village?.people||[])if(p.dist<60&&!p.hid&&p.px===p.px&&!p.leg?.room&&(moving||p.leg?.k!=='move'||p.down)&&!free(p.px,p.pz,.2+spare))return false
+  for(const a of ph.residents||[])if(a.model&&!a.aboard&&(moving||a.pause>0||a.fall)){const l=limbs(a);if(l){if(l.some(p=>!free(p.x,p.z,.28+spare)))return false;continue}const p=a.body.translation();if(!free(p.x,p.z,.2+spare))return false}
+  for(const set of [school.people,school.ricks,school.strays,school.guests])for(const p of set)if(p.dist<100&&p.px===p.px&&!(p.sat>.5&&p.guest)&&p!==f.driver&&p.leg?.k!=='aboard'&&(p.down?stretched(p).some(q=>!free(q.x,q.z,.28+spare)):(moving||p.leg?.k!=='move')&&!free(p.px,p.pz,(p.half>.4?.6:.2)+spare)))return false
+  for(const p of ph.village?.people||[])if(p.dist<60&&!p.hid&&p.px===p.px&&!p.leg?.room&&(p.down?stretched(p).some(q=>!free(q.x,q.z,.28+spare)):(moving||p.leg?.k!=='move')&&!free(p.px,p.pz,.2+spare)))return false
   return true
  }
  // One that comes from the side would be where he is going: he who has to waits.
@@ -108,11 +112,14 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  function ahead(f){return (at,v,shift,dir=1,near=0)=>{
   let best=null;const K=KINDS[f.id],fx=sin(at.yaw)*dir,fz=cos(at.yaw)*dir,look=near||4+v*1.5
   const test=(x,z,stop,wide=.35)=>{const dx=x-at.x,dz=z-at.z,g=dx*fx+dz*fz,l=(dx*fz-dz*fx)*dir;if(g>.6&&g<look+K.f&&abs(l+shift)<K.w+.12+wide&&(!best||g-K.f<best.d))best={d:g-K.f,stop}}
+  // One who lies in the road is as long as he is, and he who fights has no eyes
+  // for the road: nobody drives past his elbows.
+  const lies=p=>{for(const q of stretched(p))test(q.x,q.z,true,.28)}
   // What he drives counts with its whole length, not as a man of no size.
-  const own=ph.danger.list.find(c=>c.own||c.mine);if(own)for(let e=0;e<4;e++){const z=own.len*(e/1.5-1);test(own.x+own.ux*z,own.z+own.uz*z,true,own.half)}else if(!s.custody)test(s.p.x,s.p.z,true,.3)
-  for(const a of ph.residents||[])if(a.model&&!a.aboard){const p=a.body.translation();test(p.x,p.z,false,.2)}
-  for(const set of [school.people,school.ricks,school.strays,school.guests])for(const p of set)if(p.dist<100&&p.px===p.px&&!(p.sat>.5&&p.guest)&&!(p.leg?.k==='aboard'))test(p.px,p.pz,false,p.half>.4?.6:.22)
-  for(const p of ph.village?.people||[])if(p.dist<60&&!p.hid&&p.px===p.px&&p.px!==undefined&&!p.leg?.room)test(p.px,p.pz,!!p.down,.22)
+  const own=ph.danger.list.find(c=>c.own||c.mine);if(own)for(let e=0;e<4;e++){const z=own.len*(e/1.5-1);test(own.x+own.ux*z,own.z+own.uz*z,true,own.half)}else if(!s.custody)test(s.p.x,s.p.z,true,s.fall>0?.9:s.fight>0?1.1:.3)
+  for(const a of ph.residents||[])if(a.model&&!a.aboard){const l=limbs(a);if(l){for(const p of l)test(p.x,p.z,true,.28);continue}const p=a.body.translation();test(p.x,p.z,false,a.angry>0?.7:.2)}
+  for(const set of [school.people,school.ricks,school.strays,school.guests])for(const p of set)if(p.dist<100&&p.px===p.px&&!(p.sat>.5&&p.guest)&&!(p.leg?.k==='aboard')){if(p.down)lies(p);else test(p.px,p.pz,false,p.half>.4?.6:.22)}
+  for(const p of ph.village?.people||[])if(p.dist<60&&!p.hid&&p.px===p.px&&p.px!==undefined&&!p.leg?.room){if(p.down)lies(p);else test(p.px,p.pz,false,.22)}
   for(const g of list)if(g!==f&&g.on){const p=car(g).body.translation();for(const z of [-.8,.8])test(p.x+z*sin(g.yaw||0),p.z+z*cos(g.yaw||0),true,KINDS[g.id].w)}
   for(const a of ph.police?.cars||[])if(!a.away&&a!==f.v){const p=a.g.position,w=to.set(0,0,1).applyQuaternion(a.g.quaternion);for(const z of s.custody?[-7,-4.6,-2,0,1.6]:[-2,0,1.6])test(p.x+z*w.x,p.z+z*w.z,true,.9)}
   for(const u of ph.transport?.all||[])if(u.slot&&!(s.riding&&u.cart===ph.transport.cart)){const p=u.cart.body.translation();if(hypot(p.x-at.x,p.z-at.z)<20){const w=to.set(0,0,1).applyQuaternion(u.cart.body.rotation()),[lo,hi]=/roadster|commuter|naked|sport/.test(u.id)?[-.8,.8]:[-1.7,1.2];for(let e=0;e<4;e++){const z=lo+(hi-lo)*e/3;test(p.x+z*w.x,p.z+z*w.z,true,.38)}}}
@@ -145,10 +152,43 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  function*go(f,a,b){f.v.ai.follow(part(f.r,a,b),{speed:KINDS[f.id].speed*(.9+.2*random())});yield*until(()=>!f.v.ai?.busy,120);f.d=b}
  // Up to it, on to the seat; or down from it.
  const beside=(f,i)=>{const [x,,z]=KINDS[f.id].seats[i],k=x>0||f.id!=='family'?1:-1,p=local(f,k*(KINDS[f.id].w+.42),0,z+(f.id==='rickshaw'?.35:.1));p.y=level(p.x,p.z);return p}
- function*walk(p,x,z,v=1.35,near=.12){let t=0;while(t<14){const dx=x-p.px,dz=z-p.pz,l=hypot(dx,dz);if(l<near||p.gone)break;const dt=yield;t+=dt;if(p.act||p.down)continue;const k=min(1,v*dt/l),q={x:p.px+dx*k,z:p.pz+dz*k};q.y=level(q.x,q.z);p.o.v=v;p.leg.k='move';place(p,q,p.yaw+turn(atan2(dx,dz)-p.yaw)*min(1,dt*9),0,'walk')}p.o.v=0;p.leg.k='stay';p.leg.clip='idle'}
+ function*walk(p,x,z,v=1.35,near=.12){
+  let t=0,held=0
+  while(t<14){
+   const dx=x-p.px,dz=z-p.pz,l=hypot(dx,dz);if(l<near||p.gone)break
+   const dt=yield;t+=dt;if(p.act||p.down)continue
+   // The player before his feet: he waits a moment, then goes round him.
+   const mx=s.p.x-p.px,mz=s.p.z-p.pz,m=hypot(mx,mz),before=m<.95&&!s.riding&&abs(s.p.y-p.py)<1&&(mx*dx+mz*dz)/(m*l||1)>.35;let ux=dx/l,uz=dz/l
+   if(before){held+=dt;if(held<.7&&l>.5){p.o.v=0;p.leg.k='stay';place(p,{x:p.px,y:p.py,z:p.pz},p.yaw+turn(atan2(dx,dz)-p.yaw)*min(1,dt*9),0,'idle');continue}
+    const g=mx*uz-mz*ux>0?-1:1,a=ux+uz*g*1.5,b=uz-ux*g*1.5,h=hypot(a,b);ux=a/h;uz=b/h}else held=max(0,held-dt*.5)
+   const go=min(l,v*dt),q={x:p.px+ux*go,z:p.pz+uz*go};q.y=level(q.x,q.z);p.o.v=v;p.leg.k='move';place(p,q,p.yaw+turn(atan2(ux,uz)-p.yaw)*min(1,dt*9),0,'walk')
+  }
+  p.o.v=0;p.leg.k='stay';p.leg.clip='idle'}
  const turn=a=>atan2(sin(a),cos(a))
- function*on(f,p,i){const b=beside(f,i);yield*walk(p,b.x,b.z,1.7,.2);const from=new V(p.px,p.py,p.pz),w=p.yaw;let t=0;while(t<.8){t+=yield;const u=min(1,t/.8),e=u*u*(3-2*u),[x,y,z]=KINDS[f.id].seats[i],q=from.clone().lerp(local(f,x,y,z),e);q.y+=.12*sin(u*PI);place(p,q,w+turn(yawOf(f)-w)*e,e,e>.35?'seat':'idle')}p.seat=i;f.riders.push(p)}
- function*off(f,p){const i=p.seat,b=beside(f,i),y0=yawOf(f),w=y0+(b?PI/2:0);f.riders.splice(f.riders.indexOf(p),1);p.seat=null;const [x,y,z]=KINDS[f.id].seats[i],from=local(f,x,y,z);let t=0;while(t<.8){t+=yield;const u=min(1,t/.8),e=u*u*(3-2*u),q=from.clone().lerp(b,e);q.y+=.1*sin(u*PI);place(p,q,y0+turn(w-y0)*e,1-e,e<.55?'seat':'idle')}}
+ // He steps up on to its floor, turns and lets himself down on the seat: on his
+ // feet till he is inside, and not sitting on the air beside it. `after`: how long
+ // he lets the other one go first, a pace behind.
+ const smooth=u=>u*u*(3-2*u),mix=(a,b,e)=>a.clone().lerp(b,e)
+ const step_=(f,i)=>{const [x,,z]=KINDS[f.id].seats[i],K=KINDS[f.id],k=x>0||f.id!=='family'?1:-1;return local(f,k*min(K.w-.1,.5),K.drives?f.id==='family'?.45:.32:.42,z+(K.drives?.3:.42))}
+ function*on(f,p,i,after=0){
+  const b=beside(f,i);if(after){const yaw=yawOf(f);yield*walk(p,b.x-.9*sin(yaw),b.z-.9*cos(yaw),1.5,.2);yield*rest(after)}
+  yield*walk(p,b.x,b.z,1.5,.15)
+  const from=new V(p.px,p.py,p.pz),w=p.yaw,[x,y,z]=KINDS[f.id].seats[i],body=yawOf(f),inward=body+((KINDS[f.id].seats[i][0]>0||f.id!=='family')?-PI/2:PI/2);p.leg.k='stay'
+  for(let t=0;t<1.35;){t+=yield;const u=min(1,t/.65),v=min(1,max(0,(t-.6)/.75)),e=smooth(u),g=smooth(v),q=mix(mix(from,step_(f,i),e),local(f,x,y,z),g);q.y+=.1*sin(u*PI);place(p,q,w+turn(inward-w)*e+turn(yawOf(f)-inward)*g,max(0,(g-.25)/.75),g>.45?'seat':'idle');p.solid=false}
+  p.seat=i;f.riders.push(p)
+ }
+ function*off(f,p,after=0){
+  if(after)yield*rest(after)
+  const i=p.seat;if(i==null||!f.riders.includes(p))return
+  const b=beside(f,i),y0=yawOf(f),w=y0+((KINDS[f.id].seats[i][0]>0||f.id!=='family')?PI/2:-PI/2);f.riders.splice(f.riders.indexOf(p),1);p.seat=null;const [x,y,z]=KINDS[f.id].seats[i],from=local(f,x,y,z)
+  for(let t=0;t<1.25;){t+=yield;const g=smooth(min(1,t/.7)),u=smooth(min(1,max(0,(t-.65)/.6))),q=mix(mix(from,step_(f,i),g),b,u);place(p,q,y0+turn(w-y0)*g,max(0,1-g*1.3),g<.4?'seat':'idle');p.solid=u>.9}
+  // Out of the way of the one who comes after him.
+  const o=f.riders.length?-.75:0;if(o)yield*walk(p,b.x+.35*cos(y0)+o*sin(y0),b.z-.35*sin(y0)+o*cos(y0),1.2,.15)
+ }
+ // Two at one side: he who sits further in goes in first and comes out last.
+ const inner=(f,i)=>f.id!=='family'&&KINDS[f.id].seats[i][0]<0
+ const allOn=(f,l)=>both(...l.map((p,i)=>on(f,p,i,l.length>1&&!inner(f,i)&&f.id!=='family'?1.5:f.id==='family'?i*.4:0)))
+ const allOff=(f,l)=>both(...l.map(p=>off(f,p,l.length>1&&inner(f,p.seat)?1:0)))
  const face=(p,q)=>{if(!p.act&&!p.down)p.yaw=atan2(q.px-p.px,q.pz-p.pz)}
  // Along the edge of the road and away, till nobody sees him any more.
  function stroll(p,r,d,way=1){p.job=(function*(){for(let i=1;i<12;i++){const e=d+way*i*7;if(e<2||e>r.line.length-2)break;const v=verge(r,e,-.2);if(!v)break;yield*walk(p,v.x,v.z,1.25,.4)}for(;;){yield}})();walkers.push(p)}
@@ -187,7 +227,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
    deal(f,f.driver,'where');yield*rest(1.5);deal(f,p,trip.to.line);p.leg.clip='talk';yield*rest(2.5);deal(f,f.driver,PRICE[f.fee]);p.leg.clip='idle';yield*rest(1.8);deal(f,p,'deal');yield*rest(.7)
    if(w.some(p=>p.act||p.down)){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}
   }
-  f.waits=null;f.loose=[...w];yield*both(...w.map((p,i)=>on(f,p,i)));f.loose=null;yield*rest(.5)
+  f.waits=null;f.loose=[...w];yield*allOn(f,w);f.loose=null;yield*rest(.5)
   f.dest=trip.to;f.r=trip.r;f.stop=trip.stop;f.d=0;f.fresh=true;f.homeward=null
  }
  // To where they want to go, and not anywhere else.
@@ -195,7 +235,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   if(!f.fresh){const o=car(f).body.translation(),w=f.dest&&plan([o.x,o.z],f.dest)||whither(f);if(!w){f.dest=null;yield*rest(1)}else{f.dest=w.to||f.dest;f.r=w.r;f.stop=w.stop;f.d=0}}
   f.fresh=false;const q=f.stop,all=[...f.riders];if(!q){f.riders=[];all.forEach(drop);return}
   yield*both(go(f,f.d||0,q.d),(function*(){yield*until(()=>clearOf(f,q,11),200);deal(f,all[0],'here',true)})())
-  yield*rest(.35);f.loose=all;yield*both(...all.map(p=>off(f,p)));const p=all[0]
+  yield*rest(.35);f.loose=all;yield*allOff(f,all);const p=all[0]
   if(f.id==='family'){yield*visit(f,all);f.loose=null;return}
   if(!p.act&&!p.down){face(p,f.driver||p);p.leg.clip='pay';deal(f,p,random()<.5?PAID[f.fee||0]:'pay');yield*rest(1.9);p.leg.clip='idle';deal(f,f.driver,'thanks');yield*rest(.9)}
   f.loose=null;arrive(f,all);out.done++;out.log.push([f.id,f.dest?.k,...q.d?[q.x|0,q.z|0]:[]]);if(out.log.length>20)out.log.shift();f.dest=null;f.stop=null
@@ -206,7 +246,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  function*visit(f,all){
   const d=f.dest,back=all.map(p=>[p.px,p.pz]);if(!d||d===f.home){arrive(f,all);f.dest=null;f.stop=null;f.over=true;return}
   yield*both(...all.map((p,i)=>(function*(){yield*rest(i*.5);yield*walk(p,d.at[0]+(i-1)*.8,d.at[1]+.3*i,1.2,.6);p.leg.clip='talk'})()));yield*rest(16+14*random())
-  yield*both(...all.map((p,i)=>(function*(){p.leg.clip='idle';yield*walk(p,...back[i],1.2,.3)})()));yield*both(...all.map((p,i)=>on(f,p,i)));f.dest=f.home;f.fresh=false
+  yield*both(...all.map((p,i)=>(function*(){p.leg.clip='idle';yield*walk(p,...back[i],1.2,.3)})()));yield*allOn(f,all);f.dest=f.home;f.fresh=false
  }
  // Empty: along the road till another one waves to him.
  function look(f){
@@ -337,7 +377,7 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
  }
  function startle(f){
   if(f.hit){if(f.driver&&!(f.cried>t)){f.cried=t+3;shriek(f.driver)}return}
-  if(!f.v.ai||!f.driver||f.fear>t-1.4)return
+  if(!f.v.ai||!f.driver||f.driver.out||f.fear>t-1.4)return
   const again=!!f.fear;f.fear=t;f.stopped=0
   const group=[...f.waits||[],...strand(f)],d=f.stop?.d??f.d??0;f.waits=null;group.forEach((p,i)=>scatter(p,f.r,d+i,i<1))
   f.v.ai.stop();ph.memory?.wrong('hit',f.driver)
@@ -345,12 +385,20 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
   f.run=how==='drive'?escape(f):quit(f,how);out.fled=(out.fled||0)+1;(out.how??={})[how]=(out.how[how]||0)+1
  }
  // He is out of his seat before one can count to three, and gone.
- function*quit(f,how){if(how!=='fight')shriek(f.driver);yield*rest(how==='fight'?.35:.5);f.quit=how;for(;;)yield}
+ // One sees him jump down, and those he carried too.
+ function*quit(f,how){
+  if(how!=='fight')shriek(f.driver);yield*rest(how==='fight'?.35:.5)
+  const o=car(f).body.translation(),side=f.side=((s.p.x-o.x)*cos(f.yaw)-(s.p.z-o.z)*sin(f.yaw))>0?-1:1,all=[f.driver,...f.riders].filter(Boolean)
+  const jumps=all.map((p,i)=>{const from={x:p.px,y:p.py,z:p.pz,yaw:p.yaw,sat:p.sat},k=!i&&how==='fight'?-side:side;out_(f,p,k);if(i>1){p.px-=(i-1)*.7*sin(f.yaw);p.pz-=(i-1)*.7*cos(f.yaw)}p.out=true;return [p,from,{x:p.px,y:p.py,z:p.pz,yaw:p.yaw}]})
+  for(let t=0;t<.55;){for(const [p,a,b] of jumps){const u=min(1,t/.55),e=smooth(u);place(p,{x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*u*u+.22*sin(u*PI),z:a.z+(b.z-a.z)*e},a.yaw+turn(b.yaw-a.yaw)*e,max(0,a.sat*(1-e*1.8)),e<.4&&a.sat>.5?'seat':'idle');p.solid=false}t+=yield}
+  for(const [p,,b] of jumps)place(p,b,b.yaw,0,'idle')
+  f.quit=how;for(;;)yield
+ }
  function leaveIt(f,how){
-  const o=car(f).body.translation(),side=((s.p.x-o.x)*cos(f.yaw)-(s.p.z-o.z)*sin(f.yaw))>0?-1:1,{r,yaw}=f,at={x:o.x,y:o.y+.03,z:o.z},rich=f.id==='family',bent=ph.wreck?.wounds.get(f.v.car)?.save(),d=max(4,f.d||r.at)
-  if(!rich){f.v.ai?.free();car(f).body.setEnabled(false);if(!ph.transport?.deliver?.(f.id,at,yaw,bent,true)){car(f).body.setEnabled(true);patrol(f.v,ph,{ground:level,ahead:ahead(f),clash:clash(f),fits:fits(f),front:isMotor(f.id)?make(f.id).front:.55,rear:isMotor(f.id)?make(f.id).rear:-1.28}).take();f.run=escape(f);return false}}
-  const p=f.driver;out_(f,p,how==='fight'?-side:side)
-  f.riders.forEach((q,i)=>{out_(f,q,side);q.px-=i*.7*sin(yaw);q.pz-=i*.7*cos(yaw);scatter(q,r,d+i,i<1)})
+  const o=car(f).body.translation(),{r,yaw}=f,at={x:o.x,y:o.y+.03,z:o.z},rich=f.id==='family',bent=ph.wreck?.wounds.get(f.v.car)?.save(),d=max(4,f.d||r.at)
+  if(!rich){f.v.ai?.free();car(f).body.setEnabled(false);if(!ph.transport?.deliver?.(f.id,at,yaw,bent,true)){f.driver.out=false;f.riders.forEach((q,i)=>{q.out=false;q.seat=i});car(f).body.setEnabled(true);patrol(f.v,ph,{ground:level,ahead:ahead(f),clash:clash(f),fits:fits(f),front:isMotor(f.id)?make(f.id).front:.55,rear:isMotor(f.id)?make(f.id).rear:-1.28}).take();f.run=escape(f);return false}}
+  const p=f.driver;for(const q of [p,...f.riders])q.out=false
+  f.riders.forEach((q,i)=>scatter(q,r,d+i,i<1))
   drop(p);const thing={stray:p,taken:true,nature:p.nature,car:true,px:p.px,pz:p.pz,yaw};p.stray=thing;p.guest=false;p.born=school.mindClock();p.act={k:'idle',t:0,x:p.px,z:p.pz,yaw:p.yaw,v:0,clip:'idle',still:false};school.strays.push(p)
   if(how==='fight'){school.mind.say(p,pick(['আয় দেখি!','আজকে তোর খবর আছে!','বেশি বাড়ছস!']));const a=ph.fray?.enlist(p)&&ph.fray.actor(p);if(a){a.brave=true;a.angry=10}}
   else{const a=school.mind.flee(p,null);if(a)a.shock=.12}
@@ -370,7 +418,7 @@ if(f.waits)for(const p of f.waits)stroll(p,f.r,f.stop.d);f.waits=null;f.stop=nul
  }
  function*giveUp(f){
   const all=[...f.riders];f.v.ai.stop();yield*rest(.6)
-  if(all.length){f.loose=all;yield*both(...all.map(p=>off(f,p)));f.loose=null;all.forEach((p,i)=>stroll(p,f.r,min(f.r.line.length-4,max(4,r0(f)+i))))}
+  if(all.length){f.loose=all;yield*allOff(f,all);f.loose=null;all.forEach((p,i)=>stroll(p,f.r,min(f.r.line.length-4,max(4,r0(f)+i))))}
   f.dest=null;f.stop=null;f.fresh=false
   const r=away(f);if(r){f.r=r;f.d=0;f.v.ai.blocked=0;f.v.ai.follow(part(r,0,r.line.length),{speed:KINDS[f.id].speed*.8});yield*until(()=>!f.v.ai?.busy,120)}
   f.gaveUp=false;yield*life(f)

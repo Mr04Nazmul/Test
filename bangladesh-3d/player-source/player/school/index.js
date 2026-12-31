@@ -14,7 +14,7 @@ import trees from '../../grove.js'
 import {roster} from './roster.js'
 import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
-import {crowd} from './crowd.js'
+import {crowd,dyed} from './crowd.js'
 import {folkPoses,chores} from '../village/poses.js'
 import {moves} from '../body/fight.js'
 const blows=Object.fromEntries(Object.entries(moves).filter(([k,m])=>m.clip&&k!=='pound'&&k!=='stomp'))
@@ -270,7 +270,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   // In the distance a change of pose is one short glide between two frames.
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
   f.lip=p.lip||0;f.face=p.pulls;if(p.vest)return;/* drawn with the villagers' clothes */place(p);const l=p.dist<(tier?26:15)?0:1
-  if(p.a.teacher||p.a.seller||p.kind==='05'||p.kind==='06'){parts[p.kind][l].put(m,f,p.cloth,one);return}
+  if(p.a.teacher||p.a.seller||p.kind==='05'||p.kind==='06'){parts[p.kind][l].put(m,f,p.cloth,p.kind==='05'?dyed(p):one);return}
   parts[p.kind][l].put(m,f,p.tone.skin,black,p.leg.home&&!(p.leg.clip==='change'&&p.act)?outfit(p.a):null);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
   if(g.carry&&p.dist<70){
    if(p.a.carry!=='books')parts[p.kind+p.a.carry].put(m,f,p.tone.bag,p.tone.mean)

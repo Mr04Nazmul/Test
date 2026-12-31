@@ -1003,7 +1003,7 @@ function raise(b, n) {
   const o = (b.o = new T.InstancedMesh(b.g, b.m, n));
   o.userData.preserve=!!b.m.userData.preserve || b.m===cloth.m;
   o.frustumCulled = false;
-  o.castShadow = b.g !== plane;
+  o.castShadow = b.g !== plane && b.m !== packed;
   o.receiveShadow = true;
   o.instanceMatrix.setUsage(T.DynamicDrawUsage);
   o.setColorAt(0, new T.Color());

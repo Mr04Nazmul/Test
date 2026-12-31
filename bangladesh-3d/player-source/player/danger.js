@@ -68,10 +68,15 @@ export function danger(s,ph){
   return null
  }
  // Where one would be inside of it: the shortest way out to the side.
- function inside(x,y,z,r=.3){
+ // `him`: who stands there too; the way out does not lead through him.
+ function inside(x,y,z,r=.3,him=null){
   for(const c of list){
    if(c.live&&c.v>2.1||abs(y-c.y)>1.5)continue
    const dx=x-c.x,dz=z-c.z,f=dx*c.ux+dz*c.uz,l=dx*c.uz-dz*c.ux,a=c.half+r-abs(l),b=c.len+r-abs(f);if(a<=0||b<=0)continue
+   if(him&&hypot(him.x-x,him.z-z)<1.1){
+    const g=l<0?-1:1,h=f<0?-1:1,A=c.half+r+abs(l),B=c.len+r+abs(f),shut=(u,w)=>{const m=hypot(u,w)||1,q=(him.x-x)*u/m+(him.z-z)*w/m;return q>0&&abs((him.x-x)*w/m-(him.z-z)*u/m)<.5}
+    if(shut(c.uz*g,-c.ux*g)){const o=[[b,c.ux*h,c.uz*h],[B,-c.ux*h,-c.uz*h],[A,-c.uz*g,c.ux*g]].filter(([,u,w])=>!shut(u,w)).sort((a,b)=>a[0]-b[0])[0];if(o)return {x:o[1]*o[0],z:o[2]*o[0]}}
+   }
    if(b<a&&b<.5){const n=f<0?-1:1;return {x:c.ux*n*b,z:c.uz*n*b}}
    const n=l<0?-1:1;return {x:c.uz*n*a,z:-c.ux*n*a}
   }

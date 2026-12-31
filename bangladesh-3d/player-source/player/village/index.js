@@ -6,7 +6,7 @@ import * as T from 'three'
 import {locate,find,DAY,clock} from '../school/plan.js'
 import {frame} from '../school/poses.js'
 import {riverFolk} from './river.js'
-import {crowd} from '../school/crowd.js'
+import {crowd,dyed} from '../school/crowd.js'
 import {colours} from '../school/students.js'
 import {bank,river} from '../../world.js'
 import {homes,stores} from '../../structures.js'
@@ -364,7 +364,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   f.lip=p.lip||0;f.face=p.pulls;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
   if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y||g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)&&p.fade>.6,low:!white&&g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)?(p.lap??=p.low.clone().setW(2)):p.low,beard:p.beard})
-  else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)
+  else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,p.day==='05'?dyed(p):one)
   if(p.dist>75||p.down)return
   if(p.sand==='hand'&&p.dist<45){hand(p,f,'Left',h1);h1.y-=.035;tools.sandals.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw).multiply(HELD),size.set(.42,1,1)),HIDE[p.a.i%5])}
   // Nobody sits on the bare earth: a mat is spread before he sits down.

@@ -128,3 +128,40 @@ All other checks passed. Frames per second were not measured on a phone.
 | morning, dusk | appeared and vanished | they walk from home and back |
 
 Whoever sits at work in the open is not walked through any more after a push of 0.8 s. Caught between a slope and a person he used to be "falling" on the spot until he was thrown down hurt; that counts as standing now.
+
+## Porters, parked cars and people who touch
+
+`node check-life.mjs <url> [porter|press|pair]`; the build before it fails porter and pair.
+
+| What | Before | After |
+| --- | --- | --- |
+| what a porter carries, 90 s | gone from the world after it was laid down, came flying back from the middle of the map | always somewhere; at most 0.25 m in 1/30 s |
+| lifting and laying down | from more than a metre away, through a car | he walks to it, bends, takes it with both hands |
+| two baskets | 0.42 m apart, one in the other | 0.60 m |
+| somebody breast to breast with him | stood there for 45 s, nothing got carried | steps back within a few seconds and goes on with his work |
+| a parked car beside the player | gone at once when one line to him touched it | hidden only when most of him is behind it |
+| somebody right behind the player | the camera jumped into his neck | it stays where it is |
+| two who touch while turning | carried each other off, 5 to 9 m/s | walking pace |
+| the election office | up to three people in one spot | everybody has a place of his own |
+
+Fourteen places at five times of the day were gone through for people in cars, in each other, leaping or walking on the spot. Walked at for four seconds, none of 21 people let the player through. Frames per second were not measured on a phone.
+
+## Getting on, being struck, lying in the road, and what stands before the lens
+
+`node check-life.mjs <url> ride`.
+
+| What | Before | After |
+| --- | --- | --- |
+| passengers | sat on the air beside the vehicle, or leapt on to the seat | walk to it, step up, turn, sit; at most 0.06 m in 1/30 s |
+| driver struck | he and the vehicle were gone for a moment | he jumps down and runs, or drives off; the vehicle is there in every frame |
+| somebody lying in the road | run over his legs and head while passing | the vehicle sees his whole length, 0 points inside in six runs |
+| a resident getting up near a vehicle | could stop the game: his fallen parts were asked for after they were gone | asked for only while he lies |
+| sacks and baskets | the player stood in them | his feet stay 0.47 m from the middle |
+| lean of the player in sharp turns at a walk | up to 36° | at most 24° |
+| a vehicle between him and the lens | popped away and back | turns see-through, and back |
+| parked vehicles | came and went 20 to 24 m away | 34 to 41 m |
+| people who look like him | the same blue shirt | shirts of many colours |
+| road and path edges | cut like cardboard | run out into the soil |
+| draw calls, phone settings, three places at the bazaar (without shadows) | 563 / 514 / 421 | 563 / 383 / 393 |
+
+Not measured: frames per second on a phone.

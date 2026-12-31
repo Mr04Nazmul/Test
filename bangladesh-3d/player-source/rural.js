@@ -122,27 +122,30 @@ export function yard(src) {
   m.userData.preserve = true;
   m.onBeforeCompile = (s) => {
     s.vertexShader =
-      "varying vec2 localEdge; varying vec2 groundXZ;\n" +
+      "varying vec2 localEdge; varying vec2 groundXZ; varying float localTop;\n" +
       s.vertexShader.replace(
         "#include <uv_vertex>",
         `
   #include <uv_vertex>
   groundXZ=(instanceMatrix*vec4(position,1.)).xz;
-  localEdge=position.xz;
+  localEdge=position.xz;localTop=position.y;
   vMapUv=groundXZ*.32;
   vNormalMapUv=vMapUv;
   vAoMapUv=vMapUv;
   vRoughnessMapUv=vMapUv;`,
       );
     s.fragmentShader =
-      "varying vec2 localEdge; varying vec2 groundXZ;\n" +
+      "varying vec2 localEdge; varying vec2 groundXZ; varying float localTop;\n" +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
   #include <map_fragment>
   vec3 fine=texture2D(map,groundXZ*1.4).rgb;
   float mask=abs(localEdge.x)+.075*(fine.r-.26)+.024*sin(groundXZ.x*3.+groundXZ.y*2.)+.03*sin(groundXZ.x*.9-groundXZ.y*1.3)*sin(groundXZ.y*.8+groundXZ.x*.4);
-  if(mask>.482 || localEdge.y>.455+.07*fine.r+.02*sin(groundXZ.x*2.1-groundXZ.y*1.7))discard;
+  // Trodden earth has no side and no end: it thins out into the grass.
+  float brink=max(smoothstep(.36,.485,mask),smoothstep(.36,.475,localEdge.y-.07*(fine.r-.3)-.02*sin(groundXZ.x*2.1-groundXZ.y*1.7)));
+  brink=max(brink,smoothstep(.42,.495,-localEdge.y+.05*(fine.r-.3)));
+  if(localTop<.49||brink>fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
   float trail=abs(abs(localEdge.x+.017*sin(groundXZ.y+groundXZ.x))-.245);
   diffuseColor.rgb*=vec3(1.03,1.24,1.46)*(.82+fine.g*.55+.16*smoothstep(.012,.064,trail));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.13,.045),.69*smoothstep(.34,.48,mask));`,

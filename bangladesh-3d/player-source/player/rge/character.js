@@ -48,7 +48,9 @@ export function createCharacter(physics, object, {
       if((grounded||axes.grace)&&axes.jump&&!held){grounded=false;y=axes.leap||4.3;controller.disableSnapToGround()}
       held=axes.jump
       y=grounded?-.15:Math.max(-20,y-9.81*dt)
-      controller.computeColliderMovement(collider,{x:x*dt,y:y*dt,z:z*dt},R.QueryFilterFlags.EXCLUDE_SENSORS,0x0004fffd,this.free)
+      // Round what lies on the ground and has no body of its own (labour.js).
+      const go={x:x*dt,y:y*dt,z:z*dt};this.aside?.(go)
+      controller.computeColliderMovement(collider,go,R.QueryFilterFlags.EXCLUDE_SENSORS,0x0004fffd,this.free)
       const move=controller.computedMovement(),p=body.translation()
       const vertical=y
       grounded=controller.computedGrounded()&&y<=0

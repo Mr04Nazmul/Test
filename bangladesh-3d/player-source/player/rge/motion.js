@@ -331,6 +331,17 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
   const handover=poseBlend(modified),scaling=rig&&createScaling({rig,model,group,legs})
   const condition={limp:0,tired:0,sleepy:0,winded:false,still:true,speed:0,hurry:1}
   const wishing=new T.Vector3(),moving=new T.Vector3()
+  // The turns were recorded in a hall by a man in full swing. At a walk in a crowd
+  // nobody throws his chest about like that: what goes beyond is taken back.
+  function upright(own,v){
+    if(own<.01)return
+    model.updateMatrixWorld(true)
+    const chest=pos(bones.Neck).sub(pos(bones.Hips)).normalize(),tilt=Math.acos(clamp(chest.y,-1,1)),free=.13+.05*Math.min(v,5)
+    if(tilt<=free)return
+    const back=(tilt-free)*.85*own,axis=new T.Vector3(-chest.z,0,chest.x)
+    if(axis.lengthSq()<1e-6)return
+    setWorld(bones.Spine,quat().setFromAxisAngle(axis.normalize(),back).multiply(rot(bones.Spine)));bones.Spine.updateMatrixWorld(true)
+  }
   let land=0,stuck=0,steep=false,hipTurn=0,twist=0,sector='ahead',spin=0,bank=0,turnRate=0,settle=0,climb=0,speed=0,t=0,low=0,lean=0,rate=0,wasGrounded=false
   // Facing one way and walking another: which gait, and how far the hips turn
   // towards the path. Oblique directions are walked with turned hips.
@@ -506,6 +517,7 @@ export function spawnHumanoid(physics,scene,template,clips,{feet={x:0,y:0,z:0},b
         const fit=actor.grounded&&!steep&&going&&face==null&&!stairs&&condition.limp<.1&&!(actor.low)&&!footing.leaping&&!footing.halting
         moving.set(v.x,0,v.z)
         own=steps.update(dt,fit,moving,to,model.rotation.y)
+        upright(own,actor.speed)
       }
       model.position.copy(origin)
       model.position.y=baseY-.015*(1-own)+.012*animation.weights[0]-(rig?0:.012)*animation.weights[1]

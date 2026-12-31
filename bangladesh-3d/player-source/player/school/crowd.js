@@ -15,10 +15,14 @@ const PAINT={
  outfit:'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.10,.20,k.r)*step(k.r,.86);diffuseColor.rgb*=mix(vOne,vTwo,skin);}',
  plain:'diffuseColor.rgb=vOne;',
  knit:'diffuseColor.rgb*=vOne;',
- // The teachers' clothes: the same cut in other shades.
- cloth:'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.13,.24,k.r)*step(k.r,.86);diffuseColor.rgb*=mix(vOne,vec3(1.),skin);}',
+ // The teachers' clothes: the same cut in other shades. The blue shirt of one of
+ // them is dyed (vTwo), or a third of the bazaar would go about dressed as the
+ // player is.
+ cloth:'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.13,.24,k.r)*step(k.r,.86);float blue=step(vTwo.r,.99)*smoothstep(-.01,.05,k.b-k.r)*(1.-skin);diffuseColor.rgb=mix(diffuseColor.rgb*mix(vOne,vec3(1.),skin),vTwo*clamp(dot(diffuseColor.rgb,vec3(.3,.6,.1))/.095,.25,1.7),blue);}',
 }
 const NONE=[0,0,0,0],{min,max}=Math
+const DYES=['#a34a3c','#c08a3e','#5f7d4a','#8a5a78','#c9b48c','#7a4f35','#9aa06a','#b56a4a','#d8cfb8','#6e7f63'].map(c=>new T.Color(c))
+export const dyed=p=>p.dyed??=DYES[Math.abs((p.a.i|0)*7+((p.a.phase||0)*97|0))%DYES.length]
 export function crowd(scene,shadows){
  const group=new T.Group();group.name='School crowd';scene.add(group);const all=[]
  function batch(geometry,map,lib,limit,paint,{shadow=true,low='.22',high='.36',rough=.85,drop,face,bare,own,wear=false}={}){

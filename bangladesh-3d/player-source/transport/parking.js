@@ -95,6 +95,9 @@ export function parking(primary) {
   return list;
 }
 
+// So far off one is set out and taken away again: small enough there that nobody
+// sees it come.
+const IN = 34, OUT = 41;
 export function streamParking(all, list, s, ph) {
   // Somebody has seen to the engine by the time he is back; the dents remain.
   const keep = (u) => { const a = ph.wreck?.wounds.get(u.cart)?.save(); if (a) a.whole = Math.max(0.6, a.whole); return a; };
@@ -213,7 +216,11 @@ export function streamParking(all, list, s, ph) {
       const b = u.cart.body;
       u.slot.p.copy(b.translation());
       u.slot.q.copy(b.rotation());
-      if (u.slot.p.distanceTo(s.p) > 24) {
+      if (u.slot.p.distanceTo(s.p) > OUT) away(u);
+    }
+    function away(u) {
+      const b = u.cart.body;
+      {
         // Nobody leaves it lying in the road for long.
         if (lying(b)) u.slot.q.setFromAxisAngle(new V(0, 1, 0), new T.Euler().setFromQuaternion(u.slot.q, "YXZ").y);
         u.slot.bent = keep(u);
@@ -227,9 +234,14 @@ export function streamParking(all, list, s, ph) {
     }
     const dist = (a) => a.p.distanceToSquared(s.p);
     for (const slot of list
-      .filter((a) => !a.live && dist(a) < 20 ** 2)
+      .filter((a) => !a.live && dist(a) < IN ** 2)
       .sort((a, b) => dist(a) - dist(b))) {
-      const vacant = all.find((u) => !u.slot && u.id === slot.id);
+      let vacant = all.find((u) => !u.slot && u.id === slot.id);
+      // All of them stand further off: the furthest is taken for the one close by.
+      if (!vacant && dist(slot) < 20 ** 2) {
+        const far = all.filter((u) => u.slot && u.id === slot.id && u !== current && !u.slot.place?.startsWith("taken") && dist(u.slot) > 24 ** 2).sort((a, b) => dist(b.slot) - dist(a.slot))[0];
+        if (far) { away(far); vacant = far; }
+      }
       if (vacant && !activate(slot, vacant)) again = 40;
     }
   };

@@ -444,6 +444,9 @@ export async function manual(scene, s, ph, man, id) {
       .sort((a, b) => !!a.slot - !!b.slot || distance(b) - distance(a))[0];
     if (!u) return false;
     stream.put(u, { id, bent, place: "taken", p: new V(at.x, at.y, at.z), q: new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), yaw), used: true });
+    // In this same picture already where the other one is taken away.
+    u.cart.sync(u.model);
+    u.model.position.set(at.x, at.y, at.z); u.model.quaternion.setFromAxisAngle(Y, yaw);
     if (left) return true;
     current = u;
     path = route(u);

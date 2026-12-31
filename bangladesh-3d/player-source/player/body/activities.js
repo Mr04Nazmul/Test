@@ -111,6 +111,8 @@ export function createActivities(rig,model,holder){
   const size=rig.leg/.8 // Figures are of different heights.
   let now=null,held=0,free=null
   const dir=(x,y,z)=>new V(x,y,z).normalize().applyQuaternion(model.getWorldQuaternion(new Q()))
+  // The way he faces, coming round to it from `turn` as far as `e` says.
+  const facing=(turn,e)=>{const f=dir(0,0,1),y=Math.atan2(f.x,f.z);return turn===undefined?y:turn+Math.atan2(Math.sin(y-turn),Math.cos(y-turn))*e}
   const off=(x,y,z)=>new V(x,y,z).multiplyScalar(size).applyQuaternion(model.getWorldQuaternion(new Q()))
   // A point on the head, following its tilt.
   const onHead=(x,y,z)=>new V(x,y,z).multiplyScalar(size).applyQuaternion(headTurn()).add(pos(bones.Head))
@@ -299,13 +301,15 @@ export function createActivities(rig,model,holder){
       const hip=pos(bones.LeftUpLeg).add(off(.150,.03,.05)),arm=hip.clone().add(off(.135,.175,.07))
       act.bear(t,w,hip,()=>place('Left',g(arm,dir(-.35,-.50,.79),dir(-.93,.05,-.35)),w,[1,-.35,-.75]));bones.Spine1.rotateZ(-.05*w)
     },
-    // Up from the ground to where it is borne, and he bends down to it.
+    // Up from the ground to where it is borne, and down again; he bends down to it.
     bear(t,w,at,arm){
-      const o=now.meet?.thing,low=now.meet?.from,u=now.out?1:clamp((t-.25)/.75,0,1),e=u*u*(3-2*u);if(!now.out&&t<1)bones.Spine.rotateX(.75*Math.sin(Math.PI*clamp(t/1,0,1)))
+      const m=now.meet,o=m?.thing,lays=m?.to&&o;if(lays&&!now.out)m.down+=now.dt
+      const low=lays?m.to:m?.from,u=lays?1-clamp(m.down/m.span,0,1):now.out?1:clamp((t-.25)/.75,0,1),e=u*u*(3-2*u)
+      if(lays)bones.Spine.rotateX(.75*Math.sin(Math.PI*clamp(1-.75*u,0,1)));else if(!now.out&&t<1)bones.Spine.rotateX(.75*Math.sin(Math.PI*clamp(t/1,0,1)))
       if(t>.45||!low)arm();if(!o)return
       if(o.parent!==holder)holder.add(o);o.visible=true
       const p=low?low.clone().lerp(at,e).addScaledVector(dir(0,0,1),.24*Math.sin(Math.PI*e)):at
-      o.position.copy(holder.worldToLocal(p));o.scale.setScalar(1/holder.getWorldScale(new V()).x);o.quaternion.copy(holder.getWorldQuaternion(new Q())).invert().multiply(new Q().setFromAxisAngle(Y,Math.atan2(dir(0,0,1).x,dir(0,0,1).z)))
+      o.position.copy(holder.worldToLocal(p));o.scale.setScalar(1/holder.getWorldScale(new V()).x);o.quaternion.copy(holder.getWorldQuaternion(new Q())).invert().multiply(new Q().setFromAxisAngle(Y,facing(m?.turn,lays?1:e)))
     },
     // The kettle in one hand, the glass in the other, tea in a long thread.
     pour(t,w){

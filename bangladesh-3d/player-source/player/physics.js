@@ -152,6 +152,9 @@ export async function physics(scene,p){
  // Neither the upper-body springs nor a falling body block the camera.
  // Nor the shape of someone who has fallen, left where they last stood.
  // Nor the students of the school, who come and go in dozens (group 16).
+ // Who comes up behind him does not push the camera into his neck: he is not
+ // drawn while he stands before the lens.
+ const someone=c=>c.solverGroups()>>>16===16
  const excludePuppet=c=>{const g=c.collisionGroups()>>>16;return g!==2&&g!==0&&g!==16}
  function footing(pos,vehicle,over=0){
   const ray=new R.Ray(new V(pos.x,pos.y+.42,pos.z),down)
@@ -227,13 +230,13 @@ export async function physics(scene,p){
  function advanceRide(){region();doors();simulation.beforeStep?.(dt);runtime.fixedUpdate(dt)}
  // `through` is one body the ray ignores, such as the cycle being led.
  function cast(origin,dir,length,through,past){
-  const open=past?c=>{if(!excludePuppet(c))return false;const b=c.parent();return !b||b.handle!==through?.handle&&!b.userData?.vehicle}:through?c=>excludePuppet(c)&&c.parent()?.handle!==through.handle:excludePuppet
+  const open=past?c=>{if(!excludePuppet(c)||someone(c))return false;const b=c.parent();return !b||b.handle!==through?.handle&&!b.userData?.vehicle}:through?c=>excludePuppet(c)&&c.parent()?.handle!==through.handle:excludePuppet
   return world.castRay(new R.Ray(origin,dir),length,true,undefined,undefined,capsule,mounted||body,open)
  }
  // How far a ball gets from here: for the camera, which has a size of its own.
  // Whatever can be knocked about does not stop it.
  function sweep(origin,dir,length,size,through){
-  const open=c=>{if(!excludePuppet(c)||c.isSensor())return false;const b=c.parent();return !b||b.handle!==through?.handle&&!b.userData?.vehicle&&!b.isDynamic()}
+  const open=c=>{if(!excludePuppet(c)||c.isSensor()||someone(c))return false;const b=c.parent();return !b||b.handle!==through?.handle&&!b.userData?.vehicle&&!b.isDynamic()}
   const hit=world.castShape(origin,still,dir,ball(size),0,length,false,undefined,undefined,capsule,mounted||body,open)
   return aloft(origin,dir,hit?Math.min(length,hit.time_of_impact):length,size)
  }
@@ -248,7 +251,7 @@ export async function physics(scene,p){
  const balls=new Map(),ball=r=>{if(!balls.has(r))balls.set(r,new R.Ball(r));return balls.get(r)}
  // Is there anything here that the ball would stick in?
  function inside(at,size,through){
-  return under.some(o=>Math.hypot(o.at.x-at.x,o.at.z-at.z)<o.r+size&&o.c.intersectsShape(ball(size),at,still))||!!world.intersectionWithShape(at,still,ball(size),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule,mounted||body,c=>{const b=c.parent();return excludePuppet(c)&&!c.isSensor()&&(!b||b.handle!==through?.handle&&!b.userData?.vehicle)})
+  return under.some(o=>Math.hypot(o.at.x-at.x,o.at.z-at.z)<o.r+size&&o.c.intersectsShape(ball(size),at,still))||!!world.intersectionWithShape(at,still,ball(size),R.QueryFilterFlags.EXCLUDE_DYNAMIC,undefined,capsule,mounted||body,c=>{const b=c.parent();return excludePuppet(c)&&!someone(c)&&!c.isSensor()&&(!b||b.handle!==through?.handle&&!b.userData?.vehicle)})
  }
  function floor(at,lift=.36,range=.9){
   const h=cast(at.clone().addScaledVector(up,lift),down,range)
@@ -298,7 +301,7 @@ export async function physics(scene,p){
    simulation.beneath=held
    if(held)free=c=>c.parent()?.handle!==on.handle
   }
-  actor.free=free
+  actor.free=free;actor.aside=d=>simulation.keepOut?.(p,d)
   if(intent){
    if(!onFoot){
     actor.reset(capsule,intent.ground)
@@ -308,6 +311,7 @@ export async function physics(scene,p){
    Object.assign(actor.axes,intent)
    result=actor.fixedUpdate(dt,intent.limit)
   }else{
+   simulation.keepOut?.(p,delta)
    control.computeColliderMovement(capsule,delta,undefined,0x0004fffd,free)
    result={d:control.computedMovement(),ground:control.computedGrounded()}
   }

@@ -164,6 +164,8 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       const [file,captures]=await Promise.all([loader.loadAsync(url),loadCaptures()])
       model=file.scene
       if(a.removed||!a.far&&distance(a)>24){release(model);return}
+      // Whoever walked on while his figure was on its way is where he is now.
+      if(a.mind_&&!a.aboard){a.x=a.mind_.x;a.z=a.mind_.z;a.y=a.mind_.y+.02}
       const pos=a.aboard?{x:a.x,y:-40,z:a.z}:a.y!==undefined?{x:a.x,y:a.y+a.h/2+.04,z:a.z}:spot(a)
       if(!pos){release(model);a.retry=clock+1;return}
       raise(a,model,file.animations,captures,pos)
@@ -288,7 +290,22 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
   const mind=temper(s,ph,residents,cam);ph.temper=mind
   const strike=contacts(s,ph,residents,sound),brawl=createBrawl(s,ph,residents,sound,mind)
   createMeeting(s,ph,residents,tell)
-  const last=s.p.clone(),spot_=new T.Vector3(),ground_=(x,z,y)=>ph.floor(spot_.set(x,y+.3,z),.7,1.7)?.y??y,craft=trades({scene,ph,s,residents,floor:ground_}),toil=labour({scene,s,residents,floor:ground_})
+  const last=s.p.clone(),spot_=new T.Vector3(),ground_=(x,z,y)=>ph.floor(spot_.set(x,y+.3,z),.7,1.7)?.y??y,craft=trades({scene,ph,s,residents,floor:ground_}),toil=labour({scene,s,ph,residents,floor:ground_})
+  // Nobody stays standing breast to breast with him: a step or two back, to
+  // where there is room, neither into a wall nor into a car.
+  const UP_=new T.Vector3(0,1,0)
+  function elbow(a,p,range,dt){
+    const near=range<.78&&Math.abs(s.p.y+a.h/2-p.y)<1&&!s.riding&&!s.boating&&!s.fall&&!a.meet&&!a.police&&!a.keeper&&!a.devout?.busy&&!s.custody&&!s.meet
+    a.tight=near?(a.tight||0)+dt:Math.max(0,(a.tight||0)-dt*2)
+    if(a.tight>.4&&!a.backs)a.backs={t:0,x:0,z:0,look:0}
+    const q=a.backs;if(!q)return null
+    q.t+=dt;if(range>1.1||q.t>1.6||!near&&range>.95){a.backs=null;a.tight=0;return null}
+    if((q.look-=dt)<=0){
+      q.look=.25;q.x=q.z=0;const l=range||1,x=(p.x-s.p.x)/l,z=(p.z-s.p.z)/l,o=new T.Vector3(p.x,p.y-.1,p.z),d=new T.Vector3()
+      for(const k of [0,.8,-.8,1.5,-1.5]){d.set(x,0,z).applyAxisAngle(UP_,k);if(ph.cast(o,d,.85,a.body)||ph.danger.over(p.x+d.x*.6,p.y-a.h/2,p.z+d.z*.6,.3))continue;q.x=d.x;q.z=d.z;break}
+    }
+    return q.x||q.z?{face:true,go:false,dx:0,dz:0,free:false,push:{x:q.x*.85,z:q.z*.85}}:null
+  }
   function tick(dt){
     toil.tick(dt);craft.tick(dt)
     strike(dt)
@@ -325,7 +342,10 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       }
       // A word with him, and then he has his work to go on with.
       const stays=near&&!craft.busy(a)&&(!a.work||a.cooldown<=0||a.cooldown>27||s.voice?.talking(a.id)||a.talk?.until>mind.clock)
-      const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
+      const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),own=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt)
+      if(!a.model)continue
+      const still=!own||!own.go&&!own.push&&!a.duty&&!a.knock&&!a.strike&&!(a.angry>0)&&!a.dodge&&!a.away
+      const mood=still&&elbow(a,p,range,dt)||own||toil.step(a,p,dt)
       a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
@@ -339,7 +359,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       const delta=velocity(a,dt,dx,dz,move,free)
       const rises=a.buoy?.(a,p,dt);if(rises!=null)delta.y=rises
       if(mood?.push){a.vx=mood.push.x;a.vz=mood.push.z;delta.x=a.vx*dt;delta.z=a.vz*dt}
-      {const w=!a.police&&ph.danger.inside(p.x,p.y-a.h/2,p.z,.28);if(w){const l=Math.hypot(w.x,w.z),k=Math.min(1,5*dt/l);delta.x+=w.x*k;delta.z+=w.z*k}}
+      {const w=!a.police&&ph.danger.inside(p.x,p.y-a.h/2,p.z,.28,s.p);if(w){const l=Math.hypot(w.x,w.z),k=Math.min(1,5*dt/l);delta.x+=w.x*k;delta.z+=w.z*k}}
       // Who stands there stands there: walked into, he is not slid away like a
       // chair. Pressed for a while, he makes room, a policeman later than others.
       a.pressed=range<.72&&s.meddle&&!s.riding?(a.pressed||0)+dt:Math.max(0,(a.pressed||0)-dt*2)
@@ -348,6 +368,9 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       const firm=!move&&!mood?.push&&!a.yields&&!s.riding&&!ph.police?.driving&&ph.capsule?.handle
       a.control.computeColliderMovement(a.collider,delta,R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,firm===false||firm===undefined?undefined:c=>c.handle!==firm)
       const d=a.control.computedMovement()
+      // Two who touch carry each other along, each a little faster than the other:
+      // nobody goes much faster than he himself set out to.
+      {const l=Math.hypot(d.x,d.z),most=Math.hypot(delta.x,delta.z)+.6*dt;if(l>most){d.x*=most/l;d.z*=most/l}}
       if(a.control.computedGrounded())a.vy=0
       const speed=Math.hypot(d.x,d.z)/dt
       a.blocked=move&&speed<.35?a.blocked+dt:0
