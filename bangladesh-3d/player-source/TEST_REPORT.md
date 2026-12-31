@@ -118,9 +118,20 @@ Passed too: people, brain, vote, village, parish, school, sound, numbers, outski
 which fails now and then in the old build as well. Not measured: frames per second on a phone.
 Together with the river people (below) every check passes, `aside` too; only `check-buildings` was stopped by its time limit, unfinished.
 
+## Twenty new faces (`people-tools/newfaces.mjs`)
+
+Each is the mean of two of the older faces, eye on eye and mouth on mouth, with features, skin, hair and clothes of its own; the marks and pictures by which faces move are made along with it. Ten residents who had borrowed a face have one now, ten more are new, and the many wear them too (39 figures). The older faces have a softer skin; the player is as he was.
+
+| Same place, before and after | draw calls | triangles |
+| --- | --- | --- |
+| bazaar, forenoon | 465 / 467 | 1.05 M / 1.09 M |
+| home | 247 / 273 | 608 k / 704 k |
+
+Passed: guise (all 20 stand and walk), people, life, vote, brain, parish, school, sound, outskirts, camera, places, rge, village. `aside` of sense failed 2 of 5 times, as it does now and then without this. Not measured: frames per second on a phone.
+
 ## Life goes on without him
 
-`node check-life.mjs <url> [greet|river|pass]`; the build before it fails all three.
+`node check-life.mjs <url> [greet|river|touch|pass]`; the build before it fails greet, river and pass.
 
 | Group | Before | After |
 | --- | --- | --- |
@@ -130,3 +141,17 @@ Together with the river people (below) every check passes, `aside` too; only `ch
 
 In 16 passes, some of them head-on with the gas down, the old build tipped a vehicle to 80 degrees; now 19 at most. A vehicle that is held up for 14 s lets its passengers off, turns round and goes on. Drivers, passengers and rickshaw pullers have different heads, beards and clothes. The player stands with the feet under the hips and the arms beside the body.
 All other checks passed. Frames per second were not measured on a phone.
+
+## The fishers have a body
+
+`node check-life.mjs <url> touch`; the build before it fails: he could walk right through the people at the river, and nothing came of it.
+
+| What | Before | After |
+| --- | --- | --- |
+| walked into, 5 on the bank from three sides, 3 in boats | 0 m apart | never nearer than 0.45 m |
+| he comes close or stands there | nothing | the head turns, a word is said, the rower stops while a stranger is aboard |
+| he stands where the net is thrown | thrown through him | it is held back, he is told to move |
+| struck | nothing | they feel it and act like the other villagers |
+| morning, dusk | appeared and vanished | they walk from home and back |
+
+Whoever sits at work in the open is not walked through any more after a push of 0.8 s. Caught between a slope and a person he used to be "falling" on the spot until he was thrown down hurt; that counts as standing now.

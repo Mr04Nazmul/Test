@@ -6,7 +6,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {onRoad} from './school/plan.js'
 const {sin,cos,hypot,atan2,PI}=Math,V=T.Vector3
-const NEVER=/hujur|harun|kader|kabir|nasima|jobbar|rokeya/
+const NEVER=/hujur|harun|kader|kabir|nasima|jobbar|rokeya|kashem|idris|kohinur|lipi|poly|arif|foyez|nitai/
 const tint=(g,c)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const n=g.attributes.position.count,k=new T.Color(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)k.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));return g}
 let shapes=null
 function make(){

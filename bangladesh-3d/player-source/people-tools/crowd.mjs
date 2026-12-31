@@ -8,7 +8,7 @@ import {pathToFileURL} from 'url'
 import {MeshoptSimplifier as S,MeshoptEncoder as E,MeshoptDecoder as D} from 'meshoptimizer'
 const tool=createRequire(pathToFileURL((process.env.TOOLS||process.cwd())+'/x.js')),sharp=tool('sharp'),{encodeToKTX2}=await import(pathToFileURL((process.env.TOOLS||process.cwd())+'/node_modules/ktx2-encoder/dist/node/index.js'))
 await S.ready;await E.ready;await D.ready
-export const WHO=['moyna','moriom','harun','kader','hujur','shefali','nasima','amina','rokeya','liton','babul','nahid','shop4','shop3','jamal','rubel','jobbar','kabir','shop1']
+export const WHO=['moyna','moriom','harun','kader','hujur','shefali','nasima','amina','rokeya','liton','babul','nahid','shop4','shop3','jamal','rubel','jobbar','kabir','shop1','mitu','jhuma','poly','kashem','idris','sathi','rubina','lipi','kohinur','asma','polash','rony','bashir','monir','nitai','tareq','foyez','arif','sentu','rasel']
 const at=new URL('../../characters/',import.meta.url),W=1280,H=768,PLACE={body:[0,0,768],Head:[768,0,512],Wear:[768,512,256],plain:[1024,512,256]}
 fs.mkdirSync(new URL('crowd/',at),{recursive:true})
 function read(f){
@@ -35,7 +35,7 @@ function shoulders(q,g,id,{data,info},uv){
  }
  // And the shoulders slope a little from the neck outwards.
  {const top=at('LeftArm')[1],wide=Math.abs(at('LeftArm')[0]);for(let i=0;i<n;i++){let w=0;for(let c=0;c<4;c++)if(/Shoulder|Spine|Neck/.test(name[q.J[i*4+c]]))w+=q.W[i*4+c];q.P[i*3+1]-=.042*w*smooth(Math.abs(P[i*3]),wide*.36,wide*1.05)*smooth(P[i*3+1],top-.07,top+.07)}}
- if(!['shefali','nasima','amina','rokeya'].includes(id))return
+ if(!['shefali','nasima','amina','rokeya','sathi','rubina','lipi','kohinur','asma'].includes(id))return
  const top=at('LeftArm')[1],pixel=t=>{let x=0,y=0;for(let c=0;c<3;c++){x+=uv[q.I[t+c]*2]/3;y+=uv[q.I[t+c]*2+1]/3}const o=(Math.min(info.height-1,y*info.height|0)*info.width+Math.min(info.width-1,x*info.width|0))*3;return (data[o]*.3+data[o+1]*.59+data[o+2]*.11)/255}
  const mid=t=>[0,1,2].map(c=>(P[q.I[t]*3+c]+P[q.I[t+1]*3+c]+P[q.I[t+2]*3+c])/3),near=[];for(let t=0;t<q.I.length;t+=3){const m=mid(t);if(m[1]>top-.06&&Math.abs(m[0])>.07&&Math.abs(m[0])<.30)near.push([t,m,pixel(t),m[0]>0])}
  let done=0;for(const right of [true,false]){

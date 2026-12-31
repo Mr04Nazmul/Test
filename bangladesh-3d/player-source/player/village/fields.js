@@ -18,7 +18,7 @@ export const AHEAD=1.8,PLOUGH=.62
 const ROWS=[6,7.9,9.8,11.7,12.6,10.8,8.9,7],TOP=2.6,END=-10.6
 const lap=b=>{const p=[];ROWS.forEach((x,i)=>{const d=i%2?[END,TOP]:[TOP,END];p.push(spot(b,x,d[0]),spot(b,x,d[1]))});p.push(spot(b,ROWS[0],TOP));return smooth(p)}
 let all=null
-const nearest=b=>{all??=[...houses.map(h=>({id:h.id,door:h.door,gate:h.gate})),...outer.sites.filter(h=>h.kind==='home').map(h=>({id:h.id,door:spot(h,0,.7),gate:h.access[0]}))];const g=b.access[1];return all.map(h=>[hypot(h.gate[0]-g[0],h.gate[1]-g[1]),h]).sort((p,q)=>p[0]-q[0]).slice(0,4).map(e=>e[1])}
+export const nearest=b=>{all??=[...houses.map(h=>({id:h.id,door:h.door,gate:h.gate})),...outer.sites.filter(h=>h.kind==='home').map(h=>({id:h.id,door:spot(h,0,.7),gate:h.access[0]}))];const g=b.access[1];return all.map(h=>[hypot(h.gate[0]-g[0],h.gate[1]-g[1]),h]).sort((p,q)=>p[0]-q[0]).slice(0,4).map(e=>e[1])}
 // Who works on it: what each of them does, in turn.
 export const crew=b=>b.plough?['plough','hoe','weed']:b.bare?['hoe','sow','weed']:['weed','haul','haul']
 // Those whose way is not too long pray at noon in the mosque nearest to them;

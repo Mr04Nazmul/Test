@@ -12,6 +12,7 @@ import layout from '../layout.json'
 import {loadModel} from '../transport/models.js'
 const {sin,cos,hypot,atan2,abs,PI}=Math,V=T.Vector3
 const TRADES={hujur:{clip:'book',thing:'book',at:[.33,.26],pale:true},kabir:{clip:'book',thing:'book',at:[.33,.26],pale:true},jobbar:{clip:'book',thing:'book',at:[.33,.26],pale:true},
+ idris:{clip:'book',thing:'book',at:[.33,.26],pale:true},sathi:{clip:'basket',thing:'basket',at:[.40,.05],sells:true},asma:{clip:'basket',thing:'basket',at:[.40,.05],sells:true},kohinur:{clip:'quilt',thing:'quilt',at:[.34,.09],dyed:true},
  harun:{clip:'sweep',thing:'broom'},kader:{clip:'basket',thing:'basket',at:[.40,.05],sells:true},rokeya:{clip:'quilt',thing:'quilt',at:[.34,.09],dyed:true},nasima:{clip:'linen',thing:'quilt',at:[.36,.08],dyed:true}}
 const RICKSHAW={clip:'dishes',thing:'rickshaw'}
 export const tradeOf=a=>a.police||a.keeper||a.pick||a.bx===undefined||a.follow!==undefined?null:a.role==='রিকশাচালক'?RICKSHAW:TRADES[a.figure]&&/^\d\d-[A-Z]/.test(a.id)?TRADES[a.figure]:null

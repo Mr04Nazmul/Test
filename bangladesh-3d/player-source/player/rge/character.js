@@ -17,7 +17,7 @@ export function createCharacter(physics, object, {
   controller.setCharacterMass(mass)
   if(object)physics.bind(body,object)
   const axes = {x:0,z:0,run:false,jump:false}
-  let x=0,z=0,y=0,held=false,grounded=false,speed=0,impact=0
+  let x=0,z=0,y=0,held=false,grounded=false,speed=0,impact=0,hung=0
   return {
     axes,body,controller,momentum,
     // Downward speed at the last touchdown.
@@ -26,7 +26,7 @@ export function createCharacter(physics, object, {
     get collider(){return collider},
     reset(next,ground=false){
       collider=next
-      x=y=z=speed=0;held=false;grounded=ground;momentum?.set(0,0)
+      x=y=z=speed=hung=0;held=false;grounded=ground;momentum?.set(0,0)
       controller.enableSnapToGround(.22)
     },
     get grounded(){return grounded},
@@ -52,6 +52,10 @@ export function createCharacter(physics, object, {
       const move=controller.computedMovement(),p=body.translation()
       const vertical=y
       grounded=controller.computedGrounded()&&y<=0
+      // Caught between a slope and something that stands on it he goes no further
+      // down: that is standing, not falling for as long as it lasts.
+      hung=!grounded&&y<-.1&&move.y>y*dt*.3?hung+dt:0
+      if(hung>.04){grounded=true;hung=.04}
       if(grounded){if(y<-.5)impact=-y;y=0;controller.enableSnapToGround(.22)}
       else if(y>0&&move.y<y*dt*.5)y=0
       body.setNextKinematicTranslation({x:p.x+move.x,y:p.y+move.y,z:p.z+move.z})

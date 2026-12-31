@@ -1,5 +1,5 @@
 // The figures of characters/crowd for the many. Those who used to share five bodies
-// among them are given eighteen, each with a face, clothes and hair of its own, and
+// among them are given thirty-nine, each with a face, clothes and hair of its own, and
 // everybody who has a figure near by is the same man far off. A figure is fetched
 // when the first one who wears it is in sight, and leaves the graphics card when it
 // has not been needed for a while.
@@ -12,7 +12,7 @@ import {frame} from './school/poses.js'
 import {skinnedLips} from './lips.js'
 import {bodies} from './figures.js'
 // By the body whose movements they use; 1 has none among the many.
-export const WARDROBE={'02':['moyna','moriom'],'03':['harun','kader','hujur'],'04':['shefali','nasima','amina','rokeya'],'05':['liton','babul','nahid','shop4','shop3'],'06':['jamal','rubel','jobbar','kabir','shop1']}
+export const WARDROBE={'02':['moyna','moriom','mitu','jhuma','poly'],'03':['harun','kader','hujur','kashem','idris'],'04':['shefali','nasima','amina','rokeya','sathi','rubina','lipi','kohinur','asma'],'05':['liton','babul','nahid','shop4','shop3','polash','rony','bashir','monir','nitai'],'06':['jamal','rubel','jobbar','kabir','shop1','tareq','foyez','arif','sentu','rasel']}
 const OF=new Map(Object.entries(WARDROBE).flatMap(([b,l])=>l.map(n=>[n,b])))
 const part=(i,k)=>{const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)}
 // The look of one of the many: always the same for the same person.
