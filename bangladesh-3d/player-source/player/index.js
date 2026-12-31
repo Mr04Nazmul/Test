@@ -43,8 +43,10 @@ function props(scene,man,s,c){
  const box=(p,m,x,y,z,w,h,d)=>make(p,new T.BoxGeometry(w,h,d),m,x,y,z)
  scene.add(beam,beam.target)
 const crate=new T.Group();scene.add(crate)
- for(let i=0;i<5;i++)box(crate,wood,0,-.166+i*.083,0,.46,.078,.46)
- for(let x of [-.174,.174])box(crate,dark,x,0,0,.052,.429,.47)
+ const grain=new T.TextureLoader().load('./village/wood.jpg');grain.colorSpace=T.SRGBColorSpace;grain.wrapS=grain.wrapT=T.RepeatWrapping
+ const slat=mat(0xc9b9a2),batten=mat(0x9a8872);slat.map=batten.map=grain;slat.roughness=batten.roughness=.92
+ for(let i=0;i<5;i++)box(crate,slat,0,-.166+i*.083,0,.46,.078,.46)
+ for(let x of [-.174,.174])box(crate,batten,x,0,0,.052,.429,.47)
  const litter=new T.Group();scene.add(litter);litter.position.set(-28.9,2.149,99)
  const blade=new T.CircleGeometry(.063,8)
  for(let i=0;i<22;i++){

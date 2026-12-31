@@ -160,6 +160,8 @@ export function gram(scene,ctx){
   })
   for(const side of [-1,1])walk(r,18,side>0?5:14,(x,z,u,w)=>{const o=side*(r.width/2+.62),X=x+w*o,Z=z-u*o;if(!open(X,Z,.4))return;const y=height(X,Z);mark(X,Z,.4);put('post',X,y,Z,lot(X,Z)*6);solid(X,y,Z,.2,1,'concrete')})
  }
+ // The six lamps of the bazaar hang on poles of their own (landscape.js).
+ for(const X of [-30,-10,10,30,50,70]){put('lamp',X,9.56,96.72,PI);put('glow',X,2.12,97.6,PI);put('halo',X,9.5,96.72)}
  // In the rice: scarecrows where it stands, sheaves where it is cut.
  // The same beds as in landscape.js.
  for(const [i,[a,b,c,d]] of fields.entries())for(let x=a+1;x<c-.8;x+=11)for(let z=b+1;z<d-1;z+=18){

@@ -39,10 +39,11 @@ const uniforms = {
   zenith: { value: new T.Color() },
   lightCol: { value: new T.Color() },
   power: { value: 1 },
+  wet: { value: 0 }, // one grey ceiling of cloud, as when it rains
   dull: { value: 0 }, // how far the mist takes the red out of the sky
 };
 const noise = `
-uniform float clock,power,dull;
+uniform float clock,power,dull,wet;
 uniform vec3 sunDir,haze,zenith,lightCol;
 varying vec3 wp;
 float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
@@ -65,7 +66,7 @@ float y=max(0.,d.y),r=length(d-sunDir);
 float air=exp(-y*mix(3.6,2.2,dull));
 float glow=exp(-r*4.);
 vec3 c=mix(zenith,haze,air);
-c+=power*mix(vec3(1.,.31,.085),lightCol*.55,dull)*(.56*glow+.0035/(r*r+.001));
+c+=(1.-wet)*power*mix(vec3(1.,.31,.085),lightCol*.55,dull)*(.56*glow+.0035/(r*r+.001));
 if(y>.004){
  // Clouds from a photograph of a real sky (Poly Haven, CC0), lit by the hour.
  vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5+clock*.00035,.004+.992*asin(min(1.,y))/1.5707963);
@@ -74,9 +75,11 @@ if(y>.004){
  vec3 cloudLight=a*mix(zenith*.7+haze*.12,haze*.92+lightCol*power*(.42+.72*glow),smoothstep(.22,.95,top));
  c=c*trans+cloudLight+power*mix(vec3(.82,.16,.039),lightCol*.42,dull)*exp(-r*3.3)*exp(-y*2.5);
  // By day the photograph itself: its own blue, its own white.
- vec3 real=pow(ph,vec3(2.2));real=mix(real,vec3(dot(real,vec3(.25,.45,.30))),.22);real=real*(2.1+.9*real)+vec3(.020,.045,.075);c=mix(c,mix(real,haze*1.02,exp(-y*9.)*.75),smoothstep(.35,.62,sunDir.y)*smoothstep(.25,.34,power*.5)*(1.-dull));
- c+=power*lightCol*(.0025/(r*r+.0008))*(.23+.77*trans);
- c+=lightCol*power*(1.-smoothstep(.015,.017,r))*(5.+20.*trans);
+ vec3 real=pow(ph,vec3(2.2));real=mix(real,vec3(dot(real,vec3(.25,.45,.30))),.22);real=real*(2.1+.9*real)+vec3(.020,.045,.075);c=mix(c,mix(real,haze*1.02,exp(-y*9.)*.75),smoothstep(.35,.62,sunDir.y)*smoothstep(.25,.34,power*.5)*(1.-dull)*(1.-wet));
+ // Rain: low cloud from edge to edge, darker where it hangs thick, torn by the wind.
+ if(wet>0.){vec2 q=d.xz/(y+.16)*1.1+clock*.012;float thick=fb(q+1.4*fb(q*.6+7.));vec3 lid=mix(haze*1.05,zenith*.80,smoothstep(.28,.72,thick));c=mix(c,mix(lid,haze,exp(-y*7.)),wet);}
+ c+=(1.-wet)*power*lightCol*(.0025/(r*r+.0008))*(.23+.77*trans);
+ c+=(1.-wet)*lightCol*power*(1.-smoothstep(.015,.017,r))*(5.+20.*trans);
 }
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
@@ -303,6 +306,7 @@ export function climate(name) {
       name === "Daylight" ? 0.18 : -0.92,
     )
     .normalize();
+  uniforms.wet.value = name === "Rain" ? 1 : 0;
   uniforms.haze.value.set(f);
   uniforms.zenith.value.set(z);
   uniforms.lightCol.value.set(c);
