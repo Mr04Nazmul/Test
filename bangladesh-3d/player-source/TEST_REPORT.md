@@ -104,7 +104,7 @@ The counter "মারামারি ৪/৮" is gone; when two more would brin
 
 ## Life goes on without him
 
-`node check-life.mjs <url> [greet|river|pass]`; the build before it fails all three.
+`node check-life.mjs <url> [greet|river|touch|pass]`; the build before it fails greet, river and pass.
 
 | Group | Before | After |
 | --- | --- | --- |
@@ -114,3 +114,17 @@ The counter "মারামারি ৪/৮" is gone; when two more would brin
 
 In 16 passes, some of them head-on with the gas down, the old build tipped a vehicle to 80 degrees; now 19 at most. A vehicle that is held up for 14 s lets its passengers off, turns round and goes on. Drivers, passengers and rickshaw pullers have different heads, beards and clothes. The player stands with the feet under the hips and the arms beside the body.
 All other checks passed. Frames per second were not measured on a phone.
+
+## The fishers have a body
+
+`node check-life.mjs <url> touch`; the build before it fails: he could walk right through the people at the river, and nothing came of it.
+
+| What | Before | After |
+| --- | --- | --- |
+| walked into, 5 on the bank from three sides, 3 in boats | 0 m apart | never nearer than 0.45 m |
+| he comes close or stands there | nothing | the head turns, a word is said, the rower stops while a stranger is aboard |
+| he stands where the net is thrown | thrown through him | it is held back, he is told to move |
+| struck | nothing | they feel it and act like the other villagers |
+| morning, dusk | appeared and vanished | they walk from home and back |
+
+Whoever sits at work in the open is not walked through any more after a push of 0.8 s. Caught between a slope and a person he used to be "falling" on the spot until he was thrown down hurt; that counts as standing now.

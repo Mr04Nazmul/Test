@@ -49,7 +49,7 @@ export const chores=({u,hipY,stand,wave})=>{
   weed:[18,2.8,(h,f)=>{const a=part(f,.10,.30)*(1-part(f,.55,.80)),w=wave(f,3)*a;low(h,.55+.14*a);h.head(.34,.10*wave(f));h.hold(1,[(-.07+.02*w)*u,mix(.34,.10,a)*u,mix(.30,.46,a)*u],[1,-.3,-.3]);h.hold(0,[.12*u,mix(.36,.16,a)*u,mix(.26,.40,a)*u],[1,-.3,-.3])}],
  }
 }
-export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
+const folk=({u,hipY,stand,hang,wave,turn,X,Y})=>{
  const S=s=>s?-1:1,part=(f,a,b)=>{const x=min(1,max(0,(f-a)/(b-a)));return x*x*(3-2*x)}
  // Everything on the prayer mat is one chain of movements: the feet stay where
  // they stood, the knees come down before them, the forehead before the knees.
@@ -125,4 +125,10 @@ export const folkPoses=({u,hipY,stand,hang,wave,turn,X,Y})=>{
   pour:[20,4.6,(h,f)=>{const a=part(f,.10,.34)*(1-part(f,.62,.88)),b=part(f,.32,.42)*(1-part(f,.60,.70));h.hips(.01*wave(f),hipY-.02*u,0);h.body(.16-.02*a+.10*(1-a));h.head(.34*b+.12);stand(h);h.hold(0,[.10*u,(.80+.30*b)*u,.24*u],[1,-.7,-.3]);h.hold(1,[(-.16+.12*a)*u,(.70+.86*a)*u,(.32-.20*a)*u],[1,-.5,-.1])}],
   scrub:[14,1.5,(h,f)=>{const r=.03*wave(f,2);h.hips(.01*wave(f),hipY-.02*u,0);h.body(.12+.02*wave(f));h.head(.30,.08*wave(f));stand(h);for(const s of [0,1])h.hold(s,[S(s)*(.08*u+r*S(s)*u),(1.44+.02*S(s)*wave(f,2))*u,(.06+.03*wave(f,2,.25*s))*u],[1,-.2,.15])}],
  }
+}
+// The same with the eyes on somebody who stands before or beside him: the work
+// stays in the hands.
+export const folkPoses=o=>{
+ const all=folk(o);for(const n of ['angle','net-hold','net-pull','row'])for(const [k,side] of [['look',0],['look-l',.95],['look-r',-.95]]){const [N,d,f]=all[n];all[n+'-'+k]=[N,d,(h,t)=>{f(h,t);h.head(-.16+.05*o.wave(t,3),side+.05*o.wave(t))}]}
+ return all
 }

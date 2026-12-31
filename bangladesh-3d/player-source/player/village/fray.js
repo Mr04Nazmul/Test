@@ -48,10 +48,13 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
  }
  // The part of him that was hit shows it.
  function react(p,dir,move){
+  // In a boat there is nowhere to go: he holds what hurts and shouts at him.
+  if(p.afloat){out.river.hurt(p,['belly','ribs','chest'].includes(move.aim)?'f-belly':'f-face');if(now()-(p.cried||-9)>4){p.cried=now();mind().say(actor(p),pick(FRAY.downed),2.4)}return}
   const f=enlist(p);f.hit={clip:['belly','ribs','chest'].includes(move.aim)?'f-belly':'f-face',t:0,soft:!!move.soft};p.phase=0;p.clip=p.clip===f.hit.clip?'f-sore':p.clip
  }
  // From now on he acts by himself.
  function enlist(p){
+  if(p.afloat)return {t:0,nav:{}}
   if(!p.fray){p.fray={t:0,x:p.px,z:p.pz,calm:0,nav:{}};active.add(p);p.heed=null;p.dread=0;p.stranger=null;actor(p).nav={};p.act=folk(p)?null:{k:'fray',t:0,x:p.px,z:p.pz,yaw:p.yaw||0,v:0,clip:p.clip,still:false}}
   p.fray.calm=0;p.fray.home=false;return p.fray
  }
@@ -67,7 +70,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
  }
  // ---- falling, by fist or foot ------------------------------------------------------
  function fell(a,dir,name,gone){
-  const p=a.crowd;enlist(p).hit=null;const hard=['kick','front','round','shove'].includes(name)?2.1:1.35
+  const p=a.crowd;if(p.afloat){react(p,dir,moves[name]);a.stun=0;a.vital=60;a.out=false;a.daze=0;return}enlist(p).hit=null;const hard=['kick','front','round','shove'].includes(name)?2.1:1.35
   p.py=p.ground
   if(!ph.runover.strike(p,{x:p.px-dir.x*.5,z:p.pz-dir.z*.5,ux:dir.x,uz:dir.z,v:hard,half:.5}))return
   if(gone)f_care={p,at:now()+2.2}
@@ -78,13 +81,13 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
  function up(p){const a=actor(p);brawl().up(a);p.fray.calm=0;if(a.flee&&!kid(p)&&!woman(p)&&d_(p)<8)line(a,'enough')}
  const d_=p=>hypot(p.px-me.x,p.pz-me.z)
  // ---- who is there --------------------------------------------------------------------
- const around=r=>[...out.people,...school()].filter(p=>there(p)&&hypot(p.px-me.x,p.pz-me.z)<r)
+ const around=r=>[...out.people,...school(),...(r<5&&out.river?out.river.people:[])].filter(p=>there(p)&&hypot(p.px-me.x,p.pz-me.z)<r)
  // Those his fists can reach. A child is never struck.
  let cache=[],stamp=-1
  function near(){if(stamp===s.t&&s.t!==undefined)return cache;stamp=s.t;cache=me.on&&out.ready?around(4.2).filter(p=>!kid(p)&&!p.leg?.wet&&!p.leg?.bathing).map(actor):[];return cache}
  const all=()=>[...active].filter(p=>!p.hid).map(actor)
  // Who may come and help.
- const mates=r=>around(r).filter(p=>(folk(p)||!p.a.teacher)&&!p.a.seller&&!kid(p)&&!woman(p)&&!busy(p)&&!p.down&&(!p.leg?.room||hypot(p.px-me.x,p.pz-me.z)<4.5)).map(actor)
+ const mates=r=>around(r).filter(p=>!p.afloat&&(folk(p)||!p.a.teacher)&&!p.a.seller&&!kid(p)&&!woman(p)&&!busy(p)&&!p.down&&(!p.leg?.room||hypot(p.px-me.x,p.pz-me.z)<4.5)).map(actor)
  const sees=p=>{const dx=p.px-me.x,dz=p.pz-me.z,l=hypot(dx,dz)||1;return l<2||!ph.cast(new V(me.x,me.y+1.45,me.z),new V(dx/l,0,dz/l),l-.5)}
  let scare=-99,stopped=-99,f_care=null,sung=-99
  const line=(a,k)=>mind().say(a,pick(woman(a.crowd)?FRAY.woman[k]:FRAY[k]),2.8)
@@ -95,7 +98,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
   if(now()-rung>2.5&&s.school?.ready&&s.school.people.some(p=>p.dist<30&&hypot(p.px-me.x,p.pz-me.z)<9)){rung=now();s.school.mind.alarm(9,victim?.crowd||null)}
   for(const p of around(14).sort((x,y)=>hypot(x.px-me.x,x.pz-me.z)-hypot(y.px-me.x,y.pz-me.z))){
    const a=actor(p),d=hypot(p.px-me.x,p.pz-me.z)
-   if(a===victim||busy(p)||p.down||a.away||a.angry>0||a.quarrel||active.size>15||!folk(p)||p.leg?.room&&d>5||!sees(p))continue
+   if(p.afloat||a===victim||busy(p)||p.down||a.away||a.angry>0||a.quarrel||active.size>15||!folk(p)||p.leg?.room&&d>5||!sees(p))continue
    if(kid(p)||woman(p)){enlist(p);const cries=loud++<2;mind().flee(a,cries&&(kid(p)||d<5)?undefined:null);if(cries&&!a.meek&&d>=5)line(a,'help');a.away.shock=.25+.6*Math.random();continue}
    if(p.fray)continue
    if(!victim){if(d<4){enlist(p);mind().scold(a,[pick(FRAY.stop)])}continue}
