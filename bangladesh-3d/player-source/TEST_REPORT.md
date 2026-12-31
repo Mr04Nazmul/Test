@@ -77,3 +77,17 @@ The two-storey village house in the middle of the yard looked like somebody else
 ## The story goes by what he does, not by the clock
 
 Played from first to last by a script that follows the marker and takes what is offered: for the chairman (envelopes delivered), for Karim (evidence given to him), for nobody (evidence kept): all three reach an ending, no errors. Also: 400 s of doing nothing leaves him in the same stage; leaving out a stage asks first; refusing the envelopes and striking the chairman both end his place in the party; loading in the middle of the night stage starts it again. Found on the way: the candidate took four minutes to set out for the first house (a wait for a journey that was never there). All earlier checks passed after it. Not played by hand on a phone.
+
+## Nobody does things without a reason
+
+`node check-sense.mjs <url>`; the build before it fails `phone`, `street` and `crowd`.
+
+| Group | Before | After |
+| --- | --- | --- |
+| phone | left standing, he took a call by himself after 18 s | only when told to |
+| aside | he stood in the road for ever | steps to its side after 10 s, after 2.5 s if a vehicle waits for him; any touch of the stick stops it |
+| crowd | people of the story stood in the road up to 56 s, 255 person-seconds in 100 s | up to 16 s, 30 person-seconds |
+| street | a fight with one of the chairman's men anywhere: "keep out of the house" | said at the house only; a ban only for blows there or against the family |
+| house | ban, told, apology at the gate | the same |
+
+The counter "মারামারি ৪/৮" is gone; when two more would bring the police it says so. `check-movement upset` fails for a cycle that rolled past its side to the left, in the build before too; tipped by itself on either side it can be set up and ridden.

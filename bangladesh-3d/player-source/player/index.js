@@ -1,3 +1,4 @@
+import {asides} from './aside.js'
 import {instinct} from './instinct.js'
 import {melee} from './melee.js'
 import {danger} from './danger'
@@ -113,7 +114,7 @@ export async function start({scene,cam,canvas,bank}){
  // put up by themselves is on it too, but for doors and gates, which move.
  {const land=(x,z)=>Math.max(height(x,z),roadLevel(x,z)),more=[]
   ph.world.forEachCollider(c=>{const p=c.translation(),h=c.halfExtents?.();if(h&&(!c.parent()||c.parent().userData?.fixture)&&!ph.surface(c)&&!(Math.abs(p.z-96)<1.6&&Math.abs(p.x-102)<2.7&&h.y>.5)&&!(Math.abs(p.z-83.6)<.3&&Math.abs(p.x-105.9)<.6))more.push({pos:p,size:{x:h.x*2,y:h.y*2,z:h.z*2},q:c.rotation()})})
-  ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0)}
+  ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0);ph.onRoad=onRoad;ph.aside=asides(ph)}
  ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,bank,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
  // Those who live round the mosques, and their day.
  const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village

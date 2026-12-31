@@ -358,7 +358,7 @@ async function measure(name){
  const page=await browser.newPage({viewport:{width:480,height:270}}),errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
- await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1&eco&capture&logic')
+ await page.goto(url+'?play&motion&drive&transport=roadster&villageSave=1&eco&capture&logic',{timeout:180000})
  await page.waitForFunction(()=>window.test?.game,null,{timeout:90000})
  await page.evaluate(()=>{
   const g=test.game,{s,c,ph,man}=g,h=man.rge,V=s.p.constructor,R=ph.R

@@ -391,6 +391,7 @@ export function controller(s,ph,bank){
   else if(s.strike?.hold)desired.set(s.strike.hold.x,0,s.strike.hold.z)
   // On his way to something he is about to use.
   if(s.walkTo)desired.copy(s.walkTo.go)
+  else if(s.aside&&!locked&&!s.meet&&!s.seek)desired.set(s.aside.x,0,s.aside.z)
   if(s.approach?.go)desired.copy(s.approach.go).multiplyScalar(s.speed>2.4?s.speed:min(1.05,pace))
   if(s.seek){
    const path=s.seek.path;if(path?.length>1&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<.16)path.shift()

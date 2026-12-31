@@ -20,7 +20,7 @@ function pastime(a,lady,ph){
  if(at>=10&&MEALS.some(([b,e])=>t>=b&&t<e)&&a.pause>9&&r<.55)return 'eat'
  if(at===1&&TEATIME()&&r<.7)return 'tea'
  if(at&&r<.45)return 'water'
- if(Math.random()<.45)return null
+ if(Math.random()<.45||a.model&&ph.onRoad?.(a.model.position.x,a.model.position.z))return null
  return !lady&&a.figure!=='hujur'&&a.pause>9&&Math.random()<.35?'smoke':'phone'
 }
 import {bodies,figureOf} from './figures.js'

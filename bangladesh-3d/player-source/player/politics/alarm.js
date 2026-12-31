@@ -3,11 +3,14 @@
 // the village does; the women cry for help, one rings the police. And afterwards
 // it is not forgotten: they keep him out until he has said that he is sorry.
 import {HOUSE} from './roster.js'
+import {FRAY} from '../words.js'
 const {hypot,atan2,sin,cos,max,min,random}=Math
-const GRUDGE=600
+const GRUDGE=600,FAMILY=['motaleb','saleha','rashed','nadia']
 export function alarm({G,S,B,out,P}){
  const {ph,s,c,manor,ground}=G,of=id=>S.minds.get(id),me=p=>hypot(p.x-s.p.x,p.z-s.p.z),A={on:null,grudge:0,calls:0,came:0,thrown:0}
  const inside=()=>{const [a,b]=manor.site.local(s.p.x,s.p.z);return Math.abs(a)<12&&b<8.4&&b>-24},gate=()=>manor.at([.2,11.3,0])
+ // Words about the house belong to the house: in the street nobody is told to leave it.
+ const home=()=>inside()||me(gate())<9
  const isHouse=m=>HOUSE.includes(m.id),clock=()=>ph.temper?.clock||0
  // One voice after the other, and nobody says the same again at once.
  let hush=0;const said=new Map()
@@ -49,7 +52,7 @@ export function alarm({G,S,B,out,P}){
   let t=0,cried=random()*1.5,look=0,free=false,blind=false,dt=0,held=0,best=1e9,fails=0
   try{while(A.on&&!spent(m)){
    const a=B.actor(m),d=me(m)
-   if((cried-=dt||.05)<0&&d<26){cried=5+4*random();shout(m,m.id==='rashed'&&v.id==='motaleb'?'w4':isHouse(v)?(!A.on.blows||v.id!=='motaleb'?'w8':m.roles.has('guard')?'w3':'w5'):null)}
+   if((cried-=dt||.05)<0&&d<26){cried=5+4*random();const id=v.id==='motaleb'&&A.on.blows?(m.id==='rashed'?'w4':m.roles.has('guard')?'w3':'w5'):isHouse(v)&&home()?'w8':null;if(id)shout(m,id);else if(S.now_()>=hush){hush=S.now_()+4;S.say(m,S.any(m,FRAY.rage))}}
    if(a?.out||a?.beaten>(m.roles.has('guard')?1:0)&&!(a.angry>0)&&!a.fall){m.floored=S.now_();return}
    if((look-=dt)<0){look=.3;const v=!!a&&d<8&&open(m);free=v||free&&d<3&&!blind;blind=!v}
    if(a&&d<8&&!a.fall&&free){
@@ -71,7 +74,7 @@ export function alarm({G,S,B,out,P}){
  function*panic(m,rings){
   yield*S.wait(.4+random());m.seat=null;m.clip=null;if(m.woman)shout(m,isHouse(m)?'w6':null)
   if(me(m)<9)yield*S.go(m,S.away(m,s.p,11),{pace:3,state:'fleeing',most:9})
-  if(rings){m.face=atan2(s.p.x-m.x,s.p.z-m.z);yield*S.wait(1);if(m.id!=='shafiq'||!shout(m,'w7',true))S.say(m,S.any(m,S.lines.police));yield*S.stay(m,{time:4.5,clip:'phone',state:'alert'});m.remember('called-police',{weight:.6});ph.law?.summon?.({name:m.nick||m.name});A.calls++}
+  if(rings){m.face=atan2(s.p.x-m.x,s.p.z-m.z);yield*S.wait(1);if(m.id!=='shafiq'||!A.on?.place||!shout(m,'w7',true))S.say(m,S.any(m,S.lines.police));yield*S.stay(m,{time:4.5,clip:'phone',state:'alert'});m.remember('called-police',{weight:.6});ph.law?.summon?.({name:m.nick||m.name});A.calls++}
   let t=0;while(A.on&&t<40){m.clip='cower';t+=yield}m.clip=null
  }
  // He himself gets away from the fists, behind those who help him.
@@ -82,7 +85,7 @@ export function alarm({G,S,B,out,P}){
  }
  // `only`: nobody was struck, he is merely not to be here; then his men come and that is all.
  function start(v,only){
-  const now=S.now_();A.on={whom:v,since:now,last:now,blows:0,house:isHouse(v)}
+  const now=S.now_();A.on={whom:v,since:now,last:now,blows:0,house:isHouse(v),place:isHouse(v)&&home()}
   if(!only)v.order({name:'beset',pri:7.5,run:()=>beset(v)})
   helpers(v).forEach((m,i)=>m.order({name:'defend',pri:8,run:()=>defend(m,.5+i*.45+random()*.5)}))
   if(only)return;out.mission.hit?.(v);const rest=S.list.filter(m=>m!==v&&!spent(m)&&!m.inside&&!m.has('defend')&&!m.roles.has('police')&&near(m,30)&&(A.on.house&&isHouse(m)||stands(m,v)))
@@ -92,9 +95,11 @@ export function alarm({G,S,B,out,P}){
  }
  function stop(why){
   const o=A.on;if(!o)return;A.on=null;o.whom.drop('beset')
-  if(o.house){A.grudge=GRUDGE;const v=o.whom.id==='motaleb'&&!spent(o.whom)?o.whom:null
+  // Kept out of the house is who struck somebody there, or one of the family anywhere.
+  if(o.place||FAMILY.includes(o.whom.id))A.grudge=GRUDGE
+  if(o.house){const v=o.whom.id==='motaleb'&&!spent(o.whom)?o.whom:null
    if(why!=='held'&&me(o.whom)<22&&v&&o.blows&&!B.actor(v)?.fall)shout(v,'w9',true)
-   c.tell(why==='beaten'?'চেয়ারম্যানের লোকেরা আপনাকে হারিয়ে দিল':'চেয়ারম্যানের বাড়িতে এখন আপনার ঢোকা নিষেধ। গেটে গিয়ে মাফ চাইতে পারেন।')}
+   if(why==='beaten')c.tell('চেয়ারম্যানের লোকেরা আপনাকে হারিয়ে দিল');else if(o.place&&home())c.tell('চেয়ারম্যানের বাড়িতে এখন আপনার ঢোকা নিষেধ। গেটে গিয়ে মাফ চাইতে পারেন।')}
  }
  // Every blow of his that lands, on whomever it lands.
  function struck(a,name){
@@ -127,7 +132,7 @@ export function alarm({G,S,B,out,P}){
    else if(s.beat>0||o.beat){
     // Beaten: they stop at once, carry him to the gate and shut it behind him.
     o.beat=(o.beat||0)+dt;for(const m of S.list)if(m.has('defend')){m.drop('defend')}
-    if(o.beat>1&&!o.told){o.told=true;shout(S.list.filter(m=>m.roles.has('guard')&&!m.inside).sort((a,b)=>me(a)-me(b))[0],o.house?'w8':null,true)}
+    if(o.beat>1&&!o.told){o.told=true;shout(S.list.filter(m=>m.roles.has('guard')&&!m.inside).sort((a,b)=>me(a)-me(b))[0],o.place?'w8':null,true)}
     if(!s.beat&&!s.fall&&!s.down||o.beat>14){const put=o.house&&inside();stop('beaten');if(put){A.thrown++;out.mission.run_?.((function*(){yield*out.U.dark('গার্ডরা আপনাকে ধরে গেটের বাইরে রেখে এল',()=>{const p=manor.at([.2,13.4,0]);s.p.set(p.x,ground(p.x,p.z)+.1,p.z);s.fight=0;ph.place?.()})})(),'out')}}
    }else{
     const far=o.house?!inside()&&me(o.whom)>18&&me(gate())>16:me(o.whom)>30,fighters=S.list.some(m=>m.has('defend'))

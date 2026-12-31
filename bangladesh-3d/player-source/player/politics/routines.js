@@ -5,7 +5,7 @@ export function routines({S,P,car,manor,s}){
  const out={},hour=()=>S.hour(),away=(m,p)=>hypot(m.x-p.x,m.z-p.z)
  // Goes to a place and stays: on the seat if there is one, behind the door if it is a home.
  function*be(m,name,{clip='idle',time=20,pace=1.2,state='working',until}={}){
-  const p=P.at(name,m);if(!p)return;if(p.inside&&m.inside)return yield*S.wait(time)
+  const p=P.at(name,m);if(!p)return;if(!p.seat&&!p.inside&&m.range<120){const q=S.beside(m,p);if(q)Object.assign(p,q)}if(p.inside&&m.inside)return yield*S.wait(time)
   yield*S.go(m,p,{pace,stop:p.seat?.35:.4})
   if(p.inside){m.fsm.to('sleeping');m.inside=true;try{yield*S.wait(time)}finally{m.inside=false}return}
   if(p.yaw!==undefined&&!p.seat)yield*S.turn(m,p.yaw)

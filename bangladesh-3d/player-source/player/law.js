@@ -936,7 +936,7 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
   if(s.custody==='cell'){const n=ceil(max(0,s.jail?.left||0)),bail=100*(s.jail?.level||1);return show('হাজত · বাকি '+bn(floor(n/60))+':'+bn(String(n%60).padStart(2,'0')),[['জামিন ৳'+bn(bail),()=>{if(s.money>=bail){s.money-=bail;state.bail=true}else c.tell('জামিনের টাকা নেই')}],[state.sleep?'জাগুন':'ঘুমিয়ে সময় কাটান',()=>{state.sleep=!state.sleep;if(!state.sleep)dim.style.opacity=0}]])}
   if(s.custody)return show('',state.stage==='ride'&&!state.dark&&(state.car?.ai?.left>95)?[['এগিয়ে যান',()=>{state.skip=true}]]:[])
   // How far he may still go before they are called.
-  if(!state.stage&&hurt.size>1&&hurt.size<MANY&&state.clock-(state.last||0)<12)return show('মারামারি '+bn(hurt.size)+'/'+bn(MANY))
+  if(!state.stage&&hurt.size>=MANY-2&&hurt.size<MANY&&state.clock-(state.last||0)<12)return show('আর মারলে পুলিশ আসবে')
   if(state.stage==='called')return show(star)
   if(state.stage==='coming')return show(star+(d?' '+bn(Math.round(d/10)*10)+' মি':''),d&&d<45&&!s.riding&&!police.driving&&!state.give?[['আত্মসমর্পণ',()=>{state.give=true}]]:[])
   if(state.stage==='chase'&&state.hidden>.6)return show((state.clock%.8<.4?star:'☆☆☆')+' লুকান '+bn(ceil(max(0,state.escape-state.hidden)))+' সে')

@@ -1,7 +1,8 @@
 // What he does by himself, without being told: he greets whoever stands before
 // him, waves to one a little further off, eats and drinks where there is something to
-// be had: seated at the tea stall, the eating house or the sweet shop. He lights a cigarette if he has any, takes a call. Only while he is left standing
-// or sitting; one move of the stick and he is off again.
+// be had: seated at the tea stall, the eating house or the sweet shop. He lights a cigarette if he has any. Left standing on the road he steps to its side,
+// sooner if somebody wants to get by. The phone he only takes out when told to. All this
+// only while he is left standing or sitting; one move of the stick and he is off again.
 import {now as air} from './sense.js'
 const {hypot,abs,atan2,sin,cos,random}=Math
 const within=(a,b)=>air.t>=a&&air.t<b
@@ -14,7 +15,7 @@ export function serves(ph,x,z,far=5){
  return best
 }
 export function instinct(s,ph,c){
- const known=new Map();let clock=0,still=0,look=0,met=-99,waved=-99,meal=null,tea=-400,smoke=-400,call=-280,drank=-200,hot=0
+ const known=new Map();let clock=0,still=0,look=0,met=-99,waved=-99,meal=null,tea=-400,smoke=-400,drank=-200,hot=0,step=null,stepped=-99
  const watched=!location.search.includes('logic')
  const ease=()=>!s.using&&!s.use&&!s.meet&&!s.action&&!s.message&&!s.custody&&!s.jail&&!s.sleep&&!s.visit&&!s.swim&&!s.riding&&!s.boating&&!s.pushing&&!s.carry&&!s.cast&&!s.fall&&!s.down&&!s.strike&&!s.jumpStage&&!s.vault&&!s.seek&&!s.approach&&!(s.fight>0)&&!s.with&&s.ground
   &&!ph.law?.state.stage&&!ph.police?.driving&&!ph.temper?.mishap&&!ph.fray?.tense
@@ -27,6 +28,11 @@ export function instinct(s,ph,c){
  }
  const does=id=>{const ok=c.act(id);if(ok)still=0;return ok}
  function wish(){
+  // Not in the middle of the road: a vehicle that waits for him, or he has stood there for long.
+  if(!s.rest&&!s.first&&still>2.5&&clock-stepped>6&&!ph.politics?.X?.on&&!c.life.tasks.list?.length){
+   const held=ph.fares?.list.some(f=>f.on&&f.v.ai?.blocked>1&&hypot(f.v.ai.at.x-s.p.x,f.v.ai.at.z-s.p.z)<9)
+   if(held||still>10){const q=ph.aside?.(s.p,{taken:(x,z)=>ph.residents.some(a=>a.model&&hypot(a.model.position.x-x,a.model.position.z-z)<.9)});stepped=clock;if(q){step={...q,t:0};return}}
+  }
   // People come first.
   if(!s.rest&&still>1.1&&clock-met>25){const a=ahead(0,2.4);if(a&&clock-(known.get(a.id)??-999)>300){known.set(a.id,clock);met=clock;if(ph.greet?.(a)){still=0;return}}}
   if(!s.rest&&still>1.1&&clock-waved>45){const a=ahead(2.8,8);if(a&&clock-(known.get(a.id+'~')??-999)>240){known.set(a.id+'~',clock);waved=clock;if(does('wave'))return}}
@@ -37,13 +43,17 @@ export function instinct(s,ph,c){
   if(at>=10&&still>4&&(s.hunger>70||key&&key!==meal&&s.hunger>12)){if(does('eat')){meal=key;return}}
   if(at===1&&still>7&&TEATIME()&&clock-tea>420){tea=clock;if(does('tea'))return}
   if(still>11&&s.cigs>0&&clock-smoke>420){smoke=clock;if(does('smoke'))return}
-  if(still>18&&clock-call>300){call=clock;s.callTone=['happy','laugh','doubt','sad'][Math.floor(random()*4)];does('phone')}
  }
  return {get still(){return still},tick(dt){
   if(!(dt>0)||!(watched||s.instinct))return
   clock+=dt;const go=hypot(c.input.x||0,c.input.y||0)>.1
   // Running makes thirsty.
   hot=s.speed>3?Math.min(40,hot+dt):Math.max(0,hot-dt*.05)
+  if(step){
+   const x=step.x-s.p.x,z=step.z-s.p.z,l=hypot(x,z);step.t+=dt
+   if(go||!ease()||l<.2||step.t>9)step=s.aside=null;else s.aside={x:x/l*Math.min(1.1,l*2+.25),z:z/l*Math.min(1.1,l*2+.25)}
+   still=0;return
+  }
   if(go||s.speed>.2||!ease()){still=0;return}
   still+=dt;if((look-=dt)<0){look=.4;wish()}
  }}
