@@ -12,7 +12,7 @@ const airTree=k=>swaying(k).replace(liftCode,'')
 const {sin,cos,PI,min,max,abs,hypot,sqrt,floor}=Math,V=T.Vector3
 const chance=seed=>()=>((seed=Math.imul(seed^seed>>>15,2246822519)+0x9e3779b9|0)>>>0)/4294967296
 // Where things lie in gachpala.webp, in pixels of 2048 x 1024: x, y, width, height.
-export const TILE={top:[512,0,512,512],kolaA:[512,512,256,512],kolaB:[768,512,256,512],twigs:[0,0,256,1024],frond:[256,0,256,1024],leaf:[512,0,512,512],bloom:[512,512,512,512],grass:[1024,0,512,512],bera:[1536,0,512,512],kochu:[1024,512,512,512],ful:[1536,512,512,512]}
+export const TILE={bansh:[512,0,512,512],kolaA:[512,512,256,512],kolaB:[768,512,256,512],twigs:[0,0,256,1024],frond:[256,0,256,1024],leaf:[512,0,512,512],bloom:[512,512,512,512],grass:[1024,0,512,512],bera:[1536,0,512,512],kochu:[1024,512,512,512],ful:[1536,512,512,512]}
 const at=([x,y,w,h,H=1024],u,v)=>[(x+1.5+u*(w-3))/2048,1-(y+1.5+v*(h-3))/H] // v from above down
 const load=(id,color=true)=>{const t=new T.TextureLoader().load('./'+id);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
 const here=typeof document!=='undefined'
@@ -28,12 +28,12 @@ const edge=`#include <map_fragment>
 const through=`#include <lights_fragment_end>
  #if NUM_DIR_LIGHTS>0
  {float s=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
-  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.075+.13*s);}
+  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.045+.12*s);}
  #endif`
 const green=(wind,tree,map=sheet)=>{
  const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
  m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}s.vertexShader=(tree?'':presses)+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)
-  if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.45+.42,instanceColor.g*.3+.58,.9);\n#endif')
+  if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.42+.34,instanceColor.g*.24+.46,.66);\n#endif')
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',map===dal?edge.replace('1024.','2560.'):edge).replace('#include <lights_fragment_end>',through)
    // Both sides of a leaf are lit as the crown is, not as the card.
    .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
@@ -41,6 +41,8 @@ const green=(wind,tree,map=sheet)=>{
  m.customProgramCacheKey=()=>'pata'+wind.length+!!tree+(map===dal);m.userData.preserve=true;return m
 }
 const plainWind=airStalk(.17,1.4)+trodden+aside
+const AG={bichuti:[0,0,512,512],fuljhar:[512,0,512,512],kochu:[1024,0,512,512],kochuTola:[1536,0,512,512],ghash:[0,512,512,512],tola:[512,512,512,512],pata:[1024,512,512,512],patla:[1536,512,512,512]}
+export const agacha=here?green(plainWind,false,load('agacha.webp')):null
 export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null,dalpata=here?green(airTree(.05),true,dal):null,lota=here?green(plainWind,false,dal):null
 // Bamboo fences: the same sheet, but they stand still.
 export const bera=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.5,side:T.DoubleSide}):null
@@ -146,7 +148,7 @@ function bash(seed,far){
   w.limb(P,far?3:5,0,.75+.5*r())
   for(let k=0;k<(far?3:9);k++){const t=.34+.66*(k+r())/(far?3:9),j=min(s-1,floor(t*s)),f=t*s-j,q=new V(P[j][0]+(P[j+1][0]-P[j][0])*f,P[j][1]+(P[j+1][1]-P[j][1])*f,P[j][2]+(P[j+1][2]-P[j][2])*f),b=a+(r()-.5)*4,L=(far?2.1:1.35)*(.7+.6*r()),S=new V(-sin(b),.3*(r()-.5),cos(b)),pts=[]
    for(let m=0;m<4;m++){const e=m/3;pts.push(new V(q.x+cos(b)*L*.8*e,q.y+.25*e-L*.75*e*e,q.z+sin(b)*L*.8*e))}
-   const g=.62+.4*r();l.strip(pts,()=>S,far?1.25:.72,TILE.twigs,p=>new V(p.x,(p.y-heart.y)*.4+1.2,p.z).normalize(),e=>g*(.75+.35*e),0,[.92+.2*r(),1.,.62])}
+   const g=.62+.4*r();l.strip(pts,()=>S,far?1.9:1.25,TILE.bansh,p=>new V(p.x,(p.y-heart.y)*.4+1.2,p.z).normalize(),e=>g*(.75+.35*e),0,[1.05+.25*r(),1.05,.85])}
  }
  return [w,l]
 }
@@ -155,10 +157,25 @@ function bash(seed,far){
 const bytes=t=>{const s=atob(t),a=new Uint8Array(s.length);for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i);return a.buffer}
 // [name in kath.js, row in dal.webp, half the width of a spray, size against the plan, tone]
 const SCANS={Koroi:['koroi',0,1.25,1.32,[.62,.70,.60]],Aam:['aam',1,.55,1.08,[.74,.80,.70]],Jhau:['mehgoni',2,.42,1.2,[.80,.86,.74]],Krishnachura:['koroi',4,1.25,1.25,[.62,.80,.80]]}
+// From the trunk of the scan a bough grows to every spray, each from the nearest
+// wood that is already there, so that nothing hangs in the air.
+function boughs(w,P,I,q,find,trunk,C,H,low){
+ const nodes=[],seen=new Set();for(const i of I)if(find(i)===trunk&&!seen.has(i)){seen.add(i);const y=P[i*3+1]*q;if(y>H*.2)nodes.push([P[i*3]*q,y,P[i*3+2]*q,0])}
+ if(!nodes.length)return
+ const far=([x,y,z],c)=>hypot(x-c.x,y-c.y,z-c.z),start=nodes.slice(),left=C.map(c=>[start.reduce((m,n)=>min(m,far(n,c)),1e9),c]).sort((a,b)=>a[0]-b[0]),links=[]
+ for(const [,c] of left){let best=null,d=1e9;for(const n of nodes){const e=far(n,c)+(n[1]>c.y?.6*(n[1]-c.y):0);if(e<d){d=e;best=n}}const end=[c.x,c.y,c.z,0,best];links.push([best,end]);nodes.push(end)}
+ for(const [,end] of links)for(let n=end;n;n=n[4])n[3]++
+ const thick=n=>H*min(.0085,.0016*Math.sqrt(n[3]||1))
+ for(const [a,b] of links){const L=hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(low&&b[3]<2||L<H*.01)continue;const R=thick(b),R0=a[4]?min(thick(a),R*1.5):R*1.5,sag=L*.10,mid=[(a[0]+b[0])/2+sag*.5,(a[1]+b[1])/2+sag,(a[2]+b[2])/2-sag*.5,(R+R0)/2];w.limb([[a[0],a[1],a[2],R0],mid,[b[0],b[1],b[2],R*.8]],low?3:5,0,.95)}
+}
 function scanned(id,low){
  const [name,row,half,,rgb]=SCANS[id],K=kath[name],q=K.S/32767,r=chance(id.length*77+low),scale=8.5/K.size[1]/1.5,w=mesh(),l=mesh()
  const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=new Uint16Array(bytes(K.wood[low][2])),made=new Map()
- for(let i=0;i<I.length;i+=3){ // the bark is laid on from the side each face looks to
+ // Splinters left over when the boughs were made light hang in the air: away with them.
+ const up=[],find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i},same=new Map();for(let i=0;i<P.length/3;i++){const k=P[i*3]+'/'+P[i*3+1]+'/'+P[i*3+2];up[i]=same.has(k)?same.get(k):(same.set(k,i),i)}for(let i=0;i<I.length;i+=3){const a=find(I[i]);up[find(I[i+1])]=a;up[find(I[i+2])]=find(a)}
+ const many=new Map();for(let i=0;i<I.length;i+=3){const a=find(I[i]);many.set(a,(many.get(a)||0)+1)}
+ const trunk=[...many].sort((a,b)=>b[1]-a[1])[0][0]
+ for(let i=0;i<I.length;i+=3){if(find(I[i])!==trunk)continue // the bark is laid on from the side each face looks to
   let a=[0,0,0];for(let k=0;k<3;k++)for(let e=0;e<3;e++)a[e]+=N[I[i+k]*3+e];a=a.map(abs);const ax=a[0]>a[2]?(a[1]>a[0]*1.6?1:0):a[1]>a[2]*1.6?1:2,ids=[]
   for(let k=0;k<3;k++){const v=I[i+k],key=v*3+ax;if(!made.has(key)){const p=new V(P[v*3]*q,P[v*3+1]*q,P[v*3+2]*q),U=[[p.z,p.y],[p.x,p.z],[p.x,p.y]][ax].map(t=>t*scale);made.set(key,w.add(p,new V(N[v*3],N[v*3+1],N[v*3+2]).normalize(),U,.62+.38*min(1,p.y/K.size[1]*5)))}ids.push(made.get(key))}
   w.tri(...ids)
@@ -166,6 +183,9 @@ function scanned(id,low){
  const A=new Int16Array(bytes(K.at)),C=[];for(let i=0;i<A.length;i+=3)C.push(new V(A[i]*q,A[i+1]*q,A[i+2]*q))
  // No bough hangs into the road or before one's eyes.
  const foot=K.size[1]*(name==='aam'?.36:name==='koroi'?.27:.3);for(let i=C.length;i--;)if(C[i].y<foot)C.splice(i,1)
+ boughs(w,P,I,q,find,trunk,C,K.size[1],low)
+ // Where one great limb came out of the scan broken in two it is mended.
+ if(name==='koroi')w.limb([[-1.25,3.95,-.18,.34],[-1.7,4.45,-.02,.35],[-2.12,4.9,.12,.34],[-2.5,5.35,.18,.31],[-2.9,5.85,.2,.26]],low?5:9,0,.95)
  const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
  const step=low?1.5:1,size=half*2*(low?1.42:1.12)
  for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.5+r()*.7,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
@@ -181,7 +201,7 @@ if(picture){picture.userData.preserve=true;picture.customProgramCacheKey=()=>'du
   vec3 transformed=vec3(l.y,0.,-l.x)*position.x+(vec3(0.,cos(tip),0.)-vec3(l.x,0.,l.y)*sin(tip))*position.y;
   vMapUv=vec2((side+.01+uv.x*.98)/8.,uv.y);
   vNormal=normalize((viewMatrix*vec4(normalize(to)*.35+vec3(0.,.9,0.)+(X*l.y-Z*l.x)*(uv.x-.5)*1.2,0.)).xyz);`)
-  .replace('#include <color_vertex>','vColor=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\nvColor=vec3(mod(instanceColor.r,2.)*.45+.42,instanceColor.g*.3+.58,.9);\n#endif')
+  .replace('#include <color_vertex>','vColor=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\nvColor=vec3(mod(instanceColor.r,2.)*.40+.32,instanceColor.g*.22+.42,.62);\n#endif')
  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge.replace('1024.','1280.')).replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
  clearView(s)}}
 function upright(id){const [name,row]=SCANS[id],h=kath[name].half,g=new T.BufferGeometry(),v=y=>1-(row+1-y)/5
@@ -219,15 +239,21 @@ const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*P
 // Short grass of yards and open ground (nature.js sows it).
 // Little pieces strewn over a patch, so that no tuft is a star from above.
 const patch=(n,R,w,h,seed=5)=>{const r=chance(seed),m=mesh(),card=(c,S,F,y0,y1,t,N,k0,k1,f)=>{const ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(c.clone().addScaledVector(S,q).addScaledVector(F,j).add(new V(0,j?y1:y0,0)),N,at(t,q<0?f:1-f,1-j*.97),j?k1:k0));m.quad(...ids)}
- for(let i=0;i<n;i++){const b=i*2.4+.5,d=R*Math.sqrt((i+.5)/n)*.9,k=.65+.7*r(),a=r()*6.28,t=.85+.3*r();card(new V(cos(b)*d,0,sin(b)*d),new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.3),-.02,h*k,TILE.grass,new V(0,1,0),.6*t,1.05*t,r()<.5?1:0)}
+ for(let i=0;i<n;i++){const b=i*2.4+.5,d=R*Math.sqrt((i+.5)/n)*.9,k=.65+.7*r(),a=r()*6.28,t=.85+.3*r();card(new V(cos(b)*d,0,sin(b)*d),new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.3),-.02,h*k,AG.ghash,new V(0,1,0),.55*t,1.1*t,r()<.5?1:0)}
  // From above one looks down on the blades, not on the edges of cards.
- for(let i=0;i<2;i++){const a=r()*6.28,b=i*3.14+r(),q=R*(.95+.3*i),S=new V(cos(a),0,sin(a)).multiplyScalar(q),F=new V(-sin(a),0,cos(a)).multiplyScalar(q*2),c=new V(cos(b)*R*.35,0,sin(b)*R*.35).addScaledVector(F,-.5);card(c,S,F,h*(.10+.12*i),h*(.16+.05*i),TILE.top,new V(0,1,0),.92,.92,0)}return m.done()}
-export const turf=here?patch(5,.40,.30,.20):null
+ for(let i=0;i<2;i++){const a=r()*6.28,b=i*3.14+r(),q=R*(.95+.3*i),S=new V(cos(a),0,sin(a)).multiplyScalar(q),F=new V(-sin(a),0,cos(a)).multiplyScalar(q*2),c=new V(cos(b)*R*.35,0,sin(b)*R*.35).addScaledVector(F,-.5);card(c,S,F,h*(.10+.12*i),h*(.16+.05*i),AG.tola,new V(0,1,0),.92,.92,0)}return m.done()}
+export const turf=here?patch(5,.40,.42,.24):null
+// Weeds: three cards from the side and, for the broad-leaved ones, one from above.
+const weed=(side,w,h,top)=>{const m=mesh();for(let i=0;i<3;i++){const a=i*1.047+.3,S=new V(cos(a),0,sin(a)).multiplyScalar(w/2),F=new V(-sin(a),0,cos(a)).multiplyScalar(.12*h*(i-1)),ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(S.clone().multiplyScalar(q).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(0,1,0),at(side,i%2?.5+q*.5:.5-q*.5,1-j*.98),j?1.1:.5));m.quad(...ids)}
+ if(top){const ids=[];for(const [x,z] of [[-1,1],[1,1],[1,-1],[-1,-1]])ids.push(m.add(new V(x*w*.55,h*(.40+.05*x*z),z*w*.55),new V(x*.3,1,z*.3).normalize(),at(top,.5+x*.5,.5+z*.5),1));m.quad(...ids)}return m.done()}
+export const kochugach=here?weed(AG.kochu,1.15,1.05,AG.kochuTola):null,bichuti=here?weed(AG.bichuti,1,1):null,fuljhar=here?weed(AG.fuljhar,1,1):null
+// Fallen leaves, lying a little uneven.
+export const jhorapata=here?[AG.pata,AG.patla].map((t,k)=>{const m=mesh(),g=[];for(let j=0;j<4;j++)for(let i=0;i<4;i++)g.push(m.add(new V((i/3-.5)*.85,.014+.014*((i*7+j*5+k)%3),(j/3-.5)*.85),new V(0,1,0),at(t,i/3,j/3),1));for(let j=0;j<3;j++)for(let i=0;i<3;i++)m.quad(g[j*4+i+4],g[j*4+i+5],g[j*4+i+1],g[j*4+i]);return m.done()}):[]
 // A banana leaf, held at its foot (z from 0 to 1): it rises, bows over, and its halves hang.
 const kola=(tile,bow)=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=n;i++){const t=i/n,y=.62*t-bow*t*t,row=[-1,-.5,0,.5,1].map(e=>m.add(new V(e*.25,y-.10*e*e*sin(PI*min(1,t*1.1)),t),new V(e*.35,1,.2-t*.3).normalize(),at(tile,.5+e*.48,t),.80+.22*t-.08*(1-abs(e))));if(last)for(let k=1;k<5;k++)m.quad(last[k-1],last[k],row[k],row[k-1]);last=row}return m.done()}
 export const kolapata=here?[kola(TILE.kolaA,1.0),kola(TILE.kolaB,1.45)]:[]
 export const kolarong=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true}):null
-if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',through);clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
+if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',through.replace('.045','.09'));clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
 // A whole plant: [leaf, tint, pitch, turn, length, width] about the top of its stem.
 export const kolagach=j=>Array.from({length:11},(_,k)=>{const old=k>8,l=(old?1.25:1.75)+.35*sin(k*3.1+j);return [kolapata[old||k%3===2?1:0],old?0xb89a62:[0x7fae45,0x93bd50,0x6d9c3e][k%3],old?.75+.2*sin(k+j):-1.22+k*.115+.12*sin(k*5+j),k*2.4+j,l,(old?.7:1.15)+.15*sin(k*7+j)]})
 // Undergrowth: a heap of leaves as high as a man, dark inside.
@@ -245,7 +271,7 @@ export function verges(scene,roads,line,test,shore=[],open=()=>false){
  ask=test;thick=(x,z)=>!open(x,z)
  for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:k==='pana'||k==='kash'?herb:agacha,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
 }
 const spot=new T.Object3D(),tone=new T.Color()
 function sow(s){ // what grows in one square is found out once, when he comes near
@@ -256,7 +282,7 @@ function sow(s){ // what grows in one square is found out once, when he comes ne
   const y=ask(x,z);if(y===null)continue
   const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.7+.6*lot(x,z,8)):.55+.4*lot(x,z,8)
   spot.position.set(x,y,z);spot.rotation.set(0,lot(x,z,9)*6.3,0);spot.scale.set(kind==='grass'?.8+.5*lot(x,z,3):h,h,kind==='grass'?.8+.5*lot(x,z,3):h);spot.updateMatrix()
-  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.55+.22*g+.20*c,.62+.13*g+.08*c,.42+.14*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
+  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(1.02+.30*g+.28*c,.92+.18*g+.14*c,.68+.16*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
  }
  for(const [x,y,z,wet] of s.shore||[]){const k=.75+.6*lot(x,z,31);spot.position.set(x,y-.06,z);spot.rotation.set(0,lot(x,z,32)*6.3,0);spot.scale.set(k,k,k);spot.updateMatrix();const g=lot(x,z,33);tone.setRGB(.8+.25*g,.8+.2*g,.72+.2*g);out[wet?'pana':'kash'].push([x,z,spot.matrix.clone(),tone.clone()])}
  for(let band=0;band<3;band++)for(let i=0;i<a.length;i+=[15,25,35][band])for(const e of [-1,1]){

@@ -22,6 +22,26 @@ def bleed(c,al): # colour runs on under the clear parts, so small pictures get n
 def tile(im,size,**k):
     c,al=lift(im,**k);c=bleed(c,al);im=Image.fromarray((np.dstack([c,al])*255).astype('u1'),'RGBA');r=im.split();return Image.merge('RGBA',[x.resize((size,size),Image.LANCZOS) for x in r])
 G={'koroi':dict(gain=1.30,warm=(.90,1.03,.74)),'aam':dict(gain=1.25,warm=(.98,1.04,.8)),'mehgoni':dict(gain=1.18,warm=(1.12,1.0,.72)),'jhop':dict(gain=1.35,warm=(.95,1.04,.66))}
+def bansh(): # a hanging twig of bamboo: narrow leaves in fans, the twig enters from above
+    from PIL import ImageDraw
+    rnd=np.random.default_rng(31);K=3;im=Image.new('RGBA',(512*K,512*K));d=ImageDraw.Draw(im)
+    def leaf(x,y,a,L,W,c):
+        n=14;L_=[];R_=[];mid=[];px,py=x,y
+        for i in range(n+1):
+            t=i/n;aa=a+(np.pi/2-a)*.35*t*t;w=W*np.sin(np.pi*min(1,t*.93+.07))**.8*(1-t**4)
+            mid.append((px,py));L_.append((px-np.sin(aa)*w,py+np.cos(aa)*w));R_.append((px+np.sin(aa)*w,py-np.cos(aa)*w));px+=np.cos(aa)*L/n;py+=np.sin(aa)*L/n
+        f=lambda k:tuple(int(min(255,v*k)) for v in c)+(255,)
+        d.polygon(L_+mid[::-1],fill=f(1.10));d.polygon(R_+mid[::-1],fill=f(.84));d.line(mid,fill=f(1.45),width=2)
+    stems=[((256,0),(256,470)),((256,70),(110,360)),((256,95),(405,370)),((256,200),(170,470)),((256,230),(345,480)),((256,20),(60,190)),((256,30),(455,200))]
+    for layer in range(3):
+        for (x0,y0),(x1,y1) in stems:
+            m=max(6,int(np.hypot(x1-x0,y1-y0)/26));d.line([(x0*K,y0*K),(x1*K,y1*K)],fill=(96,98,52,255),width=5)
+            for i in range(m):
+                t=(i+rnd.random())/m;x=(x0+(x1-x0)*t)*K;y=(y0+(y1-y0)*t)*K;base=np.arctan2(y1-y0,x1-x0);e=1 if i%2 else -1
+                c=[(70,104,40),(88,122,50),(58,90,36),(112,136,60),(150,142,72)][rnd.choice(5,p=[.34,.27,.24,.11,.04])];k=.62+.22*layer
+                leaf(x,y,base+e*rnd.uniform(.25,.95),rnd.uniform(62,112)*K,rnd.uniform(4.2,7)*K,tuple(v*k for v in c))
+    im=im.resize((512,512),1);a=np.asarray(im).astype(float)/255;c=a[...,:3]/np.maximum(a[...,3:],.05)*np.minimum(1,a[...,3:]*1.0) if False else a[...,:3]
+    al=a[...,3];c=bleed(c/np.maximum(al,.3)[...,None]*1.0,al);return Image.fromarray((np.dstack([c,al]).clip(0,1)*255).astype('u1'),'RGBA')
 def kola(): # two banana leaves, tip downward: ribs, tears, a scorched edge. Pale, as they are tinted later.
     rnd=np.random.default_rng(12);out=np.zeros((512,512,4))
     Y,X=np.mgrid[0:512,0:256];n=lambda s:np.asarray(Image.fromarray((rnd.random((s*2,s))*255).astype('u1')).resize((256,512),3))/255.
@@ -46,7 +66,7 @@ for y,n in enumerate(rows):
     for i in range(4): dal.paste(tile(Image.open(f'{O}/{src}-chunks-{i}.png'),512,red=n=='lal',**k),(i*512,y*512))
     for i in range(8): dur.paste(tile(Image.open(f'{O}/{src}-views-{i}.png'),256,red=2*(n=='lal'),**k),(i*256,y*256))
 dal.save(SITE+'/dal.webp',quality=82,alpha_quality=85,method=6,exact=True);dur.save(SITE+'/dur.webp',quality=84,alpha_quality=90,method=6,exact=True)
-sheet=Image.open('orig-sheet.webp').convert('RGBA');g=tile(Image.open(f'{O}/ghash-0.png'),512,gain=1.12,warm=(.80,.99,.64));sheet.paste(g,(1024,0));sheet.paste(tile(Image.open(f'{O}/ghash-2.png'),512,gain=1.05,warm=(.80,.99,.64)),(512,0));sheet.paste(kola(),(512,512));from PIL import ImageEnhance;[sheet.paste(Image.merge('RGBA',(*ImageEnhance.Color(q.convert('RGB')).enhance(.80).split(),q.split()[3])),(x,0)) for x in (512,1024) for q in [sheet.crop((x,0,x+512,512)).convert('RGBA')]];sheet.save(SITE+'/gachpala.webp',quality=86,alpha_quality=90,method=6,exact=True)
+sheet=Image.open('orig-sheet.webp').convert('RGBA');g=tile(Image.open(f'{O}/ghash-0.png'),512,gain=1.12,warm=(.80,.99,.64));sheet.paste(g,(1024,0));sheet.paste(kola(),(512,512));from PIL import ImageEnhance;[sheet.paste(Image.merge('RGBA',(*ImageEnhance.Color(q.convert('RGB')).enhance(.80).split(),q.split()[3])),(x,0)) for x in (512,1024) for q in [sheet.crop((x,0,x+512,512)).convert('RGBA')]];sheet.paste(bansh(),(512,0));sheet.save(SITE+'/gachpala.webp',quality=86,alpha_quality=90,method=6,exact=True)
 b=lambda a:base64.b64encode(a.tobytes()).decode();out={}
 for n in rows[:4]:
     d=json.load(open(f'{O}/{n}.json'));S=max(d['size'])*1.2;w=[]

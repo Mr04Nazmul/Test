@@ -69,10 +69,12 @@ c+=power*mix(vec3(1.,.31,.085),lightCol*.55,dull)*(.56*glow+.0035/(r*r+.001));
 if(y>.004){
  // Clouds from a photograph of a real sky (Poly Haven, CC0), lit by the hour.
  vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5+clock*.00035,.004+.992*asin(min(1.,y))/1.5707963);
- vec3 ph=textureGrad(akash,uv,vec2(.0005,0.),vec2(0.,.001)).rgb;float top=max(ph.r,max(ph.g,ph.b)),white=min(1.,ph.r/max(.02,ph.b));
- float a=smoothstep(.42,.92,white)*mix(.95,.55,dull)*smoothstep(.0,.10,y),trans=1.-a;
- vec3 cloudLight=a*mix(zenith*.7+haze*.12,haze*.80+lightCol*power*(.20+.72*glow),smoothstep(.22,.95,top));
+ vec3 ph=textureGrad(akash,uv,vec2(.00025,0.),vec2(0.,.0008)).rgb;float top=max(ph.r,max(ph.g,ph.b)),white=min(1.,ph.r/max(.02,ph.b));
+ float a=smoothstep(.50,.90,white)*mix(.95,.55,dull)*smoothstep(.0,.10,y),trans=1.-a;
+ vec3 cloudLight=a*mix(zenith*.7+haze*.12,haze*.92+lightCol*power*(.42+.72*glow),smoothstep(.22,.95,top));
  c=c*trans+cloudLight+power*mix(vec3(.82,.16,.039),lightCol*.42,dull)*exp(-r*3.3)*exp(-y*2.5);
+ // By day the photograph itself: its own blue, its own white.
+ vec3 real=pow(ph,vec3(2.2));real=mix(real,vec3(dot(real,vec3(.25,.45,.30))),.22);real=real*(2.1+.9*real)+vec3(.020,.045,.075);c=mix(c,mix(real,haze*1.02,exp(-y*9.)*.75),smoothstep(.35,.62,sunDir.y)*smoothstep(.25,.34,power*.5)*(1.-dull));
  c+=power*lightCol*(.0025/(r*r+.0008))*(.23+.77*trans);
  c+=lightCol*power*(1.-smoothstep(.015,.017,r))*(5.+20.*trans);
 }
@@ -191,26 +193,28 @@ for(int i=0;i<12;i++){
  roll+=v/max(r,.05)*k*2.1*cos((r-front)*14.)*crest;
  lift+=k*crest*max(0.,sin((r-front)*14.));
 }
-vec3 normal=normalize(vec3(slope.x*.037+roll.x*.085,1.,slope.y*.068+roll.y*.085));
+
+float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
+float pond=0.;float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
+${ponds.map(([x,z,w,h])=>`{vec2 uv=(wp.xz-vec2(${x.toFixed(1)},${z.toFixed(1)}))/vec2(${w.toFixed(1)},${h.toFixed(1)});if(dot(uv,uv)<2.6){pond=1.;float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(${x.toFixed(1)}))-length(uv))*${Math.min(w,h).toFixed(1)});}}`).join(' ')}
+float calm=mix(1.,.42,pond);
+vec3 normal=normalize(vec3((slope.x*.037+roll.x*.085)*calm,1.,(slope.y*.068+roll.y*.085)*calm));
 float incidence=clamp(dot(d,normal),0.,1.);
 float fres=.021+.979*pow(1.-incidence,5.);
 vec2 coords=proj.xy/proj.w+slope*vec2(.003,.005)+roll*vec2(.010,.024)*(.4+.6*close);
 vec3 ref=texture2D(tDiffuse,clamp(coords,.001,.999)).rgb;
-float bend=266.+41.*sin((wp.z-244.)*.008)+22.*sin(wp.z*.016)+.19*max(0.,wp.z-180.);
-float margin=18.+3.*cos(.026*wp.z)+1.5*sin(wp.z*.064)-abs(wp.x-bend);
-${ponds.map(([x,z,w,h])=>`{vec2 uv=(wp.xz-vec2(${x.toFixed(1)},${z.toFixed(1)}))/vec2(${w.toFixed(1)},${h.toFixed(1)});if(dot(uv,uv)<2.6){float a=atan(uv.y,uv.x);margin=max(margin,(1.+.067*sin(3.*a)+.042*sin(7.*a+(${x.toFixed(1)}))-length(uv))*${Math.min(w,h).toFixed(1)});}}`).join(' ')}
 float depth=max(.005,.46*margin-.07*sin(wp.x*1.25-wp.z*.96));
 vec3 ray=refract(-d,normal,.7504);
 float path=min(6.,depth/max(.16,-ray.y));
 vec3 bottom=texture2D(mudBed,(wp.xz+ray.xz*path)*.4).rgb*vec3(1.25,1.05,.85);
-vec3 turbidity=exp(-vec3(1.28,.85,1.04)*path);
-vec3 body=mix(vec3(.037,.065,.034),bottom,turbidity)*power;
-vec3 c=mix(body,ref,.17+.64*fres)+power*(.065*abs(wake)+.045*lift);
+vec3 turbidity=exp(-vec3(2.1,1.75,2.6)*path);
+vec3 body=mix(mix(vec3(.105,.088,.050),vec3(.040,.060,.012),pond),bottom,turbidity)*(power+.25);
+vec3 c=mix(body,ref*vec3(.94,.96,.88),.05+.74*fres)+power*(.065*abs(wake)+.045*lift);
 c=mix(c,vec3(.042,.104,.104)*power*(.87+.23*fb(wp.xz*.012)),smoothstep(120.,179.,cameraPosition.y));
 float spec=max(dot(reflect(-d,normal),sunDir),0.);
 c=mix(c,vec3(.072,.119,.032)*power,.43*(1.-smoothstep(.09,.58,depth))*smoothstep(.33,.71,fb(wp.xz*2.4)));
 c+=lightCol*power*(pow(spec,2300.)*6.+pow(spec,120.)*.15);
-c=mix(c,haze,1.-exp(-pow(min(dist,5000.)*min(.005,.35/max(cameraPosition.y,1.)),2.)));
+c=mix(c,haze,1.-exp(-pow(min(dist,5000.)*min(.0026,.35/max(cameraPosition.y,1.)),2.)));
 // The body stands behind the surface as seen from here, so look along the ray.
 vec2 there=wp.xz-d.xz/max(.12,d.y)*min(depth,.55);
 float body2=wader.w*(1.-smoothstep(.2,mix(1.,.72,step(wader.z,-.9)),min(length(wp.xz-wader.xy),length(there-wader.xy))));
@@ -237,7 +241,7 @@ sky.name = "atmosphere";
 scene.add(sheet);scene.add(water);
 export const climates = {
   Sunset: [0.076, 0xffbf74, 5, 0xd6a164, 0x9b8474, 0.0098, 0.38, 0.5],
-  Daylight: [0.78, 0xfff0d2, 3.7, 0xcfdce0, 0x5d8dbd, 0.0062, 0.5, 0.12],
+  Daylight: [0.78, 0xfff1d8, 4.7, 0xdce5e8, 0x3d74b8, 0.0034, 0.36, 0.03],
   Sunrise: [0.11, 0xffd9a2, 2.6, 0xe2d3b2, 0xb3b6b0, 0.012, 0.43, 0.8],
   Fog: [0.28, 0xfff0dc, 1.2, 0xc4cdd3, 0xa3b1bc, 0.019, 0.5, 0.9],
   Rain: [0.4, 0xcfdfff, 0.55, 0x7f8c97, 0x48566b, 0.014, 0.29, 0.15],

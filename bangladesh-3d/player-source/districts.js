@@ -1,4 +1,4 @@
-import { TILE, bera, herb, turf, kolapata, kolarong, kolagach } from './flora.js';
+import { TILE, bera, agacha, turf, kolapata, kolarong, kolagach } from './flora.js';
 import {clearView,glance} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
@@ -322,7 +322,7 @@ function facility(s) {
           put(null, soil, 0, x, 0.13, z, 2, 0.33, 1.18, 0, 0, 0, true);
           put(heap, soil, old < 0.3 ? 0x8d7a62 : old < 0.7 ? 0x6f6450 : 0x5e5a43, x, 0, z, 2.15, 0.62 - 0.26 * old, 1.25, 0, turn);
           // The older the grave, the more grass is on it.
-          for (let i = 0; i < 4 + old * 15; i++) { const u = (luck(n * 31 + i) - 0.5) * 2.2, v = (luck(n * 17 + i + 99) - 0.5) * 1.5, r = Math.min(1, (u / 1.05) ** 2 + (v / 0.6) ** 2); put(turf, herb, [0xb5c08a, 0x9fb070, 0xc2bd86][i % 3], x + u, (0.62 - 0.26 * old) * 0.42 * Math.sqrt(1 - r), z + v, 0.62, 0.55 + 0.6 * luck(i + n), 0.62, 0, i * 2.1); }
+          for (let i = 0; i < 4 + old * 15; i++) { const u = (luck(n * 31 + i) - 0.5) * 2.2, v = (luck(n * 17 + i + 99) - 0.5) * 1.5, r = Math.min(1, (u / 1.05) ** 2 + (v / 0.6) ** 2); put(turf, agacha, [0xffffe8, 0xe8f0d0, 0xfff4d8][i % 3], x + u, (0.62 - 0.26 * old) * 0.42 * Math.sqrt(1 - r), z + v, 0.62, 0.55 + 0.6 * luck(i + n), 0.62, 0, i * 2.1); }
           // A short concrete post with a black plate for the name.
           post(plaster, 0xb9b4a6, x - 1.12, 0.36, z, 0.1, 0.82);
           if (j % 2) box(plain, 0x15181a, x - 1.05, 0.66, z, 0.02, 0.2, 0.44, 0, turn);
@@ -507,7 +507,7 @@ function farm(s, i) {
       put(null, soil, 0, x, 0.11, -1, 1.19, 0.22, 28, 0, 0, 0, true);
     }
   box(iron, 0x3f4537, 0, 0.06, 14.12, 28, 0.04, 0.86);
-  for (const e of [-1, 1]) { box(soil, 0x6a5f4c, 0, 0.09, 14.12 + e * 0.52, 28.2, 0.16, 0.26); range = 1; for (let l = 0; l < 26; l++) put(turf, herb, l % 3 ? 0xa9b878 : 0xc0bb84, -13.6 + l * 1.08, 0.12, 14.12 + e * (0.6 + 0.12 * sin(l * 5)), 0.9, 0.8 + 0.5 * sin(l * 3) ** 2, 0.9, 0, l * 2.3); range = 0; }
+  for (const e of [-1, 1]) { box(soil, 0x6a5f4c, 0, 0.09, 14.12 + e * 0.52, 28.2, 0.16, 0.26); range = 1; for (let l = 0; l < 26; l++) put(turf, agacha, l % 3 ? 0xf4f6dc : 0xfff2d0, -13.6 + l * 1.08, 0.12, 14.12 + e * (0.6 + 0.12 * sin(l * 5)), 0.9, 0.8 + 0.5 * sin(l * 3) ** 2, 0.9, 0, l * 2.3); range = 0; }
   block(plank, timber, 0, 0.13, 14.12, 2.08, 0.19, 1.45);
   pump(5, 15.6);
   for (let a of [-1, 1]) {

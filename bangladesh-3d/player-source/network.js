@@ -5,14 +5,18 @@ import {roads,bridges,outer} from './land.js'
 import {lane} from './lane.js'
 import {rain,grain} from './real.js'
 import {mireCode} from './mire.js'
+const ag=typeof document==='undefined'?null:new T.TextureLoader().load('./agacha.webp');if(ag){ag.colorSpace=T.SRGBColorSpace;ag.anisotropy=4}
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
  const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xd4bd95)
  gravel.userData.preserve=true
  gravel.onBeforeCompile=s=>{
   s.vertexShader='attribute float verge;varying float lateral;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlateral=verge;pathXZ=position.xz;')
   s.uniforms.wetness=rain
+  s.uniforms.agMap={value:ag}
   s.uniforms.grainMap={value:grain.value}
-  s.fragmentShader='uniform float wetness;uniform sampler2D grainMap;varying float lateral;varying vec2 pathXZ;\n'+mireCode+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.fragmentShader=`uniform sampler2D agMap;
+vec4 shed(vec2 p,float one){vec2 q=p/.8,i=floor(q),f=q-i;float h=fract(sin(dot(i,vec2(12.99,78.23))+one)*43758.5);if(h<.66)return vec4(0.);f=h<.77?f.yx:h<.88?1.-f:f;vec2 g=vec2(one>1.?.75:.5,0.);return textureGrad(agMap,g+vec2(f.x*.25,f.y*.5),dFdx(q)*vec2(.25,.5),dFdy(q)*vec2(.25,.5));}
+`+'uniform float wetness;uniform sampler2D grainMap;varying float lateral;varying vec2 pathXZ;\n'+mireCode+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 stone=texture2D(map,pathXZ*.84).rgb;
   float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
   float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
@@ -43,6 +47,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   float tuft=smoothstep(.50,.62,.55*lie.x+.45*worn+.10*(1.-smoothstep(.0,.2,abs(lateral)))-.55*smoothstep(.12,.3,abs(lateral))*(1.-smoothstep(.62,.86,edge)));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.108,.052)*(.4+1.3*lie.x),max(.75*tuft,.8*smoothstep(.34,.58,.5*lie.x+.5*worn)*(1.-smoothstep(.08,.24,abs(lateral))))*.66*(1.-mud));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.077,.043)*(.22+1.5*lie.x),mud*.93);
+  {vec4 A=shed(pathXZ,1.),B=shed(mat2(.8,.6,-.6,.8)*pathXZ+7.3,2.);float side=.25+.75*smoothstep(.25,.85,abs(lateral));diffuseColor.rgb=mix(diffuseColor.rgb,A.rgb*.9,step(.5,A.a)*step(.45,side));diffuseColor.rgb=mix(diffuseColor.rgb,B.rgb,step(.5,B.a));}
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.074,.043),water*.85);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   normal=normalize(mix(mix(normal,mudTilt(pathXZ,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(mix(roughnessFactor,.34,pool),.5,mud),.08,water);`).replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')

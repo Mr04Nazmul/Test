@@ -1,4 +1,4 @@
-import {kolapata,kolarong,kolagach} from './flora.js'
+import {kolarong,kolagach,kochugach,agacha} from './flora.js'
 import { shadowOf } from './efficiency.js'
 import {clearView,lift} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -71,21 +71,7 @@ export function gardens(ctx, kit) {
   const pin = pinna(),
     petal = new T.SphereGeometry(1, 9, 6);
   function spray(x, y, z, size, n = 11) {
-    for (let i = 0; i < n; i++)
-      put(
-        kolapata[i % 2],
-        kolarong,
-        i % 2 ? 0x7aa548 : 0x98b85a,
-        x,
-        y,
-        z,
-        size * 0.35,
-        size,
-        size,
-        sin(i + x) * 0.59,
-        i * 2.4 + z,
-        cos(i) * 0.31,
-      );
+    put(kochugach, agacha, [0xd8dcc8, 0xc4c8b0, 0xe6e4d0][n % 3], x, y - 0.03, z, size * 1.25, size * (1.0 + 0.25 * sin(x + z)), size * 1.25, 0, x * 5 + z * 3);
   }
   function palm(x, z, h) {
     const seed=sin(x*13+z*7+h),date=seed<-.48,areca=seed>.42

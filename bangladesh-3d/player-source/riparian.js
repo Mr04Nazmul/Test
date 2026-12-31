@@ -16,7 +16,7 @@ export function banks(scene,height,bank,river,time){
    for(const k of [-1,1]){
     pts.push(cos(a)*d+k*w*sin(a),h*u-.22*u*u,sin(a)*d-k*w*cos(a))
     const light=(.14+.86*u)*(1+k*.13)
-    rgb.push(light,light,light*.64)
+    rgb.push(light*.86,light*.74,light*.46)
    }
    if(j)faces.push(b-2,b-1,b,b,b-1,b+1)
   }

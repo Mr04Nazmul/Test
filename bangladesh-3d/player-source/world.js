@@ -1,3 +1,4 @@
+import {kolarong,kolagach} from './flora.js'
 import {clearView,HAZE} from './sight.js'
 import {shadowOf} from './efficiency.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -212,7 +213,7 @@ grass.onBeforeCompile = (s) => {
   s.fragmentShader =
     "varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,lota,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
     s.fragmentShader
-      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv),vColor.r),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))')+'\nnormal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));')
+      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv*1.3),max(vColor.r,1.-thick)),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))')+'\nnormal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));')
       .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),vec4(.93),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.5,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
       .replace(
         "#include <map_fragment>",
@@ -225,14 +226,15 @@ grass.onBeforeCompile = (s) => {
   vec3 lawn=mix(texture2D(map,land.xz*.41).rgb,texture2D(map,mat2(.8,.6,-.6,.8)*land.xz*.107).rgb,.42);
   lawn*=mix(vec3(.66,.66,.50),vec3(.98,.86,.58),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
   vec2 turn=mat2(.8,.6,-.6,.8)*land.xz;vec3 weed=mix(texture2D(lota,land.xz*.29).rgb,texture2D(lota,turn*.17+.3).rgb,smoothstep(.35,.65,texture2D(grainMap,land.xz*.021+.7).r))*(.62+.42*patchy)*(1.-.55*ao)*(.35+.65*vColor.b);
-  float thick=smoothstep(.36,.66,.5+1.7*(wide-.5)+1.3*(patchy-.5)+1.6*(dot(lawn,vec3(.33))-.10)-.8*(weed.r-weed.g));
+  float wild=.5+.27*sin(land.x*.41+1.7*sin(land.z*.23))+.23*sin(land.z*.67-land.x*.19+sin(land.x*.9)); // as nature.js sows the tufts
+  float thick=smoothstep(.34,.62,wild+.55*(patchy-.5)+.8*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(texture2D(dirt,land.xz*.37).rgb,texture2D(dirt,turn*.12).rgb,.4)*vec3(.68,.57,.44)*(.70+.5*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.30*smoothstep(.45,.65,patchy));
   lawn=mix(weed,lawn,thick*.86);lawn=mix(vec3(dot(lawn,vec3(.35,.55,.10))),lawn,.74);
   diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
   vec3 clod=texture2D(dirt,land.xz*.43).rgb;float blade=dot(lawn,vec3(.3,.6,.1));
   float bare=smoothstep(.60,.68,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.30+.35*ao+.22*vColor.r+.42*gateGround(land.xz)-1.1*(blade-.09)+.25*(clod.g-.3))*dryLand;
-  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.66,.63,.59)*(.62+.6*lie.x)*(1.-.45*ao),bare*.88*low);
+  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.70,.61,.50)*(.62+.6*lie.x)*(1.-.45*ao),bare*.88*low*(1.-.75*thick));
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
@@ -560,7 +562,7 @@ function ghat(){
    for(let k=0;k<2;k++){
     let x2=x+s*(1+r()*4),z2=z+r()*2.4,h2=1.6+r()*1.46
     rod(new V(x2,1.93,z2),new V(x2,h2+2,z2),.22,0xb6a857,wood)
-    for(let j=0;j<11;j++)put(leaf,bamboo,j%2?0x65932b:0x598322,x2,2+h2,z2,.82,1.81,2,-1+j*.15,2.4*j+z)
+    for(const [g,tint,pitch,turn,long,wide] of kolagach(z))put(g,kolarong,tint,x2,2+h2,z2,wide*1.1,long*1.1,long*1.1,pitch,turn)
    }
   }
   for(let j=0;j<580;j++){

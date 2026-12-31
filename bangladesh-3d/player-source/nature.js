@@ -4,7 +4,8 @@ import {mire} from './mire.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
-import {turf,herb} from "./flora.js"
+import {turf,agacha,kochugach,bichuti,fuljhar,jhorapata} from "./flora.js"
+import grove from "./grove.js"
 import {press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
 import layout from './layout.json' with {type:'json'}
@@ -105,6 +106,8 @@ let sow=null,lastX=0,lastZ=0
 // Where a mat is spread no tuft stands: what grows there is taken away, and it
 // is not sown again.
 const bare=new Map()
+let shade=null;const shed=()=>{shade=new Map();for(const t of grove){const r=min(9,t.radius||4);for(let i=Math.floor((t.x-r)/8);i<=Math.floor((t.x+r)/8);i++)for(let j=Math.floor((t.z-r)/8);j<=Math.floor((t.z+r)/8);j++){const k=i*4096+j;(shade.get(k)||shade.set(k,[]).get(k)).push([t.x,t.z,r])}};return shade}
+const under=(x,z)=>(shade||shed()).get(Math.floor(x/8)*4096+Math.floor(z/8))||[]
 const matted=(u,v)=>{for(const [x,z] of bare.get(Math.floor(u/8)+'/'+Math.floor(v/8))||[])if(hypot(u-x,v-z)<1.25)return true;return false}
 export function spread(x,z){
  const k=Math.floor(x/8)+'/'+Math.floor(z/8);if(bare.get(k)?.some(p=>hypot(p[0]-x,p[1]-z)<.3))return
@@ -139,7 +142,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   if(tiles.has(key)){densityAt(tiles.get(key),dist);continue}
   // While he walks they are sown one at a time, the nearest first.
   if(!all){empty++;if(dist<wait){wait=dist;best=[i,j]}if(!(sow&&sow[0]===i&&sow[1]===j))continue}
-  const free=clearance(X,Z),groups=Array.from({length:10},()=>[])
+  const free=clearance(X,Z),groups=Array.from({length:12},()=>[])
   let seed=(i*73856093 ^ j*19349663)^173
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   for(let k=0;k<[310,545,870,1100,1330][grade];k++){
@@ -166,15 +169,17 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    if(barren(u,v)||matted(u,v)){rand();rand();rand();continue}
    groups[kind].push([u,h-.028,v,scale,rand()*6.28,rand(),.70+.85*wild*wild+.3*rand()])
   }
+  // Under the trees lies what they have shed.
+  const trees=under(X,Z);if(trees.length)for(let k=0;k<[14,22,34,46,60][grade];k++){const u=X-4+rand()*8,v=Z-4+rand()*8,c=rand(),a=rand()*6.28;if(!trees.some(([x,z,r])=>hypot(x-u,z-v)<r*(.4+.8*c))||!free(u,v))continue;const h=height(u,v);if(h<1.2||matted(u,v))continue;groups[c<.55?10:11].push([u,h,v,.7+.6*c,a,rand(),1])}
   let parts=[]
   groups.forEach((g,k)=>{
    if(!g.length)return
-   const card=k===0||k>=6&&k<9,o=new T.InstancedMesh(card?turf:[grasses.Short,grasses.Tall,grasses.Dry][k-7]||botanical[k-3]?.g||shapes[k],card?herb:botanical[k-3]?.m||mat,g.length)
+   const weed=k===2||k===5?kochugach:k===3?bichuti:k===4?fuljhar:k>=10?jhorapata[k-10]:null,card=k===0||k>=6&&k<9,o=new T.InstancedMesh(weed||(card?turf:grasses.Dry&&k===9?grasses.Dry:shapes[k]),weed||card?agacha:mat,g.length)
    o.name='Meadow '+key;o.layers.set(1);o.receiveShadow=true;o.userData.preserve=true
    g.forEach(([u,h,v,r,a,c,tall],idx)=>{
-    tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.scale.y*=tall;tmp.updateMatrix()
+    tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(weed)tmp.scale.setScalar(k>=10?r:r*[0,0,.75,.62,.5,.6][k]);else if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);if(k<10)tmp.scale.y*=weed?.8+.3*tall:tall;tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,card?color.setRGB(.50+.34*c,.56+.2*c,.40+.16*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
+    o.setColorAt(idx,weed?color.setRGB(1.05+.4*c,.98+.3*c,.80+.2*c):card?color.setRGB(1.05+.55*c,.92+.32*c,.70+.2*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.21+c*.17,.25+c*.12,.060+c*.05))
    })
    parts.push(o);scene.add(o)
   })

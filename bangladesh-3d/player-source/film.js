@@ -6,12 +6,13 @@ const C=T.ShaderChunk
 C.tonemapping_pars_fragment=C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
  vec3 c=color*toneMappingExposure*.92;
  // Leaves and grass are far less green than one remembers them.
- float green=max(0.,c.g-max(c.r,c.b));c+=green*vec3(.30,-.10,.07);
+ float green=max(0.,c.g-max(c.r,c.b));c+=green*vec3(.17,-.24,.05);
  float strong=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)),grey=dot(c,vec3(.2126,.7152,.0722));
  c=mix(vec3(grey),c,1.-.20*smoothstep(.02,.45,strong));
  // The curve of film: soft in the lights, open in the shadows.
  c=c*vec3(1.025,1.01,.94);c=(c*(2.35*c+.05))/(c*(2.25*c+.62)+.135);
- return clamp(c+vec3(.0035,.0032,.0025),0.,1.);
+ c=pow(max(c,0.),vec3(1.13))*1.07; // deep shade, bright lights
+ return clamp(c+vec3(.0028,.0026,.0022),0.,1.);
 }`)
 if(!C.tonemapping_pars_fragment.includes('open in the shadows'))console.error('film: tone curve not set')
 C.uv_pars_vertex+='\n#if defined(METRES) && defined(USE_INSTANCING)\nattribute float cube;\n#endif\n'
