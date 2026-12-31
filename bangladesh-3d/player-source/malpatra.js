@@ -5,6 +5,7 @@
 import * as T from 'three'
 import {stores,homes} from './structures.js'
 import {vine,spray} from './flora.js'
+import {clearView} from './sight.js'
 const {sin,cos,PI,floor,hypot,abs,max}=Math,V=T.Vector3
 const NOTES=[['বাকি চাহিয়া','লজ্জা দিবেন না','#f4efe2','#9c1f1a'],['মোবাইল','রিচার্জ করা হয়','#e9c42c','#23306b'],['খাঁটি সরিষার','তেল পাওয়া যায়','#e8e2d0','#1d5b33'],['কৃষি মেলা','রূপনগর মাঠ','#c9dfc4','#8c1d18']]
 let sheetM=null
@@ -22,7 +23,9 @@ function sheet(){
  pic('./khosha.jpg',0,768,256);pic('./mati.jpg',256,768,256)
  // woven sacking
  x.fillStyle='#b59a6c';x.fillRect(512,768,256,256);for(let i=0;i<64;i++)for(let j=0;j<64;j++){const k=(i+j)%2;x.fillStyle=`rgba(${k?70:235},${k?50:210},${k?25:160},${.16+.2*abs(sin(i*12.9+j*78.2))})`;x.fillRect(512+i*4,768+j*4,4,4)}
- sheetM=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide});sheetM.userData.preserve=true;return sheetM
+ sheetM=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.01});sheetM.userData.preserve=true
+ // What leans in front of a shop gives way where it would hide him, as leaves do (sight.js).
+ sheetM.onBeforeCompile=s=>clearView(s);sheetM.customProgramCacheKey=()=>'malpatra';return sheetM
 }
 const CELL={wood:[0,512,256],bark:[256,512,256],brick:[512,512,256],straw:[768,512,256],wall:[0,768,256],earth:[256,768,256],sack:[512,768,256],blank:[800,800,120]}
 const note=i=>[i*256,0,256],packet=i=>[(i%8)*128,256,128]
