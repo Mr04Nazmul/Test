@@ -4,7 +4,7 @@ import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
 import {kit,worn,gamcha,yard} from './rural.js'
 let cloth,packed
-const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8), tinWall=worn(sheet,1.7,true)
+const wallBrick=worn(brick,2.35), plaster=worn(lime,2.8,false,true), tinWall=worn(sheet,1.7,true)
 import * as T from "three";
 import plan from "./parcels.json";
 import owners from "./televisions.json";

@@ -29,18 +29,19 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   pool*=.25+.75*wetness;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.065,.038),pool*.54);
   diffuseColor.rgb*=1.-.3*wetness;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.139,.175,.039),.69*smoothstep(.68,1.,edge));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.155,.075),.55*smoothstep(.68,1.,edge));
   // Kada: whole stretches of the lane are churned to mud, water stands in the ruts.
   vec2 lie=mudLie(pathXZ,grainMap);float rut=1.-smoothstep(.03,.17,tread);
   float mud=clamp(mireAt(pathXZ)*1.3+.35*wetness*lie.y,0.,1.)*(1.-smoothstep(.78,1.,edge+.4*(lie.x-.5)));
   float water=smoothstep(.35,.8,mud)*max(lie.y,rut*(1.-smoothstep(.36,.47,lie.x)));
   // The dry parts are pale and dusty.
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.225,.172,.104)*(.55+.9*lie.x),.62*(1.-mud)*(1.-smoothstep(.7,1.,edge)));
+  diffuseColor.rgb*=.50+1.5*texture2D(map,pathXZ*.43).g;
   // Two ruts, pressed dark and smooth by rickshaws and carts; grass holds on between them and creeps in from the sides.
   float worn=texture2D(grainMap,pathXZ*.052+.4).g;
   diffuseColor.rgb*=1.-.36*rut*(.45+.8*worn);
   float tuft=smoothstep(.50,.62,.55*lie.x+.45*worn+.10*(1.-smoothstep(.0,.2,abs(lateral)))-.55*smoothstep(.12,.3,abs(lateral))*(1.-smoothstep(.62,.86,edge)));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.092,.028)*(.4+1.3*lie.x),max(tuft,.8*smoothstep(.34,.58,.5*lie.x+.5*worn)*(1.-smoothstep(.08,.24,abs(lateral))))*.86*(1.-mud));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.108,.052)*(.4+1.3*lie.x),max(.75*tuft,.8*smoothstep(.34,.58,.5*lie.x+.5*worn)*(1.-smoothstep(.08,.24,abs(lateral))))*.66*(1.-mud));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.077,.043)*(.22+1.5*lie.x),mud*.93);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.074,.043),water*.85);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   normal=normalize(mix(mix(normal,mudTilt(pathXZ,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>

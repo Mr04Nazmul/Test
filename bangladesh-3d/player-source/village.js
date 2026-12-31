@@ -1,3 +1,5 @@
+import {soling} from './purono.js'
+const bricks=soling()
 import * as T from "three";
 import layout from "./layout.json";
 import { iron, brick, lime, sheet, plank, earth, packets, moss } from "./market.js";
@@ -79,7 +81,7 @@ export function makeKit({
   // Bricks on edge from the gate to the steps of the house.
   function path(b) {
     parent.makeRotationY((b.rotation * PI) / 180).setPosition(b.x, 2, b.z);
-    for (let i = 0; i < 2; i++) box(earth, 0xe9c59d, 0, 0.014, 6 + i * 1.5, 1.83, 0.115, 1.51);
+    for (let i = 0; i < 2; i++) box(bricks, 0xffffff, 0, 0.014, 6 + i * 1.5, 1.83, 0.115, 1.51);
     parent.identity();
   }
   return { path, tin, bottle, board, prop, rail };

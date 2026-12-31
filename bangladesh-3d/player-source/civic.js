@@ -1,3 +1,4 @@
+import { rong, soling } from './purono.js';
 import { hoist } from './flag.js';
 import * as T from "three";
 import layout from "./layout.json";
@@ -21,6 +22,7 @@ import {
   iron,
 } from "./market.js";
 const { PI, sin, cos } = Math;
+const paint = rong(), bricks = soling();
 const panels = Array.from({ length: 22 }, (_, i) => {
   let map = new T.TextureLoader().load("./market/board" + i + ".jpg");
   map.colorSpace = T.SRGBColorSpace;
@@ -507,14 +509,14 @@ export function civic(
     }
     start(b);
     for (let j = d + 6.6; j < b.depth / 2; j++)
-      box(earth, 0xe1c597, 0, 0.039, j, 3, 0.09, 1.01);
+      box(bricks, 0xffffff, 0, 0.039, j, 3, 0.09, 1.01);
     parent.identity();
   }
   function mosque(b) {
     surround(b, 20, 17.7);
     start(b);
     const ivory = 0xfff0d9,
-      green = 0x106144;
+      green = 0x2c6a4e;
     box(moss, 0xe4d9c0, 0, 0.19, 1.1, 18.84, 0.59, 15.3);
     for (let j = 0; j < 4; j++)
       box(
@@ -528,7 +530,7 @@ export function civic(
         0.38,
       );
     for (let j = 0; j < 9; j++)
-      box(earth, 0xf7e8c5, 0, 0.04, 10 + j, 4.3, 0.092, 1.02);
+      box(bricks, 0xffffff, 0, 0.04, 10 + j, 4.3, 0.092, 1.02);
     start(b, 0, 0, 0.49);
     for (let i = -1; i <= 1; i++) facade(i * 6, 5.91, true, ivory, 4.84);
     for (let s of [-1, 1]) {
@@ -552,12 +554,12 @@ export function civic(
     }
     box(lime, ivory, 0, 4.87, 1.04, 19, 0.33, 15.39);
     for (let i = -3; i <= 3; i++) {
-      put(arch, plain, ivory, i * 2.59, 3.22, 8.22, 1, 1, 1);
+      put(arch, paint, 0xe9e2d0, i * 2.59, 3.22, 8.22, 1, 1, 1);
       for (let s of [-1, 1]) {
         let x = i * 2.59 + s * 1.22;
         column(x, 0, 8.22, 4.76, 0.23, ivory);
         for (let y of [0.1, 3.11, 4.53])
-          column(x, y, 8.22, 0.18, 0.34, green, plain);
+          column(x, y, 8.22, 0.18, 0.34, green, paint);
       }
     }
     for (let j = 0; j < 3; j++)
@@ -587,10 +589,10 @@ export function civic(
       ],
       56,
     );
-    put(dome, copper, green, 0, 5.02, -0.3, 1.33, 1.33, 1.33);
+    put(dome, paint, green, 0, 5.02, -0.3, 1.33, 1.33, 1.33);
     column(0, 9, -0.3, 1.37, 0.102, 0xe2b544, iron);
     for (let s of [-1, 1]) {
-      put(dome, copper, green, 6.55 * s, 5, 1, 0.58, 0.58, 0.58);
+      put(dome, paint, green, 6.55 * s, 5, 1, 0.58, 0.58, 0.58);
       column(s * 6.55, 6.76, 1, 0.81, 0.074, 0xdca23e, iron);
     }
     for (let j = 0; j < 4; j++) {
@@ -601,7 +603,7 @@ export function civic(
         let a = k * 0.6283,
           r = 0.937 - 0.124 * j;
         box(
-          plain,
+          paint,
           green,
           X + r * sin(a),
           y + 2,
@@ -613,10 +615,10 @@ export function civic(
           a,
         );
       }
-      column(X, y + 3.67, 6, 0.27, 2.84 - 0.24 * j, green, plain);
+      column(X, y + 3.67, 6, 0.27, 2.84 - 0.24 * j, green, paint);
       column(X, y + 3.94, 6, 0.27, 2.69 - 0.24 * j, ivory);
     }
-    put(dome, copper, green, 11.1, 16.29, 6, 0.39, 0.45, 0.39);
+    put(dome, paint, green, 11.1, 16.29, 6, 0.39, 0.45, 0.39);
     column(11.1, 17.53, 6, 1.13, 0.088, 0xe4b54b, iron);
     // Qibla recess, pulpit and rows face local -Z.
     box(lime, 0xd7c3a3, 0, 2.42, -7.09, 2.44, 4.84, 0.21);

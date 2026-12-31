@@ -226,7 +226,7 @@ grass.onBeforeCompile = (s) => {
   lawn*=mix(vec3(.66,.66,.50),vec3(.98,.86,.58),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
   vec2 turn=mat2(.8,.6,-.6,.8)*land.xz;vec3 weed=mix(texture2D(lota,land.xz*.29).rgb,texture2D(lota,turn*.17+.3).rgb,smoothstep(.35,.65,texture2D(grainMap,land.xz*.021+.7).r))*(.62+.42*patchy)*(1.-.55*ao)*(.35+.65*vColor.b);
   float thick=smoothstep(.36,.66,.5+1.7*(wide-.5)+1.3*(patchy-.5)+1.6*(dot(lawn,vec3(.33))-.10)-.8*(weed.r-weed.g));
-  lawn=mix(weed,lawn,thick*.86);
+  lawn=mix(weed,lawn,thick*.86);lawn=mix(vec3(dot(lawn,vec3(.35,.55,.10))),lawn,.74);
   diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.

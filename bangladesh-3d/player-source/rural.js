@@ -1,3 +1,4 @@
+import {khosha} from './purono.js'
 import {airUniforms,airCode} from './wind.js'
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -30,11 +31,25 @@ const corrugated = `
  diffuseColor.rgb=mix(zinc,vec3(.25,.115,.055)*(.6+.9*grey),clamp(rust,0.,.85));
  diffuseColor.rgb*=(1.+.36*rib*fine)*(1.-.4*seam);`;
 // Repeat the masonry finish at a constant physical scale, including on reveals.
-export function worn(material, size, ribs) {
+// Paint that has blistered and come off in the rains, dark runs from the top, moss at the foot.
+const aged=`
+ {vec2 on=vec2(coord.x*.72,coord.y);vec3 k=texture2D(khosha,on/2.7).rgb;float run=texture2D(khosha,vec2(coord.x*.31,coord.y*.019)).g;
+ diffuseColor.rgb*=(.74+.9*dot(k,vec3(.33)))*(1.-.30*smoothstep(.27,.12,run));}`,
+ peeled=`
+ {vec2 on=vec2(coord.x*.72,coord.y);vec3 k=texture2D(khosha,on/2.7).rgb,far=texture2D(khosha,on*.071+.37).rgb;
+ float lum=dot(k,vec3(.33)),up=facade.y-2.,run=texture2D(khosha,vec2(coord.x*.31,coord.y*.019)).g;
+ vec3 was=diffuseColor.rgb;
+ float bald=smoothstep(.15,.34,abs(lum-.27)+.16*(1.-far.r)-.03*max(up,0.)),open=smoothstep(.17,.08,far.g+.035*max(up,0.))*smoothstep(.035,.10,k.r-k.b*1.12);
+ vec3 c=was*(.72+.85*lum);c=mix(c,vec3(.40,.375,.33)*(.45+1.3*lum),bald*.8);c=mix(c,k*vec3(1.3,1.1,1.),open);
+ c*=1.-.40*smoothstep(.28,.12,run);
+ float foot=1.-smoothstep(.0,.30+.55*k.r+.5*far.r,up);c=mix(c,vec3(.105,.12,.05)*(.5+1.6*lum),foot*.62*step(-.3,up));
+ diffuseColor.rgb=c;}`;
+export function worn(material, size, ribs, paint) {
   const m = material.clone();
   m.userData.preserve = true;
-  m.customProgramCacheKey = () => "masonry" + size + !!ribs;
+  m.customProgramCacheKey = () => "masonry" + size + !!ribs + !!paint;
   m.onBeforeCompile = (s) => {
+    if (!ribs) s.uniforms.khosha = { value: khosha() };
     s.vertexShader =
       "varying vec3 facade;\n" +
       s.vertexShader.replace(
@@ -53,7 +68,7 @@ export function worn(material, size, ribs) {
  vDisplacementMapUv=tiled;`,
       );
     s.fragmentShader =
-      "varying vec3 facade;\n" +
+      "varying vec3 facade;\n" + (ribs ? "" : "uniform sampler2D khosha;\n") +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -61,7 +76,7 @@ export function worn(material, size, ribs) {
  vec2 coord=vec2(facade.x+facade.z,facade.y);
  float patchiness=texture2D(map,coord*.19).g;
  float stain=1.-smoothstep(2.05,2.45+.48*patchiness,facade.y);
- diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.51,.32),stain)*(.81+.37*patchiness);` + (ribs ? corrugated : ""),
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.51,.32),stain)*(.81+.37*patchiness);` + (ribs ? corrugated : paint ? peeled : aged),
       );
   };
   return m;

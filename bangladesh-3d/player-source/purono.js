@@ -45,3 +45,23 @@ export function purono(m,kind){
  }
  m.customProgramCacheKey=()=>'purono'+kind;return m
 }
+
+const WORLD=`#include <begin_vertex>
+ #ifdef USE_INSTANCING
+ stand=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+ #else
+ stand=(modelMatrix*vec4(position,1.)).xyz;
+ #endif`
+const inWorld=(m,key,code)=>{m.onBeforeCompile=s=>{s.uniforms.khosha={value:khosha()};s.vertexShader='varying vec3 stand;\n'+s.vertexShader.replace('#include <begin_vertex>',WORLD);s.fragmentShader='varying vec3 stand;uniform sampler2D khosha;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>'+code)};m.customProgramCacheKey=()=>key;m.userData.preserve=true;return m}
+/** Oil paint on a dome or a band: sun-bleached above, streaked with black below. */
+export const rong=()=>inWorld(new T.MeshStandardMaterial({roughness:.72,side:T.DoubleSide}),'rong',`
+ {vec2 on=vec2((stand.x+stand.z)*.7,stand.y);vec3 k=texture2D(khosha,on*.31).rgb,f=texture2D(khosha,stand.xz*.09).rgb;float run=texture2D(khosha,vec2(on.x*.43,on.y*.03)).g,lum=dot(k,vec3(.33));
+ vec3 c=diffuseColor.rgb*(.62+1.25*lum)+vec3(.035,.045,.040)*(f.r*2.);c=mix(c,vec3(.36,.36,.32)*(.5+1.2*lum),smoothstep(.20,.34,abs(lum-.27))*.7);
+ diffuseColor.rgb=c*(1.-.5*smoothstep(.27,.13,run));}`)
+/** A path of bricks laid flat in sand (soling): worn, dusty, no two alike. */
+export const soling=()=>inWorld(new T.MeshStandardMaterial({roughness:.95}),'soling',`
+ {vec2 q=stand.xz/vec2(.128,.255);q.y+=.5*mod(floor(q.x),2.);vec2 id=floor(q),e=abs(fract(q)-.5);float one=fract(sin(dot(id,vec2(12.99,78.23)))*43758.5);
+ vec3 k=texture2D(khosha,stand.xz*.55+one).rgb,f=texture2D(khosha,stand.xz*.10).rgb;float lum=dot(k,vec3(.33)),w=fwidth(q.x);
+ float gap=max(smoothstep(.40-.05*k.r,.49,e.x),smoothstep(.45-.03*k.r,.49,e.y))*(1.-smoothstep(.25,.7,w))+.35*smoothstep(.25,.7,w);
+ vec3 c=mix(vec3(.25,.105,.066),vec3(.33,.175,.115),one)*(.45+1.5*lum),dust=vec3(.36,.30,.22)*(.6+.9*lum);
+ c=mix(c,dust,clamp(gap*.8+.6*smoothstep(.36,.66,f.r+.35*k.r),0.,.9));diffuseColor.rgb=c;}`)

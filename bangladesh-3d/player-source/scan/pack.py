@@ -46,7 +46,7 @@ for y,n in enumerate(rows):
     for i in range(4): dal.paste(tile(Image.open(f'{O}/{src}-chunks-{i}.png'),512,red=n=='lal',**k),(i*512,y*512))
     for i in range(8): dur.paste(tile(Image.open(f'{O}/{src}-views-{i}.png'),256,red=2*(n=='lal'),**k),(i*256,y*256))
 dal.save(SITE+'/dal.webp',quality=82,alpha_quality=85,method=6,exact=True);dur.save(SITE+'/dur.webp',quality=84,alpha_quality=90,method=6,exact=True)
-sheet=Image.open('orig-sheet.webp').convert('RGBA');g=tile(Image.open(f'{O}/ghash-0.png'),512,gain=1.12,warm=(.80,.99,.64));sheet.paste(g,(1024,0));sheet.paste(tile(Image.open(f'{O}/ghash-2.png'),512,gain=1.05,warm=(.80,.99,.64)),(512,0));sheet.paste(kola(),(512,512));sheet.save(SITE+'/gachpala.webp',quality=86,alpha_quality=90,method=6,exact=True)
+sheet=Image.open('orig-sheet.webp').convert('RGBA');g=tile(Image.open(f'{O}/ghash-0.png'),512,gain=1.12,warm=(.80,.99,.64));sheet.paste(g,(1024,0));sheet.paste(tile(Image.open(f'{O}/ghash-2.png'),512,gain=1.05,warm=(.80,.99,.64)),(512,0));sheet.paste(kola(),(512,512));from PIL import ImageEnhance;[sheet.paste(Image.merge('RGBA',(*ImageEnhance.Color(q.convert('RGB')).enhance(.80).split(),q.split()[3])),(x,0)) for x in (512,1024) for q in [sheet.crop((x,0,x+512,512)).convert('RGBA')]];sheet.save(SITE+'/gachpala.webp',quality=86,alpha_quality=90,method=6,exact=True)
 b=lambda a:base64.b64encode(a.tobytes()).decode();out={}
 for n in rows[:4]:
     d=json.load(open(f'{O}/{n}.json'));S=max(d['size'])*1.2;w=[]
