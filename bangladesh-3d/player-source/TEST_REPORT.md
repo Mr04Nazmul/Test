@@ -69,3 +69,7 @@ Played through in the real game loop with real punches; seconds are game time.
 | By the tea stall | 8 | 0 |
 
 What is left are mostly cries and help after somebody was knocked over. Answers, warnings and the story itself are not held back.
+
+## The chairman's house is one building
+
+The two-storey village house in the middle of the yard looked like somebody else's home and was taken out. The long house at the back has an upper floor of its own now, with a balcony. Seen from the lane, above, behind and in the court. Passed after it: crash, controls, village, buildings 3/6, vote, games, parish, school, wind, numbers, brain, the whole story for both sides, the attacks on the chairman (study, living room, outside), sound (run alone; under load it misses the motorcycle). Not tested on a real phone.

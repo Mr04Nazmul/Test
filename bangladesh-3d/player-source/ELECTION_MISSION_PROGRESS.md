@@ -6,7 +6,7 @@ Code: `player/politics/mission.js` (story), `vote.js` (the vote), `props.js` (ca
 | --- | --- |
 | 1 NPC brain | done, see NPC_AI_PROGRESS.md |
 | 2 Chairman মোতালেব হোসেন | done |
-| 3 Mansion | done: a house on its own land at the lane north of the bazaar (site `manor` in parcels.json), nobody else's home; gate, walls, drive, carport, garden, office, waiting, living and dining rooms, kitchen, bedrooms, servant and driver rooms were added round it |
+| 3 Mansion | done: one building of its own, two floors (the old village house that stood in the yard is gone; the upper floor is seen from outside only, its stair door stays shut), on its own land at the lane north of the bazaar (site `manor` in parcels.json), nobody else's home; gate, walls, drive, carport, garden, office, waiting, living and dining rooms, kitchen, bedrooms, servant and driver rooms were added round it |
 | 4 Family and staff | done |
 | 5 Car and driver জলিল মিয়া | done |
 | 6 Daily routine | done |

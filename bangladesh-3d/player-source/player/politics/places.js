@@ -21,7 +21,7 @@ export function places(manor,ground){
   if(APPROACH[name]){const [x,z]=APPROACH[name],p=manor.at([x,z,0]);p.seat=manor.seat(name);return p}
   if(name==='garden')return manor.at([[4,6.2,PI/2],[6.6,6.2,-PI/2],[5.3,4.9,0]][n%3])
   if(name==='bath'&&who?.id==='motaleb')return manor.at([-9.6,-20.4,PI])
-  if(name==='bed'||name==='bath'||name==='bedroom')return Object.assign(manor.at([4.5,-3,PI]),{inside:true})
+  if(name==='bed'||name==='bath'||name==='bedroom')return Object.assign(manor.at('stair'),{inside:true})
   if(name==='servant'||name==='sleep')return Object.assign(manor.at('servant'),{sleep:true})
   if(name==='meeting')return manor.at([4.6,-8.9,PI+.5])
   if(name==='union')return W(-55,-333.6,0)
