@@ -91,7 +91,7 @@ const crate=new T.Group();scene.add(crate)
   portion.scale.y=.4*(1-(s.action?.id==='rice'?s.action.elapsed/s.action.duration:0))
  }
 }
-export async function start({scene,cam,canvas,bank}){
+export async function start({scene,cam,canvas,bank,renderer}){
  const s=state(),manor=mansion(scene)
  const ph=await physics(scene,s.p)
  const man=await actor(scene,ph,s)
@@ -109,7 +109,7 @@ export async function start({scene,cam,canvas,bank}){
  // What stands beside him to get into or onto; on the way there, a way back.
  c.board=()=>{const l=[ph.police.board,ph.transport?.board,ph.fares?.board].filter(Boolean);return l.find(b=>b.going)||l.filter(b=>b.on).sort((a,b)=>a.far-b.far)[0]||null}
  // The school: its students, their homes and the way between them.
- const school=s.school=schoolLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
+ const school=s.school=schoolLife({renderer,residents:people.residents,scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,sound:id=>c.a.play(id==='shove'?'cloth':id),tier:window.terrainQuality?.current??1})
  school.set=setSecond
  ph.chatter=chatter(s,ph,{people,school,shops:c.life.tasks.shop});const self=instinct(s,ph,c)
  school.load().catch(e=>console.warn('No school today',e))

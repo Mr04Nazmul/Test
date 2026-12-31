@@ -18,6 +18,18 @@ const PAINT={
  // The teachers' clothes: the same cut in other shades.
  cloth:'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.13,.24,k.r)*step(k.r,.86);diffuseColor.rgb*=mix(vOne,vec3(1.),skin);}',
 }
+ // The new figures: another shade for the clothes, never for head, hair and hat,
+ // which lie in the right part of the picture.
+const TINT='{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat)*smoothstep(.13,.24,k.r)*step(k.r,.86);diffuseColor.rgb*=mix(vOne,vec3(1.),max(skin,step(.6,vMapUv.x)));}'
+PAINT.guise=TINT
+// To be made out from afar. The picture is taken a little sharper than its size on
+// the screen asks for; from some fifteen metres on the colours are kept up, the rim
+// goes darker, so that he stands out from sand and leaves, and haze takes less of him.
+const CLEAR={
+ '#include <map_fragment>':T.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )','texture2D( map, vMapUv, -.75 )'),
+ '#include <opaque_fragment>':'{float away=smoothstep(12.,42.,vViewPosition.z),rim=1.-abs(dot(normal,normalize(vViewPosition)));rim*=rim;float grey=dot(outgoingLight,vec3(.3,.59,.11));outgoingLight=max(mix(vec3(grey),outgoingLight,1.+.30*away),0.)*(1.-.42*away*rim);}\n#include <opaque_fragment>',
+ '#include <fog_fragment>':'vec3 unhazed=gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,unhazed,.38);',
+}
 const NONE=[0,0,0,0],{min,max}=Math
 export function crowd(scene,shadows){
  const group=new T.Group();group.name='School crowd';scene.add(group);const all=[]
@@ -49,6 +61,7 @@ export function crowd(scene,shadows){
     s.fragmentShader='varying vec4 vFour;varying float vOwn;varying vec3 vRest;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+(own==='beard'
      ?'{float hair=fract(sin(dot(floor(vRest.xy*vec2(520.,110.)),vec2(12.99,78.23)))*43758.5),e=smoothstep(.16,.50,vOwn+(hair-.5)*.16)*step(.01,vFour.w);diffuseColor.rgb=mix(diffuseColor.rgb,vFour.rgb*(.75+.5*hair),e*.95);}'
      :'{vec3 k=pow(max(texture2D(map,vMapUv).rgb,vec3(.0001)),vec3(.4545));float sat=(k.r-k.b)/max(k.r,.01),skin=smoothstep(.22,.36,sat),cream=smoothstep(.72,.82,k.r)*step(k.b,k.r-.03),hem=.24*step(1.5,vFour.w),over=hem>0.?smoothstep(.46,.56,vOwn):0.,low=(1.-smoothstep(.56+hem,.62+hem,vOwn))*(1.-skin*(1.-over))*(1.-cream*smoothstep(.46,.50,vOwn)*(1.-over))*smoothstep(.07,.10,vOwn);vec2 sq=smoothstep(.36,.44,abs(fract(vRest.xy*vec2(11.,9.))-.5));float t=mix(smoothstep(.25,.80,k.g),.62*max(sq.x,sq.y),over);vec3 c=vFour.r>.5?vFour.rgb*.86:mix(vFour.rgb,vec3(.80,.78,.72),t*.8);diffuseColor.rgb=mix(diffuseColor.rgb,c,low);}'))}}
+  {const was=m.onBeforeCompile;m.onBeforeCompile=s=>{was(s);for(const [a,b] of Object.entries(CLEAR))s.fragmentShader=s.fragmentShader.replace(a,()=>b)}}
   m.customProgramCacheKey=()=>'school-'+paint+low+(talks?'face':'')+!!bare+(own||'')+wear
   const o=new T.InstancedMesh(g,m,limit);o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;o.visible=false;o.frustumCulled=false;o.userData.preserve=true;o.receiveShadow=true;o.castShadow=shadow&&shadows
   if(o.castShadow){const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});d.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s,true)};d.customProgramCacheKey=()=>'school-depth';o.customDepthMaterial=d}

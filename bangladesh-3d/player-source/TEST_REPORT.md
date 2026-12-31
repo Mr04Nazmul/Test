@@ -102,6 +102,33 @@ The counter "মারামারি ৪/৮" is gone; when two more would brin
 
 `check-buildings all`, all six parts: no wall, cut or gap found. Frames per second were not measured on a phone.
 
+## The many have figures of their own (`player/guise.js`, `people-tools/crowd.mjs`)
+
+Everybody grown who is drawn with the crowd used to share five bodies, one of them dressed like the player.
+Now there are nineteen figures (`characters/crowd`), and one with a figure near by is the same man far off.
+
+| Same place, old and new build | draw calls | triangles |
+| --- | --- | --- |
+| bazaar, forenoon | 461 / 473 | 1.03 M / 1.08 M |
+| bazaar, afternoon | 696 / 709 | 1.13 M / 1.18 M |
+| school | 726 / 730 | 1.07 M / 1.06 M |
+
+`check-guise.mjs` (new): the ten new residents stand on the ground and walk; those with a name are seen from 50 m.
+Passed too: people, brain, vote, village, parish, school, sound, numbers, outskirts, and of sense all but `aside`,
+which fails now and then in the old build as well. Not measured: frames per second on a phone.
+Together with the river people (below) every check passes, `aside` too; only `check-buildings` was stopped by its time limit, unfinished.
+
+## Twenty new faces (`people-tools/newfaces.mjs`)
+
+Each is the mean of two of the older faces, eye on eye and mouth on mouth, with features, skin, hair and clothes of its own; the marks and pictures by which faces move are made along with it. Ten residents who had borrowed a face have one now, ten more are new, and the many wear them too (39 figures). The older faces have a softer skin; the player is as he was.
+
+| Same place, before and after | draw calls | triangles |
+| --- | --- | --- |
+| bazaar, forenoon | 465 / 467 | 1.05 M / 1.09 M |
+| home | 247 / 273 | 608 k / 704 k |
+
+Passed: guise (all 20 stand and walk), people, life, vote, brain, parish, school, sound, outskirts, camera, places, rge, village. `aside` of sense failed 2 of 5 times, as it does now and then without this. Not measured: frames per second on a phone.
+
 ## Life goes on without him
 
 `node check-life.mjs <url> [greet|river|touch|pass]`; the build before it fails greet, river and pass.

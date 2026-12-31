@@ -572,7 +572,11 @@ let last = 0,
   load = 0,
   strain = 0,
   // How long it must go well before a step is taken back; longer each time that failed.
-  calm = .34;
+  calm = .34,
+  // Fewer pixels are tried when it is slow; where that wins nothing, for it is the
+  // reckoning that takes the time, the picture is given back its sharpness.
+  trial = null,
+  firm = 0;
 let pendingResize = false;
 let lastDisplay=0,displayFrames=0
 document.addEventListener('visibilitychange',()=>{lastDisplay=displayFrames=0})
@@ -643,6 +647,13 @@ function draw(ms) {
         transport?(hd&&load<2?1:load>1?.55:load?.66:.75):.55,
         1,
       );
+      if (trial) {
+        if (++trial.n < 2) r = ratio;
+        else { if (fps < trial.fps * 1.05) { r = trial.ratio; firm = ms + 60000; } trial = null; }
+      } else if (r < ratio) {
+        if (ms < firm) r = ratio;
+        else trial = { ratio, fps, n: 0 };
+      }
       strain = T.MathUtils.clamp(strain + (fps < 18 ? 2 : fps < 28 ? 1 : fps > 50 ? -calm : 0), 0, 4);
       if (strain >= 2 && load < q + 2) { load++; strain = 1; if (load > 1) calm = Math.max(.04, calm * .7); }
       else if (load && strain <= 0) { load--; strain = 1; }
@@ -669,7 +680,7 @@ T.DefaultLoadingManager.onLoad = async () => {
   life();
   expand();
   if(playing){
-    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank});mine(game.man.root);walkOnlyShown(scene)}
+    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank,renderer});mine(game.man.root);walkOnlyShown(scene)}
     catch(e){console.error(e);window.startupError();return}
     // All shaders now, side by side, while the cover is up: not one by one in the
     // middle of the game whenever something new comes into sight.

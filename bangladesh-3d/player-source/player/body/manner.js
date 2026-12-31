@@ -33,7 +33,10 @@ const people={
   moyna:{...woman,pace:.92,step:.82,stoop:0,rest:['shawl','front','hip']},
   nasima:{...woman,pace:.90,rest:['front','hang']},
   jamal:{stoop:.05,wide:.12,rest:['hip','hang','fold']},
-  shop4:{...old,rest:['front','back']},shop5:{side:'Right',...old,stoop:.07,rest:['gamcha','back']},shop3:{rest:['gamcha','front']},shop1:{rest:['fold','hang']}
+  shop4:{...old,rest:['front','back']},shop5:{side:'Right',...old,stoop:.07,rest:['gamcha','back']},shop3:{rest:['gamcha','front']},shop1:{rest:['fold','hang']},
+  mitu:{...woman,pace:.92,step:.82,stoop:0,rest:['shawl','front']},jhuma:{...woman,pace:.90,step:.80,rest:['front','hip','shawl']},poly:{...woman,stoop:0,rest:['front','hang','shawl']},
+  sathi:{...woman,rest:['hip','front','hang']},rubina:{...woman,pace:.80,rest:['front','hip']},lipi:{...woman,pace:.90,rest:['shawl','front','hang'],walk:'shawl'},asma:{...woman,pace:.80,rest:['hip','shawl']},kohinur:{...woman,...old,step:.66,pace:.66,stoop:.14,wide:.08,rest:['front','shawl']},
+  kashem:{...old,rest:['back','front'],walk:'back'},idris:{pace:.84,step:.82,gaze:-.12,rest:['front','back'],swing:.3},bashir:{pace:.86,step:.84,stoop:-.02,wide:.125,rest:['gamcha','hip','fold']},nitai:{...old,step:.80,pace:.80,stoop:.05,rest:['gamcha','back']},rasel:{pace:1.08,step:.98,stoop:-.01,rest:['hip','fold','hang'],swing:0}
 }
 export const manners=(id,serial=0)=>({...plain,...(people[id]||{rest:[['hang','fold'],['hip','hang'],['back','hang']][serial%3]})})
 
