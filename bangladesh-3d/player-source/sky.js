@@ -89,10 +89,10 @@ gl_FragColor=vec4(c,1.);
 );
 sky.frustumCulled = false;
 // Far away the land always ends in trees (bon.webp, scan/bon.py): the line of the
-// next village, blue in the haze. It stands behind everything that is built.
+// next village, blue in the haze (not from high up: there the land is seen to end before it). It stands behind everything that is built.
 const bon=new T.TextureLoader().load('./bon.webp');bon.colorSpace=T.SRGBColorSpace;bon.wrapS=T.RepeatWrapping;bon.anisotropy=4
 const dik=new T.Mesh(new T.CylinderGeometry(2600,2600,1,72,1,true).translate(0,.5,0),new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,uniforms:{...uniforms,bon:{value:bon}},
- vertexShader:`varying vec2 at;varying float up;void main(){at=vec2(uv.x*7.,uv.y);float a=uv.x*6.2831853;up=smoothstep(70.,25.,cameraPosition.y);
+ vertexShader:`varying vec2 at;varying float up;void main(){at=vec2(uv.x*7.,uv.y);float a=uv.x*6.2831853;up=smoothstep(16.,7.,cameraPosition.y);
   vec3 p=vec3(position.x+cameraPosition.x,cameraPosition.y-22.+position.y*(150.+34.*sin(a*3.+1.)+22.*sin(a*8.)),position.z+cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
  fragmentShader:`uniform sampler2D bon;uniform vec3 haze,lightCol,sunDir;uniform float power,dull,wet;varying vec2 at;varying float up;
  void main(){vec4 t=texture2D(bon,at);float a=smoothstep(.25,.6,t.a)*up;if(a<.02)discard;
