@@ -19,14 +19,26 @@ Code: `player/politics/mission.js` (story), `vote.js` (the vote), `props.js` (ca
 | Added | whoever strikes the chairman has his guards, son and workers against him, the police are rung, and he is not let in until he apologises |
 
 ## Stages
-1. ঘোষণা (4 min) 2. পোস্টার (8) 3. মাইক (6) 4. ঘরে ঘরে (6) 5. গোপন বৈঠক (about 4) 6. জনসভা (6) 7. ভোট (6) 8. ফলাফলের পরে (4 or more).
-Left to itself the whole takes about 45 minutes, and with every goal met at once still more than half an hour. A stage ends sooner when its goal is met, and "এগিয়ে যান" skips on: the remaining effect of that stage is then calculated, not dropped. Each stage is a checkpoint; loading starts the stage he was in again.
+A stage ends when what there is to do in it is done, never by the clock; nothing goes on without the player. "ধাপ বাদ দিন" leaves a stage out, and asks first: the remaining effect of that stage is then calculated. The marker always shows where to go next. Each stage is a checkpoint; loading starts the stage he was in again.
+
+| Stage | For a candidate | Belonging to nobody |
+| --- | --- | --- |
+| 1 ঘোষণা | hear the talk at the tea stall, say whose side he is on, take the work at that office (with Karim: speak to him) | hear the talk, say so |
+| 2 পোস্টার | paste ten posters | ask five villagers what they want |
+| 3 মাইক | go with the car of his side past three corners; it waits for him | hear both cars |
+| 4 ঘরে ঘরে | three houses with his candidate, who waits for him | three houses with either |
+| 5 গোপন বৈঠক | for the chairman: he is called in and given three envelopes: deliver, film, or refuse (and leave). For Karim: listen at the back window, film, follow the envelopes | as for Karim; then tell Karim, the police, or nobody |
+| 6 জনসভা | the speech begins when he is there; then the quarrel, which he or the police end | the same |
+| 7 ভোট | his own vote; the count follows half a minute later | the same |
+| 8 ফলাফলের পরে | as the vote has it | the same |
+
+Who strikes his own side, is seen filming, or gives the evidence to Karim is put out of the chairman's party and is not paid at the end. Evidence only counts against the chairman when somebody has been told of it. Played by a script that follows the marker by jumping there, the story takes 8 to 11 minutes of game time; on foot it takes longer, how much has not been measured (the first plan was 30 to 45).
 
 ## The result
 Every voter has a leaning. Posters seen, loudspeakers heard, visits, promises, bribes, insults, evidence and the player's own standing move it. On the day each decides alone whether to go and whom to choose, with some chance in it. Nothing says beforehand who wins. The player has one vote.
 
 ## Endings
-justice (evidence leads to an investigation), shield (people brought to safety), order (police called in time), fists (took part in the fight), power, fallen, hope, witness.
+justice (evidence leads to an investigation), shield (people brought to safety), order (police called in time), fists (took part in the fight), power, fallen, hope, witness, stood (with Karim, who lost).
 
 ## Afterwards
 Winner takes the office; memories and relations stay; arrests; a damaged campaign office stays damaged until mended (by the player, or after 15 min); posters fade over about 25 min; camps close after some minutes; small repeatable jobs from the chairman.

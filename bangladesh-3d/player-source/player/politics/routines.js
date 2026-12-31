@@ -58,6 +58,7 @@ export function routines({S,P,car,manor,s}){
  }
  // ---- the chairman's way through the day, with the car ----------------------------------------
  function*trip(m,to,there){
+  if(out.campaign)return false // while they campaign he is at hand
   const pa=S.of('shafiq'),ride=car.call([[m,'rear'],...pa&&!pa.gone?[[pa,'front']]:[]],to);if(!ride)return false;out.trip=ride
   try{
    if(pa)pa.order({name:'escort',pri:3,*run(){yield*S.go(pa,manor.at([.9,10.4,0]),{pace:1.5});if(!(yield*car.ride(pa,ride,'front')))return;while(!ride.back&&!ride.over){const b={x:m.x-Math.sin(m.yaw)*1.4+Math.cos(m.yaw)*.8,z:m.z-Math.cos(m.yaw)*1.4-Math.sin(m.yaw)*.8,y:m.y};if(away(pa,b)>1.6)yield*S.go(pa,b,{pace:1.6,stop:.7,most:15});else yield*S.stay(pa,{time:2,yaw:m.yaw,clip:random()<.3?'phone':'idle'})}if(!ride.over)yield*car.return(pa,ride,'front')}})
@@ -90,5 +91,5 @@ export function routines({S,P,car,manor,s}){
   const own=m.id==='motaleb'&&CHAIR[slot.what];if(own)return {keep:own.keep,run:()=>own.run(m)}
   const f=R[slot.what]||R.house;return {run:()=>f.call(slot,m)}
  }
- return Object.assign(out,{be,shake,trip,R})
+ return Object.assign(out,{be,shake,R})
 }

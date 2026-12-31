@@ -85,7 +85,7 @@ export function alarm({G,S,B,out,P}){
   const now=S.now_();A.on={whom:v,since:now,last:now,blows:0,house:isHouse(v)}
   if(!only)v.order({name:'beset',pri:7.5,run:()=>beset(v)})
   helpers(v).forEach((m,i)=>m.order({name:'defend',pri:8,run:()=>defend(m,.5+i*.45+random()*.5)}))
-  if(only)return;const rest=S.list.filter(m=>m!==v&&!spent(m)&&!m.inside&&!m.has('defend')&&!m.roles.has('police')&&near(m,30)&&(A.on.house&&isHouse(m)||stands(m,v)))
+  if(only)return;out.mission.hit?.(v);const rest=S.list.filter(m=>m!==v&&!spent(m)&&!m.inside&&!m.has('defend')&&!m.roles.has('police')&&near(m,30)&&(A.on.house&&isHouse(m)||stands(m,v)))
   const rings=rest.find(m=>m.id==='shafiq')||rest.find(m=>!m.roles.has('nophone'))||rest[0]
   for(const m of rest)m.order({name:'panic',pri:6.8,run:()=>panic(m,m===rings)})
   if(A.on.house&&!rings){const o=of('shafiq');if(o&&!spent(o))o.order({name:'panic',pri:6.8,run:()=>panic(o,true)})}
