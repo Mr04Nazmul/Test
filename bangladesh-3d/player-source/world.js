@@ -1,4 +1,4 @@
-import {kolarong,kolagach} from './flora.js'
+import {narikel,kolarong,kolagach} from './flora.js'
 import {clearView,HAZE} from './sight.js'
 import {shadowOf} from './efficiency.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -227,14 +227,14 @@ grass.onBeforeCompile = (s) => {
   lawn*=mix(vec3(.66,.66,.50),vec3(.98,.86,.58),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
   vec2 turn=mat2(.8,.6,-.6,.8)*land.xz;vec3 weed=mix(texture2D(lota,land.xz*.29).rgb,texture2D(lota,turn*.17+.3).rgb,smoothstep(.35,.65,texture2D(grainMap,land.xz*.021+.7).r))*(.62+.42*patchy)*(1.-.55*ao)*(.35+.65*vColor.b);
   float wild=.5+.27*sin(land.x*.41+1.7*sin(land.z*.23))+.23*sin(land.z*.67-land.x*.19+sin(land.x*.9)); // as nature.js sows the tufts
-  float thick=smoothstep(.34,.62,wild+.55*(patchy-.5)+.8*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(texture2D(dirt,land.xz*.37).rgb,texture2D(dirt,turn*.12).rgb,.4)*vec3(.68,.57,.44)*(.70+.5*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.30*smoothstep(.45,.65,patchy));
+  float thick=smoothstep(.16,.50,wild+.55*(patchy-.5)+2.4*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(texture2D(dirt,land.xz*.37).rgb,texture2D(dirt,turn*.12).rgb,.4)*vec3(1.10,1.04,.92)*(.66+.6*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.62*smoothstep(.38,.60,patchy));
   lawn=mix(weed,lawn,thick*.86);lawn=mix(vec3(dot(lawn,vec3(.35,.55,.10))),lawn,.74);
   diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
   vec3 clod=texture2D(dirt,land.xz*.43).rgb;float blade=dot(lawn,vec3(.3,.6,.1));
   float bare=smoothstep(.60,.68,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.30+.35*ao+.22*vColor.r+.42*gateGround(land.xz)-1.1*(blade-.09)+.25*(clod.g-.3))*dryLand;
-  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.70,.61,.50)*(.62+.6*lie.x)*(1.-.45*ao),bare*.88*low*(1.-.75*thick));
+  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(1.10,1.02,.90)*(.55+.75*lie.x)*(1.-.45*ao),bare*.88*low*(1.-.75*thick));
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
@@ -385,7 +385,7 @@ export function expand(){
  const doors=new Map(),cell=(x,z)=>Math.floor(x/24)*4096+Math.floor(z/24)
  for(const s of plots)if(s.kind==='shop'){const [x,z]=s.access[1],l=Math.hypot(x-s.x,z-s.z)||1,p=[s.x,s.z,(x-s.x)/l,(z-s.z)/l,l];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=cell(s.x+i*24,s.z+j*24);(doors.get(k)||doors.set(k,[]).get(k)).push(p)}}
  const walked=(x,z)=>doors.get(cell(x,z))?.some(([a,b,u,w,l])=>{const t=(x-a)*u+(z-b)*w;return t>0&&t<l&&Math.abs((x-a)*w-(z-b)*u)<3.3})
- verges(scene,[...roads],line,(x,z)=>walked(x,z)||bank(x,z)<2.2||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z),kashBank(),(x,z)=>bank(x,z)<13||yards.some(y=>Math.hypot(x-y.x,z-y.z)<14.5))
+ verges(scene,[...roads],line,(x,z)=>walked(x,z)||bank(x,z)<2.2||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z),kashBank(),(x,z)=>bank(x,z)<13||yards.some(y=>Math.hypot(x-y.x,z-y.z)<14.5),ponds,(x,z)=>worn(x,z)>.1||walked(x,z)||!clearance(x,z)(x,z)?null:height(x,z))
  flush()
  // Thousands of these stand where they are for ever: nobody need ask each of
  // them in every frame whether it has moved.
@@ -561,7 +561,7 @@ function ghat(){
    const x=lip(z,s)+s*(5.4+r()*3),h=10+6*r(),tilt=-s*(.28+r()*1.4)
    const pt=t=>new V(x+tilt*t*t,1.91+t*h,z+.33*t)
    for(let j=0;j<9;j++)rod(pt(j/9),pt((j+1)/9),.34-j*.017,j%2?0xa7895c:0x8f815f,bark)
-   for(let j=0;j<17;j++)put(frond,bamboo,[0x629735,0x447315,0x759730][j%3],...pt(1),3.4,2.9,2.95,-.94+j*.09,j*2.4+z)
+   for(let j=0;j<17;j++)put(narikel,kolarong,j>15?0xa88a5c:[0x7f9160,0x6d8452,0x929c66][j%3],...pt(1),3.3,3.2,3.3,-.94+j*.09,j*2.4+z)
    if(z<70||z>151)continue
    for(let k=0;k<2;k++){
     let x2=x+s*(1+r()*4),z2=z+r()*2.4,h2=1.6+r()*1.46

@@ -88,6 +88,20 @@ gl_FragColor=vec4(c,1.);
   }),
 );
 sky.frustumCulled = false;
+// Far away the land always ends in trees (bon.webp, scan/bon.py): the line of the
+// next village, blue in the haze. It stands behind everything that is built.
+const bon=new T.TextureLoader().load('./bon.webp');bon.colorSpace=T.SRGBColorSpace;bon.wrapS=T.RepeatWrapping;bon.anisotropy=4
+const dik=new T.Mesh(new T.CylinderGeometry(2600,2600,1,72,1,true).translate(0,.5,0),new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,uniforms:{...uniforms,bon:{value:bon}},
+ vertexShader:`varying vec2 at;varying float up;void main(){at=vec2(uv.x*7.,uv.y);float a=uv.x*6.2831853;up=smoothstep(70.,25.,cameraPosition.y);
+  vec3 p=vec3(position.x+cameraPosition.x,cameraPosition.y-22.+position.y*(150.+34.*sin(a*3.+1.)+22.*sin(a*8.)),position.z+cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ fragmentShader:`uniform sampler2D bon;uniform vec3 haze,lightCol,sunDir;uniform float power,dull,wet;varying vec2 at;varying float up;
+ void main(){vec4 t=texture2D(bon,at);float a=smoothstep(.25,.6,t.a)*up;if(a<.02)discard;
+  vec3 c=t.rgb*(power*.75+lightCol*(1.-wet)*.55*smoothstep(-.05,.4,sunDir.y)*min(1.,power*1.4));c=mix(c,haze,clamp(.10+.95*dull+.25*wet,0.,.97)+.05*(1.-at.y)*(1.-dull));
+  gl_FragColor=vec4(c,a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`}))
+dik.name='atmosphere';dik.frustumCulled=false;dik.renderOrder=-9;scene.add(dik)
 sky.renderOrder = -10;
 scene.add(sky);
 // Retain only tiles touching water. The overlapping land hides the clip margin.
@@ -244,7 +258,7 @@ sky.name = "atmosphere";
 scene.add(sheet);scene.add(water);
 export const climates = {
   Sunset: [0.076, 0xffbf74, 5, 0xd6a164, 0x9b8474, 0.0098, 0.38, 0.5],
-  Daylight: [0.78, 0xfff1d8, 4.7, 0xdce5e8, 0x3d74b8, 0.0034, 0.36, 0.03],
+  Daylight: [0.78, 0xfff1d8, 4.7, 0xccd9de, 0x3d74b8, 0.0021, 0.36, 0.03],
   Sunrise: [0.11, 0xffd9a2, 2.6, 0xe2d3b2, 0xb3b6b0, 0.012, 0.43, 0.8],
   Fog: [0.28, 0xfff0dc, 1.2, 0xc4cdd3, 0xa3b1bc, 0.019, 0.5, 0.9],
   Rain: [0.4, 0xcfdfff, 0.55, 0x7f8c97, 0x48566b, 0.014, 0.29, 0.15],

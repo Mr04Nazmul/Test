@@ -1,4 +1,4 @@
-import {kolarong,kolagach,kochugach,agacha} from './flora.js'
+import {narikel,kolarong,kolagach,kochugach,agacha} from './flora.js'
 import { shadowOf } from './efficiency.js'
 import {clearView,lift} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -82,13 +82,13 @@ export function gardens(ctx, kit) {
     const p=t=>[x+lean*seed*t*t,1.97+h*t,z+.24*sin(t*3+seed)*t]
     for(let i=0;i<24;i++){
       const t=i/24
-      rail(p(t),p((i+1)/24),radius*(1+.85*(1-t)**6+.05*sin(i*4)),areca&&i>20?0x749247:i%2?0xbfae94:0xab9577,wood)
+      rail(p(t),p((i+1)/24),radius*(1+.85*(1-t)**6+.05*sin(i*4)),areca&&i>20?0x749247:i%2?0xa8a092:0x928a7d,wood)
     }
     const n=date?29:areca?13:20
     for(let i=0;i<n;i++){
       const length=.9+.12*sin(i*4.1+h)
-      put(grasses[kind+(i%2)]||pin,mat,i%4?0x4a6233:0x687a42,...p(1),
-        length,length,length, -1.12+1.87*i/n, i*2.4+x,.14*sin(i))
+      put(narikel,kolarong,i>n-3&&!areca?0xa88a5c:i%4?0x748a57:0x929c66,...p(1),
+        length*(date?1.7:areca?2.3:3.5),length*(date?2.2:areca?2.0:3.4),length*(date?2.4:areca?2.0:3.4), -1.12+1.87*i/n, i*2.4+x,.14*sin(i))
     }
   }
   function banana(x, z, j) {

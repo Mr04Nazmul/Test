@@ -1144,11 +1144,11 @@ function pondPalms({ponds,bank,height,trees,bark}) {
     basis.makeRotationY(a).setPosition(x,y-.13,z)
     range=0
     const pt=t=>[-lean*t*t,H*t,0]
-    for(let j=0;j<7;j++)pole(pt(j/7),pt((j+1)/7),.22-.013*j,j===6?0x899451:0xbaa686,bark)
+    for(let j=0;j<7;j++)pole(pt(j/7),pt((j+1)/7),.22-.013*j,j===6?0x899451:0x9d968a,bark)
     solid.push({pos:new V(x,y+1.38,z),size:new V(.22,2.82,.22),q:new T.Quaternion(),type:'wood'})
-    for(let j=0;j<13;j++){
+    for(let j=0;j<15;j++){
       let size=2.04+.88*rnd()
-      put(palm,foliage,[0x4b7035,0x657c39,0x748b49][j%3],...pt(1),size,size,size,-1.04+.107*j+.15*rnd(),2.4*j+a)
+      put(narikel,kolarong,j>11?0xa88a5c:[0x7f9160,0x6d8452,0x929c66][j%3],...pt(1),size*1.35,size*1.25,size*1.3,-1.04+.107*j+.15*rnd(),2.4*j+a)
     }
     range=1
     for(let j=1;j<31;j++)put(tube,bark,0x958878,...pt(j/36),.23-j*.0025,.023,.23-j*.0025)

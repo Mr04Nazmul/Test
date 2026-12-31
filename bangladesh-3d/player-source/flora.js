@@ -217,7 +217,7 @@ if(picture){picture.userData.preserve=true;picture.customProgramCacheKey=()=>'du
   .replace('#include <color_vertex>','vColor=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\nvColor=vec3(mod(instanceColor.r,2.)*.40+.32,instanceColor.g*.22+.42,.62);\n#endif')
  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge.replace('1024.','1280.')).replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
  clearView(s)}}
-function upright(id){const [name,row]=SCANS[id],h=kath[name].half,g=new T.BufferGeometry(),v=y=>1-(row+1-y)/5
+function upright(id){const [name,row]=SCANS[id]||['jhop',3],h=kath[name].half,g=new T.BufferGeometry(),v=y=>1-(row+1-y)/5
  g.setAttribute('position',new T.Float32BufferAttribute([-h,0,0,h,0,0,h,2*h,0,-h,2*h,0],3));g.setAttribute('normal',new T.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,v(.004),1,v(.004),1,v(.996),0,v(.996)],2));g.setIndex([0,1,2,0,2,3]);g.computeBoundingSphere();return g}
 
 export const KINDS={
@@ -273,20 +273,39 @@ if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUni
 export const kolagach=j=>Array.from({length:11},(_,k)=>{const old=k>8,l=(old?1.25:1.75)+.35*sin(k*3.1+j);return [kolapata[old||k%3===2?1:0],old?0xb89a62:[0x7fae45,0x93bd50,0x6d9c3e][k%3],old?.75+.2*sin(k+j):-1.22+k*.115+.12*sin(k*5+j),k*2.4+j,l,(old?.7:1.15)+.15*sin(k*7+j)]})
 // Undergrowth: a heap of leaves as high as a man, dark inside.
 function jhop(n,R,H,size){const r=chance(77+n),m=mesh(),heart=new V(0,H*.2,0),far=max(R,H);for(let i=0;i<n;i++){const a=i*2.39996,d=Math.sqrt((i+.4)/n),s=size*(.75+.5*r()),up=new V(cos(a)*d*.45+(r()-.5)*.3,1,sin(a)*d*.45+(r()-.5)*.3).normalize(),F=new V(cos(a+(r()-.5)*2),0,sin(a+(r()-.5)*2)),x=new V().crossVectors(up,F).normalize(),k=i%3?0:max(0,H-s)*(1-d*d)*(.4+.6*r())
- m.card(new V(cos(a)*d*R,k,sin(a)*d*R).addScaledVector(up,s*.46),x,up,s,s,i%5===4?spray(2,1):spray(3,[1,2,3,2][i%4]),heart,far,.78+.35*r(),[.56,.62,.50])}return m.done()}
+ m.card(new V(cos(a)*d*R,k,sin(a)*d*R).addScaledVector(up,s*.46),x,up,s,s,i%5===4?spray(2,1):spray(3,[1,2,3,2][i%4]),heart,far,.78+.35*r(),[.46,.50,.44])}return m.done()}
 // Water hyacinth (কচুরিপানা): rosettes of round leaves lying close on the water.
 function pana(){const r=chance(19),m=mesh();for(let i=0;i<15;i++){const a=i*2.39996,d=.08+.5*Math.sqrt(i/15),t=.5+.5*r(),x=new V(-sin(a),0,cos(a)),y=new V(cos(a)*t,.55,sin(a)*t).normalize();m.card(new V(cos(a)*d,.10+.10*r(),sin(a)*d),x,y,.34,.34,TILE.kochu,new V(0,-.6,0),1,.8+.4*r(),[.58,.70,.50])}
  for(let i=0;i<2;i++){const a=i*2+.6;m.card(new V(.2*cos(a),.33,.2*sin(a)),new V(cos(a),0,sin(a)),new V(0,1,0),.16,.24,TILE.ful,new V(0,0,0),.5,1.1,[1.05,.75,1.6])}return m.done()}
 // Kans grass (কাশফুল): long bent blades and pale plumes, on the banks of rivers.
 function kash(){const r=chance(41),m=mesh();for(let i=0;i<11;i++){const a=i*2.39996,h=.9+.8*r(),b=.35+.5*r(),S=new V(-sin(a),0,cos(a)),P=[];for(let j=0;j<4;j++){const t=j/3;P.push(new V(cos(a)*(.1+b*t*t),h*t*(1-.18*t),sin(a)*(.1+b*t*t)))}m.strip(P,()=>S,.34,TILE.grass,()=>new V(0,1,0),t=>.4+.6*t,0,[.95,.9,.55])}
- for(let i=0;i<8;i++){const a=i*2.39996+.7,h=1.7+.7*r(),b=.25+.35*r(),S=new V(-sin(a),0,cos(a)),at=t=>new V(cos(a)*(.05+b*t*t),h*t-.08*t*t,sin(a)*(.05+b*t*t));m.strip([at(0),at(.4),at(.75)],()=>S,.035,[1100,300,60,200],()=>new V(0,1,0),t=>.7+.3*t,0,[1.1,1.05,.7]);m.strip([at(.7),at(.8),at(.9),at(1).add(new V(cos(a)*.1,-.03,sin(a)*.1))],()=>S,.17,TILE.frond,()=>new V(0,1,0),()=>1.5,0,[2.7,1.75,3.6])}return m.done()}
+ for(let i=0;i<8;i++){const a=i*2.39996+.7,h=1.7+.7*r(),b=.25+.35*r(),S=new V(-sin(a),0,cos(a)),at=t=>new V(cos(a)*(.05+b*t*t),h*t-.08*t*t,sin(a)*(.05+b*t*t));m.strip([at(0),at(.4),at(.75)],()=>S,.035,[1100,300,60,200],()=>new V(0,1,0),t=>.7+.3*t,0,[1.1,1.05,.7]);m.strip([at(.7),at(.8),at(.9),at(1).add(new V(cos(a)*.1,-.03,sin(a)*.1))],()=>S,.10,TILE.frond,()=>new V(0,1,0),()=>1.3,0,[2.0,1.42,2.6])}return m.done()}
 const SQ=20,REACH=[24,32,42,52,62],FAR=[56,78,104,134,164],squares=new Map(),beds={};let ask=null,wasAt=new V(1e9,0,0),wasQ=-1
 let thick=()=>true
-export function verges(scene,roads,line,test,shore=[],open=()=>false){
+// The scrub round every pond. Near by it is bushes, from across the water their photograph.
+const belt=[];let dense=null
+function scrub(scene,ponds,ground){
+ // On the slope itself reeds and creepers, seen from across the water only: near by riparian.js has its own.
+ for(const [cx,cz,w,h] of ponds)for(const off of [.9,2.2])for(let a=off;a<off+6.28;a+=1.5/max(w,h)){
+  if(sin(a*5+cx)+.7*sin(a*11+off)<-.9)continue
+  const r=1+.067*sin(3*a)+.042*sin(7*a+cx)+(off+lot(a,cx,46))/min(w,h),x=cx+w*cos(a)*r,z=cz+h*sin(a)*r,y=ground(x,z);if(y===null)continue
+  const k=.22+.26*lot(x,z,47);spot.position.set(x,y-.12,z);spot.rotation.set(0,lot(x,z,48)*6.3,0);spot.scale.set(k*1.2,k*.9,k*1.2);spot.updateMatrix();belt.push([x,z,null,null,spot.matrix.clone(),new T.Color(.1+.6*lot(x,z,49),.35+.5*lot(x,z,50),1)])
+ }
+ for(const [cx,cz,w,h] of ponds)for(const [off,step] of [[3.6,2.3],[7.5,2.9],[12.5,3.6]])for(let a=off;a<off+6.28;a+=step/max(w,h)){
+  if(sin(a*5+cx)+.7*sin(a*11+off)<-.62)continue // here one comes down to the water
+  const r=1+.067*sin(3*a)+.042*sin(7*a+cx)+(off+2*lot(a,cx,41))/min(w,h),x=cx+w*cos(a)*r,z=cz+h*sin(a)*r,k=(off<5?.5:.75)*(.75+.6*lot(x,z,42)),q=2.1*k
+  const y=ask(x,z);if(y===null||[[q,0],[-q,0],[0,q],[0,-q],[q*.7,q*.7],[-q*.7,q*.7],[q*.7,-q*.7],[-q*.7,-q*.7]].some(([b,c])=>ask(x+b,z+c)===null))continue
+  const g=lot(x,z,43);spot.position.set(x,y-.08,z);spot.rotation.set(0,lot(x,z,44)*6.3,0);spot.scale.set(k*1.2,k*(.9+.3*g),k*1.2);spot.updateMatrix();const m=spot.matrix.clone()
+  spot.scale.set(k*.95,k*(1.0+.3*g),k*.95);spot.updateMatrix();belt.push([x,z,m,new T.Color(.8+.3*g,.85+.2*g,.75),spot.matrix.clone(),new T.Color(.15+.7*g,.25+.6*lot(x,z,45),1)])
+ }
+ dense=new T.InstancedMesh(upright('Jhop'),picture,max(1,belt.length));dense.name='Verge par';dense.count=0;dense.frustumCulled=false;dense.setColorAt(0,new T.Color(1,1,1));dense.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(dense)
+}
+export function verges(scene,roads,line,test,shore=[],open=()=>false,ponds=[],ground=()=>null){
  ask=test;thick=(x,z)=>!open(x,z)
  for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:k==='pana'||k==='kash'?herb:agacha,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),760],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:k==='pana'||k==='kash'?herb:agacha,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ scrub(scene,ponds,ground)
 }
 const spot=new T.Object3D(),tone=new T.Color()
 function sow(s){ // what grows in one square is found out once, when he comes near
@@ -310,7 +329,7 @@ function sow(s){ // what grows in one square is found out once, when he comes ne
 }
 export function streamVerges(cam,q){
  if(!ask)return
- const p=cam.position,R=REACH[q];if(p.y>60){for(const o of Object.values(beds))o.visible=false;wasQ=-1;return}
+ const p=cam.position,R=REACH[q];if(p.y>60){for(const o of [...Object.values(beds),dense])o.visible=false;wasQ=-1;return}
  if(q===wasQ&&p.distanceToSquared(wasAt)<9)return
  wasQ=q;wasAt.copy(p);const n={grass:0,kochu:0,ful:0,jhop:0,kash:0,bon:0,pana:0};let left=6
  const F=FAR[q],i0=floor((p.x-F)/SQ),i1=floor((p.x+F)/SQ),j0=floor((p.z-F)/SQ),j1=floor((p.z+F)/SQ),near=[]
@@ -318,5 +337,9 @@ export function streamVerges(cam,q){
  near.sort((a,b)=>a[0]-b[0])
  for(const [d,s] of near){if(!s.sown){if(left--<=0){wasQ=-1;continue}s.sown=sow(s)}
   for(const k in n){const R=k==='bon'?FAR[q]:k==='jhop'||k==='kash'||k==='pana'?FAR[q]*.7:REACH[q];if(d>R+15)continue;for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);if(f>R*.75)for(let j=4;j<7;j++)o.instanceMatrix.array[n[k]*16+j]*=max(.05,(R-f)/(R*.25));c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}}
+ {let far=0;const o=beds.bon,R=FAR[q]*.8;for(const [x,z,m,c,M,C] of belt){const f=hypot(x-p.x,z-p.z);if(f>330||!m&&f<44)continue
+  if(m&&f<R&&n.bon<o.instanceMatrix.count){m.toArray(o.instanceMatrix.array,n.bon*16);c.toArray(o.instanceColor.array,n.bon*3);n.bon++}
+  else{M.toArray(dense.instanceMatrix.array,far*16);C.toArray(dense.instanceColor.array,far*3);far++}}
+  dense.count=far;dense.visible=far>0;for(const a of [dense.instanceMatrix,dense.instanceColor]){a.clearUpdateRanges();a.addUpdateRange(0,far*a.itemSize);a.needsUpdate=true}}
  for(const k in n){const o=beds[k];o.count=n[k];o.visible=n[k]>0;for(const a of [o.instanceMatrix,o.instanceColor]){a.clearUpdateRanges();a.addUpdateRange(0,n[k]*a.itemSize);a.needsUpdate=true}}
 }

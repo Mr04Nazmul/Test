@@ -3,7 +3,7 @@
 import sys,os
 from PIL import Image
 root=sys.argv[1]
-SIZE={'dal.webp':.5,'dur.webp':.5,'agacha.webp':.5,'leaves.webp':.5,'akash.webp':.625,'village/labels.jpg':.5,'market/rickshaw-art.jpg':.5}
+SIZE={'dal.webp':.5,'agacha.webp':.5,'leaves.webp':.5,'akash.webp':.625,'village/labels.jpg':.5,'market/rickshaw-art.jpg':.5}
 for n in ['ghash_nor.jpg','mati_nor.jpg','pich_nor.jpg','chhal_nor.jpg','khosha.jpg','lota.jpg','chal.jpg']:SIZE[n]=.5
 for m in ['moss','deyal','brick','plank','sheet','earth']:
     for k in ['n','arm','h']:SIZE['market/%s%s.jpg'%(m,k)]=.5
