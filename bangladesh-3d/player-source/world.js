@@ -1,4 +1,4 @@
-import {narikel,kolarong,kolagach} from './flora.js'
+import {narikel,kochugach,bichuti,fuljhar,agacha,kolarong,kolagach} from './flora.js'
 import {clearView,HAZE} from './sight.js'
 import {shadowOf} from './efficiency.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -227,14 +227,14 @@ grass.onBeforeCompile = (s) => {
   lawn*=mix(vec3(.66,.66,.50),vec3(.98,.86,.58),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
   vec2 turn=mat2(.8,.6,-.6,.8)*land.xz;vec3 weed=mix(texture2D(lota,land.xz*.29).rgb,texture2D(lota,turn*.17+.3).rgb,smoothstep(.35,.65,texture2D(grainMap,land.xz*.021+.7).r))*(.62+.42*patchy)*(1.-.55*ao)*(.35+.65*vColor.b);
   float wild=.5+.27*sin(land.x*.41+1.7*sin(land.z*.23))+.23*sin(land.z*.67-land.x*.19+sin(land.x*.9)); // as nature.js sows the tufts
-  float thick=smoothstep(.16,.50,wild+.55*(patchy-.5)+2.4*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(texture2D(dirt,land.xz*.37).rgb,texture2D(dirt,turn*.12).rgb,.4)*vec3(1.10,1.04,.92)*(.66+.6*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.62*smoothstep(.38,.60,patchy));
+  float thick=smoothstep(.16,.50,wild+.55*(patchy-.5)+2.4*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(texture2D(dirt,land.xz*.37).rgb,texture2D(dirt,turn*.12).rgb,.4)*vec3(.86,.80,.70)*(.62+.6*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.62*smoothstep(.38,.60,patchy));
   lawn=mix(weed,lawn,thick*.86);lawn=mix(vec3(dot(lawn,vec3(.35,.55,.10))),lawn,.74);
   diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
   vec3 clod=texture2D(dirt,land.xz*.43).rgb;float blade=dot(lawn,vec3(.3,.6,.1));
   float bare=smoothstep(.60,.68,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.30+.35*ao+.22*vColor.r+.42*gateGround(land.xz)-1.1*(blade-.09)+.25*(clod.g-.3))*dryLand;
-  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(1.10,1.02,.90)*(.55+.75*lie.x)*(1.-.45*ao),bare*.88*low*(1.-.75*thick));
+  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.86,.79,.69)*(.55+.75*lie.x)*(1.-.45*ao),bare*.88*low*(1.-.75*thick));
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
@@ -572,7 +572,7 @@ function ghat(){
   for(let j=0;j<580;j++){
    let z=52+r()*110,x=lip(z,s)+s*(.63+4.9*r()),y=height(x,z)
    if(Math.abs(z-100)<4||s<0&&Math.abs(z-88)<2)continue
-   for(let k=0;k<5;k++)put(leaf,bamboo,k%2?0x89a42e:0x53822f,x,y-.06,z,.16,.75,.46+.6*r(),-1.3+.55*r(),k*1.25+j)
+   {const k=.5+.6*r();put(j%7===0?kochugach:j%3?bichuti:fuljhar,agacha,[0xcfd8b0,0xb4c298,0xe0dcb8][j%3],x,y-.06,z,k*1.15,k,k*1.15,0,j*1.25)}
   }
  }
  // Coir ropes between the floating hull and the jetty.

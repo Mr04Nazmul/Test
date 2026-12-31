@@ -1,4 +1,4 @@
-import {narikel,kolarong,kolagach,kochugach,agacha} from './flora.js'
+import {narikel,banshpata,kolarong,kolagach,kochugach,agacha} from './flora.js'
 import { shadowOf } from './efficiency.js'
 import {clearView,lift} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -136,7 +136,7 @@ export function gardens(ctx, kit) {
       const pos=t=>[u+(1.6+.62*cos(x+k))*t*t*cos(a),y+h*t,v+(1.6+.62*cos(x+k))*t*t*sin(a)]
       for(let i=0;i<12;i++){
         rail(pos(i/12),pos((i+1)/12),.079-i*.003,i%2?0x838545:0x737b34,plain)
-        if(i>3)for(let j=0;j<7;j++)put(leaves,mat,j%2?0x6f962b:0x4a7028,...pos(i/12),.05,.56,.58,-.39+.18*j,a+j*.94+i+z,.3)
+        if(i>3)for(let j=0;j<4;j++)put(banshpata,kolarong,j%2?0xb8c48a:0x93a868,...pos(i/12),1.25,1.15,1.3,-.35+.2*j,a+j*1.6+i+z,.1)
       }
     }
     finish(start,70)

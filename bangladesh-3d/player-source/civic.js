@@ -302,14 +302,33 @@ export function civic(
   function surround(b, w, d) {
     start(b);
     for (let s of [-1, 1]) {
-      box(moss, 0xddd5b9, s * w, 0.5, 0, 0.24, 1.14, 2 * d);
+      box(lime, 0xcfc6b2, s * w, 0.5, 0, 0.24, 1.14, 2 * d);
+      box(lime, 0x9c9584, s * w, 1.09, 0, 0.34, 0.08, 2 * d);
+      for (let n = -d; n <= d; n += 3.5) box(lime, 0xb9b09c, s * w, 0.58, n, 0.36, 1.3, 0.34);
       box(lime, 0xeeddc4, (s * (w + 2.4)) / 2, 0.52, d, w - 2.4, 1.18, 0.24);
       box(brick, 0xc5a287, s * 2.53, 1.41, d, 0.54, 2.89, 0.54);
       box(lime, 0xf8eedb, s * 2.53, 2.9, d, 0.71, 0.18, 0.71);
       for (let n = 5; n < w; n += 4)
         box(brick, 0xa57c61, s * n, 0.74, d, 0.38, 1.56, 0.39);
     }
-    box(moss, 0xe4e0cc, 0, 0.5, -d, 2 * w, 1.14, 0.25);
+    box(lime, 0xcfc6b2, 0, 0.5, -d, 2 * w, 1.14, 0.25);
+    box(lime, 0x9c9584, 0, 1.09, -d, 2 * w, 0.08, 0.35);
+    for (let n = -w; n <= w; n += 3.5) box(lime, 0xb9b09c, n, 0.58, -d, 0.34, 1.3, 0.37);
+  }
+  // The back of a room seen from outside: two shuttered windows, each under its
+  // slab, a pillar between the rooms and the tarred foot of the wall.
+  function rear(x) {
+    for (const s of [-1.45, 1.45]) {
+      box(plain, 0x2a211a, x + s, 1.95, -3.125, 1.3, 1.36, 0.03);
+      for (const k of [-1, 1]) {
+        box(plank, 0x3f6b58, x + s + k * 0.31, 1.95, -3.145, 0.57, 1.24, 0.035);
+        for (const y of [1.55, 1.95, 2.35]) box(plank, 0x335848, x + s + k * 0.31, y, -3.17, 0.5, 0.05, 0.02);
+      }
+      box(lime, 0xc9bfa8, x + s, 2.76, -3.33, 1.65, 0.08, 0.46);
+      box(lime, 0xc9bfa8, x + s, 1.24, -3.19, 1.5, 0.07, 0.16);
+    }
+    for (const s of [-3, 3]) box(lime, 0xd9cfb8, x + s, 1.8, -3.17, 0.3, 3.6, 0.14);
+    box(lime, 0x5d574b, x, 0.2, -3.14, 6, 0.5, 0.05);
   }
   // A blackboard, the teacher's desk and six benches for twelve.
   function lessons(x) {
@@ -346,6 +365,7 @@ export function civic(
     for (const x of [-3, 3]) {
       facade(x, 3, true, paint);
       box(lime, paint, x, 1.8, -3, 6, 3.6, 0.23);
+      rear(x);
       fan(x, 0, 3.47);
       lessons(x);
     }
@@ -446,6 +466,7 @@ export function civic(
         let x = -w / 2 + k * 6 + 3;
         facade(x, 3, true, paint);
         box(lime, paint, x, 1.8, -3, 6, 3.6, 0.23);
+        rear(x);
         fan(x, 0, 3.47);
         if (education && (floor || k > 0)) {
           lessons(x);

@@ -183,7 +183,7 @@ function peel(P,I){
 }
 function scanned(id,low){
  const [name,row,half,,rgb]=SCANS[id],K=kath[name],q=K.S/32767,r=chance(id.length*77+low),scale=8.5/K.size[1]/1.5,w=mesh(),l=mesh()
- const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=peel(P,new Uint16Array(bytes(K.wood[low][2]))),made=new Map()
+ const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=low?new Uint16Array(bytes(K.wood[low][2])):peel(P,new Uint16Array(bytes(K.wood[low][2]))),made=new Map()
  // Splinters left over when the boughs were made light hang in the air: away with them.
  const up=[],find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i},same=new Map();for(let i=0;i<P.length/3;i++){const k=P[i*3]+'/'+P[i*3+1]+'/'+P[i*3+2];up[i]=same.has(k)?same.get(k):(same.set(k,i),i)}for(let i=0;i<I.length;i+=3){const a=find(I[i]);up[find(I[i+1])]=a;up[find(I[i+2])]=find(a)}
  const many=new Map();for(let i=0;i<I.length;i+=3){const a=find(I[i]);many.set(a,(many.get(a)||0)+1)}
@@ -266,6 +266,8 @@ export const jhorapata=here?[AG.pata,AG.patla].map((t,k)=>{const m=mesh(),g=[];f
 const kola=(tile,bow)=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=n;i++){const t=i/n,y=.62*t-bow*t*t,row=[-1,-.5,0,.5,1].map(e=>m.add(new V(e*.25,y-.10*e*e*sin(PI*min(1,t*1.1)),t),new V(e*.35,1,.2-t*.3).normalize(),at(tile,.5+e*.48,t),.80+.22*t-.08*(1-abs(e))));if(last)for(let k=1;k<5;k++)m.quad(last[k-1],last[k],row[k],row[k-1]);last=row}return m.done()}
 // A coconut frond from the photograph of one, arched, its two sides hanging.
 export const narikel=here?(()=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=n;i++){const t=i/n,y=.50*t-.92*t*t,row=[-1,0,1].map(e=>m.add(new V(e*.33,y-abs(e)*.17*sin(PI*min(1,t+.12)),t+.02),new V(e*.3,1,.25*t).normalize(),at(TILE.frond,.5+e*.5,1-t),(e?.92:.78)+.12*t));if(last)for(let k=1;k<3;k++)m.quad(last[k-1],last[k],row[k],row[k-1]);last=row}return m.done()})():null
+// A twig of bamboo from its photograph, hanging outward from the pole (z from 0 to 1).
+export const banshpata=here?(()=>{const m=mesh(),n=3;for(const turn of [0,1]){let last=null;for(let i=0;i<=n;i++){const t=i/n,row=[-1,1].map(e=>m.add(turn?new V(0,-.42*t*t+e*.34,t):new V(e*.42,.10*t-.55*t*t,t),new V(turn?.4:e*.3,1,.2).normalize(),at(TILE.bansh,.5+e*.5,t),.75+.3*t));if(last)m.quad(last[0],last[1],row[1],row[0]);last=row}}return m.done()})():null
 export const kolapata=here?[kola(TILE.kolaA,1.0),kola(TILE.kolaB,1.45)]:[]
 export const kolarong=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true}):null
 if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge).replace('#include <lights_fragment_end>',through.replace('.045','.09'));clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
