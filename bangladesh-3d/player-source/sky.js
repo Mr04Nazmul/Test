@@ -368,7 +368,7 @@ export function sunlight(cam, q) {
   // The picture of the shadows moves on by whole points only: their edges do not
   // crawl while he walks.
   {
-    const step = 98 / [512, 768, 1536, 3072, 4096][q];
+    const step = 98 / [512, 1024, 1536, 3072, 4096][q];
     toSun.copy(sun.position).sub(sun.target.position).normalize();
     across.set(0, 1, 0).cross(toSun).normalize(); along.copy(toSun).cross(across);
     const u = sun.target.position.dot(across), w = sun.target.position.dot(along);
@@ -376,7 +376,10 @@ export function sunlight(cam, q) {
     sun.target.position.add(nudge); sun.position.add(nudge);
   }
   sun.castShadow = !high && q > 0;
-  let size = [512, 768, 1536, 3072, 4096][q];
+  let size = [512, 1024, 1536, 3072, 4096][q];
+  // As far off the wall as one point of that picture is wide. Any nearer, and low sun
+  // draws the points themselves on walls and roofs, like the scales of a fish.
+  sun.shadow.normalBias = 98 / size;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
     sun.shadow.map?.dispose();

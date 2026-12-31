@@ -1,4 +1,4 @@
-import {chip,lighten,awake,tight,settled} from "./lean.js";
+import {chip,lighten,awake,tight,settled,packing} from "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
@@ -622,7 +622,7 @@ function draw(ms) {
     const now = Math.max(0, q - load);
     sunlight(cam, now);
     stream(cam, now, q);
-    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1?30:load>1?8:load?11:16)}
+    if(playing){asSeen(cam,canvas.height);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1?30:load>1?8:load?11:16);game?.ph.transport?.afar?.tick(cam,game.s.p,now)}
     if(eco&&!hd)economy(scene)
     takeTurns(renderer, now, load);
     if (survey) renderPlan(renderer, scene);
@@ -685,7 +685,7 @@ T.DefaultLoadingManager.onLoad = async () => {
     catch(e){console.error(e);window.startupError();return}
     // All shaders now, side by side, while the cover is up: not one by one in the
     // middle of the game whenever something new comes into sight.
-    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([Promise.all([renderer.compileAsync(scene,cam),settled()]),new Promise(r=>setTimeout(r,9000))])}catch(e){console.warn(e)}
+    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([Promise.all([renderer.compileAsync(scene,cam),settled()]),new Promise(r=>setTimeout(r,packing()?30000:9000))])}catch(e){console.warn(e)}
     // The village first, then the game. Test pages go straight in.
     if(params.has('opening')||!capture&&!params.has('noopening')){
       try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}
@@ -693,7 +693,7 @@ T.DefaultLoadingManager.onLoad = async () => {
     }
   }else if (new URLSearchParams(location.search).has("character")) openPreview(second?"Front":"Face");
   if (capture)
-    window.test = {
+    window.test = {packing,
       load: async id=>(await import("./transport/models")).loadModel(id),
       game,inspect,
       get opening(){return opening},

@@ -1,6 +1,7 @@
 // A farmer's yard (গৃহস্থ বাড়ি) as it lies beside the road: the cow shed under
 // tin, a mud house (structures.js), a straw stack, paddy drying on a mat, the hand
 // thresher. Thatch, tin, bamboo and clay are scans (Poly Haven, CC0).
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {yards} from './grove.js'
@@ -12,7 +13,7 @@ const pic=id=>{const t=new T.TextureLoader().load('./'+id);t.colorSpace=T.SRGBCo
 const mats={}
 function materials(){
  const m=(id,o={})=>{const q=new T.MeshStandardMaterial({map:id?pic(id):null,roughness:.95,side:T.DoubleSide,vertexColors:true,...o});q.userData.preserve=true;return q}
- Object.assign(mats,{tin:m('dheutin.jpg',{roughness:.55,metalness:.25}),chal:m('chal.jpg'),mati:m('brown_mud_dry.jpg'),clay:m('clay_plaster_diff.jpg'),bamboo:m('bamboo_wall_diff.jpg'),plain:m(null)})
+ Object.assign(mats,{tin:m('dheutin.jpg',{roughness:.55,metalness:.25}),chal:m('chal.jpg',{shadowSide:T.BackSide}),mati:m('brown_mud_dry.jpg'),clay:m('clay_plaster_diff.jpg'),bamboo:m('bamboo_wall_diff.jpg'),plain:m(null)})
 }
 // Boxes, sheets and rods, a list of corners for each material.
 function builder(){
@@ -36,7 +37,7 @@ function builder(){
    for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){const U=(j,i)=>[i/n*2.4,.04+rows[j][1]*.85],a=at(j-1,i+1),b=at(j-1,i),c=at(j,i),d=at(j,i+1);tri('chal',a,b,c,U(j-1,i+1),U(j-1,i),U(j,i),0xe6cf9c);tri('chal',a,c,d,U(j-1,i+1),U(j,i),U(j,i+1),0xe6cf9c)}
    for(let i=0;i<520;i++){const v=lot(i,1)*(rows.length-1.01),j=floor(v),f=v-j,a=i*2.39996,r=R*(rows[j][0]+(rows[j+1][0]-rows[j][0])*f)*1.03,y=LIFT+H*(rows[j][1]+(rows[j+1][1]-rows[j][1])*f),l=.10+.2*lot(i,2),w=.007,e=a+.3*(lot(i,3)-.5),o=.03+.07*lot(i,4);tri('plain',[x+r*cos(a)-w*sin(a),y,z+r*sin(a)+w*cos(a)],[x+r*cos(a)+w*sin(a),y,z+r*sin(a)-w*cos(a)],[x+(r+o)*cos(e),max(LIFT,y-l),z+(r+o)*sin(e)],[0,0],[0,0],[0,0],[0x8a7444,0xa58c55,0x6f5c36,0xb79e66][i%4])}
    me.rod('bamboo',[x,H*.9,z],[x+.05,H+.6,z],.035,0xaab09c)},
-  done(){return Object.entries(parts).map(([k,g])=>{const o=new T.BufferGeometry();for(const [n,a,s] of [['position',g.p,3],['uv',g.u,2],['color',g.c,3]])o.setAttribute(n,new T.Float32BufferAttribute(a,s));o.computeVertexNormals();return [k,o]})}
+  done(){return Object.entries(parts).map(([k,g])=>{const o=new T.BufferGeometry();for(const [n,a,s] of [['position',g.p,3],['uv',g.u,2],['color',g.c,3]])o.setAttribute(n,new T.Float32BufferAttribute(a,s));if(k==='chal')return [k,toCreasedNormals(o,1.1)];o.computeVertexNormals();return [k,o]})}
  };return me
 }
 const LIFT=.09

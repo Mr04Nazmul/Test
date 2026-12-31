@@ -564,6 +564,7 @@ export async function manual(scene, s, ph, man, id) {
   }
   let previous = current;
   return {
+    list,
     all,
     list,
     late,

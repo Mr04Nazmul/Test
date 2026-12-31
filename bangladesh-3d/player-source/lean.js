@@ -42,7 +42,7 @@ const queue = [], waiting = new Map();
 export function chip(renderer) {
   try {
     if (!phone || !renderer.extensions.has("WEBGL_compressed_texture_astc") || typeof OffscreenCanvas === "undefined" || !window.createImageBitmap || !new OffscreenCanvas(1, 1).getContext("2d")) return;
-    hands = Array.from({ length: Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, () => {
+    hands = Array.from({ length: Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, () => {
       const w = new Worker(new URL("./astc.worker.js", import.meta.url), { type: "module" }), h = { w, job: null };
       w.onmessage = ({ data }) => { const j = h.job; h.job = null; if (data.error) plainly(j); else packedAs(j, data.mips); next(); };
       w.onerror = () => { const j = h.job; hands = hands.filter((o) => o !== h); w.terminate(); if (j) plainly(j); if (!hands.length) { hands = null; queue.splice(0).forEach(plainly); } else next(); };
@@ -59,7 +59,8 @@ function next() {
   }
 }
 /** All that has been asked for so far is packed. */
-export const settled = async () => { while (hands && (queue.length || hands.some((h) => h.job))) await new Promise((r) => setTimeout(r, 60)); };
+export const packing = () => hands ? queue.length + hands.filter((h) => h.job).length : 0;
+export const settled = async () => { while (packing()) await new Promise((r) => setTimeout(r, 60)); };
 const users = (j) => j.source.users ?? [j.t];
 function plainly(j) { for (const t of users(j)) t.dispose(); j.source.data = j.image; for (const t of users(j)) t.needsUpdate = true; }
 function packedAs(j, mips) {
@@ -74,7 +75,7 @@ function packedAs(j, mips) {
 }
 // Until it is packed a small copy stands in.
 function stand(image, w, h) {
-  const k = 96 / Math.max(w, h), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const k = Math.min(1, 256 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   c.getContext("2d").drawImage(image, 0, 0, c.width, c.height); return c;
 }
 if (phone) {

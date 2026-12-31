@@ -9,7 +9,7 @@ const files = import.meta.glob(["./*.glb", "./motor/*.glb"], {
   eager: true,
 });
 const cache = new Map();
-export async function loadModel(id) {
+export async function loadModel(id, driven = true) {
   const url = files["./" + id + ".glb"] || files["./motor/" + id + ".glb"];
   if (!url) throw Error("Unknown vehicle");
   if (!cache.has(id))
@@ -23,5 +23,5 @@ export async function loadModel(id) {
     }
   });
   if (id === 'rickshaw') scene.add(board());
-  return whole(scene);
+  return driven ? whole(scene) : scene;
 }

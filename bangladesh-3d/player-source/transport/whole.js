@@ -9,8 +9,9 @@ for (const o of [shade, plain]) o.userData.preserve = true;
 // `calm`: whether nothing on it moves or shines just now that one would miss.
 export const whole = (scene, calm) => { list.push({ scene, calm, wait: 90 }); return scene; };
 const coat = (e) => { let n = 0; for (const o of e.own) if (o.material.color) n = (n * 31 + o.material.color.getHex()) | 0; return n + (e.scene.userData.bent || 0) * 7919; };
-function build(e) {
-  const { scene } = e, parts = [], own = [];
+// All its pieces as one: `coat` marks what is painted, which is left white with `bare`.
+export function fuse(scene, own = [], bare = true) {
+  const parts = [];
   scene.updateMatrixWorld(true);
   const back = scene.matrixWorld.clone().invert();
   // The stand folds up as he rides off: it stays a piece of its own.
@@ -22,13 +23,15 @@ function build(e) {
   });
   let n = 0, k = 0;
   for (const o of parts) { n += o.geometry.attributes.position.count; k += o.geometry.index?.count ?? o.geometry.attributes.position.count; }
-  if (!n) return false;
-  const p = new Float32Array(n * 3), q = new Float32Array(n * 3), t = new Float32Array(n * 3), ix = new Uint32Array(k), turn = new T.Matrix3();
+  if (!n) return null;
+  const p = new Float32Array(n * 3), q = new Float32Array(n * 3), t = new Float32Array(n * 3), ix = new Uint32Array(k), coat = bare && new Float32Array(n), turn = new T.Matrix3();
   let v = 0, w = 0;
   for (const o of parts) {
     const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, count = P.count;
     m.multiplyMatrices(back, o.matrixWorld); turn.getNormalMatrix(m);
-    c.copy(o.material.color);
+    const painted = bare && o.material.name === "Paint";
+    if (painted) c.set(1, 1, 1); else c.copy(o.material.color);
+    if (painted) coat.fill(1, v, v + count);
     // What shines like metal looks darker than its colour.
     c.multiplyScalar(1 - 0.35 * (o.material.metalness || 0));
     for (let i = 0; i < count; i++) {
@@ -42,6 +45,12 @@ function build(e) {
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("normal", new T.BufferAttribute(q, 3)); g.setAttribute("color", new T.BufferAttribute(t, 3)); g.setIndex(new T.BufferAttribute(ix, 1));
+  if (coat) g.setAttribute("coat", new T.BufferAttribute(coat, 1));
+  return g;
+}
+function build(e) {
+  const { scene } = e, own = [], g = fuse(scene, own, false);
+  if (!g) return false;
   const o = e.one = new T.Mesh(g, shade);
   o.name = "whole"; o.castShadow = true; o.receiveShadow = true; o.userData.preserve = o.userData.shadow = true; o.raycast = () => {};
   // Near by it is there for its shadow alone: in the picture itself nothing is worked out for it.

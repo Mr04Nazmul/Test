@@ -57,7 +57,7 @@ if(coverage<1.&&coverage<fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.067
 {float facing=dot(normal,directionalLights[0].direction),through=max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction));
 outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(.055+.10*max(0.,.6-abs(facing))+.30*pow(through,3.)*vec3(1.15,1.1,.45));}
 #endif
-#include <opaque_fragment>`);clearView(s)}
+#include <opaque_fragment>`);clearView(s,'leaf')}
  m.customProgramCacheKey=()=>'leafage'+sway
  return m
 }

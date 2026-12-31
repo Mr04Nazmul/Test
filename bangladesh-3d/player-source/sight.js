@@ -12,14 +12,26 @@ export const lift = (scale) => Math.max(0, CLEAR - LOW * scale) * soft(.42, .5, 
 export const liftCode = `{float S=length(instanceMatrix[1].xyz),L=max(0.,${CLEAR.toFixed(2)}-${LOW.toFixed(2)}*S)*smoothstep(.42,.5,S);transformed.y+=L/S*clamp(position.y/1.5,0.,1.);}\n`
 // x: how far before the camera he is, 0 when one looks through his own eyes; y: how wide the view to him is kept.
 export const sight = { value: new Vector4(0, 1.5, 0, 0) }
-const code = `#include <clipping_planes_fragment>
-{float far=vViewPosition.z,off=length(vViewPosition.xy),grainy=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
- float gone=1.-smoothstep(.7,1.5,far);
- if(sight.x>0.)gone=max(gone,max(1.-smoothstep(1.4,2.4,far),(1.-smoothstep(sight.x-.7,sight.x+.1,far))*(1.-smoothstep(sight.y*.75,sight.y*1.35,off))));
- if(gone>grainy)discard;}`
-export function clearView(s) {
+// `how`: 'leaf' - leaf by leaf, each there or not, never dots one looks through;
+// 'low' - grass and herbs, which never hide him: only what touches the lens;
+// 'grain' - trunks and the like, in fine dots.
+const grain = 'float grainy=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));'
+const code = {
+  low: `{if(vViewPosition.z<.34)discard;}`,
+  leaf: `{float far=vViewPosition.z,off=length(vViewPosition.xy);
+ float gone=1.-smoothstep(.45,.9,far);
+ if(sight.x>0.)gone=max(gone,max(1.-smoothstep(.8,1.5,far),(1.-smoothstep(sight.x-.9,sight.x-.2,far))*(1.-smoothstep(sight.y*.4,sight.y*.75,off))));
+ if(gone>oneLeaf*.98+.01)discard;}`,
+  grain: `{float far=vViewPosition.z,off=length(vViewPosition.xy);${grain}
+ float gone=1.-smoothstep(.5,1.,far);
+ if(sight.x>0.)gone=max(gone,max(1.-smoothstep(1.,1.8,far),(1.-smoothstep(sight.x-.7,sight.x+.1,far))*(1.-smoothstep(sight.y*.5,sight.y*.9,off))));
+ if(gone>grainy)discard;}`,
+}
+export function clearView(s, how = 'grain') {
   s.uniforms.sight = sight
-  s.fragmentShader = 'uniform vec4 sight;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', code)
+  s.fragmentShader = 'uniform vec4 sight;\n' + (how === 'leaf' ? 'varying float oneLeaf;\n' : '') + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + code[how])
+  // Leaves are cards of four corners: all four get the same number.
+  if (how === 'leaf') s.vertexShader = 'varying float oneLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', 'oneLeaf=fract(sin(float(gl_VertexID/4)*12.9898)*4375.85);\n#include <begin_vertex>')
 }
 
 // What is in view is worked out when the view has changed, not sixty times a

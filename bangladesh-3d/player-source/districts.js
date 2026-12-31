@@ -960,7 +960,7 @@ export function districts(scene, materials) {
         "#include <begin_vertex>",
         "#include <begin_vertex>\n" + airFrond(.6,.05),
       );
-    clearView(shader);
+    clearView(shader, 'leaf');
   };
   range = 0;
   landing();

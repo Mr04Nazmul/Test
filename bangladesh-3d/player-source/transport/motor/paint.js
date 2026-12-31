@@ -13,11 +13,16 @@ export function dress(model, id) {
   });
   if (!own || !coats[id]) return null; // painted as they came
   const first = own.color.clone();
-  return ({ p, place }) => {
-    const n = Math.abs(Math.round(p.x * 7.3) * 31 + Math.round(p.z * 5.1) * 17), list = coats[id];
-    // What carries people for hire is green and stays green, whoever sits in it.
-    if (place === "taken" && id === "cng") own.color.set(list[0]);
-    else if (place === "bazaar" && n % 2) own.color.copy(first);
-    else own.color.copy(new Color(list[n % list.length]));
-  };
+  return (slot) => own.color.copy(coatOf(id, slot) || first);
+}
+// Its colour, or null for the one it came with.
+const shade = new Color();
+export function coatOf(id, { p, place }) {
+  const list = coats[id];
+  if (!list) return null;
+  const n = Math.abs(Math.round(p.x * 7.3) * 31 + Math.round(p.z * 5.1) * 17);
+  // What carries people for hire is green and stays green, whoever sits in it.
+  if (place === "taken" && id === "cng") return shade.set(list[0]);
+  if (place === "bazaar" && n % 2) return null;
+  return shade.set(list[n % list.length]);
 }

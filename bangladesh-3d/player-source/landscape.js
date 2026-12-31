@@ -47,7 +47,7 @@ export function gardens(ctx, kit) {
         "#include <begin_vertex>",
         "#include <begin_vertex>\n" + airFrond(.2,.012) + aside,
       );
-    clearView(s);
+    clearView(s, 'low');
   };
   // The body of a field as seen from afar. Close by the plants themselves stand
   // there: it sinks away under them, or it would hide his legs like a blanket.

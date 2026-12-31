@@ -28,12 +28,51 @@ const TIN=`
  float a=texture2D(khosha,vec2(at.x*.47,at.y*.06)).g,b=texture2D(khosha,at*.21+.4).r,c=texture2D(khosha,at*.9).g;
  float rust=smoothstep(.30,.10,a*.6+b*.5-.16*age+.10*c),g=dot(diffuseColor.rgb,vec3(.33));
  diffuseColor.rgb=mix(diffuseColor.rgb*(.78+.6*b),vec3(.34,.165,.085)*(.35+1.5*g)*(.6+1.6*c),rust*.85);}`
-const CODE={plaster:PLASTER,limewash:PLASTER,brick:BRICK,tin:TIN,clay:BRICK}
+// Walls and floors of earth, smeared on by hand and gone over with mud and cow dung
+// every few weeks: the sweeps of the hand, cracks where it dried too fast, straw in
+// it, patches that fell off, the foot washed out by the rain from the eaves.
+const EARTH=`
+ {bool flat_=N3.y>.7;vec2 at=flat_?stand.xz:N3.x>N3.z?stand.zy:stand.xy;vec2 far_=at+vec2(age*7.3,age*3.1);
+ vec3 big=texture2D(khosha,far_*.093+.2).rgb,mid=texture2D(khosha,far_*.41).rgb,m1=texture2D(mati,far_*.55).rgb,m2=texture2D(mati,mat2(.8,.6,-.6,.8)*far_*1.7).rgb;
+ float grit=dot(m1,vec3(.33))/.085,fine=dot(m2,vec3(.33))/.085;
+ vec3 c=diffuseColor.rgb*mix(vec3(.80,.78,.76),vec3(1.16,1.10,1.02),smoothstep(.12,.42,big.g))*(.62+.20*grit+.18*fine);
+ // the hand went round in arcs
+ vec2 id=floor(far_*vec2(1.25,1.7)),in1=fract(far_*vec2(1.25,1.7))-.5;float r=length(in1+vec2(.15*sin(id.y*3.1+id.x),.55));
+ c*=1.+.075*sin(r*58.+4.*mid.g+id.x*2.3)*smoothstep(.95,.4,r)*(flat_?.5:1.);
+ // cracks: the borders between clods, only where it dried out
+ vec2 g=far_*3.1+1.1*(mid.rg-.3);vec2 n=floor(g),f=fract(g);float a=9.,b=9.;
+ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 o=vec2(float(i),float(j)),h=fract(sin(vec2(dot(n+o,vec2(127.1,311.7)),dot(n+o,vec2(269.5,183.3))))*43758.5453);float d=length(o+h-f);if(d<a){b=a;a=d;}else b=min(b,d);}
+ float near_=1.-smoothstep(.02,.09,fwidth(g.x)+fwidth(g.y)),dry=smoothstep(.27,.40,big.r+.35*(mid.b-.25)+.10*age);
+ c*=1.-.62*near_*dry*(1.-smoothstep(.012,.05,b-a+.05*(fine-1.)));
+ // straw that was trodden into it
+ vec2 s1=far_*vec2(9.,31.);s1.x+=.9*sin(floor(s1.y)*7.7);vec2 si=floor(s1);float st=step(.90,fract(sin(dot(si,vec2(12.9898,78.233)))*43758.5453))*smoothstep(.5,.3,abs(fract(s1.y+.5*sin(s1.x*2.2))-.5)*1.4);
+ c=mix(c,vec3(.36,.27,.13)*(.6+.4*fine),st*.5*near_*(flat_?.4:1.));
+ if(!flat_){float up=stand.y;
+  // the last coat is off: rough dark earth below
+  float gone=smoothstep(.195,.155,big.b+.25*(mid.g-.3)+.045*min(up,2.6)-.05*age);c=mix(c,vec3(.150,.108,.070)*(.35+.65*grit)*(.6+.4*fine),gone*.7);
+  float run=texture2D(khosha,vec2(at.x*.83,at.y*.03)).g;c*=1.-.26*smoothstep(.36,.10,run)*smoothstep(.7,2.4,up);
+  float foot_=1.-smoothstep(.16,.42+.9*big.r+.35*mid.g,up);c=mix(c,vec3(.105,.080,.055)*(.45+.55*grit),foot_*.55);}
+ else c*=.80+.30*smoothstep(.15,.4,big.r);
+ c=mix(vec3(dot(c,vec3(.33))),c,.80)*vec3(1.05,1.03,1.); diffuseColor.rgb=c;}`
+// Straw on a roof: a scan of such a roof, laid in courses, greyed by the weather, dark
+// and green where it stays wet.
+const STRAW=`
+ {vec2 at=N3.x>.75?stand.zy:vec2(stand.x,stand.y*1.62+stand.z*.0);at+=vec2(age*5.1,0.);
+ float course=.56,row=floor(at.y/course+.10*sin(at.x*1.7+age*9.)),in_=fract(at.y/course+.10*sin(at.x*1.7+age*9.));
+ vec2 u=vec2(at.x*.29+row*.37,.04+.86*fract(at.y*.21+row*.13));vec3 s=texture2D(mati,u).rgb,t=texture2D(mati,vec2(at.x*.71+.3,.05+.8*fract(at.y*.47))).rgb;
+ vec3 w=texture2D(khosha,vec2(at.x*.19,at.y*.07)+age).rgb;
+ vec3 c=mix(s,t,.4)*1.65;float l=dot(c,vec3(.33));c=mix(vec3(l)*vec3(1.05,1.0,.90),c,.42+.4*smoothstep(.2,.45,w.r));
+ c*=(.85+.95*w.g)*mix(.62,1.,smoothstep(.0,.20,in_))*(.86+.2*in_);
+ c=mix(c,vec3(.050,.056,.026)*(.5+2.*l),.45*smoothstep(.20,.08,w.b+.06*age));
+ float strand=sin(at.x*190.+7.*sin(at.y*3.)+row*4.)*.5+.5;c*=1.-.28*strand*(1.-smoothstep(.15,.7,fwidth(at.x)*190.));
+ diffuseColor.rgb=c*mix(vec3(1.),vColor.rgb*1.5,.45);}`
+const CODE={plaster:PLASTER,limewash:PLASTER,brick:BRICK,tin:TIN,clay:EARTH,thatch:STRAW},EXTRA={clay:'./mati.jpg',thatch:'./chal.jpg'}
+const more={};const extra=k=>more[k]??=(()=>{const t=new T.TextureLoader().load(EXTRA[k]);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t})()
 /** Make a material of the houses old. Every house has its own age and paint. */
 export function purono(m,kind){
- const code=CODE[kind],map=khosha()
+ const code=CODE[kind],map=khosha();if(EXTRA[kind])extra(kind)
  m.onBeforeCompile=s=>{
-  s.uniforms.khosha={value:map}
+  s.uniforms.khosha={value:map};if(EXTRA[kind])s.uniforms.mati={value:extra(kind)}
   const head='varying vec3 stand,N3,paintC;varying float age;\n'
   s.vertexShader=head+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  stand=position;N3=abs(normal);
@@ -44,7 +83,7 @@ export function purono(m,kind){
  #endif
  age=fract(who*7.31);float n=floor(who*8.);
  paintC=${kind==='limewash'?'vec3(1.);':`n<1.?vec3(1.):n<2.?vec3(.52,.86,.84):n<3.?vec3(1.05,.86,.55):n<4.?vec3(.62,.80,1.0):n<5.?vec3(1.05,.70,.64):n<6.?vec3(.74,.92,.62):n<7.?vec3(1.02,.96,.84):vec3(.86,.85,.82);`}`)
-  s.fragmentShader=head+'uniform sampler2D khosha;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>'+code)
+  s.fragmentShader=head+'uniform sampler2D khosha;\n'+(EXTRA[kind]?'uniform sampler2D mati;\n':'')+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>'+code)
  }
  m.customProgramCacheKey=()=>'purono'+kind;return m
 }

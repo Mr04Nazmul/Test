@@ -103,6 +103,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
+ if(ph.transport)ph.transport.afar=(await import('../transport/afar')).afar(scene,ph.transport.list,(x,z)=>Math.max(height(x,z),roadLevel(x,z)))
  if(cartMode)ph.boats=(await import('../transport/boats')).boats(scene,ph,s,man)
  const orbit=overview(cam,s,ui),duel=melee(s,ph,cam)
  c.life=life(scene,cam,canvas,s,c,man,bank,ph)

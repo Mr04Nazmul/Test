@@ -177,7 +177,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    g.forEach(([u,h,v,r,a,c,tall],idx)=>{
     tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(weed)tmp.scale.setScalar(k>=10?r:r*[0,0,.75,.62,.5,.6][k]);else if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);if(k<10)tmp.scale.y*=weed?.8+.3*tall:tall;tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,weed?color.setRGB(1.05+.4*c,.98+.3*c,.80+.2*c):card?color.setRGB(1.05+.55*c,.92+.32*c,.70+.2*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.21+c*.17,.25+c*.12,.060+c*.05))
+    o.setColorAt(idx,weed?color.setRGB(1.05+.4*c,.98+.3*c,.80+.2*c):card?color.setRGB(.88+.50*c,.95+.32*c,.66+.2*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.21+c*.17,.25+c*.12,.060+c*.05))
    })
    parts.push(o);scene.add(o)
   })

@@ -40,21 +40,21 @@ const through=`#include <lights_fragment_end>
 // Each plant dwindles to nothing at a distance of its own: none is there one
 // moment and gone the next. `reach`: a uniform, metres; from `sure` of it on they thin out.
 export const dwindle=(sure=.5)=>`{float own=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);transformed*=1.-smoothstep(.84,1.,distance(cameraPosition.xz,instanceMatrix[3].xz)/(reach*(${sure.toFixed(2)}+${(1-sure).toFixed(2)}*own)));}`
-const green=(wind,tree,map=sheet,reach=null,sure=.5)=>{
+const green=(wind,tree,map=sheet,reach=null,sure=.5,how=tree?'leaf':'low')=>{
  const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
  m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}if(reach)s.uniforms.reach=reach;s.vertexShader=(tree?'':presses)+(reach?'uniform float reach;\n':'')+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(reach?dwindle(sure):'')+wind)
   if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.42+.34,instanceColor.g*.24+.46,.66);\n#endif')
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',(map===dal?edge.replace('1024.','2560.'):edge)+(tree?sidelong+(map===dal?lace:''):'')).replace('#include <lights_fragment_end>',through+(tree?'\nreflectedLight.directDiffuse*=.80;reflectedLight.indirectDiffuse*=1.45;':''))
    // Both sides of a leaf are lit as the crown is, not as the card.
    .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
-  clearView(s)}
- m.customProgramCacheKey=()=>'pata'+wind.length+!!tree+(map===dal)+(reach?sure:'');m.userData.preserve=true;return m
+  clearView(s,how)}
+ m.customProgramCacheKey=()=>'pata'+how+wind.length+!!tree+(map===dal)+(reach?sure:'');m.userData.preserve=true;return m
 }
 const plainWind=airStalk(.17,1.4)+trodden+aside
 const AG={bichuti:[0,0,512,512],fuljhar:[512,0,512,512],kochu:[1024,0,512,512],kochuTola:[1536,0,512,512],ghash:[0,512,512,512],tola:[512,512,512,512],pata:[1024,512,512,512],patla:[1536,512,512,512]}
 export const agacha=here?green(plainWind,false,load('agacha.webp')):null
 export const NEAR={value:18},maath=here?green(plainWind,false,agacha.map,NEAR):null
-const SHORT={value:24},MID={value:40},LONG={value:56},vergeM=here?green(plainWind,false,agacha.map,SHORT):null,jhopM=here?green(plainWind,false,dal,MID,.8):null,bonM=here?green(plainWind,false,dal,LONG,.97):null,herbM=here?green(plainWind,false,sheet,MID,.7):null
+const SHORT={value:24},MID={value:40},LONG={value:56},vergeM=here?green(plainWind,false,agacha.map,SHORT):null,jhopM=here?green(plainWind,false,dal,MID,.8,'leaf'):null,bonM=here?green(plainWind,false,dal,LONG,.97,'leaf'):null,herbM=here?green(plainWind,false,sheet,MID,.7):null
 export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null,dalpata=here?green(airTree(.05),true,dal):null,lota=here?green(plainWind,false,dal):null
 // Bamboo fences: the same sheet, but they stand still.
 export const bera=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.5,side:T.DoubleSide}):null
@@ -285,7 +285,7 @@ export const narikel=here?(()=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=
 export const banshpata=here?(()=>{const m=mesh(),n=3;for(const turn of [0,1]){let last=null;for(let i=0;i<=n;i++){const t=i/n,row=[-1,1].map(e=>m.add(turn?new V(0,-.42*t*t+e*.34,t):new V(e*.42,.10*t-.55*t*t,t),new V(turn?.4:e*.3,1,.2).normalize(),at(TILE.bansh,.5+e*.5,t),.75+.3*t));if(last)m.quad(last[0],last[1],row[1],row[0]);last=row}}return m.done()})():null
 export const kolapata=here?[kola(TILE.kolaA,1.0),kola(TILE.kolaB,1.45)]:[]
 export const kolarong=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true}):null
-if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge).replace('#include <lights_fragment_end>',through.replace('.045','.09'));clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
+if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge).replace('#include <lights_fragment_end>',through.replace('.045','.09'));clearView(s,'leaf')};kolarong.customProgramCacheKey=()=>'kola'}
 // A whole plant: [leaf, tint, pitch, turn, length, width] about the top of its stem.
 export const kolagach=j=>Array.from({length:11},(_,k)=>{const old=k>8,l=(old?1.25:1.75)+.35*sin(k*3.1+j);return [kolapata[old||k%3===2?1:0],old?0xb89a62:[0x7fae45,0x93bd50,0x6d9c3e][k%3],old?.75+.2*sin(k+j):-1.22+k*.115+.12*sin(k*5+j),k*2.4+j,l,(old?.7:1.15)+.15*sin(k*7+j)]})
 // Undergrowth: a heap of leaves as high as a man, dark inside.
@@ -333,7 +333,7 @@ function sow(s){ // what grows in one square is found out once, when he comes ne
   const y=ask(x,z);if(y===null)continue
   const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.58+.52*lot(x,z,8)):.55+.4*lot(x,z,8)
   spot.position.set(x,y,z);spot.rotation.set(0,lot(x,z,9)*6.3,0);spot.scale.set(kind==='grass'?.8+.5*lot(x,z,3):h,h,kind==='grass'?.8+.5*lot(x,z,3):h);spot.updateMatrix()
-  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(1.02+.30*g+.28*c,.92+.18*g+.14*c,.68+.16*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
+  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.86+.30*g+.28*c,.95+.18*g+.14*c,.66+.16*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
  }
  for(const [x,y,z,wet] of s.shore||[]){const k=.75+.6*lot(x,z,31);spot.position.set(x,y-.06,z);spot.rotation.set(0,lot(x,z,32)*6.3,0);spot.scale.set(k,k,k);spot.updateMatrix();const g=lot(x,z,33);tone.setRGB(.8+.25*g,.8+.2*g,.72+.2*g);out[wet?'pana':'kash'].push([x,z,spot.matrix.clone(),tone.clone()])}
  for(let band=0;band<3;band++)for(let i=0;i<a.length;i+=[15,25,35][band])for(const e of [-1,1]){

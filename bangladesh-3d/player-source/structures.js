@@ -38,7 +38,9 @@ if (typeof document !== "undefined") {
   materials.glow = new T.MeshBasicMaterial({ color: 0xffb765, toneMapped: false });
   // Lit by sun and sky alone, without the reflections the other materials have.
   for (const [k, m] of Object.entries(materials)) if (k !== "glow") m.color.setScalar({ tin: 2.3, wood: 2.1, joinery: 2, clay: 1.75, thatch: 1.7, bera: 1.6, brick: 1.6, plaster: 1.55, limewash: 1.55, metal: 1.6 }[k] || 1.35);
-  for (const k of ["plaster", "limewash", "brick", "tin", "clay"]) purono(materials[k], k);
+  for (const k of ["plaster", "limewash", "brick", "tin", "clay", "thatch"]) purono(materials[k], k);
+  // Low sun drew a pattern like scales on the straw: only its underside throws the shadow.
+  materials.thatch.shadowSide = T.BackSide;
   // Grains of rice and lentils, woven sacking: too fine for a picture, so a pattern.
   const pattern = (m, code) => {
     m.onBeforeCompile = (s) => {
@@ -129,6 +131,38 @@ function dress() {
   for (const x of [-3.52, -1.2, 1.2, 3.52]) laths.push(box(0.12, 2.6, 0.1, x, 1.5, -5.46, 0.28));
   for (const x of [-3.54, 3.54]) laths.push(box(0.1, 2.6, 0.12, x, 1.5, -2.75, 0.28));
   add(["HomeTin", "HomeTinFar", "HomeBera", "HomeBeraFar"], "wood", laths);
+  mudHouse(topOf, box, tube, add);
+}
+
+// The house of mud: the flowers painted by the door have half worn off; straw hangs
+// ragged from the eaves, and split bamboo holds the roof down against the storms.
+function mudHouse(topOf, box, tube, add) {
+  const lot = (i, k = 0) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  for (const part of units.HomeMud || []) if (part.kind === "paint") {
+    const g = part.g.index ? part.g.toNonIndexed() : part.g, p = g.attributes.position, c = g.attributes.color, keep = { position: [], normal: [], color: [] };
+    for (let i = 0; i < p.count; i += 3) {
+      const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, flower = p.getZ(i) < 0.24 && y > 0.6;
+      const worn = 0.5 + 0.3 * Math.sin(x * 9 + y * 5) + 0.35 * Math.sin(y * 7.3 - x * 3);
+      if (flower && (c.getX(i) > 1.8 * c.getY(i) || lot(i) < 0.18 + 0.6 * worn)) continue;
+      for (let k = i; k < i + 3; k++) {
+        keep.position.push(p.getX(k), p.getY(k), p.getZ(k)); keep.normal.push(g.attributes.normal.getX(k), g.attributes.normal.getY(k), g.attributes.normal.getZ(k));
+        const f = flower ? 0.5 : 1; keep.color.push(c.getX(k) * f, c.getY(k) * f * (flower ? 0.93 : 1), c.getZ(k) * f * (flower ? 0.82 : 1));
+      }
+    }
+    const n = new T.BufferGeometry(); for (const [k, a] of Object.entries(keep)) n.setAttribute(k, new T.Float32BufferAttribute(a, 3)); n.computeBoundingSphere(); part.g = n;
+  }
+  const roof = units.HomeMud?.find((o) => o.kind === "thatch"); if (!roof) return;
+  // Where the roof ends, below: measured on the roof itself.
+  const at = roof.g.attributes.position, low = (x, front) => { let y = 9, z = 0; for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i) - x) < 1.1 && (front ? at.getZ(i) > -1 : at.getZ(i) < -4.5) && at.getY(i) < y + 0.02) { if (at.getY(i) < y - 0.02 || (front ? at.getZ(i) > z : at.getZ(i) < z)) { y = Math.min(y, at.getY(i)); z = at.getZ(i); } } return [y, z]; };
+  const pos = [], nor = [], col = [], uv = [];
+  for (const front of [true, false]) for (let i = 0; i < 760; i++) {
+    const x = -3.96 + 7.92 * (i + lot(i, 1)) / 760, [y, z] = low(Math.max(-3, Math.min(3, x)), front), e = front ? 1 : -1;
+    if (y > 8) continue;
+    const l = 0.03 + 0.12 * lot(i, 2) ** 2, w = 0.004 + 0.009 * lot(i, 3), lean = (lot(i, 4) - 0.5) * 0.09, t = 0.10 + 0.2 * lot(i, 5);
+    pos.push(x - w, y + 0.06, z - 0.01 * e, x + w, y + 0.06, z - 0.01 * e, x + lean, y - l, z + 0.05 * e * lot(i, 6)); for (let k = 0; k < 3; k++) { nor.push(0, 0.5, 0.86 * e); col.push(t, t * 0.86, t * 0.62); uv.push(0, 0); }
+  }
+  const fringe = new T.BufferGeometry(); fringe.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); fringe.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); fringe.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  fringe.computeBoundingSphere(); units.HomeMud.push({ g: fringe, kind: "paint" });
 }
 
 // ---- the village's houses and shops ---------------------------------------
