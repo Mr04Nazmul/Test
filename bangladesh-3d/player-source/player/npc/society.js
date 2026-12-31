@@ -164,7 +164,7 @@ export function society(world){
   out.stats.thought++;m.ease(dt);m.age_()
   for(const e of out.events)if(now()-e.t<6&&!e.seen.has(m.id)){if(hypot(e.x-m.x,e.z-m.z)>max(e.loud,26)){if(now()-e.t>4)e.seen.add(m.id);continue}notice(m,e)}
   const P=world.player?.()
-  if(P&&m.lod<2){const d=hypot(P.x-m.x,P.z-m.z),was=m.beside;m.beside=d<3.2&&Math.abs((P.y??m.y)-m.y)<1.6;if(m.beside&&!was&&now()>(m.greeted||-1)&&m.fsm.state!=='sleeping'&&(m.doing()?.pri??0)<4){m.greeted=now()+240;m.remember('met',{who:'player',weight:.2});world.greet?.(m,m.recognise(P),m.opinion('player'))}
+  if(P&&m.lod<2){const d=hypot(P.x-m.x,P.z-m.z),was=m.beside;m.beside=d<3.2&&Math.abs((P.y??m.y)-m.y)<1.6;if(m.beside&&(!was||world.asked?.(m))&&now()>(m.greeted||-1)&&m.fsm.state!=='sleeping'&&(m.doing()?.pri??0)<4&&(world.asked?.(m)??true)){m.greeted=now()+240;m.remember('met',{who:'player',weight:.2});world.greet?.(m,m.recognise(P),m.opinion('player'))}
    if(d<7&&P.fighting&&!m.has('react')&&(m.wary||0)<now()){m.wary=now()+15;notice(m,{kind:'danger',...EVENTS.danger,danger:.6,who:'player',x:P.x,z:P.z,t:now(),seen:new Set()})}}
   if(m.lod<2&&(m.doing()?.pri??0)<2&&m.fsm.state!=='sleeping'&&now()>(m.social||0)&&!m.frozen){m.social=now()+14+30*m.seed();let b=null,s=.45;grid.near(m.x,m.z,5,o=>{if(o===m||o.lod>1||(o.doing()?.pri??0)>1||o.fsm.state==='sleeping'||Math.abs(o.y-m.y)>1)return;const k=m.recognise(o);const v=(k==='family'?.75:k==='friend'?.7:k==='enemy'?-1:.3)*(.5+m.traits.warmth);if(v>s){s=v;b=o}});if(b&&(m.seat==null)&&(b.seat==null))out.chat(m,b);else if(b&&(world.quiet?.(m)??true))out.say(m,out.topic?.(m,b))}
   m.think?.(dt);if(!m.frozen)plan(m)

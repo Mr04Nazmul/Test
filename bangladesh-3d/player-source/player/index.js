@@ -2,6 +2,7 @@ import {asides} from './aside.js'
 import {instinct} from './instinct.js'
 import {melee} from './melee.js'
 import {danger} from './danger'
+import {attention} from './attention.js'
 import {wrecks} from '../transport/wreck.js'
 import {runover} from './runover'
 import {voices} from './voice'
@@ -94,7 +95,7 @@ export async function start({scene,cam,canvas,bank}){
  const man=await actor(scene,ph,s)
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
- s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
+ s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.attention=attention(s);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
  ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
@@ -117,7 +118,7 @@ export async function start({scene,cam,canvas,bank}){
   ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0);ph.onRoad=onRoad;ph.aside=asides(ph)}
  ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,bank,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
  // Those who live round the mosques, and their day.
- const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},tier:window.terrainQuality?.current??1});ph.village=village
+ const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},night:()=>c.life.night(),tier:window.terrainQuality?.current??1});ph.village=village
  const visit=ph.visit=(await import('./village/visit.js')).visits({scene,ph,s,cam,man,village,school,now:second,tell:c.tell})
  const fares_=ph.fares=(await import('./village/fares.js')).fares({scene,ph,s,cam,school,height,road:roadLevel,night:()=>c.life.night(),tier:window.terrainQuality?.current??1})
  const politics=ph.politics=await (await import('./politics/index.js')).politics({scene,ph,s,c,cam,ui,man,people,school,village,fares:fares_,manor,now:second,setNow:setSecond,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z)),tier:window.terrainQuality?.current??1})
@@ -160,7 +161,7 @@ export async function start({scene,cam,canvas,bank}){
   if(s.stop){s.stop.t-=dt;const k=s.stop.k;if(s.stop.t<=0)s.stop=null;dt*=k}
   if(orbit(dt)){sight.value.x=0;politics.update(dt);school.update(dt);village.update(dt);return}
   if(!manual)ui.read(dt)
-  ph.danger.tick(dt)
+  ph.danger.tick(dt);ph.attention.tick(dt)
   // Drawn between the last two steps of the world, so that it glides.
   seated?.();seated=null
   const part=c.update(dt);c.glass.show(manual?1:part)

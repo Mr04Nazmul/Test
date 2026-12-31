@@ -34,7 +34,10 @@ export async function politics(G){
   say(m,line){if(!line)return;const k=out.B.actor(m)?.id??out.B.lo.get(m)??m,v=s.voice?.say(k,voice(m),line,()=>out.B.at(m),m.id==='motaleb'?.92:1);out.said?.(m,line,v)},
   step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:(m,f,e)=>out.fights.fight(m,f,e),quiet(m,o){/* who was just asked may answer */if(o&&out.asked?.[0]===o&&time-out.asked[1]<9){out.asked=null;return true}if(!s.voice?.quiet||hypot(m.x-s.p.x,m.z-s.p.z)>12)return false;s.voice.aired();out.asked=[m,time];return true},defend:(m,e)=>out.alarm.join(m,e),routine:(m,t)=>out.life.routine(m,t),
   open:(m,x,z)=>m.lod===2||ph.ways.level(Math.round(x*2),Math.round(z*2),2)>=0,
-  greet(m,kind,opinion){if(m.frozen||m.inCar||m.seat&&m.id!=='mofiz')return;if(out.greet?.(m,kind,opinion))return;if(!s.voice?.quiet)return;s.voice.aired();const l=opinion<.25&&m.has?'এই লোকটা ভালো না, খালি মারামারি করে।':opinion>.62?'আপনি মানুষটা ভালো ভাই!':'আসসালামু আলাইকুম!';S.say(m,l);if((m.doing()?.pri??0)<2)m.order({name:'greet',pri:2.6,*run(){m.face=Math.atan2(s.p.x-m.x,s.p.z-m.z);m.clip=opinion<.25?'angry':'salam';yield*S.wait(2);m.clip=null;m.face=undefined}})},
+  // He notices who comes up to him, not everybody who goes by; a friend, or one
+  // who has something against him, speaks first now and then.
+  asked(m){if(ph.attention.spoken(m.x,m.z,m.y,2.1))return true;const l=m.opinion('player');return(l>.62||l<.25)&&ph.attention.hello()},
+  greet(m,kind,opinion){if(m.frozen||m.inCar||m.seat&&m.id!=='mofiz')return;if(out.greet?.(m,kind,opinion))return;if(!s.voice?.quiet)return;s.voice.aired();const l=opinion<.25&&m.has?'এই লোকটা ভালো না, খালি মারামারি করে।':opinion>.62?'আপনি মানুষটা ভালো ভাই!':'আসসালামু আলাইকুম!';S.say(m,l);if((m.doing()?.pri??0)<2)m.order({name:'greet',pri:2.6,*run(){m.face=Math.atan2(s.p.x-m.x,s.p.z-m.z);m.clip=opinion<.25?'angry':opinion>.62?'salam':'talk';yield*S.wait(2);m.clip=null;m.face=undefined}})},
   onRoad:(x,z)=>!!ph.onRoad?.(x,z),
   aside(m,at=m,ahead){return m.lod===2&&m.range>120?null:ph.aside?.({x:at.x,y:m.y||2,z:at.z},{from:ahead?undefined:m,taken:(x,z)=>{let n=false;S.grid.near(x,z,.85,o=>{if(o!==m&&!o.inside&&!o.inCar)n=true});return n||hypot(x-s.p.x,z-s.p.z)<.9}})},
   unstick(m,to){if(!m.shown){m.x=to.x;m.z=to.z;if(to.y)m.y=to.y}},budget:[10,16,22,28,34][tier]??20})

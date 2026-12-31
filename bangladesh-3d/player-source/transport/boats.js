@@ -166,7 +166,8 @@ export function boats(scene, ph, s, man) {
     let best = 3.5,
       found;
     for (const b of fleet) {
-      if (speed(b) > 0.65) continue;
+      // Somebody works in it.
+      if (b.crew || speed(b) > 0.65) continue;
       const at = b.point(0, 0.25, -1.94);
       const rel = s.p
         .clone()
@@ -318,6 +319,7 @@ export function boats(scene, ph, s, man) {
     const seated = mode === "pilot" || mode === "stop",
       moving = mode === "enter" || mode === "exit";
     for (const b of fleet) {
+      if (b.crew) continue;
       if (b !== boat && s.p.distanceToSquared(b.body.translation()) > 28 ** 2) {
         if (!b.body.isSleeping()) b.body.sleep();
         continue;

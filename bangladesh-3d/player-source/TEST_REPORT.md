@@ -101,3 +101,16 @@ The counter "মারামারি ৪/৮" is gone; when two more would brin
 | draw calls of a frame with shadows, bazaar, four directions | 1113, 1108, 858, 1139 | 909, 1057, 730, 1066, the same picture |
 
 `check-buildings all`, all six parts: no wall, cut or gap found. Frames per second were not measured on a phone.
+
+## Life goes on without him
+
+`node check-life.mjs <url> [greet|river|pass]`; the build before it fails all three.
+
+| Group | Before | After |
+| --- | --- | --- |
+| greet: close past 24 people | 13 salams, 23 turned to him | none; whoever he stands before and looks at still answers |
+| pass: another easybike drives past his own, 8 ways | 5 times left without driver and brakes, as after a crash | never |
+| river | empty boats | two boatmen row up and down about 60 m, four boats and five men on the bank fish; nobody at night |
+
+In 16 passes, some of them head-on with the gas down, the old build tipped a vehicle to 80 degrees; now 19 at most. A vehicle that is held up for 14 s lets its passengers off, turns round and goes on. Drivers, passengers and rickshaw pullers have different heads, beards and clothes. The player stands with the feet under the hips and the arms beside the body.
+All other checks passed. Frames per second were not measured on a phone.

@@ -245,6 +245,9 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    return say(p,l)
   }
   const n=p.nature,d=gap(p),calm=busy()<3&&me.speed<2.2&&!s.riding&&!s.strike
+  // Who only walks by is nobody's business: he has to come up to them, but now
+  // and then one comes by himself.
+  if(!ph.attention.spoken(p.px,p.pz,p.ground)&&!(n!=='shy'&&d<3.6&&ph.attention.hello())){p.seen=now()+.6;return false}
   p.seen=now()+50+share(p.a.i,floor(now()))*60
   if(p.a.seller)return false
   if(n==='teacher'||n==='strict'){if(d<3.4&&!p.leg.seat)return say(p,pick(LINES[n]));p.seen=now()+4;return false}
