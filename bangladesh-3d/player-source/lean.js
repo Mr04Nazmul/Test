@@ -42,6 +42,23 @@ T.Texture.prototype.copy = function (from) {
   from.source.userData = { shared: true };
   return copy.call(this, from);
 };
+// On a phone what lies on people, carts and cars is made smaller at the moment it
+// is first drawn: colours 1024 points at most, bumps and gloss 512.
+function fit(t, most) {
+  const { source } = t; let data = source.data, asked = false;
+  if (!phone || !(data instanceof HTMLImageElement) || source.fitted) return;
+  source.fitted = true;
+  Object.defineProperty(source, "data", { configurable: true, get() {
+    if (!asked && data?.naturalWidth) {
+      asked = true; const k = most / Math.max(data.naturalWidth, data.naturalHeight);
+      if (k < 1) {
+        const c = document.createElement("canvas"); c.width = Math.round(data.naturalWidth * k); c.height = Math.round(data.naturalHeight * k);
+        c.getContext("2d").drawImage(data, 0, 0, c.width, c.height); data = c;
+      }
+    }
+    return data;
+  }, set(v) { if (data instanceof HTMLCanvasElement && !v?.data) data.width = data.height = 1; data = v; } });
+}
 function once(t) {
   if (!(t.image instanceof HTMLImageElement) || t.onUpdate) return;
   t.onUpdate = () => {
@@ -65,7 +82,7 @@ GLTFLoader.prototype.parse = function (data, path, done, failed) {
     const { parser } = gltf, file = parser?.extensions?.KHR_binary_glTF;
     if (file) file.body = null;
     for (const s of gltf.scenes) s.traverse((o) => {
-      for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture) once(v);
+      for (const m of [o.material].flat()) if (m) for (const [k, v] of Object.entries(m)) if (v?.isTexture) { once(v); fit(v, /^(map|emissiveMap)$/.test(k) ? 1024 : 512); }
     });
     parser?.cache?.removeAll();
     done(gltf);

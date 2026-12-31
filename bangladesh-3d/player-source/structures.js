@@ -3,14 +3,14 @@ import owners from './televisions.json';
 // meshes, one per material, drawn as instances and streamed round the camera.
 import * as T from "three";
 import { purono } from "./purono.js";
-import { phone } from "./lean.js";
+import { phone, shared } from "./lean.js";
 import { glance } from "./sight.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const V = T.Vector3, texture = (url, ...rep) => {
-  const map = new T.TextureLoader().load(url);
+  const map = shared(new T.TextureLoader().load(url), url + " unturned");
   map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = 4;
   map.flipY = false;
   return map;

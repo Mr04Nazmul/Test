@@ -1,3 +1,4 @@
+import {shared} from '../lean.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -37,7 +38,7 @@ export function sign(g,text,x,y,z,w,h,angle=0){
 export function station(scene,world){
  const g=new T.Group();scene.add(g);g.position.set(102,2,87)
  const yard=paint(0xb39c82).clone()
- yard.map=new T.TextureLoader().load('./market/brickc.jpg')
+ yard.map=shared(new T.TextureLoader().load('./market/brickc.jpg'),'./market/brickc.jpg');yard.map.wrapS=yard.map.wrapT=T.RepeatWrapping;yard.map.anisotropy=4
  yard.map.colorSpace=T.SRGBColorSpace
  yard.map.wrapS=yard.map.wrapT=T.RepeatWrapping;yard.map.repeat.set(2.6,2.2);yard.map.anisotropy=8
  const plaster=paint(cream).clone()

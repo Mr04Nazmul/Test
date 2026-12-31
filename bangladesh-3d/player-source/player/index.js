@@ -1,3 +1,4 @@
+import {shared} from '../lean.js'
 import {asides} from './aside.js'
 import {instinct} from './instinct.js'
 import {melee} from './melee.js'
@@ -43,7 +44,7 @@ function props(scene,man,s,c){
  const box=(p,m,x,y,z,w,h,d)=>make(p,new T.BoxGeometry(w,h,d),m,x,y,z)
  scene.add(beam,beam.target)
 const crate=new T.Group();scene.add(crate)
- const grain=new T.TextureLoader().load('./village/wood.jpg');grain.colorSpace=T.SRGBColorSpace;grain.wrapS=grain.wrapT=T.RepeatWrapping
+ const grain=shared(new T.TextureLoader().load('./village/wood.jpg'),'./village/wood.jpg unturned');grain.flipY=false;grain.anisotropy=4;grain.colorSpace=T.SRGBColorSpace;grain.wrapS=grain.wrapT=T.RepeatWrapping
  const slat=mat(0xc9b9a2),batten=mat(0x9a8872);slat.map=batten.map=grain;slat.roughness=batten.roughness=.92
  for(let i=0;i<5;i++)box(crate,slat,0,-.166+i*.083,0,.46,.078,.46)
  for(let x of [-.174,.174])box(crate,batten,x,0,0,.052,.429,.47)

@@ -198,7 +198,7 @@ function scanned(id,low){
  const foot=K.size[1]*(name==='aam'?.36:name==='koroi'?.27:.3);for(let i=C.length;i--;)if(C[i].y<foot)C.splice(i,1)
  boughs(w,P,I,q,find,trunk,C,K.size[1],low)
  // Where one great limb came out of the scan broken in two it is mended.
- if(name==='koroi'){w.limb([[-1.25,3.95,-.18,.34],[-1.7,4.45,-.02,.35],[-2.12,4.9,.12,.34],[-2.5,5.35,.18,.31],[-2.9,5.85,.2,.26]],low?5:9,0,.95);w.limb([[.15,4.6,-.45,.24],[-.35,5.0,-1.4,.20],[-.95,5.36,-2.6,.17],[-1.45,5.49,-3.6,.15],[-1.5,5.5,-4.1,.13]],low?5:8,0,.95)}
+ if(name==='koroi'){w.limb([[-1.25,3.95,-.18,.34],[-1.7,4.45,-.02,.35],[-2.12,4.9,.12,.34],[-2.5,5.35,.18,.31],[-2.9,5.85,.2,.26]],low?5:9,0,.95);w.limb([[.15,4.6,-.45,.24],[-.35,5.0,-1.4,.20],[-.95,5.36,-2.6,.17],[-1.45,5.49,-3.6,.15],[-1.5,5.5,-4.1,.13]],low?5:8,0,.95);w.limb([[-2.3,5.12,.3,.24],[-2.85,5.72,.26,.22],[-3.3,6.3,.12,.18],[-3.62,6.85,.08,.16],[-3.95,7.4,0,.12]],low?5:8,0,.95)}
  const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
  const step=low?1.5:1,size=half*2*(low?1.42:1.12)
  for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.5+r()*.7,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()

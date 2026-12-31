@@ -1,7 +1,7 @@
 import {khosha} from './purono.js'
 import { indirect } from "./lighting.js";
 import * as T from "three";
-import { grey } from "./lean.js";
+import { grey, shared } from "./lean.js";
 import {SIZE,measured} from "./film.js";
 const V = T.Vector3,
   { sin, cos, PI } = Math;
@@ -13,7 +13,7 @@ const load = new T.TextureLoader(),
 let baked;
 const maps = [];
 function texture(name, color = false) {
-  let t = load.load("./market/" + name + ".jpg");
+  let t = shared(load.load("./market/" + name + ".jpg"), "./market/" + name + ".jpg");
   t.wrapS = t.wrapT = T.RepeatWrapping;
   if (color) t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 4;
