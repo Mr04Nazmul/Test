@@ -33,6 +33,7 @@ const COATS = {
   union: { wall: 0xecd3a6, trim: 0xf5ead2, shut: 0x5a3a26, m: rangin(0x9a4632, 2.32, 0.95, 99) },
 };
 const GRASS = [[1.0, 1.02, 0.7], [0.9, 1.0, 0.62], [1.2, 1.04, 0.8]].map((c) => new T.Color().setRGB(...c));
+const SPARED = [[1.55, 1.5, 1.0], [1.3, 1.4, 0.85], [1.75, 1.55, 1.1]].map((c) => new T.Color().setRGB(...c));
 const steel = paint;
 let wallM = COATS.high.m, coat = COATS.high;
 const wear = (c) => { coat = c; wallM = c.m; };
@@ -355,6 +356,15 @@ export function civic(
     box(lime, 0xcfc6b2, 0, 0.5, -d, 2 * w, 1.14, 0.25);
     box(lime, 0x9c9584, 0, 1.09, -d, 2 * w, 0.08, 0.35);
     for (let n = -w; n <= w; n += 3.5) box(lime, 0xb9b09c, n, 0.58, -d, 0.34, 1.3, 0.37);
+    // Nobody mows along the foot of the wall.
+    const luck = (k) => { const v = sin(k * 57.31 + w * 3) * 43758.5; return v - Math.floor(v); };
+    const tuft = (x, z, n) => {
+      const k = luck(n) * (0.75 + 0.45 * sin(n * 0.23)); if (k < 0.38 || !turf) return;
+      const q = 0.34 + 0.6 * luck(n + 400); put(turf, agacha, GRASS[n % 3], x, 0.02, z, q, q * (0.7 + 0.8 * k), q, 0, n * 2.4);
+    };
+    let n = 0;
+    for (let z = -d + 0.4; z < d; z += 0.62) for (const s of [-1, 1]) tuft(s * (w - 0.35 - 0.5 * luck(n + 90)), z, n++);
+    for (let x = -w + 0.4; x < w; x += 0.62) for (const s of [-1, 1]) if (s < 0 || Math.abs(x) > 3.2) tuft(x, s * (d - 0.4 - 0.5 * luck(n + 90)), n++);
   }
   // Grass creeps in over the edges of a path.
   function fringe(half, from, to) {
@@ -585,6 +595,13 @@ export function civic(
       column(-8, 0, 11, 7.5, 0.073, 0xb2b3a8, iron);
       hoist(scene, new T.Vector3(-8, 7.4, 11).applyMatrix4(parent));
       let Z = high ? 44 : 29;
+      // Tufts the ball and the feet have spared: more of them the further from the game.
+      for (let n = 0; turf && n < (high ? 620 : 260); n++) {
+        const lot = (k) => { const v = sin(n * 12.99 + k * 78.23) * 43758.5; return v - Math.floor(v); };
+        const x = (lot(1) - 0.5) * (b.width - 6), z = Z + (lot(2) - 0.42) * 38, far = Math.hypot(x / (high ? 17 : 10), (z - Z) / 11);
+        if (Math.abs(x) < 2.6 || z > b.depth / 2 - 2 - d || lot(3) > far * far * 0.75 || 0.5 + 0.5 * sin(x * 0.37 + 2 * sin(z * 0.21)) < lot(4) * 0.8) continue;
+        const q = 0.3 + 0.5 * lot(5); put(turf, agacha, SPARED[n % 3], x, 0.02, z, q * 1.15, q * 0.7, q * 1.15, 0, n);
+      }
       for (let s of [-1, 1]) {
         let X = s * (w / 2 - 3);
         for (let j of [-1, 1])

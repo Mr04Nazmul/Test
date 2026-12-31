@@ -92,7 +92,7 @@ sky.frustumCulled = false;
 // next village, blue in the haze (not from high up: there the land is seen to end before it). It stands behind everything that is built.
 const bon=new T.TextureLoader().load('./bon.webp');bon.colorSpace=T.SRGBColorSpace;bon.wrapS=T.RepeatWrapping;bon.anisotropy=4
 const dik=new T.Mesh(new T.CylinderGeometry(2600,2600,1,72,1,true).translate(0,.5,0),new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,uniforms:{...uniforms,bon:{value:bon}},
- vertexShader:`varying vec2 at;varying float up;void main(){at=vec2(uv.x*7.,uv.y);float a=uv.x*6.2831853;up=smoothstep(16.,7.,cameraPosition.y);
+ vertexShader:`varying vec2 at;varying float up;void main(){at=vec2(uv.x*7.,uv.y);float a=uv.x*6.2831853;up=smoothstep(9.,5.5,cameraPosition.y);
   vec3 p=vec3(position.x+cameraPosition.x,cameraPosition.y-22.+position.y*(150.+34.*sin(a*3.+1.)+22.*sin(a*8.)),position.z+cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
  fragmentShader:`uniform sampler2D bon;uniform vec3 haze,lightCol,sunDir;uniform float power,dull,wet;varying vec2 at;varying float up;
  void main(){vec4 t=texture2D(bon,at);float a=smoothstep(.25,.6,t.a)*up;if(a<.02)discard;
@@ -257,7 +257,7 @@ water.name = "surface";
 sky.name = "atmosphere";
 scene.add(sheet);scene.add(water);
 export const climates = {
-  Sunset: [0.076, 0xffbf74, 5, 0xd6a164, 0x9b8474, 0.0098, 0.38, 0.5],
+  Sunset: [0.105, 0xffb978, 5.2, 0xe3ae83, 0x7484ad, 0.0040, 0.74, 0.2],
   Daylight: [0.78, 0xfff1d8, 4.7, 0xccd9de, 0x3d74b8, 0.0021, 0.36, 0.03],
   Sunrise: [0.11, 0xffd9a2, 2.6, 0xe2d3b2, 0xb3b6b0, 0.012, 0.43, 0.8],
   Fog: [0.28, 0xfff0dc, 1.2, 0xc4cdd3, 0xa3b1bc, 0.019, 0.5, 0.9],
@@ -325,7 +325,7 @@ export function climate(name) {
   uniforms.zenith.value.set(z);
   uniforms.lightCol.value.set(c);
   uniforms.power.value = b * 2;
-  scene.fog = new T.FogExp2(name === "Sunset" ? 0xc2a27c : f, d);
+  scene.fog = new T.FogExp2(name === "Sunset" ? 0xcfaa8c : f, d);
 }
 climate(weather);
 const toSun = new V(), across = new V(), along = new V(), nudge = new V();

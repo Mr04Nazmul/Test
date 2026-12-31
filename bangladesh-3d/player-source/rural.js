@@ -157,10 +157,12 @@ export function yard(src) {
   #include <map_fragment>
   vec3 fine=texture2D(map,groundXZ*1.4).rgb;
   float mask=abs(localEdge.x)+.075*(fine.r-.26)+.024*sin(groundXZ.x*3.+groundXZ.y*2.)+.03*sin(groundXZ.x*.9-groundXZ.y*1.3)*sin(groundXZ.y*.8+groundXZ.x*.4);
-  if(mask>.482 || localEdge.y>.455+.07*fine.r+.02*sin(groundXZ.x*2.1-groundXZ.y*1.7))discard;
+  // The edge frays: bays metres wide, and crumbs where earth and grass meet.
+  float bay=texture2D(map,groundXZ*.043+.3).r,crumb=texture2D(map,groundXZ*.61).g;mask+=.34*clamp(bay-.13,0.,.30)+.05*sin(groundXZ.x*1.3+groundXZ.y*.7);float endwise=abs(localEdge.y)+.20*clamp(bay-.13,0.,.30);
+  if(mask+.26*(crumb-.22)>.462 || endwise+.12*(crumb-.22)>.49 || localEdge.y>.455+.07*fine.r+.02*sin(groundXZ.x*2.1-groundXZ.y*1.7))discard;
   float trail=abs(abs(localEdge.x+.017*sin(groundXZ.y+groundXZ.x))-.245);
-  diffuseColor.rgb*=vec3(.98,.92,.84)*(.70+fine.g*.75+.16*smoothstep(.012,.064,trail));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.14,.07),.69*smoothstep(.34,.48,mask));`,
+  diffuseColor.rgb*=vec3(.90,.90,.86)*(.74+fine.g*.75+.16*smoothstep(.012,.064,trail));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.14,.07),.69*smoothstep(.36,.50,mask)*.6);`,
       );
   };
   return m;

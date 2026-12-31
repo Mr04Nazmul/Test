@@ -201,6 +201,19 @@ function field(x, z) {
   ];
 }
 const shadeField=handOver(canopy())
+// The school yards where football is played (the posts stand in civic.js): worn to the
+// earth before the goals and in the middle, a track along the edge, what is left of the
+// chalk. x: how worn, y: chalk.
+const pitches=layout.buildings.filter(b=>b.type==='secondary'||b.type==='primary').map(b=>{const high=b.type==='secondary',a=b.rotation*PI/180;return{x:b.x,z:b.z,c:Math.cos(a),s:Math.sin(a),half:high?15:9,at:high?18:13}})
+const yardCode=()=>`vec2 yard(vec2 p,sampler2D g){vec2 o=vec2(0.);vec2 q;float n=texture2D(g,p*.061).r,m=texture2D(g,p*.27).g;${pitches.map(y=>`
+ q=p-vec2(${y.x.toFixed(3)},${y.z.toFixed(3)});q=vec2(q.x*${y.c.toFixed(5)}-q.y*${y.s.toFixed(5)},q.x*${y.s.toFixed(5)}+q.y*${y.c.toFixed(5)}-${y.at.toFixed(1)});
+ if(abs(q.x)<${(y.half+7).toFixed(1)}&&abs(q.y)<17.){float X=abs(q.x)-${y.half.toFixed(1)},e=length(vec2((X+1.6)/3.4,q.y/4.2)),mid=length(q/vec2(5.5,4.));
+  float run=1.-smoothstep(.3,1.3,abs(abs(q.y)-10.6+1.2*(n-.5)));
+  o.x=max(o.x,max(max(1.-smoothstep(.45,1.15,e+.8*(n-.5)),.85*(1.-smoothstep(.3,1.1,mid+.9*(n-.5)))),.6*run*smoothstep(.35,.6,n+.2*m)));
+  float side=min(abs(X),abs(abs(q.y)-9.)),in1=step(X,.06)*step(abs(q.y),9.06);side=min(side,abs(length(q)-2.6));side=min(side,abs(q.x));
+  o.y=max(o.y,in1*(1.-smoothstep(.035,.075,side))*smoothstep(.40,.62,m*.6+n*.5));}`).join('')}
+ return o;}
+`
 grass.vertexColors = true;
 grass.onBeforeCompile = (s) => {
   s.vertexShader='varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nland=position;')
@@ -211,7 +224,7 @@ grass.onBeforeCompile = (s) => {
   s.uniforms.bed = { value: mud.map };
   s.uniforms.dirt = { value: soil.map };
   s.fragmentShader =
-    "varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,lota,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
+    yardCode()+"varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,lota,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
     s.fragmentShader
       .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv*1.3),max(vColor.r,1.-thick)),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))')+'\nnormal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));')
       .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),vec4(.93),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.5,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
@@ -235,6 +248,7 @@ grass.onBeforeCompile = (s) => {
   vec3 clod=texture2D(dirt,land.xz*.43).rgb;float blade=dot(lawn,vec3(.3,.6,.1));
   float bare=smoothstep(.60,.68,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.30+.35*ao+.22*vColor.r+.42*gateGround(land.xz)-1.1*(blade-.09)+.25*(clod.g-.3))*dryLand;
   diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.86,.79,.69)*(.55+.75*lie.x)*(1.-.45*ao),bare*.88*low*(1.-.75*thick));
+  vec2 play=yard(land.xz,grainMap);diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.90,.80,.67)*(.62+.6*lie.x),play.x*.9*low);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.39,.34),play.y*.55*low);
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,

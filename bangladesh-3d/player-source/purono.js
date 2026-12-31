@@ -16,6 +16,9 @@ const PLASTER=`
  c*=1.-.30*clamp(streak,0.,1.);
  float damp=1.-smoothstep(.12,.42+1.5*far.r+.5*k.g,up);c=mix(c,c*vec3(.50,.53,.38),damp*.9);
  c=mix(c,vec3(.10,.115,.05)*(.6+1.4*lum),(1.-smoothstep(.0,.34+.6*k.r,up))*.55);
+  // A flat roof: raw cement, black where the rain has stood.
+ if(N3.y>.8&&stand.y>2.95){vec3 r1=texture2D(khosha,stand.xz*.17+age).rgb,r2=texture2D(khosha,stand.xz*.63).rgb;
+  c=vec3(.225,.21,.18)*(.45+1.1*r1.g+.9*r2.r);c=mix(c,vec3(.055,.058,.045),.75*smoothstep(.22,.40,r1.r+.35*r2.g-.05));}
  diffuseColor.rgb=c;}`
 const BRICK=`
  {vec2 at=N3.x>N3.z?stand.zy:stand.xy;vec3 far=texture2D(khosha,at*.11+age).rgb;float damp=1.-smoothstep(.1,.5+1.6*far.r,stand.y);

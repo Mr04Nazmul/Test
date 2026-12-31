@@ -48,7 +48,7 @@ if (typeof document !== "undefined") {
     m.customProgramCacheKey = () => code.length + "cloth";
   };
   pattern(materials.grain, "vec2 g=floor(cloth*46.);float n=fract(sin(dot(g,vec2(12.9,78.2)))*43758.5);float f=1.-smoothstep(.2,.9,fwidth(cloth.x*46.));diffuseColor.rgb*=1.+f*(n*.62-.31);");
-  pattern(materials.cloth, "vec2 g=cloth*220.;float f=1.-smoothstep(.2,.7,fwidth(g.x)+fwidth(g.y));diffuseColor.rgb*=1.+f*.16*(sin(g.x*6.283)*sin(g.y*6.283))-.05*sin(cloth.y*31.+sin(cloth.x*9.));");
+  pattern(materials.cloth, "vec2 g=cloth*220.;float f=1.-smoothstep(.2,.7,fwidth(g.x)+fwidth(g.y));diffuseColor.rgb*=1.+f*.16*(sin(g.x*6.283)*sin(g.y*6.283))-.05*sin(cloth.y*31.+sin(cloth.x*9.));{float l=dot(diffuseColor.rgb,vec3(.3,.6,.1)),n=.5+.25*sin(cloth.x*7.3+2.*sin(cloth.y*4.1))+.25*sin(cloth.y*11.+1.7*sin(cloth.x*13.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.08,1.,.86),.24+.26*n)*(.66+.36*n);}");
   new T.FileLoader().setResponseType("json").load("./village/kit.json", (d) => Object.assign(info, d));
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./village/kit.glb", ({ scene }) => {
     scene.updateMatrixWorld(true);
@@ -93,6 +93,35 @@ function dress() {
       for (const x of [-3.7, 3.7]) for (const z of [-5.6, 1.85]) for (const k of [-1, 1]) dark.push(tube(0.012, 0.85, x + k * 0.05, roof + 0.9, z + k * 0.04, [0.2, 0.1, 0.06], 4));
     }
     add([house, house + "Far"], "paint", dark);
+  }
+  // On the shops' roofs lies what keeps the tin down and what nobody took away. All of
+  // it rests on the roof as it is modelled.
+  const ray = new T.Raycaster(), down = new V(0, -1, 0), topOf = (unit, x, z) => {
+    let y = 0;
+    for (const { g, kind } of units[unit] || []) if (kind === "tin" || kind === "plaster") {
+      const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })); ray.set(new V(x, 9, z), down);
+      for (const h of ray.intersectObject(m)) y = Math.max(y, h.point.y);
+    }
+    return y;
+  };
+  for (const shop of ["ShopTin", "ShopBrick"]) {
+    const bamboo = [], loads = [];
+    for (const [z, x, l] of [[-3.3, -0.2, 6.1], [-2.5, 0.3, 5.6], [-0.9, -0.3, 5.9]]) { const y = Math.max(topOf(shop, x - l / 3, z), topOf(shop, x + l / 3, z)); if (y) bamboo.push(tube(0.04, l, 0, 0, 0, [0.3, 0.21, 0.1], 6).rotateZ(Math.PI / 2).rotateY(0.02 * (z + 2)).translate(x, y + 0.045, z)); }
+    for (const [x, z, a] of [[-2.6, -2.9, 0.3], [-1.1, -3.4, 1.2], [0.7, -2.9, 0.1], [2.3, -3.3, 0.7], [-2.1, -0.7, 0.5], [0.2, -0.6, 1.4], [1.9, -1.1, 0.2]]) { const y = topOf(shop, x, z); if (y) loads.push(box(0.25, 0.08, 0.12, x, y + 0.05, z, [0.13, 0.035, 0.02], 0)); }
+    { const x = 1.2, z = -2.75, y = topOf(shop, x, z); if (y) loads.push(new T.TorusGeometry(0.24, 0.085, 7, 16).rotateX(-Math.PI / 2 + 0.33).translate(x, y + 0.1, z)); }
+    for (const g of loads) if (!g.attributes.color) g.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.03), 3));
+    if (bamboo.length) add([shop, shop + "Far"], "wood", bamboo);
+    if (loads.length) add([shop, shop + "Far"], "paint", loads);
+  }
+  {
+    const Y = topOf("ShopPucca", 0.4, -1.4) || 3.1, stuff = [], timber = [], sacks = [];
+    stuff.push(tube(0.5, 0.95, 2.1, Y + 0.78, -2.9, [0.035, 0.037, 0.04], 14), tube(0.18, 0.1, 2.1, Y + 1.3, -2.9, [0.03, 0.03, 0.035], 10));
+    for (const e of [-0.36, 0.36]) stuff.push(box(0.24, 0.3, 1.1, 2.1 + e, Y + 0.15, -2.9, [0.12, 0.035, 0.02]));
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 5 - j; i++) stuff.push(box(0.24, 0.07, 0.115, -2.3 + i * 0.26 + j * 0.12, Y + 0.04 + j * 0.075, -3.1 + 0.02 * ((i * 7 + j) % 3), [0.15 - 0.03 * ((i + j) % 3), 0.042, 0.024]));
+    stuff.push(tube(0.025, 3.6, 0.4, Y + 0.04, -3.45, [0.2, 0.21, 0.2], 6).translate(-0.4, -Y - 0.04, 3.45).rotateZ(Math.PI / 2).translate(0.4, Y + 0.04, -3.45));
+    for (let i = 0; i < 4; i++) timber.push(box(2.3 - 0.2 * i, 0.05, 0.13, -1.3 + 0.1 * i, Y + 0.015 + 0.05 * (i >> 1), -0.75 + 0.17 * (i % 2), 0.2, 0.05 * i));
+    for (const [x, z, a] of [[0.6, -1.9, 0.4], [1.05, -1.75, 1.1], [0.8, -1.5, 0.2]]) sacks.push((() => { const g = new T.SphereGeometry(0.27, 9, 6).scale(1.35, 0.42, 0.8); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.16 * Math.sin(p.getX(i) * 23 + z * 9) * Math.sin(p.getZ(i) * 19 + x * 7); p.setXYZ(i, p.getX(i) * k, Math.max(-0.06, p.getY(i) * k), p.getZ(i) * k); } g.computeVertexNormals(); } g.rotateY(a).translate(x, Y + 0.05, z); g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: g.attributes.position.count * 3 }, (_, i) => [0.115, 0.083, 0.05][i % 3]), 3)); return g; })());
+    add(["ShopPucca", "ShopPuccaFar"], "paint", stuff); add(["ShopPucca", "ShopPuccaFar"], "wood", timber); add(["ShopPucca", "ShopPuccaFar"], "paint", sacks);
   }
   // Tin and bamboo are nailed to a frame that shows outside.
   const laths = [];

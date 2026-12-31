@@ -24,6 +24,13 @@ export const spray=(row,i)=>[i*512,row*512,512,512,2560]
 // Small pictures of leaves lose their edges; what is left is taken for more.
 const edge=`#include <map_fragment>
  {vec2 px=fwidth(vMapUv)*vec2(2048.,1024.);diffuseColor.a*=1.+.28*max(0.,log2(max(px.x,px.y)));}`
+// A spray is flat. Seen from the side it would be a smear, so it is left out then.
+const sidelong=`
+ {vec3 face=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(.10,.34,abs(dot(face,normalize(vViewPosition))));}`
+// Between the leaflets of the feathery sprays (the first and the last row) one sees
+// through: where the picture is dark there is nothing.
+const lace=`
+ if(vMapUv.y>.8||vMapUv.y<.2)diffuseColor.a*=smoothstep(.075,.135,sampledDiffuseColor.g+.45*sampledDiffuseColor.r);`
 // Light also comes through leaves.
 const through=`#include <lights_fragment_end>
  #if NUM_DIR_LIGHTS>0
@@ -37,7 +44,7 @@ const green=(wind,tree,map=sheet,reach=null,sure=.5)=>{
  const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
  m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}if(reach)s.uniforms.reach=reach;s.vertexShader=(tree?'':presses)+(reach?'uniform float reach;\n':'')+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(reach?dwindle(sure):'')+wind)
   if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.42+.34,instanceColor.g*.24+.46,.66);\n#endif')
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',map===dal?edge.replace('1024.','2560.'):edge).replace('#include <lights_fragment_end>',through)
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',(map===dal?edge.replace('1024.','2560.'):edge)+(tree?sidelong+(map===dal?lace:''):'')).replace('#include <lights_fragment_end>',through+(tree?'\nreflectedLight.directDiffuse*=.80;reflectedLight.indirectDiffuse*=1.45;':''))
    // Both sides of a leaf are lit as the crown is, not as the card.
    .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
   clearView(s)}
@@ -205,8 +212,11 @@ function scanned(id,low){
  // Where one great limb came out of the scan broken in two it is mended.
  if(name==='koroi'){w.limb([[-1.25,3.95,-.18,.34],[-1.7,4.45,-.02,.35],[-2.12,4.9,.12,.34],[-2.5,5.35,.18,.31],[-2.9,5.85,.2,.26]],low?5:9,0,.95);w.limb([[.15,4.6,-.45,.24],[-.35,5.0,-1.4,.20],[-.95,5.36,-2.6,.17],[-1.45,5.49,-3.6,.15],[-1.5,5.5,-4.1,.13]],low?5:8,0,.95);w.limb([[-2.3,5.12,.3,.24],[-2.85,5.72,.26,.22],[-3.3,6.3,.12,.18],[-3.62,6.85,.08,.16],[-3.95,7.4,0,.12]],low?5:8,0,.95)}
  const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
- const step=low?1.5:1,size=half*2*(low?1.42:1.12)
- for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.5+r()*.7,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
+ const feathery=name==='koroi',step=low&&!feathery?1.5:1,size=half*2*(low&&!feathery?1.42:1.12)
+ // Close by, the feathery ones are of many small sprays, not of a few great mats.
+ if(feathery)for(let i=0,n=C.length;i<n;i++){const c=C[i],far=1.25*(.5+.5*r()),a=r()*6.28;C.push(new V(c.x+cos(a)*far,c.y+(r()-.35)*.8,c.z+sin(a)*far));if(!low)C.push(new V(c.x-sin(a)*far*.8,c.y+(r()-.35)*.8,c.z+cos(a)*far*.8))}
+ const fine=feathery?low?.84:.66:1
+ for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.5+r()*.7,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*fine*(.8+.4*r()),k=.86+.3*r()
   c.y=max(c.y,foot+abs(y.y)*s*.5) // nor does a spray
   l.card(c,r()<.5?x:x.negate(),y,s,s,spray(row,floor(r()*4)),heart,R,k,rgb)}
  return [w,l]
