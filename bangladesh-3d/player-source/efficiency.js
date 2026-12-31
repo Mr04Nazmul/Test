@@ -46,8 +46,8 @@ export function economy(scene) {
 const small=[];let turn=0,listed=-1e9;const at=new T.Vector3(),seen=new T.Vector3()
 export function tiny(scene,cam,height,now){
   if(now-listed>6){
-    listed=now;const had=new Set(small);small.length=0
-    gather(scene);scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.isBatchedMesh)heavy(o);if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||!o.geometry||o.name==="ground"||o.name==="surface"||o.name==="atmosphere"||o.onBeforeRender!==T.Object3D.prototype.onBeforeRender||o.frustumCulled===false)return;if(!had.has(o)&&o.layers.mask!==1)return;small.push(o)})
+    listed=now;const had=new Set(small);small.length=0;casters.length=0
+    gather(scene);scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.isBatchedMesh){heavy(o);caster(o)}if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isBatchedMesh||!o.geometry||o.name==="ground"||o.name==="surface"||o.name==="atmosphere"||o.onBeforeRender!==T.Object3D.prototype.onBeforeRender||o.frustumCulled===false)return;if(!had.has(o)&&o.layers.mask!==1)return;small.push(o)})
   }
   const n=Math.min(small.length,220),k=height/(2*Math.tan(cam.fov*Math.PI/360));seen.setFromMatrixPosition(cam.matrixWorld)
   for(let i=0;i<n;i++){
@@ -93,7 +93,32 @@ export function onlyNear(cam,reach){
     if(d>reach||!b&&(slim||d>52)&&!lens.intersectsSphere(ball.set(o.position,slim||14))){o.visible=false;away.push(o)}
   }
 }
-export function bringBack(){for(const o of away)o.visible=true;away.length=0}
+export function bringBack(){for(const o of away)o.visible=true;away.length=0;for(const o of unlit)o.castShadow=true;unlit.length=0}
+// Half of what a frame draws in the bazaar is the picture of the shadows, and
+// most of that is people and cycles behind him. One whose shadow cannot fall
+// where he looks is left out of it, and on a phone (`far`) a small one far off.
+const casters=[],unlit=[]
+function caster(o){
+  if(!o.castShadow)return
+  const g=o.geometry;if(!g?.attributes?.position)return
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  if(g.boundingSphere.radius<4)casters.push(o)
+}
+export function fewerShadows(cam,sun,far=Infinity){
+  if(cam.position.y>60)return
+  cam.updateMatrixWorld();lens.setFromProjectionMatrix(both.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  const long=Math.min(16,2.4*Math.sqrt(Math.max(0,1-sun.y*sun.y))/Math.max(.1,sun.y))
+  for(const o of casters){
+    if(!o.castShadow)continue
+    if(o.isSkinnedMesh){const e=o.skeleton.bones[0]?.matrixWorld.elements;if(!e)continue;ball.center.set(e[12],e[13],e[14]);ball.radius=1.5}
+    else ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld)
+    if(ball.radius>4)continue
+    // The higher it is, the further off its shadow lies.
+    const r=ball.radius+long*Math.max(1,(ball.center.y-cam.position.y+3)/2.4),d=ball.center.distanceTo(cam.position)-ball.radius
+    ball.radius=r
+    if(d>far||!lens.intersectsSphere(ball)){o.castShadow=false;unlit.push(o)}
+  }
+}
 // What is hidden need not be told every time where its hundred pieces are. When
 // it is shown again that is done first.
 export function walkOnlyShown(scene){

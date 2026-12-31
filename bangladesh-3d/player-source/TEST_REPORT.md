@@ -90,4 +90,14 @@ Played from first to last by a script that follows the marker and takes what is 
 | street | a fight with one of the chairman's men anywhere: "keep out of the house" | said at the house only; a ban only for blows there or against the family |
 | house | ban, told, apology at the gate | the same |
 
-The counter "মারামারি ৪/৮" is gone; when two more would bring the police it says so. `check-movement upset` fails for a cycle that rolled past its side to the left, in the build before too; tipped by itself on either side it can be set up and ridden.
+The counter "মারামারি ৪/৮" is gone; when two more would bring the police it says so.
+
+## A cycle that lies against him, talk beside the road, shadows
+
+| What | Before | After |
+| --- | --- | --- |
+| cycle dropped on its side, against him or on its head, open road (`check-tipped.mjs`, 12 ways) | 7 set up and ridden at the first press; else held fast, or pushed along up to 7 m | 12 at the first press, and 24 more ways |
+| people of the story standing in the road, bazaar, 150 s | 34 person-seconds, longest 16 s | 8 person-seconds, longest 8 s |
+| draw calls of a frame with shadows, bazaar, four directions | 1113, 1108, 858, 1139 | 909, 1057, 730, 1066, the same picture |
+
+`check-buildings all`, all six parts: no wall, cut or gap found. Frames per second were not measured on a phone.

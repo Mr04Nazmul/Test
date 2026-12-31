@@ -86,8 +86,9 @@ export async function riding(s, ph, man, cart, model, id, local, near, panel, si
     return Math.abs(cart.speed) < 0.16 && (cart.axles.every((w) => w.ground) || Math.hypot(v.x, v.y, v.z) < 0.12);
   };
   // `then`: what he wanted it upright for.
-  function setUp(then) {
-    if (state !== "walk" || s.pushing || !near() || !atRest() || !lift.begin(then)) return false;
+  // `most`: how far from the place meant for it he may be.
+  function setUp(then, most) {
+    if (state !== "walk" || s.pushing || !near(most) || !atRest() || !lift.begin(then)) return false;
     state = "lift";
     return true;
   }

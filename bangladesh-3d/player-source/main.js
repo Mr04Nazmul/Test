@@ -2,8 +2,8 @@ import "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
-import {economy,tiny,asSeen,onlyNear,bringBack,mine,walkOnlyShown} from './efficiency.js'
-import {HAZE} from './sight.js'
+import {economy,tiny,asSeen,onlyNear,bringBack,fewerShadows,mine,walkOnlyShown} from './efficiency.js'
+import {HAZE,sun as sunAt} from './sight.js'
 const params=new URLSearchParams(location.search)
 const transport=params.has('transport')
 const eco=params.has('eco')
@@ -623,6 +623,7 @@ function draw(ms) {
     if (survey) renderPlan(renderer, scene);
     else {
       if (playing) onlyNear(cam, HAZE[now] * (load > q + 1 ? .7 : 1));
+      if (playing && (renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate)) fewerShadows(cam, sunAt.value, now > 1 ? Infinity : load > 1 ? 26 : 38);
       renderer.render(scene, cam);
       bringBack();
     }

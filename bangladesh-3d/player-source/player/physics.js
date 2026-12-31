@@ -216,7 +216,9 @@ export async function physics(scene,p){
  function onBoard(vehicle,z=-.11,takes=true){
   bearer=takes?vehicle:null
   onFoot=false;mounted=vehicle;world.removeCollider(capsule,true);capsule=undefined
-  riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,z).setMass(0),vehicle)
+  // Nobody sits on one that is being set up: a rider's body over the saddle of a
+  // cycle upside down stood in the ground and held it there.
+  riderHull=world.createCollider(R.ColliderDesc.capsule(.18,.22).setTranslation(0,1.38,z).setMass(0).setSensor(!takes),vehicle)
  }
  function offBoard(){
   world.removeCollider(riderHull,true);mounted=riderHull=bearer=null
@@ -287,6 +289,16 @@ export async function physics(scene,p){
   // its brake on does not: he comes to a stop at it.
   const loose=!!known?.heaving||crates.some(b=>{const q=b.translation();return Math.hypot(q.x-p.x,q.z-p.z)<1.1&&Math.abs(q.y-p.y)<1.4})
   actor.controller.setApplyImpulsesToDynamicBodies(loose);control.setApplyImpulsesToDynamicBodies(loose)
+  // A cycle that came down on him is no wall: held fast in it he could not go a
+  // step, whichever way he turned. He gets out from under it.
+  const on=known?.toppled;let free;simulation.beneath=false
+  if(on?.isValid()&&Math.hypot(on.translation().x-p.x,on.translation().z-p.z)<3){
+   const mine=new R.Capsule(h/2-radius,radius-.015),at=new V(p.x,p.y+h/2,p.z);let held=false
+   for(let i=0;i<on.numColliders()&&!held;i++)held=on.collider(i).intersectsShape(mine,at,still)
+   simulation.beneath=held
+   if(held)free=c=>c.parent()?.handle!==on.handle
+  }
+  actor.free=free
   if(intent){
    if(!onFoot){
     actor.reset(capsule,intent.ground)
@@ -296,7 +308,7 @@ export async function physics(scene,p){
    Object.assign(actor.axes,intent)
    result=actor.fixedUpdate(dt,intent.limit)
   }else{
-   control.computeColliderMovement(capsule,delta,undefined,0x0004fffd)
+   control.computeColliderMovement(capsule,delta,undefined,0x0004fffd,free)
    result={d:control.computedMovement(),ground:control.computedGrounded()}
   }
   onFoot=!!intent

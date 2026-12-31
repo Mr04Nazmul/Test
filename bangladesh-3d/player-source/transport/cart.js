@@ -114,7 +114,7 @@ async function unit(scene, s, ph, man, id, offset) {
     releasing = false,
     stopping = false,
     error = 0;
-  function near() {
+  function near(most = 0.37) {
     return (
       s.ground &&
       !s.action &&
@@ -124,7 +124,7 @@ async function unit(scene, s, ph, man, id, offset) {
       !s.seat &&
       !s.short &&
       s.speed < 0.44 &&
-      target().distanceTo(s.p) < (pushing ? 0.66 : 0.37) &&
+      target().distanceTo(s.p) < (pushing ? 0.66 : most) &&
       Math.abs(cart.speed) < 0.16
     );
   }
@@ -511,10 +511,11 @@ export async function manual(scene, s, ph, man, id) {
   function tick(dt, input) {
     if (!current.slot) return null;
     const speed = current.tick(dt, input);
-    // One that falls over against him slides off him, and gives way a little when
-    // he comes to set it up; lying still it stays where it is.
+    // One that falls over against him slides off him. Lying still it stays where it
+    // is, and when he comes to set it up too: he pushed it along before him.
     const fallen = !s.riding && lying(current.cart.body), v = fallen && current.cart.body.linvel();
-    ph.heaving = fallen && (!!approach || Math.hypot(v.x, v.y, v.z) > 0.08);
+    ph.toppled = fallen ? current.cart.body : null;
+    ph.heaving = fallen && !approach && Math.hypot(v.x, v.y, v.z) > 0.08;
     if (!approach) return speed;
     approach -= dt;
     if (
@@ -534,8 +535,9 @@ export async function manual(scene, s, ph, man, id) {
       return speed;
     }
     // He cannot get round to the place meant for it: from where he has got to.
-    if (approach < 6 && lying(current.cart.body) && s.p.distanceTo(current.ride.lift.spot().p) < 1.4 && current.ride.setUp(again)) {
-      approach = 0;
+    // Nor does he wade on through one that lies against him, pushing it along.
+    if ((approach < 6 || ph.beneath) && lying(current.cart.body) && distance(current) < 2) {
+      if (current.ride.setUp(again, 2)) approach = 0;
       return speed;
     }
     const last = !path.length,

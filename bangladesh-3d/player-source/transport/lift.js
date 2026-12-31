@@ -29,14 +29,18 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
     const o = new T.Object3D();
     o.position.copy(cart.body.translation());
     o.quaternion.setFromAxisAngle(up, Math.atan2(f.x, f.z));
-    const floor = ph.floor(o.position.clone(), 0.6, 1.4);
-    if (floor) o.position.y = floor.y;
+    // The ground under it, not its own frame, which is above when it is on its head.
+    const from = o.position.clone().setY(o.position.y + 0.6),
+      floor = ph.world.castRay(new ph.R.Ray(from, new V(0, -1, 0)), 2.6, true, undefined, undefined, ph.capsule, cart.body, (c) => !c.isSensor() && !c.parent());
+    if (floor) o.position.y = from.y - floor.timeOfImpact;
     o.updateMatrixWorld(true);
-    const k = up.clone().applyQuaternion(q).dot(new V(1, 0, 0).applyQuaternion(o.quaternion)) > 0 ? 1 : -1;
     // It may only lean, even on him: then he is close enough where he stands.
     const lean = clamp(upright(cart.body) / 0.5, 0, 1),
       here = o.worldToLocal(s.p.clone()),
-      least = lerp(WHERE, BESIDE, lean);
+      over = up.clone().applyQuaternion(q).dot(new V(1, 0, 0).applyQuaternion(o.quaternion));
+    // On its head it lies to neither side: then the one he is on.
+    const k = (Math.abs(over) < 0.25 && upright(cart.body) < 0 ? here.x : over) > 0 ? 1 : -1;
+    const least = lerp(WHERE, BESIDE, lean);
     const u = Math.abs(here.z) < 0.5 && here.x * k > 0 ? clamp(here.x * k, least, WHERE) : WHERE;
     return { o, k, u, lean };
   }
@@ -68,6 +72,7 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
       from: { p: new V().copy(body.translation()), q: new Q().copy(body.rotation()) },
       to: { p: l.o.position.clone().setY(l.o.position.y + 0.02), q: l.o.quaternion.clone() },
       late: 0,
+      over: 0.3 * smoothstep(-upright(body), 0.05, 0.6),
       hips: track([
         [0, ...start.hips],
         [0.3, u + 0.08, (y + 0.92 + low) / 2, STEP],
@@ -136,6 +141,8 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
     if (m.t < 1.8) {
       const p = m.from.p.clone().lerp(m.to.p, w),
         q = m.from.q.clone().slerp(m.to.q, w);
+      // On its saddle and bars it turns only if it is taken up off them first.
+      p.y += m.over * smoothstep(w, 0, 0.12) * (1 - smoothstep(w, 0.5, 1));
       const by = q.multiply(new Q().copy(b.rotation()).invert());
       if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
       const a = 2 * Math.acos(Math.min(1, by.w)),
