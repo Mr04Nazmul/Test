@@ -3,6 +3,7 @@ import {hourOf,secondOf,FIRST,DAY} from './player/school/clock.js'
 import { ponds, LIMIT } from "./land.js";
 import { rain, rings, wader, waves, daySky } from "./real.js";
 import * as T from "three";
+import { pack, mistCode } from "./mist.js";
 import { sun as sunAt } from "./sight.js";
 import { withoutSpecks } from "./efficiency.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -36,9 +37,10 @@ const uniforms = {
   zenith: { value: new T.Color() },
   lightCol: { value: new T.Color() },
   power: { value: 1 },
+  dull: { value: 0 }, // how far the mist takes the red out of the sky
 };
 const noise = `
-uniform float clock,power;
+uniform float clock,power,dull;
 uniform vec3 sunDir,haze,zenith,lightCol;
 varying vec3 wp;
 float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
@@ -61,7 +63,7 @@ float y=max(0.,d.y),r=length(d-sunDir);
 float air=exp(-y*7.9);
 float glow=exp(-r*4.);
 vec3 c=mix(zenith,haze,air);
-c+=power*vec3(1.,.31,.085)*(.56*glow+.0035/(r*r+.001));
+c+=power*mix(vec3(1.,.31,.085),lightCol*.55,dull)*(.56*glow+.0035/(r*r+.001));
 if(y>.004){
  // Sample the cloud deck at successively higher altitudes, integrating
  // transmittance towards the light through each slab.
@@ -78,7 +80,7 @@ if(y>.004){
   cloudLight+=a*trans*light;
   trans*=1.-a;
  }
- c=c*trans+cloudLight+power*vec3(.82,.16,.039)*exp(-r*3.3)*exp(-y*2.5);
+ c=c*trans+cloudLight+power*mix(vec3(.82,.16,.039),lightCol*.42,dull)*exp(-r*3.3)*exp(-y*2.5);
  c+=power*lightCol*(.0025/(r*r+.0008))*(.23+.77*trans);
  c+=lightCol*power*(1.-smoothstep(.015,.017,r))*(5.+20.*trans);
 }
@@ -113,7 +115,9 @@ let water = new Reflector(lakeMesh, {
 });
 water.rotation.x = -Math.PI / 2;
 const wakes = Array.from({ length: 3 }, () => new T.Vector3());
+const mist = { value: 0 };
 Object.assign(water.material.uniforms, uniforms, {
+  mist,
   mudBed: { value: mud.map },
   wakes: { value: wakes },
   waveMap: { value: waves() },
@@ -156,7 +160,8 @@ void main(){wp=(modelMatrix*vec4(position,1.)).xyz;proj=textureMatrix*vec4(posit
 water.material.fragmentShader =
   noise +
   `
-uniform sampler2D mudBed,waveMap;uniform vec4 rings[12],wader;uniform vec3 wakes[3];uniform sampler2D tDiffuse;varying vec4 proj;
+uniform sampler2D mudBed,waveMap;uniform vec4 rings[12],wader;uniform vec3 wakes[3];uniform sampler2D tDiffuse;varying vec4 proj;uniform float mist;
+${mistCode}
 void main(){
 vec3 d=normalize(cameraPosition-wp);
 float dist=length(wp-cameraPosition);
@@ -223,6 +228,8 @@ if(!(c.r+c.g+c.b>=0.&&c.r+c.g+c.b<1e4))c=vec3(.06,.14,.15)*power;
 gl_FragColor=vec4(c,alpha);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
+// As the fog of everything else, after the tones are set.
+gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(haze,1.)).rgb,mistOver(cameraPosition.y,wp.y,dist,mist));
 }`;
 // Under it a plain sheet of water with a stock material. It is not to be seen
 // while the surface above is drawn; should a phone ever fail at that, there is
@@ -237,14 +244,14 @@ water.name = "surface";
 sky.name = "atmosphere";
 scene.add(sheet);scene.add(water);
 export const climates = {
-  Sunset: [0.076, 0xffc479, 6.2, 0xc49180, 0x424d86, 0.007, 0.35],
-  Daylight: [0.78, 0xfff1d8, 3.1, 0xd4deda, 0x6190bc, 0.007, 0.54],
-  Sunrise: [0.085, 0xffad77, 3, 0xffd4bc, 0x779cc5, 0.011, 0.41],
-  Fog: [0.28, 0xffddb4, 1.4, 0xd2d3c8, 0x97a6aa, 0.026, 0.42],
-  Rain: [0.4, 0xcfdfff, 0.55, 0x87949f, 0x48566b, 0.014, 0.29],
-  Night: [0.26, 0x99bdff, 0.26, 0x243155, 0x05091c, 0.007, 0.036],
+  Sunset: [0.076, 0xffb45e, 6, 0xd9954e, 0x8a6a62, 0.0085, 0.36, 0.35],
+  Daylight: [0.78, 0xfff1d8, 3.1, 0xcfd8d6, 0x6f97b8, 0.0085, 0.54, 0.12],
+  Sunrise: [0.11, 0xffd9a2, 2.6, 0xe6dcc6, 0x9fb0bd, 0.013, 0.43, 0.85],
+  Fog: [0.28, 0xfff0dc, 1.2, 0xcdd3d4, 0xaab4ba, 0.021, 0.5, 0.9],
+  Rain: [0.4, 0xcfdfff, 0.55, 0x7f8c97, 0x48566b, 0.014, 0.29, 0.15],
+  Night: [0.26, 0x9fc0ff, 0.34, 0x2b4270, 0x0a1430, 0.0085, 0.045, 0.35],
 };
-climates.Cloudy=[.43,0xe1e6e6,1.56,0xaabac4,0x82909e,.009,.34]
+climates.Cloudy=[.43,0xe1e6e6,1.56,0xb4c0c4,0x8b98a4,.0105,.36,.25]
 climates.Cycle=[...climates.Daylight]
 export let weather = new URLSearchParams(location.search).has("play") && !location.search.includes('capture') ? "Cycle":"Daylight";
 const stops=[[0,'Daylight'],[.24,'Daylight'],[.36,'Sunset'],[.48,'Night'],[.69,'Night'],[.8,'Sunrise'],[1,'Daylight']]
@@ -267,13 +274,13 @@ function cycle(){
  const t=hour(), i=stops.findIndex(([f])=>f>t)
  const [a,from]=stops[i-1],[b,to]=stops[i],f=T.MathUtils.smoothstep(t,a,b)
  const A=climates[from],B=climates[to],v=climates.Cycle
- for(let j of [0,2,5,6])v[j]=T.MathUtils.lerp(A[j],B[j],f)
+ for(let j of [0,2,5,6,7])v[j]=T.MathUtils.lerp(A[j],B[j],f)
  for(let [col,j] of [[sun.color,1],[uniforms.haze.value,3],[uniforms.zenith.value,4]])col.set(A[j]).lerp(nextTint.set(B[j]),f)
  uniforms.sunDir.value.set(.84*Math.cos(t*Math.PI*2),v[0],-.53*Math.sin(t*Math.PI*2)+.18).normalize()
  const k=dawn.hold?1:1-T.MathUtils.smoothstep(time.value,dawn.from,dawn.from+90)
  if(k>0){
   const D=climates.Sunrise
-  for(const j of [0,2,5,6])v[j]=T.MathUtils.lerp(v[j],D[j],k)
+  for(const j of [0,2,5,6,7])v[j]=T.MathUtils.lerp(v[j],D[j],k)
   for(const [col,j] of [[sun.color,1],[uniforms.haze.value,3],[uniforms.zenith.value,4]])col.lerp(nextTint.set(D[j]),k)
   uniforms.sunDir.value.lerp(early,k).normalize()
  }
@@ -331,7 +338,10 @@ export function sunlight(cam, q) {
   if (rt.width !== w) rt.setSize(w, Math.floor(w * 0.625));
   sun.intensity =
     climates[weather][2] * (1 + 0.035 * Math.sin(time.value * 0.13));
-  scene.fog.density = Math.min(climates[weather][5], 0.36 / Math.max(1, v.y));
+  const lying = climates[weather][7] * (1 - T.MathUtils.smoothstep(v.y, 30, 150));
+  mist.value = Math.round(lying * 64) / 64;
+  uniforms.dull.value = Math.min(1, climates[weather][7] * 1.25);
+  scene.fog.density = pack(Math.min(climates[weather][5], 0.36 / Math.max(1, v.y)), lying);
   sun.target.position
     .copy(v)
     .addScaledVector(cam.getWorldDirection(new V()), 28);

@@ -4,12 +4,14 @@ import {airUniforms,airCode,airFrond} from './wind.js'
 import trees from "./grove.js"
 import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
-import {rise,meadow,tea} from './nature.js'
+import {rise,meadow,tea,clearance} from './nature.js'
+import {verges,streamVerges} from './flora.js'
+import {worn} from './worn.js'
 import {districts,streamDistricts} from './districts.js'
 import {measured} from "./film.js";import {mireCode} from './mire.js';import {grain as cloudy} from './real.js';import {civic} from "./civic.js";import {vendors} from "./vendors.js";import {manageMarket} from "./market.js";
 import {prepareForest,streamForest} from "./forest.js";
 import layout from './layout.json'
-import {ponds,LIMIT,OLD} from './land.js'
+import {ponds,LIMIT,OLD,roads,line,fields} from './land.js'
 import {teaGarden,streamTea} from './tea.js'
 import {teaHouse,streamHouse} from './teahouse.js'
 import {addNetwork} from './network.js'
@@ -213,11 +215,11 @@ grass.onBeforeCompile = (s) => {
       )
       .replace(
         "#include <color_fragment>",
-        `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.8,.78,.51),.32*soilPatch);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
+        `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.62,.6,.38),.32*soilPatch);diffuseColor.rgb*=vec3(.80,.90,.74);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
   float bare=smoothstep(.47,.63,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.38+.35*ao+.22*vColor.r+.30*gateGround(land.xz))*dryLand;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.235,.155)*(.45+1.*lie.x)*(1.-.45*ao),bare*.74*low);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.165,.122,.072)*(.45+1.*lie.x)*(1.-.45*ao),bare*.74*low);
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
@@ -323,6 +325,7 @@ function grid(n, m, sample) {
 
 plants(time);prepareForest(scene,time);let kit;import {makeKit} from './village.js'
 import {settle,streamStructures} from './structures.js'
+import {gram,streamGram} from './gram.js'
 export const smoke=[]
 import {gardens,gardenVisibility} from './landscape.js'
 const fixed=[]
@@ -348,6 +351,8 @@ export function expand(){
  }
  banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
  settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
+ gram(scene,{bank,height})
+ verges(scene,[...roads],line,(x,z)=>bank(x,z)<1.1||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z))
  flush()
  // Thousands of these stand where they are for ever: nobody need ask each of
  // them in every frame whether it has moved.
@@ -377,7 +382,7 @@ export function stream(cam,q,grade=q){
  if(all||!turn){here.copy(cam.position);graded=q}
  meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamStructures(cam,q,scene)
  if(all||turn===1){showBanks(cam.position,q);streamHouse(cam,q);manageMarket(cam,q)}
- if(all||turn===2)gardenVisibility(cam,q)
+ if(all||turn===2){gardenVisibility(cam,q);streamGram(cam,q,night);streamVerges(cam,q)}
  if(!all&&turn!==3)return
  const pos=cam.position,range=Math.max(pos.y*3.6,[102,195,280,360,440][q])
  for(const tile of fixed){
@@ -500,8 +505,10 @@ export function move(t) {
   }
 }
 
-export function lamps(night) {
-  dark.color.set(night ? 0xffaf54 : 0x1d1511);
+let night = false;
+export function lamps(on) {
+  night = on;
+  dark.color.set(on ? 0xffaf54 : 0x1d1511);
 }
 
 // Jetty and riparian plants follow the same bank profile as the terrain.

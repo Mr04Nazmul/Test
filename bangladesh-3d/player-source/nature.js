@@ -4,6 +4,7 @@ import {mire} from './mire.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
+import {turf,herb} from "./flora.js"
 import {press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
 import layout from './layout.json' with {type:'json'}
@@ -63,7 +64,7 @@ export function wear(spots){
  for(const [key,parts] of tiles)if(hit.has(key.slice(0,key.lastIndexOf('/')+1)))for(const o of parts){const a=o.instanceMatrix.array;let n=0;for(let i=0;i<a.length;i+=16)if(bareAt(a[i+12],a[i+14])){none.makeScale(0,0,0).setPosition(a[i+12],a[i+13],a[i+14]).toArray(a,i);n++}if(n)o.instanceMatrix.needsUpdate=true}
 }
 // How much of the grass is left, of what the ground could carry.
-const SPARSE=.24
+const SPARSE=.42
 function tuft(kind){
  const p=[],c=[],index=[]
  for(let i=0;i<(kind===0?13:kind===1?23:11);i++){
@@ -168,12 +169,12 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
   let parts=[]
   groups.forEach((g,k)=>{
    if(!g.length)return
-   const o=new T.InstancedMesh([grasses.Short,grasses.Tall,grasses.Dry][k-7]||botanical[k-3]?.g||shapes[k],botanical[k-3]?.m||mat,g.length)
+   const card=k===0||k>=6&&k<9,o=new T.InstancedMesh(card?turf:[grasses.Short,grasses.Tall,grasses.Dry][k-7]||botanical[k-3]?.g||shapes[k],card?herb:botanical[k-3]?.m||mat,g.length)
    o.name='Meadow '+key;o.layers.set(1);o.receiveShadow=true;o.userData.preserve=true
    g.forEach(([u,h,v,r,a,c,tall],idx)=>{
     tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.scale.y*=tall;tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
+    o.setColorAt(idx,card?color.setRGB(.56+.3*c,.64+.2*c,.46+.16*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
    })
    parts.push(o);scene.add(o)
   })

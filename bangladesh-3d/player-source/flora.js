@@ -1,0 +1,192 @@
+// The trees and the wayside green of a Bangladeshi village: weeping devdaru and
+// willow, date palms (khejur), spreading koroi, krishnachura in flower, mango and
+// trees that stand bare in the cold months. The leaves are photographs of real
+// ones (gachpala.py), the bark is scanned; only how they grow is worked out here.
+import * as T from 'three'
+import {airUniforms,airCode,airTree as swaying,airStalk} from './wind.js'
+import {clearView,liftCode} from './sight.js'
+import {press,presses,trodden,aside,wader} from './real.js'
+// These grow to their own height: no crown is raised on a stretched trunk.
+const airTree=k=>swaying(k).replace(liftCode,'')
+const {sin,cos,PI,min,max,abs,hypot,sqrt,floor}=Math,V=T.Vector3
+const chance=seed=>()=>((seed=Math.imul(seed^seed>>>15,2246822519)+0x9e3779b9|0)>>>0)/4294967296
+// Where things lie in gachpala.webp, in pixels of 2048 x 1024: x, y, width, height.
+export const TILE={twigs:[0,0,256,1024],frond:[256,0,256,1024],leaf:[512,0,512,512],bloom:[512,512,512,512],grass:[1024,0,512,512],bera:[1536,0,512,512],kochu:[1024,512,512,512],ful:[1536,512,512,512]}
+const at=([x,y,w,h],u,v)=>[(x+1.5+u*(w-3))/2048,1-(y+1.5+v*(h-3))/1024] // v from above down
+const load=(id,color=true)=>{const t=new T.TextureLoader().load('./'+id);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
+const here=typeof document!=='undefined'
+export const sheet=here?load('gachpala.webp'):null
+if(sheet)sheet.wrapS=sheet.wrapT=T.ClampToEdgeWrapping
+// Small pictures of leaves lose their edges; what is left is taken for more.
+const edge=`#include <map_fragment>
+ {vec2 px=fwidth(vMapUv)*vec2(2048.,1024.);diffuseColor.a*=1.+.28*max(0.,log2(max(px.x,px.y)));}`
+// Light also comes through leaves.
+const through=`#include <lights_fragment_end>
+ #if NUM_DIR_LIGHTS>0
+ {float s=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
+  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.035+.13*s);}
+ #endif`
+const green=(wind,tree)=>{
+ const m=new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
+ m.onBeforeCompile=s=>{airUniforms(s);if(!tree){s.uniforms.pressed=press;s.uniforms.wader=wader}s.vertexShader=(tree?'':presses)+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)
+  if(tree)s.vertexShader=s.vertexShader.replace('#include <color_vertex>','vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=vec3(instanceColor.r*.45+.42,instanceColor.g*.3+.58,.9);\n#endif')
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge).replace('#include <lights_fragment_end>',through)
+   // Both sides of a leaf are lit as the crown is, not as the card.
+   .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;','float faceDirection = 1.0;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+  clearView(s)}
+ m.customProgramCacheKey=()=>'pata'+wind.length+!!tree;m.userData.preserve=true;return m
+}
+const plainWind=airStalk(.17,1.4)+trodden+aside
+export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null
+// Bamboo fences: the same sheet, but they stand still.
+export const bera=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.5,side:T.DoubleSide}):null
+if(bera)bera.userData.preserve=true
+const wood=(map,nor,key)=>{
+ const m=new T.MeshStandardMaterial({color:key==='a'?0x8d837b:0xb3a596,map:load(map),normalMap:nor?load(nor,false):null,roughness:.93,vertexColors:true})
+ m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader='varying vec2 lime;\n'+airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airTree(0))
+  .replace('#include <color_vertex>','vColor=color;lime=vec2(0.);\n#ifdef USE_INSTANCING_COLOR\nif(instanceColor.r>1.5)lime.x=1.;\n#endif')
+  .replace('#include <project_vertex>','#ifdef USE_INSTANCING\nlime.y=(instanceMatrix*vec4(transformed,1.)).y-instanceMatrix[3].y;\n#endif\n#include <project_vertex>')
+  // By the roads the foot of the trunk is painted, white and a red band above it.
+  s.fragmentShader='varying vec2 lime;\n'+s.fragmentShader.replace('#include <color_fragment>',`float grime=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+   #include <color_fragment>
+   if(lime.x>.5){float up=lime.y+.22*(grime-.2);vec3 coat=mix(vec3(.60,.585,.55),vec3(.36,.045,.04),smoothstep(1.08,1.11,up))*(.55+1.5*grime);
+    diffuseColor.rgb=mix(diffuseColor.rgb,coat,(1.-smoothstep(1.40,1.43,up))*smoothstep(.0,.35,up+.8*grime)*.94);}`)
+  clearView(s)}
+ m.customProgramCacheKey=()=>'chhal'+key;m.userData.preserve=true;return m
+}
+export const bark=here?wood('chhal.jpg','chhal_nor.jpg','a'):null,scales=here?wood('khejur.jpg',null,'b'):null
+const shade=(map,wind,leafy)=>{const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:map?.45:0,side:T.DoubleSide});m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)};m.customProgramCacheKey=()=>'patashade'+leafy;return m}
+export const leafShade=here?shade(sheet,airTree(.05),1):null,woodShade=here?shade(null,airTree(0),0):null
+
+// ---- how they grow ----------------------------------------------------------
+function mesh(){
+ const p=[],n=[],u=[],c=[],ix=[]
+ const add=(P,N,U,k,g=k,b=k)=>{p.push(P.x,P.y,P.z);n.push(N.x,N.y,N.z);u.push(U[0],U[1]);c.push(k,g,b);return p.length/3-1}
+ return {p,add,quad(a,b,d,e){ix.push(a,b,d,a,d,e)},
+  // A limb along points, each [x, y, z, radius]. The foot spreads into roots.
+  limb(pts,sides,roots=0,tone=1){
+   const P=pts.map(q=>new V(q[0],q[1],q[2]));let dir=new V(),x=new V(1,0,0),z=new V(),long=0,last=null
+   pts.forEach((q,i)=>{
+    dir.copy(P[min(i+1,P.length-1)]).sub(P[max(0,i-1)]).normalize();if(abs(dir.dot(x))>.95)x.set(0,0,1);z.crossVectors(x,dir).normalize();x.crossVectors(dir,z).normalize()
+    if(i)long+=P[i].distanceTo(P[i-1]);const row=[],turns=max(1,Math.round(pts[0][3]*5))
+    for(let j=0;j<=sides;j++){const a=j/sides*2*PI,f=roots&&i<3?1+roots*[1,.42,.1][i]*(.55+.6*max(0,sin(a*4+1.1))):1,N=x.clone().multiplyScalar(cos(a)).addScaledVector(z,sin(a));row.push(add(P[i].clone().addScaledVector(N,q[3]*f),N,[j/sides*turns,long/1.5],tone*(i?1:.72)))}
+    if(last)for(let j=0;j<sides;j++)this.quad(last[j],last[j+1],row[j+1],row[j]);last=row})
+  },
+  // Cards of leaves, lit as part of the round crown about `heart`.
+  card(o,right,up,w,h,t,heart,R,tone=1,rgb=[1,1,1]){
+   const ids=[];for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){const P=o.clone().addScaledVector(right,(i-.5)*w).addScaledVector(up,(j-.5)*h),N=P.clone().sub(heart),deep=min(1,N.length()/R);N.normalize();N.y+=.35;N.normalize();const k=tone*(.42+.62*deep*deep)*(.86+.14*N.y);ids.push(add(P,N,at(t,i,1-j),k*rgb[0],k*rgb[1],k*rgb[2]))}
+   this.quad(...ids)
+  },
+  // A strip of a picture along points; `side` is across, given per point.
+  strip(pts,side,w,t,normal,tone,fold=0,rgb=[1,1,1]){
+   let last=null;const n=pts.length-1;pts.forEach((P,i)=>{const S=side(i),N=normal(P,i),k=tone(i/n),v=i/n,row=[-1,0,1].filter(e=>fold||e).map(e=>add(P.clone().addScaledVector(S,e*w*.5).add(new V(0,-abs(e)*fold*w*.5,0)),N,at(t,.5+e*.5,t===TILE.frond?1-v:v),k*rgb[0],k*rgb[1],k*rgb[2]));if(last)for(let j=1;j<row.length;j++)this.quad(last[j-1],last[j],row[j],row[j-1]);last=row})
+  },
+  done(){const g=new T.BufferGeometry();for(const [k,a,s] of [['position',p,3],['normal',n,3],['uv',u,2],['color',c,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,s));g.setIndex(ix);g.computeBoundingSphere();return g}
+ }
+}
+// Boughs that fork and fork again; returns where the twigs end.
+function fork(m,r,from,dir,len,rad,depth,o,ends){
+ const n=o.far?2:3,pts=[[from.x,from.y,from.z,rad]];let p=from.clone(),d=dir.clone()
+ for(let i=1;i<=n;i++){d.x+=(r()-.5)*o.bend;d.z+=(r()-.5)*o.bend;d.y+=(r()-.5)*o.bend*.6+o.rise;d.normalize();p=p.clone().addScaledVector(d,len/n);pts.push([p.x,p.y,p.z,rad*(1-.36*i/n)]);if(depth<=o.leafy)ends.push([p.clone(),d.clone(),depth])}
+ m.limb(pts,max(3,(o.far?3:depth>2?8:depth>1?5:3)))
+ if(depth<=0)return
+ const k=o.split+(r()<.35?1:0),a0=r()*2*PI
+ for(let i=0;i<k;i++){const a=a0+i/k*2*PI+(r()-.5)*.8,s=o.open*(.75+.5*r()),q=new V(cos(a),0,sin(a)),e=d.clone().multiplyScalar(cos(s)).addScaledVector(q,sin(s)).normalize();if(o.flat)e.y=e.y*(1-o.flat)+.12;e.normalize();fork(m,r,p,e,len*(.62+.22*r()),rad*.6,depth-1,o,ends)}
+}
+const crownOf=ends=>{const b=new T.Box3();for(const [p] of ends)b.expandByPoint(p);const c=b.getCenter(new V());c.y=b.min.y+(b.max.y-b.min.y)*.3;return [c,max(...b.getSize(new V()).toArray())*.56]}
+function broad(seed,o){ // koroi, krishnachura, mango and the bare ones
+ const r=chance(seed),w=mesh(),l=mesh(),ends=[],H=o.trunk,lean=[(r()-.5)*.5,(r()-.5)*.5],R=o.girth
+ w.limb([[0,-.35,0,R*1.12],[.02,.25,0,R*1.02],[lean[0]*.3,H*.35,lean[1]*.3,R*.86],[lean[0]*.7,H*.7,lean[1]*.7,R*.8],[lean[0],H,lean[1],R*.78]],o.far?6:11,.75)
+ const top=new V(lean[0],H-.05,lean[1]),k=o.boughs;for(let i=0;i<k;i++){const a=i/k*2*PI+r(),s=o.start*(.7+.6*r());fork(w,r,top,new V(sin(s)*cos(a),cos(s),sin(s)*sin(a)),o.len*(.85+.3*r()),R*.56,o.depth,o,ends)}
+ if(o.cards){const [heart,Q]=crownOf(ends),n=floor(o.cards*(o.far?.34:1)),size=o.size*(o.far?1.62:1)
+  for(let i=0;i<n;i++){const [p,d]=ends[floor(i*ends.length/n)%ends.length],q=p.clone().add(new V(r()-.5,r()*.7-.25,r()-.5).multiplyScalar(size*.75)),N=q.clone().sub(heart).normalize().add(new V(r()-.5,r()*.9,r()-.5)).normalize(),x=new V(r()-.5,r()-.5,r()-.5).cross(N).normalize(),y=new V().crossVectors(N,x),s=size*(.75+.5*r()),g=r();l.card(q,x,y,s,s,o.tile,heart,Q,.86+.28*r(),o.tone?o.tone(g):[1,1,1])}}
+ return [w,l]
+}
+function weeping(seed,far){
+ const r=chance(seed),w=mesh(),l=mesh(),ends=[]
+ // It forks low, into boughs that go up and out; from all along them hangs the green.
+ w.limb([[0,-.35,0,.40],[.03,.3,0,.35],[.1,1.1,.04,.31],[.06,2.1,.1,.30]],far?6:11,.7)
+ for(let i=0;i<4;i++){const a=i/4*2*PI+r()*.9,s=.36+.32*r();fork(w,r,new V(.06,2,.1),new V(sin(s)*cos(a),cos(s),sin(s)*sin(a)),3.5+.8*r(),.2,far?1:2,{far,bend:.5,rise:.03,leafy:2,split:2,open:.6},ends)}
+ const heart=new V(0,5,0),n=far?52:190
+ for(let i=0;i<n;i++){
+  const [p]=ends[floor(r()*ends.length)],y0=p.y+(r()-.35)*1.1,a=Math.atan2(p.z,p.x)+(r()-.5)*2,out=.35+1.5*r()*r()+.3*r(),reach=r()<.3?1:.45+.5*r(),L=min(y0-1.75-1.2*r(),(1.8+4.6*r())*reach+1),s=6,pts=[],turn=a+PI/2+(r()-.5)*2,S=new V(cos(turn),0,sin(turn)),wide=(far?1.35:.72)*(.7+.6*r()),q=new V(p.x+(r()-.5)*.8,y0,p.z+(r()-.5)*.8),sway=(r()-.5)*.5
+  for(let j=0;j<=s;j++){const t=j/s,g=1-(1-t)**2.4;pts.push(new V(q.x+cos(a)*out*g+sway*t*t*sin(a),q.y+.5*sin(min(1,t*2.4)*PI)*(1-t)-L*t**1.2,q.z+sin(a)*out*g-sway*t*t*cos(a)))}
+  const deep=min(1,hypot(q.x+cos(a)*out,q.z+sin(a)*out)/3.2),k=(.45+.45*deep)*(.8+.35*r());l.strip(pts,j=>S.clone().multiplyScalar(min(1,.12+j*.42)),wide,TILE.twigs,P=>new V(P.x,(P.y-heart.y)*.35+1.2,P.z).normalize(),t=>k*(.62+.45*sin(PI*min(1,.12+t))),0,[.78,.98,.86])
+ }
+ return [w,l]
+}
+function khejur(seed,far){
+ const r=chance(seed),w=mesh(),l=mesh(),H=6.6,b=(r()-.5)*1.7,c=(r()-.5)*1.1,axis=t=>new V(b*t*t+.22*sin(t*5),H*t,c*t*t),pts=[]
+ for(let i=0;i<=(far?4:9);i++){const t=i/(far?4:9),p=axis(t);pts.push([p.x,p.y-(i?0:.3),p.z,.25-.05*t+.05*max(0,t-.86)*7+.07*max(0,.1-t)*10])}
+ w.limb(pts,far?6:10,.12,.9)
+ // The stumps of the old fronds, cut back year by year, wind round the trunk.
+ if(!far)for(let i=0;i<150;i++){const t=.06+.94*i/150,a=i*2.39996,p=axis(t),R=.2+.03*max(0,t-.8)*5,out=.085+.16*max(0,t-.62)+.03*r(),N=new V(cos(a),.1,sin(a)),S=new V(-sin(a),0,cos(a)),h=.15+.1*t,k=.75+.5*r()
+  const A=p.clone().addScaledVector(N,R-.03),tip=p.clone().addScaledVector(N,R+out).add(new V(0,h,0)),v=[A.clone().addScaledVector(S,-.085),A.clone().addScaledVector(S,.085),tip.clone().addScaledVector(S,.045),tip.clone().addScaledVector(S,-.045)]
+  const f=v.map((q,j)=>w.add(q,new V(N.x,-.35,N.z).normalize(),[j%3?.12:0,j>1?.16:0],k*(j>1?1.25:.55)));w.quad(f[0],f[3],f[2],f[1]);const top=p.clone().addScaledVector(N,R-.03).add(new V(0,h+.05,0)),g=[v[3],v[2],top.clone().addScaledVector(S,.07),top.clone().addScaledVector(S,-.07)].map(q=>w.add(q,new V(N.x*.4,1,N.z*.4).normalize(),[.1,.1],k*1.35));w.quad(g[0],g[3],g[2],g[1])}
+ const top=axis(1),n=far?20:46
+ for(let i=0;i<n;i++){
+  const u=i/n,a=i*2.39996+r()*.3,old=u>.86,el=old?-.75-.4*r():1.42-1.75*u+(r()-.5)*.2,L=(old?1.7:2.7+.5*r())*(u<.1?.8:1),bend=old?.7:.55+1.15*u+.25*r(),s=far?4:7,P=[];let g=el,q=top.clone().add(new V(.1*cos(a),.08,.1*sin(a)));P.push(q)
+  for(let j=0;j<s;j++){g-=bend/s*(.4+1.2*j/s);q=q.clone().add(new V(cos(a)*cos(g),sin(g),sin(a)*cos(g)).multiplyScalar(L/s));P.push(q)}
+  const roll=(r()-.5)*.9,S=new V(-sin(a)*cos(roll),sin(roll),cos(a)*cos(roll)),k=(old?.7:.8+.32*r());l.strip(P,()=>S,far?1.25:.98,TILE.frond,(p,j)=>new V(cos(a)*(.35+.1*j),1.1-.12*j,sin(a)*(.35+.1*j)).normalize(),t=>k*(.6+.45*t),old?.75:.34,old?[1.5,1.02,.55]:[1.02,1.02,.92])
+ }
+ return [w,l]
+}
+export const KINDS={
+ Jhau:{bark:'bark',make:(s,far)=>weeping(s,far)},
+ Khejur:{bark:'scales',make:(s,far)=>khejur(s,far)},
+ Koroi:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:1.9,girth:.32,boughs:3,start:.55,len:2.9,depth:far?2:3,bend:.6,rise:.03,leafy:1,split:2,open:.62,flat:.32,cards:330,size:1.25,tile:TILE.leaf,tone:g=>[.72+.22*g,.86+.14*g,.62]})},
+ Aam:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:2.1,girth:.36,boughs:5,start:.72,len:2.1,depth:far?1:2,bend:.5,rise:.06,leafy:2,split:3,open:.7,flat:0,cards:400,size:1.3,tile:TILE.leaf,tone:g=>[.55+.2*g,.72+.16*g,.5]})},
+ Krishnachura:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:1.8,girth:.26,boughs:3,start:.62,len:2.8,depth:far?2:3,bend:.7,rise:.01,leafy:1,split:2,open:.66,flat:.42,cards:210,size:1.1,tile:TILE.bloom,tone:g=>[.95+.2*g,.8,.88]})},
+ Shukna:{bark:'bark',make:(s,far)=>broad(s,{far,trunk:2.0,girth:.23,boughs:3,start:.5,len:2.5,depth:far?2:4,bend:.75,rise:.05,leafy:0,split:2,open:.6,flat:0,cards:0})},
+}
+const LOW=20 // metres from which the simple shape does
+export function plantFlora(scene,stock,groups){
+ const kinds=new Map();for(const t of stock)if(t.look){const k=t.look+(floor(abs(t.rotation)*17)&1);if(!kinds.has(k))kinds.set(k,[]);kinds.get(k).push(t)}
+ for(const [id,trees] of kinds){
+  const kind=KINDS[id.slice(0,-1)],seed=id.charCodeAt(1)*131+id.charCodeAt(id.length-1)*977,shapes=[false,true].map(far=>kind.make(seed,far).map(m=>m.p.length?m.done():null))
+  const g=shapes[0].find((s,i)=>i===1&&s)||shapes[0][0];g.computeBoundingBox();const metrics={height:g.boundingBox.max.y,min:[0,0,0]}
+  for(let level=0;level<4;level++)for(const part of [0,1]){
+   const geom=shapes[level>1?1:0][part];if(!geom)continue
+   const batch=new T.InstancedMesh(geom,part?leaves:kind.bark==='scales'?scales:bark,trees.length)
+   batch.name='stand/Gach '+id+(part?'Leaf':'Wood');batch.count=0;batch.frustumCulled=false;batch.castShadow=level<3;batch.receiveShadow=true;batch.customDepthMaterial=part?leafShade:woodShade
+   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(batch);groups.push({trees,parts:[{batch,source:new T.Matrix4()}],level,metrics,native:true})
+  }
+ }
+}
+
+// ---- grass by the roads ---------------------------------------------------------
+const lot=(x,z,k=0)=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-floor(v)}
+const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*PI+.3,S=new V(cos(a),0,sin(a)),F=new V(-sin(a),0,cos(a)).multiplyScalar(lean*(i%2?1:-1)),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const k=j?1.05:.42;ids.push(m.add(S.clone().multiplyScalar(e*w*.5).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(e*S.x*.15,1,e*S.z*.15).normalize(),at(t,.5+e*.5,1-j),k))}m.quad(...ids)}return m.done()}
+// Short grass of yards and open ground (nature.js sows it).
+export const turf=here?cross(3,.62,.27,TILE.grass,.07):null
+const SQ=20,REACH=[24,32,42,52,62],squares=new Map(),beds={};let ask=null,wasAt=new V(1e9,0,0),wasQ=-1
+export function verges(scene,roads,line,test){
+ ask=test
+ for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.72){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
+ for(const [k,g,n] of [['grass',cross(3,1,.62,TILE.grass,.12),6400],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260]]){const o=new T.InstancedMesh(g,herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+}
+const spot=new T.Object3D(),tone=new T.Color()
+function sow(s){ // what grows in one square is found out once, when he comes near
+ const out={grass:[],kochu:[],ful:[]},a=s.at
+ for(let i=0;i<a.length;i+=5)for(const e of [-1,1])for(let row=0;row<6;row++){
+  const [X,Z,u,w,W]=[a[i],a[i+1],a[i+2],a[i+3],a[i+4]],k=lot(X*3+row,Z*3+e),o=e*(W/2+.12+row*.62+.5*k),x=X+w*o+u*(lot(X,Z,row)-.5)*.8,z=Z-u*o+w*(lot(X,Z,row)-.5)*.8
+  if(lot(x,z,5)<[.05,.1,.2,.34,.52,.72][row])continue
+  const y=ask(x,z);if(y===null)continue
+  const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.7+.6*lot(x,z,8)):.55+.4*lot(x,z,8)
+  spot.position.set(x,y,z);spot.rotation.set(0,lot(x,z,9)*6.3,0);spot.scale.set(kind==='grass'?.8+.5*lot(x,z,3):h,h,kind==='grass'?.8+.5*lot(x,z,3):h);spot.updateMatrix()
+  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.62+.22*g+.12*c,.74+.12*g,.5+.12*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
+ }
+ return out
+}
+export function streamVerges(cam,q){
+ if(!ask)return
+ const p=cam.position,R=REACH[q];if(p.y>60){for(const o of Object.values(beds))o.visible=false;wasQ=-1;return}
+ if(q===wasQ&&p.distanceToSquared(wasAt)<9)return
+ wasQ=q;wasAt.copy(p);const n={grass:0,kochu:0,ful:0};let left=6
+ const i0=floor((p.x-R)/SQ),i1=floor((p.x+R)/SQ),j0=floor((p.z-R)/SQ),j1=floor((p.z+R)/SQ),near=[]
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const s=squares.get(i*4096+j);if(s)near.push([hypot(s.x-p.x,s.z-p.z),s])}
+ near.sort((a,b)=>a[0]-b[0])
+ for(const [d,s] of near){if(!s.sown){if(left--<=0){wasQ=-1;continue}s.sown=sow(s)}
+  for(const k in n)for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);if(f>R*.75)for(let j=4;j<7;j++)o.instanceMatrix.array[n[k]*16+j]*=max(.05,(R-f)/(R*.25));c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}
+ for(const k in n){const o=beds[k];o.count=n[k];o.visible=n[k]>0;for(const a of [o.instanceMatrix,o.instanceColor]){a.clearUpdateRanges();a.addUpdateRange(0,n[k]*a.itemSize);a.needsUpdate=true}}
+}

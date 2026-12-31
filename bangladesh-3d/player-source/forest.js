@@ -1,11 +1,13 @@
 import {canopyModels} from "./delta.js"
+import {plantFlora} from "./flora.js"
 import {rise} from './nature.js'
 import {lift,glance,HAZE,sun} from './sight.js'
 import * as T from "three";
 import stock from "./grove.js";
+import {roads,line} from "./land.js";
 const groups = [], temp = new T.Object3D(), color = new T.Color();
 export function prepareForest(scene,clock){
-  canopyModels(scene,clock,stock,groups)
+  canopyModels(scene,clock,stock.filter(t=>!t.look),groups);plantFlora(scene,stock,groups)
 }
 // By squares: whole squares out of reach are passed over at once.
 const CELL=80
@@ -80,14 +82,32 @@ export function streamForest(cam, q) {
 }
 // The shadows reach some fifty metres; trees behind that need not be drawn for them.
 const SHADE = 66;
+// Along the wide roads the trunks are painted, as the road people do it: that is
+// told to the bark by two more in the first number of the tint (delta.js).
+const kept = new WeakMap();
+function painted(t) {
+  if (kept.has(t)) return kept.get(t);
+  let yes = false;
+  if (t.look && t.look !== "Shukna") for (const r of roads) {
+    if (r.width < 4.4) continue;
+    const p = line(r), reach = r.width / 2 + 7;
+    for (let i = 1; i < p.length && !yes; i++) {
+      const [x, z] = p[i - 1], u = p[i][0] - x, v = p[i][1] - z, k = Math.max(0, Math.min(1, ((t.x - x) * u + (t.z - z) * v) / (u * u + v * v || 1)));
+      yes = Math.hypot(t.x - x - k * u, t.z - z - k * v) < reach;
+    }
+    if (yes) break;
+  }
+  kept.set(t, yes); return yes;
+}
 function stand({ trees, parts, metrics }) {
+  const bark = parts.length && parts.every(({ batch }) => batch.name.endsWith("Wood"));
   const at = parts.map(() => new Float32Array(trees.length * 16)), tint = new Float32Array(trees.length * 2);
   const spheres = trees.map((t, i) => {
     const up = rise(t.x, t.z), s = t.height / metrics.height;
     temp.position.set(t.x, 1.94 + up - metrics.min[1] * s, t.z);
     temp.scale.setScalar(s); temp.rotation.y = t.rotation; temp.updateMatrix();
     parts.forEach(({ source }, k) => mvp.multiplyMatrices(temp.matrix, source).toArray(at[k], i * 16));
-    tint[i * 2] = 0.82 + 0.16 * Math.sin(t.z); tint[i * 2 + 1] = 0.98 + 0.18 * Math.cos(t.x);
+    tint[i * 2] = 0.82 + 0.16 * Math.sin(t.z) + (bark && painted(t) ? 2 : 0); tint[i * 2 + 1] = 0.98 + 0.18 * Math.cos(t.x);
     return new T.Sphere(new T.Vector3(t.x, 2 + up + t.height * 0.5 + lift(s) * 0.7, t.z), t.radius + t.height * 0.56 + lift(s) * 0.4);
   });
   for (const { batch } of parts) if (batch.castShadow) {

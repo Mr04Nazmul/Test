@@ -35,20 +35,48 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
   float mud=clamp(mireAt(pathXZ)*1.3+.35*wetness*lie.y,0.,1.)*(1.-smoothstep(.78,1.,edge+.4*(lie.x-.5)));
   float water=smoothstep(.35,.8,mud)*max(lie.y,rut*(1.-smoothstep(.36,.47,lie.x)));
   // The dry parts are pale and dusty.
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.315,.250,.150)*(.55+.9*lie.x),.5*(1.-mud)*(1.-smoothstep(.7,1.,edge)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.225,.172,.104)*(.55+.9*lie.x),.62*(1.-mud)*(1.-smoothstep(.7,1.,edge)));
   // Two ruts, pressed dark and smooth by rickshaws and carts; grass holds on between them and creeps in from the sides.
   float worn=texture2D(grainMap,pathXZ*.052+.4).g;
   diffuseColor.rgb*=1.-.36*rut*(.45+.8*worn);
   float tuft=smoothstep(.50,.62,.55*lie.x+.45*worn+.10*(1.-smoothstep(.0,.2,abs(lateral)))-.55*smoothstep(.12,.3,abs(lateral))*(1.-smoothstep(.62,.86,edge)));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.120,.150,.048)*(.4+1.3*lie.x),tuft*.72*(1.-mud));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.092,.028)*(.4+1.3*lie.x),max(tuft,.8*smoothstep(.34,.58,.5*lie.x+.5*worn)*(1.-smoothstep(.08,.24,abs(lateral))))*.86*(1.-mud));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.077,.043)*(.22+1.5*lie.x),mud*.93);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.074,.043),water*.85);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   normal=normalize(mix(mix(normal,mudTilt(pathXZ,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(mix(mix(roughnessFactor,.34,pool),.5,mud),.08,water);`).replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
  }
  
- // Every road here is an earthen village road, the wide ones too.
- const mats={earth:gravel,asphalt:gravel,brick:gravel}
+ // The wide roads are tarred (পিচ ঢালা): worn asphalt, a broken line in the
+ // middle, a thin one along each side, and earth blown over the edges.
+ const pich=(id,color)=>{const t=new T.TextureLoader().load('./'+id);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t}
+ const tar=new T.MeshStandardMaterial({map:pich('pich.jpg',true),normalMap:pich('pich_nor.jpg'),normalScale:new T.Vector2(.55,.55),roughness:.86,side:T.DoubleSide})
+ tar.userData.preserve=true
+ tar.onBeforeCompile=s=>{
+  s.uniforms.wetness=rain;s.uniforms.grainMap={value:grain.value}
+  s.vertexShader='attribute float verge;varying float lateral;varying float along;varying vec2 pathXZ;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=position.xz*.31;vNormalMapUv=position.xz*.31;').replace('#include <begin_vertex>','#include <begin_vertex>\nlateral=verge;along=uv.y*3.;pathXZ=position.xz;')
+  s.fragmentShader='uniform float wetness;uniform sampler2D grainMap;varying float lateral;varying float along;varying vec2 pathXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  float g1=texture2D(grainMap,pathXZ*.047).g,g2=texture2D(grainMap,pathXZ*.41).r,g3=texture2D(grainMap,pathXZ*2.3).b;
+  float side=abs(lateral),grey=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+  diffuseColor.rgb=mix(vec3(grey),diffuseColor.rgb,.35)*vec3(.95,.98,1.03)*(.62+.55*g1);
+  diffuseColor.rgb*=1.+.16*(1.-smoothstep(.05,.2,abs(side-.42)))*(g1-.2);
+  float w=fwidth(lateral)*.7,l=fwidth(along)*.7,wear=smoothstep(.28,.5,.55*g3+.45*g2+.12);
+  float dash=(1.-smoothstep(.017-w*.5,.017+w,side))*smoothstep(-l,l,1.45-abs(mod(along,7.5)-3.75))*min(1.,.03/(.017+w));
+  float rim=(1.-smoothstep(.013-w*.5,.013+w,abs(side-.80)))*min(1.,.026/(.013+w));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.62,.585),max(dash,rim)*wear*.86);
+  // Earth from the shoulder, ragged where the tar has broken away.
+  float torn=side+.11*(g2-.45)+.05*(g3-.45);
+  float dust=smoothstep(.80,.96,side+.25*(g2-.45))*.5;
+  vec3 earth=vec3(.150,.112,.066)*(.55+.95*g3);
+  earth=mix(earth,vec3(.075,.105,.030)*(.5+g3),smoothstep(.42,.6,g2+.25*(side-.9)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,earth,dust);
+  float off=smoothstep(.895,.915,torn);
+  diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.35*smoothstep(.87,.895,torn)),earth,off);
+  float damp=wetness*smoothstep(.3,.6,g1+.3*g2)*(1.-off);
+  diffuseColor.rgb*=1.-.42*wetness;`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.99,off),.16,damp);')
+ }
+ const mats={earth:gravel,asphalt:tar,brick:gravel}
+ const surface=r=>r.width>=4.4?tar:mats.earth
  const kerb=new T.CylinderGeometry(1,1,.12,24)
  const path=(pts,width,material,id,height)=>{
   let v=0
@@ -65,7 +93,7 @@ export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
    if(i>1)put(kerb,mats[material],0xffffff,x,height-.076,z,width/2,1,width/2)
   }
  }
- for(let [i,r] of roads.entries())if(i>=layout.roads.length)lane(scene,r,mats[r.material],i);else if(!roadSections(scene,r,mats[r.material]))path(r.points,r.width,r.material,r.id,2.081+r.width*.008+i*.0002)
+ for(let [i,r] of roads.entries())if(i>=layout.roads.length)lane(scene,r,surface(r),i);else if(!roadSections(scene,r,surface(r)))path(r.points,r.width,surface(r)===tar?'asphalt':'earth',r.id,2.081+r.width*.008+i*.0002)
  // Merge non-interactive path surfacing by spatial cell at export time.
  for(let b of layout.buildings)path(b.access,b.type==='home'?1.75:2.5,'earth',b.id,2.072)
  for(let b of bridges){

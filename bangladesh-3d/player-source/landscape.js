@@ -391,12 +391,12 @@ export function gardens(ctx, kit) {
         const mustard=phase===2,garden=phase===4
         const flood=phase===1
         const mud=phase===5
-        const ripe=phase===3||phase===6
-        const tone=[0x78903b,0x88ac57,0x839732,0xd4aa4b,0x90a640,0xa57a43,0xbda849][phase]
+        const ripe=phase===3||phase===6||phase===0
+        const tone=[0xb99a45,0x88ac57,0x839732,0xc8923a,0x90a640,0xa57a43,0xc49a42][phase]
         const baseCount=scene.children.length
-                put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xd4b849:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
+                put(bed,flood?wet:turf,flood?0x878c73:mud?0xd4ac80:ripe?0xa88a4e:0x98bc4d,x-.7+width/2,2.062,z-.7+depth/2,width,1,depth)
         if(!flood && !mud){
-          const tint=mustard?0xd3b12a:garden?0x618837:ripe?0xb69b39:0x6c9238
+          const tint=mustard?0xd3b12a:garden?0x618837:ripe?0xa87a2e:0x6c9238
           put(crop,mass,tint,x-.26+width*.46,2.05,z-.25+depth*.48,width*.92,garden?.19:mustard?.6:ripe?.69:.55,depth*.96)
         }
         // Out in the country a whole field is a few draws, not two to every bed.
@@ -421,7 +421,7 @@ export function gardens(ctx, kit) {
                 const spread=flood?.82:1.56
                 put(grasses.Dhan||reed,mat,tone,X,2.045,Z,spread,size,spread,0,twist)
                 if(ripe && grasses.Grain && (j+2*k)%2===0)
-                  put(grasses.Grain,mat,0xe4c673,X,2.045,Z,1.14,size,1.14,0,twist)
+                  put(grasses.Grain,mat,0xe0a044,X,2.045,Z,1.14,size,1.14,0,twist)
               }
             flush();
             return scene.children.slice(first);

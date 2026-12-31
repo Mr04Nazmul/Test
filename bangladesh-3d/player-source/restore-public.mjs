@@ -9,7 +9,7 @@ for(let {id} of JSON.parse(fs.readFileSync('files.json'))){
 
 fs.copyFileSync('../rural-kit.glb','public/rural-kit.glb')
 for (const id of ['tin-homestead','tin-homestead-far']) fs.copyFileSync('../'+id+'.glb','public/'+id+'.glb')
-for (const id of ['grove2.glb','leaves.webp','delta-blades.glb','lanes.glb']) fs.copyFileSync('../'+id,'public/'+id)
+for (const id of ['gachpala.webp','chal.jpg','dheutin.jpg','brown_mud_dry.jpg','chhal.jpg','chhal_nor.jpg','khejur.jpg','pich.jpg','pich_nor.jpg','grove2.glb','leaves.webp','delta-blades.glb','lanes.glb']) fs.copyFileSync('../'+id,'public/'+id)
 fs.copyFileSync('../floodplain.glb','public/floodplain.glb')
 fs.copyFileSync('../crowns.glb','public/crowns.glb')
 fs.cpSync('../sound','public/sound',{recursive:true})

@@ -73,7 +73,7 @@ const LIFT = 2.73; // from one floor to the next
 export const FRONT = { main: 2.9, parcel: 0.7, shop: 2.9, branch: 1.7 };
 export const homes = [], stores = [], lamps = [];
 const places = [], pools = new Map(), up = new V(0, 1, 0), one = new V(1, 1, 1);
-const sheetTone = [0xffffff, 0xd9c2ae, 0xbfd0d6, 0xc7a48f, 0xe6e2d6], wallTone = [0xffffff, 0xd2e6dc, 0xf6e2b8, 0xd6e4f0, 0xf3d6c4, 0xe9efc9], doorTone = [0x6fae9c, 0xb9795a, 0x7d9fc4, 0xc8a06a, 0x8f7ab0, 0x5f9a62], clothTone = [0xffffff, 0xd8c89a, 0xc4664a, 0x7fae72, 0xb7a0c8];
+const sheetTone = [0xfffaf0, 0xf2eee4, 0xe2e4e2, 0xdab8a4, 0xfaf6ec], wallTone = [0xffffff, 0xd2e6dc, 0xf6e2b8, 0xd6e4f0, 0xf3d6c4, 0xe9efc9], doorTone = [0x9c2f2a, 0x8f2a2a, 0xa63a30, 0x7d2624, 0x9c2f2a, 0x4f7f74], clothTone = [0xffffff, 0xd8c89a, 0xc4664a, 0x7fae72, 0xb7a0c8];
 const color = (h) => new T.Color(h);
 function put(unit, far, matrix, range, tint) {
   const at = new V().setFromMatrixPosition(matrix), p = { unit, far, matrix, at, range, tint, sphere: new T.Sphere(at.clone().add(new V(0, 2.6, 0)), 6.4), shown: true };

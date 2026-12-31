@@ -1,3 +1,4 @@
+import { TILE, bera } from './flora.js';
 import {clearView,glance} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
@@ -206,6 +207,9 @@ function pump(x, z) {
   post(plain, 0x394c50, x, 0.56, z + 0.39, 0.31, 0.01);
 }
 // The yard round a house; the house itself comes from structures.js.
+// Split bamboo tied to two rails, from a photograph (flora.js).
+const panel = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+{ const [x, y, w, h] = TILE.bera, a = panel.attributes.uv; for (let i = 0; i < 4; i++) a.setXY(i, (x + 2 + a.getX(i) * (w - 4)) / 2048, 1 - (y + 2 + (1 - a.getY(i)) * (h - 4)) / 1024); }
 function house(s) {
   const n = s.variant, color = paint[n % paint.length],
     tin = [0xb34d30, 0x69949f, 0xd29661, 0x61766b, 0xc4bba8][n % 5];
@@ -221,17 +225,8 @@ function house(s) {
       pole([x, y, -8], [x, y, 8], 0.075, 0xb19457);
     block(plank, timber, a * 1.7, 0.71, 8.25, 0.15, 1.5, 0.16);
     block(plank, timber, a * 4.68, 0.51, 8.24, 5.64, 0.09, 0.05);
-    for (let l = 0; l < 17; l++)
-      box(
-        plank,
-        l % 3 ? 0xac9158 : 0xd1bc7e,
-        a * (1.94 + l * 0.32),
-        0.59,
-        8.24,
-        0.22,
-        1.19 + 0.05 * (l % 4),
-        0.055,
-      );
+    for (let l = 0; l < 2; l++)
+      put(panel, bera, [0xffffff, 0xe9dcc4, 0xd8d2c6][(l + n) % 3], a * (3.3 + l * 2.76), 0, 8.27, 2.8, 1.36 + 0.09 * ((l + n) % 3), 1);
   }
   // Where the neighbours come to watch television the washing hangs further off.
   const off = owners.includes(s.id) ? 1.95 : 0;
