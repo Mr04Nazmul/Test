@@ -3,20 +3,24 @@
 // Where the figure is, there the mind is: whoever is pushed, struck or thrown
 // down thinks from there on.
 import * as T from 'three'
+import {bodyOf} from '../guise.js'
 import {reach,pos,setRot,rot} from '../body/reach.js'
 const V=T.Vector3,Q=T.Quaternion,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI}=Math
 const near=(a,b)=>atan2(sin(a-b),cos(a-b)),ease=(x,a=0,b=1)=>{const k=min(1,max(0,(x-a)/(b-a)));return k*k*(3-2*k)}
 export function bodies({scene,ph,s,cam,people,school,ground,manor,tier,phone}){
- const HI=[4,6,8,10,12][tier]??6,out={hi:new Map(),lo:new Map(),limit:HI,far:[60,85,110,130,150][tier]??85}
+ const HI=[4,6,8,10,12][tier]??6,out={hi:new Map(),lo:new Map(),limit:HI,far:[60,115,125,140,160][tier]??115}
  const v0=new V(),wing=(x,z)=>{const [a,b]=manor.site.local(x,z);return a>-11.4&&a<7.6&&b>-22.5&&b<-12.9?2.32:null}
  // The floor under him. Close to the player it is felt for; elsewhere the map knows.
  out.level=(x,z,y)=>{const w=wing(x,z);if(w!==null)return w;if(hypot(x-s.p.x,z-s.p.z)<30&&y!==undefined){const f=ph.floor(v0.set(x,y+.25,z),.55,1.9);/* a step up, but not onto a cart */if(f&&f.y-y<.45&&y-f.y<1.1)return f.y}return ground(x,z)}
  // ---- the crowd's way of being drawn --------------------------------------------------
- const kindOf=m=>m.woman?(m.spec.look||'02'):m.spec.look||['05','06'][m.id.length%2]
+ const own=m=>m.spec.police?null:bodyOf(m.spec.figure)
+ const kindOf=m=>own(m)||(m.woman?(m.spec.look||'02'):m.spec.look||['05','06'][m.id.length%2])
  let serial=90000
  function lo(m){
   let p=out.lo.get(m);if(p)return p
   p=school.guest({i:serial++,build:m.spec.wide||1,teacher:true,role:m.woman?'woman':'man',phase:m.seed(),look:kindOf(m)},kindOf(m));p.leg={k:'stay',clip:'idle'};p.solid=true;p.mind=m;p.o.v=0;p.bio=m
+  // The same man far off as near by, in the same clothes.
+  if(own(m)){p.guise=m.spec.figure;p.shade=new T.Color(1,1,1)}
   if(m.spec.cloth)p.cloth.set(m.spec.cloth);else p.cloth.setHSL(m.seed(),.10+.35*m.seed(),.60+.3*m.seed());out.lo.set(m,p);return p
  }
  function dropLo(m){const p=out.lo.get(m);if(!p)return;const i=school.guests.indexOf(p);if(i>=0)school.guests.splice(i,1);if(p.down)ph.runover.free(p);out.lo.delete(m)}

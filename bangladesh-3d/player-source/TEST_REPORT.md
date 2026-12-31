@@ -101,3 +101,18 @@ The counter "মারামারি ৪/৮" is gone; when two more would brin
 | draw calls of a frame with shadows, bazaar, four directions | 1113, 1108, 858, 1139 | 909, 1057, 730, 1066, the same picture |
 
 `check-buildings all`, all six parts: no wall, cut or gap found. Frames per second were not measured on a phone.
+
+## The many have figures of their own (`player/guise.js`, `people-tools/crowd.mjs`)
+
+Everybody grown who is drawn with the crowd used to share five bodies, one of them dressed like the player.
+Now there are nineteen figures (`characters/crowd`), and one with a figure near by is the same man far off.
+
+| Same place, old and new build | draw calls | triangles |
+| --- | --- | --- |
+| bazaar, forenoon | 461 / 473 | 1.03 M / 1.08 M |
+| bazaar, afternoon | 696 / 709 | 1.13 M / 1.18 M |
+| school | 726 / 730 | 1.07 M / 1.06 M |
+
+`check-guise.mjs` (new): the ten new residents stand on the ground and walk; those with a name are seen from 50 m.
+Passed too: people, brain, vote, village, parish, school, sound, numbers, outskirts, and of sense all but `aside`,
+which fails now and then in the old build as well. Not measured: frames per second on a phone.

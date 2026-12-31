@@ -85,7 +85,7 @@ export function*parish(m,seed=1){
  const close=all.map(b=>({b,d:hypot(b.gate[0]-m.walk[0],b.gate[1]-m.walk[1])})).filter(e=>e.d<(m.big?235:190)).sort((a,b)=>a.d-b.d).slice(0,m.big?60:40)
  // The nearest by road, for they have to be there in time.
  for(const [i,e] of close.entries()){const w=byRoad(e.b.gate,m.walk);e.l=w?w.reduce((s,p,i)=>i?s+hypot(p[0]-w[i-1][0],p[1]-w[i-1][1]):0,0)+hypot(w[0][0]-e.b.gate[0],w[0][1]-e.b.gate[1]):1e9;if(i%4===3)yield}
- const homes=shuffle(close.sort((a,b)=>a.l-b.l).slice(0,14).map(e=>e.b),r),people=[],daily=m.big?16:13,extra=m.big?42:16
+ const homes=shuffle(close.sort((a,b)=>a.l-b.l).slice(0,14).map(e=>e.b),r),people=[],daily=m.big?21:16,extra=m.big?42:16
  const add=o=>{const i=people.length;people.push({i,id:m.id+'-'+i,phase:r(),shade:r(),pious:r(),own:r(),pace:(m.big?1.5:1.34)+r()*.2,...o})}
  add({role:'imam',look:'03',home:null,coat:'#ffffff',name:'ইমাম সাহেব'})
  add({role:'muezzin',look:'05',home:null,coat:'#f2f6ea',name:'মুয়াজ্জিন'})
@@ -93,7 +93,7 @@ export function*parish(m,seed=1){
   const student=i%5===3,look=student?['b1','b2','b3','b4'][floor(r()*4)]:['05','06','03','05','06'][i%5]
   add({role:i<daily?'man':'friday',look,student,home:homes[i%homes.length],coat:COATS[floor(r()*COATS.length)],shirt:SHIRTS[floor(r()*SHIRTS.length)],lungi:!student&&r()<.6,name:FIRST[floor(r()*FIRST.length)]+(student?'':' মিয়া')})
  }
- for(let i=0;i<min(9,homes.length);i++)add({role:'woman',look:i%2?'04':'02',home:homes[(i*3+1)%homes.length],shade:r()})
+ for(let i=0;i<min(13,homes.length);i++)add({role:'woman',look:i%2?'04':'02',home:homes[(i*3+1)%homes.length],shade:r()})
  const key=floor(r()*1e6)
  // Boys who live at the mosque and learn the Quran there.
  for(let i=0;i<(m.big?4:2);i++)add({role:'talib',n:i,student:true,look:['b2','b4','b1','b3'][i],home:null,coat:['#ffffff','#eef2f4','#f4f0e2','#e6eee8'][i],shirt:SHIRTS[i%SHIRTS.length],name:FIRST[(i*3+1)%FIRST.length]})

@@ -2,6 +2,7 @@
 // the sermon on Friday, men who fish and bathe in the ponds, women who wash
 // behind a curtain, neighbours who meet. plan.js says who is where; this draws
 // those near enough and gives the nearest a body.
+import {guiseFor,shadeFor} from '../guise.js'
 import * as T from 'three'
 import {locate,find,DAY,clock} from '../school/plan.js'
 import {frame} from '../school/poses.js'
@@ -60,7 +61,7 @@ const linesOf=g=>g.work==='buy'?(Math.random()<.22&&![9,10,1].includes(g.type)?H
 register({ask:['জি ভাই, কিছু কইবেন?',...LINES.salam]})
 export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,tier=1}){
  const {world,R}=ph,out={ready:false,live:[],people:[],cost:{},errors:[]},draw=crowd(scene,tier>0);draw.group.name='Village people'
- const far=[70,95,135,170,200][tier];let coats,women,shirts,tools,call,reading,clockTime=0,t=0,last=null,looked=-9,working=null
+ const far=[70,130,150,180,210][tier];let coats,women,shirts,tools,call,reading,clockTime=0,t=0,last=null,looked=-9,working=null
  const seen=new Map(),level=(x,z,near)=>{if(near!==undefined){const h=ph.floor({x,y:near+.3,z,clone(){return new V(x,near+.3,z)}},.7,1.7);if(h&&abs(h.y-near)<.8)return h.y}const k=floor(x*4)*8192+floor(z*4);let y=seen.get(k);if(y===undefined){if(seen.size>20000)seen.clear();y=max(height(x,z),road(x,z));seen.set(k,y)}return y}
  // ---- what they are made of: the school has it already --------------------------
  function make(){
@@ -80,6 +81,9 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   p.beard=new T.Vector4(...new T.Color(['#0b0908','#0d0a08','#17110d','#4b4742','#a29d95'][floor(w*4.99)]).toArray(),kid||a.look==='03'||n<.42?0:.35+.65*(n*7%1))
   p.cap=new T.Color(['#ffffff','#ffffff','#f3ecd8','#ffffff','#26221f','#ffffff','#b9a27c','#dfe6ea'][floor(a.phase*7.99)])
   if(kid){const c=colours({head:a.look,kind:'boy',tone:TONE[a.look]||.5,warm:a.shade,hair:.6},out.tones);p.face=c.face;p.hair=c.hair;p.hand=c.face.clone().multiplyScalar(1.7)}else p.hand=(a.look==='03'?new T.Color(1.6,1.45,1.3):new T.Color(2.7,2.3,2.0)).lerp(new T.Color(1,1,1),a.shade*(a.look==='03'?.6:.25))
+  // Women have figures of their own, and so has every man who goes in shirt and
+  // trousers; of those in a lungi, who differ by shirt, cloth and beard, a few.
+  p.guiseOn=woman||day?a.look:!kid&&!a.pious&&a.own>.68?'03':null;if(p.guiseOn){p.guise=guiseFor(p.guiseOn,a.i+a.own*97);p.tint=shadeFor(a.i+a.shade*31)}
   return p
  }
  // ---- the neighbourhoods near him ---------------------------------------------------
@@ -344,9 +348,10 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  function paint(p){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
-  f.lip=p.lip||0;f.face=p.pulls;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=p.dist<(tier?24:14)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=school.guise?school.guise.fine(p.dist):p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
-  if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y||g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)&&p.fade>.6,low:!white&&g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)?(p.lap??=p.low.clone().setW(2)):p.low,beard:p.beard})
+  if(!white&&p.guise&&p.lib===out.lib[p.guiseOn]&&school.guise?.put(p.guise,m,f,l,p.tint)){}
+  else if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y||g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)&&p.fade>.6,low:!white&&g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)?(p.lap??=p.low.clone().setW(2)):p.low,beard:p.beard})
   else (p.a.role==='woman'?women:shirts)[p.day][l].put(m,f,p.dye,one)
   if(p.dist>75||p.down)return
   if(p.sand==='hand'&&p.dist<45){hand(p,f,'Left',h1);h1.y-=.035;tools.sandals.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw).multiply(HELD),size.set(.42,1,1)),HIDE[p.a.i%5])}
@@ -419,7 +424,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
    for(const [x,z,y] of o.horns)for(let k=0;k<4;k++){const a=o.a+k*PI/2+PI/4,r=o.big?.98:.78;tools.horn.put(m.compose(pos.set(x+r*sin(a),y,z+r*cos(a)),q.setFromAxisAngle(Y,a),size.setScalar(1.35)))}
    if(!o.big&&d<90)for(const k of [0,1]){const e=shelf(o,k),x=e.side*o.racks.x,a=o.slot(x,o.racks.z);tools.rack.put(m.compose(pos.set(a[0],o.floor,a[1]),q.setFromAxisAngle(Y,o.a),size.set(1,1,1)))}
    if(d<60){const [x,z,y,w]=o.mic;tools.mic.put(m.compose(pos.set(x+.42*sin(w),y,z+.42*cos(w)),q.setFromAxisAngle(Y,w+PI),size.set(1,1,1)))}}
-  draw.end()
+  draw.end();school.guise?.end()
  }
  // ---- bodies: solid, but put where they are and not pushed there ---------------------------
  const hulls=[],solid=d=>d.setCollisionGroups(0x0010ffff).setSolverGroups(0x00100000),taken=ph.taken

@@ -15,6 +15,7 @@ import {roster} from './roster.js'
 import {createStudent,colours,crowdHead} from './students.js'
 import {library,frame,strike} from './poses.js'
 import {crowd} from './crowd.js'
+import {guises,guiseFor,shadeFor} from '../guise.js'
 import {folkPoses,chores} from '../village/poses.js'
 import {moves} from '../body/fight.js'
 const blows=Object.fromEntries(Object.entries(moves).filter(([k,m])=>m.clip&&k!=='pound'&&k!=='stomp'))
@@ -43,12 +44,14 @@ const CALLS={
  goal:['গোওওওল!','গোল! গোল!'],bell:'ঢং ঢং ঢং! স্কুলের ঘণ্টা পড়ল',tiffin:'টিফিনের ঘণ্টা! সবাই মাঠে',back:'টিফিন শেষ, ক্লাসে ফেরার ঘণ্টা',close:'ছুটি! ছুটি! ছুটি!',
 }
 const any=a=>a[floor(Math.random()*a.length)]
-export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
- const {world,R}=ph,out={ready:false,noise:[],people:[],ricks:[],sellers:[],strays:[],guests:[],mindClock:()=>clockTime,guest(a,kind){const p=Object.assign(person(a,kind),{lib:lib[kind],k:ADULT*(a.role==='woman'?.95:.97+.05*a.phase),half:.27,cloth:new T.Color().setHSL(a.i*.317%1,.32,.8)});p.nature='';out.guests.push(p);return p},day:0,get second(){return t},bell:'',cost:{},
+export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,renderer,residents}){
+ const {world,R}=ph,out={ready:false,noise:[],people:[],ricks:[],sellers:[],strays:[],guests:[],mindClock:()=>clockTime,guest(a,kind){const p=Object.assign(person(a,kind),{lib:lib[kind],k:ADULT*(a.role==='woman'?.95:.97+.05*a.phase),half:.27,cloth:new T.Color().setHSL(a.i*.317%1,.32,.8)});p.nature='';dressUp(p);out.guests.push(p);return p},day:0,get second(){return t},bell:'',cost:{},
   // How loud the voices of a full school are at this hour.
   get hum(){return t<TIME.bell-120||t>TIME.close+50?0:t>TIME.tiffin&&t<TIME.back?1:.45}}
  let t=0,last=null,today=null,tomorrow=null,play,roll,lib,draw,parts,tones,base,match=null,tag=null,step=0,clockTime=0,said=0,busy=false,person
- const limits=[{near:7,close:8,far:80},{near:10,close:11,far:105},{near:22,close:16,far:150},{near:30,close:20,far:190},{near:40,close:26,far:230}][tier]
+ const limits=[{near:7,close:8,far:80},{near:10,close:11,far:140},{near:22,close:16,far:150},{near:30,close:20,far:190},{near:40,close:26,far:230}][tier]
+ // Everybody grown has a figure of his own among those of his body.
+ const dressUp=p=>{if(p.guise===undefined){p.guise=guiseFor(p.kind,p.a.i);p.shade=shadeFor(p.a.i)}return p}
  // ---- loading, while he already walks about -------------------------------
  async function load(){
   const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder),get=n=>loader.loadAsync(FOLDER+n+'.glb')
@@ -83,8 +86,9 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   parts.snack=draw.things(new T.ConeGeometry(.034,.13,8,1,true).rotateX(PI),new T.MeshStandardMaterial({color:0xe6dcc2,roughness:.9,side:T.DoubleSide}),40,false)
   const by=new Map([...out.people,...out.ricks].map(p=>[p.a,p]));out.of=a=>by.get(a);for(const k of out.ricks){k.rider=by.get(k.a.rider);k.rider.rick=k}
   for(const p of out.people)p.house=homes.find(h=>h.id===p.a.home.id)
-  temper(out.people,out.ricks,out.sellers)
+  temper(out.people,out.ricks,out.sellers);for(const p of [...out.people,...out.ricks,...out.sellers])if(p.a.teacher||p.a.seller||p.kind==='05')dressUp(p)
   // What the village's own people are made of too.
+  if(renderer)out.guise=guises({scene,renderer,lib,adult:Object.fromEntries(grown.map((n,i)=>[n,old[i].scene])),tier,residents,cam,level})
   out.kit={lib,tones,adult:Object.fromEntries(grown.map((n,i)=>[n,old[i].scene])),kids:base}
   t=now();last=t;today=school(roll,out.day);out.today=today;roster2();out.ready=true
  }
@@ -269,7 +273,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   // In the distance a change of pose is one short glide between two frames.
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
-  f.lip=p.lip||0;f.face=p.pulls;place(p);const l=p.dist<(tier?26:15)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;place(p);const l=out.guise?out.guise.fine(p.dist):p.dist<(tier?26:15)?0:1
+  if(p.guise&&out.guise?.put(p.guise,m,f,l,p.shade))return
   if(p.a.teacher||p.a.seller||p.kind==='05'){parts[p.kind][l].put(m,f,p.cloth,one);return}
   parts[p.kind][l].put(m,f,p.tone.skin,black,p.leg.home&&!(p.leg.clip==='change'&&p.act)?outfit(p.a):null);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
   if(g.carry&&p.dist<70){
@@ -358,7 +363,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
  }
  const order=[]
  function show(dt){
-  cam.updateMatrixWorld();frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));draw.begin();busy=false
+  cam.updateMatrixWorld();frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));draw.begin();out.guise?.begin(dt);busy=false
   order.length=0;for(const p of out.people){p.shown=p.dist<limits.far;if(!p.shown)continue;if(far(p))order.push(p);if(p.leg.cycle)cycleOf(p);if(p.dist<28)luggage(p)}
   for(const p of out.people)if(!p.shown&&p.leg.cycle)cycleOf(p)
   for(const p of out.sellers)if(p.here&&far(p))order.push(p)
@@ -374,7 +379,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1}){
    if(!s.visit&&!s.drive&&smother(k))continue
    machine('rick',k.px,k.py,k.pz,k.yaw,1,k.roll,k.dist<(tier?14:8)?0:1,k.clip==='ride'?k.phase*2*PI:.9,k.a.i*7%BOARDS,lanes.tilted(k));if(!k.gone&&!k.stray)paint(k)
   }
-  playthings();draw.end();out.near=near;out.drawn=order.length
+  playthings();draw.end();out.guise?.end();out.near=near;out.drawn=order.length
  }
  function simpleWheel(){
   const parts=[],put=(g,c)=>{g=g.toNonIndexed();const n=g.attributes.position.count,k=new T.Color(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)k.toArray(a,i*3);parts.push([g,a])}
