@@ -63,14 +63,29 @@ export const packing = () => hands ? queue.length + hands.filter((h) => h.job).l
 export const settled = async () => { while (packing()) await new Promise((r) => setTimeout(r, 60)); };
 const users = (j) => j.source.users ?? [j.t];
 function plainly(j) { for (const t of users(j)) t.dispose(); j.source.data = j.image; for (const t of users(j)) t.needsUpdate = true; }
+// Once it is on the chip nobody needs the packed picture here. Should it be asked for
+// again after all, there is plain grey for a moment, and it is fetched and packed anew.
+const GREY = [0xfc, 0xfd, 255, 255, 255, 255, 255, 255, 0, 64, 0, 64, 0, 56, 255, 255];
+function letGo(j, mips) {
+  let timer = 0, again = false;
+  const url = j.image.src;
+  const plain = (n) => { const d = new Uint8Array(n); for (let i = 0; i < n; i += 16) d.set(GREY, i); return d; };
+  Object.defineProperty(mips, "used", { value: () => { clearTimeout(timer); timer = setTimeout(() => {
+    for (const m of mips) { const n = m.data.length; Object.defineProperty(m, "data", { configurable: true, get() {
+      if (!again && hands) { again = true; const image = new Image(); image.onload = () => { queue.unshift({ ...j, image }); next(); }; image.src = url; }
+      return plain(n);
+    } }); }
+  }, 12000); } });
+}
 function packedAs(j, mips) {
   const all = [...users(j)];
   for (const t of all) t.dispose();
   j.source.data = { width: j.w, height: j.h }; j.source.stand = null; if (!j.once) j.source.packed = mips;
+  if (!j.once) letGo(j, mips);
   for (const t of all) {
     t.isCompressedTexture = true; t.mipmaps = mips; t.format = T.RGBA_ASTC_4x4_Format; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
     // On a figure or a cart nobody else needs them once they are on the chip.
-    t.onUpdate = j.once && all.length === 1 ? () => { t.onUpdate = null; t.mipmaps = mips.map(({ width, height }) => ({ width, height, data: null })); } : null;
+    t.onUpdate = j.once ? all.length === 1 ? () => { t.onUpdate = null; t.mipmaps = mips.map(({ width, height }) => ({ width, height, data: null })); } : null : mips.used;
   }
 }
 // Until it is packed a small copy stands in.

@@ -16,6 +16,7 @@ paint.onBeforeCompile = (s) => {
   s.vertexShader = "attribute float coat;\n" + s.vertexShader.replace("#include <color_vertex>", "vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor*=mix(vec3(1.),instanceColor,coat);\n#endif");
 };
 paint.customProgramCacheKey = () => "afar";
+const nothing = () => {}; // out here, or it would hold on to all that is worked with below
 let worker = null, jobs = 0;
 const answers = new Map();
 function thinner(at, ix) {
@@ -51,7 +52,7 @@ export function afar(scene, list, level) {
           }
           h.setIndex(new T.BufferAttribute(n, 1));
           const o = new T.InstancedMesh(h, paint, k.slots.length);
-          o.name = "Afar " + id; o.count = 0; o.visible = false; o.frustumCulled = false; o.receiveShadow = true; o.castShadow = !i; o.raycast = () => {};
+          o.name = "Afar " + id; o.count = 0; o.visible = false; o.frustumCulled = false; o.receiveShadow = true; o.castShadow = !i; o.raycast = nothing;
           o.userData.preserve = true; o.userData.afar = true; o.setColorAt(0, white);
           scene.add(o);
           return o;
