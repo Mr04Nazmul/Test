@@ -1,4 +1,4 @@
-import { TILE, bera, agacha, turf, kolapata, kolarong, kolagach } from './flora.js';
+import { narikel, TILE, bera, agacha, turf, kolapata, kolarong, kolagach } from './flora.js';
 import {clearView,glance} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
@@ -591,9 +591,9 @@ function garden(s) {
   else for (let j = 0; j < 13; j++) {
     const l = tall ? 2.76 : 1.88;
     put(
-      palm,
-      foliage,
-      j % 3 ? 0x63972b : 0x9fb235,
+      narikel,
+      kolarong,
+      j > 11 ? 0xa88a5c : j % 3 ? 0x7f9160 : 0x929c66,
       x + tilt,
       h - 0.11,
       z,

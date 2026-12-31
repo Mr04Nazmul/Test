@@ -135,7 +135,7 @@ function khejur(seed,far){
  for(let i=0;i<n;i++){
   const u=i/n,a=i*2.39996+r()*.3,old=u>.86,el=old?-.75-.4*r():1.42-1.75*u+(r()-.5)*.2,L=(old?1.7:2.7+.5*r())*(u<.1?.8:1),bend=old?.7:.55+1.15*u+.25*r(),s=far?4:7,P=[];let g=el,q=top.clone().add(new V(.1*cos(a),.08,.1*sin(a)));P.push(q)
   for(let j=0;j<s;j++){g-=bend/s*(.4+1.2*j/s);q=q.clone().add(new V(cos(a)*cos(g),sin(g),sin(a)*cos(g)).multiplyScalar(L/s));P.push(q)}
-  const roll=(r()-.5)*.9,S=new V(-sin(a)*cos(roll),sin(roll),cos(a)*cos(roll)),k=(old?.7:.8+.32*r());l.strip(P,()=>S,far?1.25:.98,TILE.frond,(p,j)=>new V(cos(a)*(.35+.1*j),1.1-.12*j,sin(a)*(.35+.1*j)).normalize(),t=>k*(.6+.45*t),old?.75:.34,old?[1.5,1.02,.55]:[1.02,1.02,.92])
+  const roll=(r()-.5)*.9,S=new V(-sin(a)*cos(roll),sin(roll),cos(a)*cos(roll)),k=(old?.7:.8+.32*r());l.strip(P,()=>S,far?1.25:.98,TILE.frond,(p,j)=>new V(cos(a)*(.35+.1*j),1.1-.12*j,sin(a)*(.35+.1*j)).normalize(),t=>k*(.6+.45*t),old?.75:.34,old?[1.15,.80,.50]:[.70,.66,.80])
  }
  return [w,l]
 }
@@ -168,9 +168,22 @@ function boughs(w,P,I,q,find,trunk,C,H,low){
  const thick=n=>H*min(.0085,.0016*Math.sqrt(n[3]||1))
  for(const [a,b] of links){const L=hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(low&&b[3]<2||L<H*.01)continue;const R=thick(b),R0=a[4]?min(thick(a),R*1.5):R*1.5,sag=L*.10,mid=[(a[0]+b[0])/2+sag*.5,(a[1]+b[1])/2+sag,(a[2]+b[2])/2-sag*.5,(R+R0)/2];w.limb([[a[0],a[1],a[2],R0],mid,[b[0],b[1],b[2],R*.8]],low?3:5,0,.95)}
 }
+// Shreds of bark at the torn ends of a scanned bough: what hangs on by one edge only comes off.
+function peel(P,I){
+ const same=new Map(),id=Array.from({length:P.length/3},(_,i)=>{const k=P[i*3]+'/'+P[i*3+1]+'/'+P[i*3+2];if(!same.has(k))same.set(k,i);return same.get(k)}),edge=(a,b)=>a<b?a*65536+b:b*65536+a
+ let left=Array.from(I)
+ for(let pass=0;pass<8;pass++){
+  const many=new Map(),tri=i=>{const [a,b,c]=[id[left[i]],id[left[i+1]],id[left[i+2]]];return [edge(a,b),edge(b,c),edge(c,a)]}
+  for(let i=0;i<left.length;i+=3)for(const e of tri(i))many.set(e,(many.get(e)||0)+1)
+  const next=[];for(let i=0;i<left.length;i+=3)if(tri(i).filter(e=>many.get(e)<2).length<2)next.push(left[i],left[i+1],left[i+2])
+  if(next.length===left.length)break
+  left=next
+ }
+ return left
+}
 function scanned(id,low){
  const [name,row,half,,rgb]=SCANS[id],K=kath[name],q=K.S/32767,r=chance(id.length*77+low),scale=8.5/K.size[1]/1.5,w=mesh(),l=mesh()
- const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=new Uint16Array(bytes(K.wood[low][2])),made=new Map()
+ const P=new Int16Array(bytes(K.wood[low][0])),N=new Int8Array(bytes(K.wood[low][1])),I=peel(P,new Uint16Array(bytes(K.wood[low][2]))),made=new Map()
  // Splinters left over when the boughs were made light hang in the air: away with them.
  const up=[],find=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i},same=new Map();for(let i=0;i<P.length/3;i++){const k=P[i*3]+'/'+P[i*3+1]+'/'+P[i*3+2];up[i]=same.has(k)?same.get(k):(same.set(k,i),i)}for(let i=0;i<I.length;i+=3){const a=find(I[i]);up[find(I[i+1])]=a;up[find(I[i+2])]=find(a)}
  const many=new Map();for(let i=0;i<I.length;i+=3){const a=find(I[i]);many.set(a,(many.get(a)||0)+1)}
@@ -185,7 +198,7 @@ function scanned(id,low){
  const foot=K.size[1]*(name==='aam'?.36:name==='koroi'?.27:.3);for(let i=C.length;i--;)if(C[i].y<foot)C.splice(i,1)
  boughs(w,P,I,q,find,trunk,C,K.size[1],low)
  // Where one great limb came out of the scan broken in two it is mended.
- if(name==='koroi')w.limb([[-1.25,3.95,-.18,.34],[-1.7,4.45,-.02,.35],[-2.12,4.9,.12,.34],[-2.5,5.35,.18,.31],[-2.9,5.85,.2,.26]],low?5:9,0,.95)
+ if(name==='koroi'){w.limb([[-1.25,3.95,-.18,.34],[-1.7,4.45,-.02,.35],[-2.12,4.9,.12,.34],[-2.5,5.35,.18,.31],[-2.9,5.85,.2,.26]],low?5:9,0,.95);w.limb([[.15,4.6,-.45,.24],[-.35,5.0,-1.4,.20],[-.95,5.36,-2.6,.17],[-1.45,5.49,-3.6,.15],[-1.5,5.5,-4.1,.13]],low?5:8,0,.95)}
  const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
  const step=low?1.5:1,size=half*2*(low?1.42:1.12)
  for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.5+r()*.7,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
@@ -251,9 +264,11 @@ export const kochugach=here?weed(AG.kochu,1.15,1.05,AG.kochuTola):null,bichuti=h
 export const jhorapata=here?[AG.pata,AG.patla].map((t,k)=>{const m=mesh(),g=[];for(let j=0;j<4;j++)for(let i=0;i<4;i++)g.push(m.add(new V((i/3-.5)*.85,.014+.014*((i*7+j*5+k)%3),(j/3-.5)*.85),new V(0,1,0),at(t,i/3,j/3),1));for(let j=0;j<3;j++)for(let i=0;i<3;i++)m.quad(g[j*4+i+4],g[j*4+i+5],g[j*4+i+1],g[j*4+i]);return m.done()}):[]
 // A banana leaf, held at its foot (z from 0 to 1): it rises, bows over, and its halves hang.
 const kola=(tile,bow)=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=n;i++){const t=i/n,y=.62*t-bow*t*t,row=[-1,-.5,0,.5,1].map(e=>m.add(new V(e*.25,y-.10*e*e*sin(PI*min(1,t*1.1)),t),new V(e*.35,1,.2-t*.3).normalize(),at(tile,.5+e*.48,t),.80+.22*t-.08*(1-abs(e))));if(last)for(let k=1;k<5;k++)m.quad(last[k-1],last[k],row[k],row[k-1]);last=row}return m.done()}
+// A coconut frond from the photograph of one, arched, its two sides hanging.
+export const narikel=here?(()=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=n;i++){const t=i/n,y=.50*t-.92*t*t,row=[-1,0,1].map(e=>m.add(new V(e*.33,y-abs(e)*.17*sin(PI*min(1,t+.12)),t+.02),new V(e*.3,1,.25*t).normalize(),at(TILE.frond,.5+e*.5,1-t),(e?.92:.78)+.12*t));if(last)for(let k=1;k<3;k++)m.quad(last[k-1],last[k],row[k],row[k-1]);last=row}return m.done()})():null
 export const kolapata=here?[kola(TILE.kolaA,1.0),kola(TILE.kolaB,1.45)]:[]
 export const kolarong=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true}):null
-if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',through.replace('.045','.09'));clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
+if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',edge).replace('#include <lights_fragment_end>',through.replace('.045','.09'));clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
 // A whole plant: [leaf, tint, pitch, turn, length, width] about the top of its stem.
 export const kolagach=j=>Array.from({length:11},(_,k)=>{const old=k>8,l=(old?1.25:1.75)+.35*sin(k*3.1+j);return [kolapata[old||k%3===2?1:0],old?0xb89a62:[0x7fae45,0x93bd50,0x6d9c3e][k%3],old?.75+.2*sin(k+j):-1.22+k*.115+.12*sin(k*5+j),k*2.4+j,l,(old?.7:1.15)+.15*sin(k*7+j)]})
 // Undergrowth: a heap of leaves as high as a man, dark inside.

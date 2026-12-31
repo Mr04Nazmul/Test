@@ -3,9 +3,11 @@ import owners from './televisions.json';
 // meshes, one per material, drawn as instances and streamed round the camera.
 import * as T from "three";
 import { purono } from "./purono.js";
+import { phone } from "./lean.js";
 import { glance } from "./sight.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const V = T.Vector3, texture = (url, ...rep) => {
   const map = new T.TextureLoader().load(url);
@@ -61,7 +63,43 @@ if (typeof document !== "undefined") {
       unit.computeBoundingSphere();
       (units[name] ??= []).push({ g: unit, kind });
     });
+    dress();
   });
+}
+// What every house has gathered in the years since it was built, and what one
+// still sees of it from the far side of the pond: a slab over each window, the
+// pillars in the walls, a tank and bare iron on the roof, a pipe; laths on tin
+// and bamboo. The windows are where the kit has them.
+function dress() {
+  const box = (w, h, d, x, y, z, c = 0.8, turnY = 0) => {
+    const g = new T.BoxGeometry(w, h, d).rotateY(turnY).translate(x, y, z), n = g.attributes.position.count, p = g.attributes.position, u = g.attributes.uv;
+    for (let i = 0; i < n; i++) u.setXY(i, (p.getX(i) + p.getZ(i)) * 0.35, p.getY(i) * 0.35);
+    g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (Array.isArray(c) ? c[i % 3] : c)), 3)); return g;
+  };
+  const tube = (r, h, x, y, z, c, k = 10) => { const g = new T.CylinderGeometry(r, r, h, k).translate(x, y, z), n = g.attributes.position.count; g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => c[i % 3]), 3)); return g; };
+  const WINDOWS = [[-3.5, -1.5, 1], [3.5, -1.5, 1], [-3.5, -4, 1], [3.5, -4, 1], [-1.65, -5.4, 0]];
+  const add = (names, kind, parts) => { const g = mergeGeometries(parts.map((p) => p.toNonIndexed())); g.computeBoundingSphere(); for (const n of names) units[n]?.push({ g, kind }); };
+  for (const [house, floors, roof] of [["HomePucca", 1, 3.1], ["HomeTwo", 2, 5.8], ["HomeSemi", 1, 0]]) {
+    const wall = [], dark = [];
+    for (let f = 0; f < floors; f++) {
+      for (const [x, z, side] of WINDOWS) wall.push(side ? box(0.46, 0.07, 1.36, x + Math.sign(x) * 0.27, 2.46 + f * LIFT, z) : box(1.5, 0.07, 0.46, x, 2.46 + f * LIFT, z - 0.29));
+    }
+    const top = roof ? roof - 0.1 : 2.75;
+    for (const [x, z] of [[-3.56, -5.46], [3.56, -5.46], [0.35, -5.46], [-3.56, -2.75], [3.56, -2.75]]) wall.push(box(0.26, top - 0.25, 0.26, x, 0.25 + (top - 0.25) / 2, z, 0.72));
+    add([house, house + "Far"], "plaster", wall);
+    dark.push(tube(0.05, top, 2.4, top / 2, -5.6, [0.3, 0.3, 0.29], 6));
+    if (roof) {
+      dark.push(tube(0.55, 1.05, 2.3, roof + 0.72, -4.2, [0.035, 0.037, 0.04], 14), tube(0.2, 0.12, 2.3, roof + 1.3, -4.2, [0.03, 0.03, 0.035], 10), box(1.3, 0.2, 1.3, 2.3, roof + 0.1, -4.2, 0.3));
+      for (const x of [-3.7, 3.7]) for (const z of [-5.6, 1.85]) for (const k of [-1, 1]) dark.push(tube(0.012, 0.85, x + k * 0.05, roof + 0.9, z + k * 0.04, [0.2, 0.1, 0.06], 4));
+    }
+    add([house, house + "Far"], "paint", dark);
+  }
+  // Tin and bamboo are nailed to a frame that shows outside.
+  const laths = [];
+  for (const y of [0.55, 1.05, 2.62]) laths.push(box(7.1, 0.07, 0.05, 0, y, -5.45, 0.34), box(0.05, 0.07, 5.4, -3.55, y, -2.7, 0.34), box(0.05, 0.07, 5.4, 3.55, y, -2.7, 0.34));
+  for (const x of [-3.52, -1.2, 1.2, 3.52]) laths.push(box(0.12, 2.6, 0.1, x, 1.5, -5.46, 0.28));
+  for (const x of [-3.54, 3.54]) laths.push(box(0.1, 2.6, 0.12, x, 1.5, -2.75, 0.28));
+  add(["HomeTin", "HomeTinFar", "HomeBera", "HomeBeraFar"], "wood", laths);
 }
 
 // ---- the village's houses and shops ---------------------------------------
@@ -190,8 +228,8 @@ export function swing(floor, angle) {
 // All names painted on one sheet, so all the boards are one draw.
 function signs(scene) {
   const names = [...new Set(stores.map((s) => s.name))], rows = Math.ceil(names.length / 2), W = 768, H = 110;
-  const canvas = document.createElement("canvas"); canvas.width = W * 2; canvas.height = H * rows;
-  const ctx = canvas.getContext("2d"), ground = ["#0b5a4f", "#1b4478", "#a3271a", "#5b2f6d", "#c07a10", "#173a24"], ink = ["#ffe9a8", "#ffffff", "#ffe34d"];
+  const canvas = document.createElement("canvas"); const small = phone ? 0.6 : 1; canvas.width = W * 2 * small; canvas.height = H * rows * small;
+  const ctx = canvas.getContext("2d"); ctx.scale(small, small); const ground = ["#0b5a4f", "#1b4478", "#a3271a", "#5b2f6d", "#c07a10", "#173a24"], ink = ["#ffe9a8", "#ffffff", "#ffe34d"];
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const paint = () => names.forEach((name, i) => {
     const x = (i % 2) * W, y = Math.floor(i / 2) * H, [title, line] = name.split("|");

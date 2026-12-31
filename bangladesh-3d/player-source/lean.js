@@ -4,6 +4,15 @@
 // Nothing here changes a single point of what is drawn.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import small from "./phone.json" with { type: "json" };
+
+// A phone gets the largest pictures at half their size (scan/phone.py): on its
+// screen nobody can tell, and it is a quarter of the memory.
+export const phone = typeof matchMedia !== "undefined" && matchMedia("(pointer:coarse)").matches;
+if (phone) {
+  const has = new Set(small.map((n) => "./" + n));
+  T.DefaultLoadingManager.setURLModifier((u) => (has.has(u) ? "./phone/" + u.slice(2) : u));
+}
 
 // Grey scans: `T.RedFormat` where only the first channel is read (hollows,
 // heights), `T.RGFormat` where the second is (roughness is read from green).

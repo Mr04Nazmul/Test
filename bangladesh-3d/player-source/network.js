@@ -5,7 +5,8 @@ import {roads,bridges,outer} from './land.js'
 import {lane} from './lane.js'
 import {rain,grain} from './real.js'
 import {mireCode} from './mire.js'
-const ag=typeof document==='undefined'?null:new T.TextureLoader().load('./agacha.webp');if(ag){ag.colorSpace=T.SRGBColorSpace;ag.anisotropy=4}
+import {agacha} from './flora.js'
+const ag=typeof document==='undefined'?null:agacha.map
 export function addNetwork(scene,{grid,put,box,rod,plain,wall,soil,flush}){
  const gravel=soil.clone();gravel.side=T.DoubleSide;gravel.color.set(0xd4bd95)
  gravel.userData.preserve=true

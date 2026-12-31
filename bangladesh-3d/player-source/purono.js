@@ -12,8 +12,8 @@ const PLASTER=`
  float bald=smoothstep(.13,.30,abs(lum-.27)+.12*(1.-far.r)+.10*age-.03*min(up,2.)); // paint gone, plaster shows
  vec3 bare=diffuseColor.rgb*vec3(.86,.84,.80),coat=diffuseColor.rgb*paintC*(.80+.75*lum);
  vec3 c=mix(coat,bare*(.65+1.2*lum),bald*.75);c=mix(c,k*vec3(1.35,1.15,1.05),open);
- float run=texture2D(khosha,vec2(at.x*.43,at.y*.021)).g,streak=smoothstep(.27,.12,run)*smoothstep(.6,2.7,up);
- c*=1.-.42*streak;
+ float run=texture2D(khosha,vec2(at.x*.93,at.y*.035)).g,streak=smoothstep(.24,.10,run)*smoothstep(.9,2.8,up)*(.35+.65*far.b/.3*.5);
+ c*=1.-.30*clamp(streak,0.,1.);
  float damp=1.-smoothstep(.12,.42+1.5*far.r+.5*k.g,up);c=mix(c,c*vec3(.50,.53,.38),damp*.9);
  c=mix(c,vec3(.10,.115,.05)*(.6+1.4*lum),(1.-smoothstep(.0,.34+.6*k.r,up))*.55);
  diffuseColor.rgb=c;}`

@@ -87,7 +87,7 @@ export function gardens(ctx, kit) {
     const n=date?29:areca?13:20
     for(let i=0;i<n;i++){
       const length=.9+.12*sin(i*4.1+h)
-      put(grasses[kind+(i%2)]||pin,mat,i%4?0x53752f:0x819945,...p(1),
+      put(grasses[kind+(i%2)]||pin,mat,i%4?0x4a6233:0x687a42,...p(1),
         length,length,length, -1.12+1.87*i/n, i*2.4+x,.14*sin(i))
     }
   }
