@@ -119,7 +119,7 @@ export function society(world){
  // Two who like each other stop for a word, and what one knows the other then knows.
  out.chat=(a,b,time=7)=>{
   if(a.has('chat')||b.has('chat')||a.doing()?.pri>2||b.doing()?.pri>2||a.frozen||b.frozen)return false;const mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2};let turn_=0
-  const part=(m,o)=>({name:'chat',pri:2.5,*run(){if(hypot(o.x-m.x,o.z-m.z)>1.7)yield*go(m,()=>{const y=atan2(m.x-mid.x,m.z-mid.z);return {x:mid.x+sin(y)*.65,z:mid.z+cos(y)*.65}},{pace:1.1,most:7});m.fsm.to('talking',now());let k=0;m.clip='talk';try{while(k<time){m.face=atan2(o.x-m.x,o.z-m.z);if(floor(k/3.4)%2===(m===a?0:1)&&turn_!==floor(k/3.4)+1){turn_=floor(k/3.4)+1;/* mostly seen, seldom heard */if(world.quiet?.(m)??true)out.say(m,out.topic?.(m,o)||null)}k+=yield}}finally{m.clip=null;m.face=undefined}}})
+  const part=(m,o)=>({name:'chat',pri:2.5,*run(){if(hypot(o.x-m.x,o.z-m.z)>1.7)yield*go(m,()=>{const y=atan2(m.x-mid.x,m.z-mid.z);return {x:mid.x+sin(y)*.65,z:mid.z+cos(y)*.65}},{pace:1.1,most:7});m.fsm.to('talking',now());let k=0;m.clip='talk';try{while(k<time){m.face=atan2(o.x-m.x,o.z-m.z);if(floor(k/3.4)%2===(m===a?0:1)&&turn_!==floor(k/3.4)+1){turn_=floor(k/3.4)+1;/* mostly seen, seldom heard */if(world.quiet?.(m,o)??true)out.say(m,out.topic?.(m,o)||null)}k+=yield}}finally{m.clip=null;m.face=undefined}}})
   a.order(part(a,b));b.order(part(b,a));a.relate(b.id,{like:.015,trust:.01});b.relate(a.id,{like:.015,trust:.01})
   for(const [x,y] of [[a,b],[b,a]]){const n=[...x.short,...x.long].filter(e=>e.weight>.4&&e.kind!=='told'&&!y.recall(e.kind,e.who)).sort((p,q)=>q.weight-p.weight)[0];if(n&&x.opinion(y.id)>.4)y.remember(n.kind,{...n,weight:n.weight*.7*y.opinion(x.id),note:'heard'})}
   return true

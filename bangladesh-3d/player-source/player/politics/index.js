@@ -31,8 +31,8 @@ export async function politics(G){
  const kindOf=k=>out.B.lo.get(k)||out.B.hi.get(k)
  const S=out.S=society({now:()=>time,hour,dark,sight,path:paths(ph,ground),player:()=>me,lines:{
   flee:['পালাই! পালাই!','ও মাগো! বাঁচান!','কে আছেন, বাঁচান!'],intervene:['থামেন ভাই, থামেন! মারামারি কইরেন না!','আরে করেন কী! ছাড়েন ওরে!'],police:['হ্যালো পুলিশ! তাড়াতাড়ি আসেন ভাই!'],record:['কী হইছে ভাই? পুলিশ কেন?'],help:['আরে আরে! লাগছে নাকি ভাই?','কেউ পানি আনো! জ্ঞান আছে?'],shelter:['পালাই! পালাই!'],watch:['কী হইছে ভাই? পুলিশ কেন?']},
-  say(m,line){const k=out.B.actor(m)?.id??out.B.lo.get(m)??m,v=s.voice?.say(k,voice(m),line,()=>out.B.at(m),m.id==='motaleb'?.92:1);out.said?.(m,line,v)},
-  step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:(m,f,e)=>out.fights.fight(m,f,e),quiet(m){if(!s.voice?.quiet||hypot(m.x-s.p.x,m.z-s.p.z)>12)return false;s.voice.aired();return true},defend:(m,e)=>out.alarm.join(m,e),routine:(m,t)=>out.life.routine(m,t),
+  say(m,line){if(!line)return;const k=out.B.actor(m)?.id??out.B.lo.get(m)??m,v=s.voice?.say(k,voice(m),line,()=>out.B.at(m),m.id==='motaleb'?.92:1);out.said?.(m,line,v)},
+  step:(m,dt)=>out.B.step(m,dt),police:(m,e)=>out.police?.(m,e),fight:(m,f,e)=>out.fights.fight(m,f,e),quiet(m,o){/* who was just asked may answer */if(o&&out.asked?.[0]===o&&time-out.asked[1]<9){out.asked=null;return true}if(!s.voice?.quiet||hypot(m.x-s.p.x,m.z-s.p.z)>12)return false;s.voice.aired();out.asked=[m,time];return true},defend:(m,e)=>out.alarm.join(m,e),routine:(m,t)=>out.life.routine(m,t),
   open:(m,x,z)=>m.lod===2||ph.ways.level(Math.round(x*2),Math.round(z*2),2)>=0,
   greet(m,kind,opinion){if(m.frozen||m.inCar||m.seat&&m.id!=='mofiz')return;if(out.greet?.(m,kind,opinion))return;if(!s.voice?.quiet)return;s.voice.aired();const l=opinion<.25&&m.has?'এই লোকটা ভালো না, খালি মারামারি করে।':opinion>.62?'আপনি মানুষটা ভালো ভাই!':'আসসালামু আলাইকুম!';S.say(m,l);if((m.doing()?.pri??0)<2)m.order({name:'greet',pri:2.6,*run(){m.face=Math.atan2(s.p.x-m.x,s.p.z-m.z);m.clip=opinion<.25?'angry':'salam';yield*S.wait(2);m.clip=null;m.face=undefined}})},
   unstick(m,to){if(!m.shown){m.x=to.x;m.z=to.z;if(to.y)m.y=to.y}},budget:[10,16,22,28,34][tier]??20})
@@ -40,7 +40,14 @@ export async function politics(G){
  out.B=bodies({scene,ph,s,cam,people,school,ground,manor,tier})
  for(const spec of [...CAST,...voters(HOMES.map(h=>({id:h.id,x:h.door[0],z:h.door[1],y:ground(h.door[0],h.door[1])})))])join(S,spec,P)
  out.fights=fights({G,S,B:out.B,out})
- S.topic=(m,o)=>{const l=out.topics?.(m,o)||['কতদিন পরে দেখলাম! মনটা ভইরা গেল ভাই।','বাজারের অবস্থা ভালো না, হিসাব কইরা চলতে হইব।','বৃষ্টি হইব নাকি আজকে?','এইবার ফলন ভালো, আল্লাহর রহমত।','সবজির দাম তো আকাশে উঠছে!'];return l[Math.random()*l.length|0]}
+ // One asks and the other answers that; what has just been said anywhere is not said again.
+ const asked=new Map()
+ S.topic=(m,o)=>{
+  const own=out.topics?.(m,o);if(own)return own[Math.random()*own.length|0]
+  const q=asked.get(o);if(q&&q.to===m&&time-q.t<8){asked.delete(o);return q.answer}
+  const v=ph.chatter?.topic();if(!v)return null
+  asked.set(m,{to:o,t:time,answer:v[1]});return v[0]
+ }
  const wav=(id,at,gain=1)=>c.a.world?.once?.(id,{at:{...at,y:(at.y||2)+1},gain,rate:1})
  out.sound=wav
  out.car=chauffeur({ph,s,S,manor,ground,B:out.B,fares,sound:(k,at)=>wav(k==='horn'?'horn-car':k==='start'?'start-car':'wood2',at,k==='horn'?.8:.5)});out.car.dark=dark

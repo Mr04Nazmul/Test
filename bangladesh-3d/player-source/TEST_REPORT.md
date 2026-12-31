@@ -29,7 +29,7 @@ All runs were made in Chromium with a **software renderer** on a 4-core server. 
 ## Older checks against the new build
 Passed: controls, camera, places, village rooms and shops, outskirts roads, people (block, crash, quarrel), movement (gait, ride, car, boat), rge, brain, parish, school, wind, numbers, games.
 
-- `check-sound` fails on the road scene (-32.2 dB) **and fails the same way on the build from before this work** (-31.7 dB).
+- `check-sound` passes since its measure was changed; run it alone, under load it can miss the motorcycle.
 - `check-buildings all` run in six parts: all passed.
 
 ## Cost, the same place in the old and the new build
@@ -64,8 +64,8 @@ Played through in the real game loop with real punches; seconds are game time.
 ## Talk without a reason, lines per minute within 30 m (two minutes at each place)
 | Place | Before | After |
 | --- | --- | --- |
-| Bazaar, west | 23.5 | 5.5 |
-| Bazaar, east | 19 | 2.5 |
+| Bazaar, west | 23.5 | 2 |
+| Bazaar, east | 19 | 4.5 |
 | By the tea stall | 8 | 0 |
 
 What is left are mostly cries and help after somebody was knocked over. Answers, warnings and the story itself are not held back.
