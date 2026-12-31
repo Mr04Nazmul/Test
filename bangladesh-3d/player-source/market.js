@@ -1,3 +1,4 @@
+import {khosha} from './purono.js'
 import { indirect } from "./lighting.js";
 import * as T from "three";
 import { grey } from "./lean.js";
@@ -45,18 +46,22 @@ const brick = pbr("brick", 0.022),
   moss = pbr("moss", 0.03);
 // Rain runs down whitewash, and green climbs up it from the ground.
 lime.onBeforeCompile = (s) => {
+  s.uniforms.khosha = { value: khosha() };
   s.vertexShader = "varying vec3 stand;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
  #ifdef USE_INSTANCING
  stand=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
  #else
  stand=(modelMatrix*vec4(position,1.)).xyz;
  #endif`);
-  s.fragmentShader = "varying vec3 stand;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  s.fragmentShader = "varying vec3 stand;uniform sampler2D khosha;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
  #ifdef USE_MAP
  {float along=stand.x+stand.z,run=texture2D(map,vec2(along*.21,stand.y*.016)).g,blot=texture2D(map,vec2(along,stand.y)*.057+.3).g;
  float damp=(1.-smoothstep(2.1,2.42+1.6*max(0.,.86-blot),stand.y))*step(1.2,stand.y);
  diffuseColor.rgb*=mix(1.,.66,smoothstep(.79,.66,run))*mix(1.,.80,smoothstep(.80,.70,blot));
- diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.47,.33),damp*.85);}
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.47,.33),damp*.85);
+ vec2 on=vec2(along*.72,stand.y);vec3 k=texture2D(khosha,on/2.7).rgb,f=texture2D(khosha,on*.071+.37).rgb;
+ float open=smoothstep(.17,.09,f.g+.035*max(0.,stand.y-2.))*smoothstep(.035,.10,k.r-k.b*1.12);
+ diffuseColor.rgb*=.80+.75*dot(k,vec3(.33));diffuseColor.rgb=mix(diffuseColor.rgb,k*vec3(1.3,1.1,1.),open);}
  #endif`);
 };
 lime.customProgramCacheKey = () => "deyal";

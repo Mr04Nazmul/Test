@@ -2,6 +2,7 @@ import owners from './televisions.json';
 // Houses and shops modelled in Blender (village_kit.py). Every unit is a set of
 // meshes, one per material, drawn as instances and streamed round the camera.
 import * as T from "three";
+import { purono } from "./purono.js";
 import { glance } from "./sight.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -35,6 +36,7 @@ if (typeof document !== "undefined") {
   materials.glow = new T.MeshBasicMaterial({ color: 0xffb765, toneMapped: false });
   // Lit by sun and sky alone, without the reflections the other materials have.
   for (const [k, m] of Object.entries(materials)) if (k !== "glow") m.color.setScalar({ tin: 2.3, wood: 2.1, joinery: 2, clay: 1.75, thatch: 1.7, bera: 1.6, brick: 1.6, plaster: 1.55, limewash: 1.55, metal: 1.6 }[k] || 1.35);
+  for (const k of ["plaster", "limewash", "brick", "tin", "clay"]) purono(materials[k], k);
   // Grains of rice and lentils, woven sacking: too fine for a picture, so a pattern.
   const pattern = (m, code) => {
     m.onBeforeCompile = (s) => {
@@ -125,7 +127,7 @@ export function settle(scene) {
     const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
     if (owners.includes(b.id)) { info.Television ??= { solids: [[1.75, 0.86, 0.62, 1, 1.1, 0.56, 0, "wood"], [4.02, 2.7, -0.4, 0.08, 5.4, 0.08, 0, "wood"]], marks: {} }; solids("Television", m, out); }
     const glow = put(null, "Glow", m, 1); glow.window = true;
-    const home = { id: b.id, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), front: b.front, matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
+    const home = { id: b.id, kind, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), front: b.front, matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
     for (let f = 0; f < (kind === "HomeTwo" ? 2 : 1); f++) {
       const fm = m.clone().setPosition(m.elements[12], 2 + f * LIFT, m.elements[14]), room = (b.n + (b.n >> 3) + f) % 2 ? "RoomB" : "RoomA", id = b.id + (f ? ".2" : "");
       put(room, null, fm, 0.42); solids(room, fm, out);

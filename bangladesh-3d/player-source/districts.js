@@ -1,4 +1,4 @@
-import { TILE, bera, herb, turf } from './flora.js';
+import { TILE, bera, herb, turf, kolapata, kolarong, kolagach } from './flora.js';
 import {clearView,glance} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
 import {clearance} from "./nature.js"
@@ -558,8 +558,7 @@ function frond(feather) {
   g.computeVertexNormals();
   return g;
 }
-const banana = frond(false),
-  palm = frond(true);
+const palm = frond(true);
 const foliage = new T.MeshLambertMaterial({
   vertexColors: true,
   side: T.DoubleSide,
@@ -580,10 +579,11 @@ function garden(s) {
       tall ? 0xa48a63 : 0x94a247,
     );
   }
-  for (let j = 0; j < 13; j++) {
+  if (!tall) for (const [leaf, tint, pitch, turn, long, wide] of kolagach(n)) put(leaf, kolarong, tint, x + tilt, h - 0.11, z, wide, long, long, pitch, turn);
+  else for (let j = 0; j < 13; j++) {
     const l = tall ? 2.76 : 1.88;
     put(
-      tall ? palm : banana,
+      palm,
       foliage,
       j % 3 ? 0x63972b : 0x9fb235,
       x + tilt,
@@ -615,8 +615,8 @@ function garden(s) {
       v = -4.6 + j * 0.46;
     for (let b of [-1, 1])
       put(
-        banana,
-        foliage,
+        kolapata[1],
+        kolarong,
         j % 2 ? 0x699332 : 0x849a36,
         u,
         0.015,
@@ -641,8 +641,8 @@ function garden(s) {
       );
       for (let u = 0; u < 8; u++)
         put(
-          banana,
-          foliage,
+          kolapata[1],
+          kolarong,
           0x739438,
           -6.67,
           2.7 + u * 0.22,
@@ -818,8 +818,8 @@ function doorstep(s, len) {
       for (let k = 0; k < 6; k++) {
         const h = 0.58 + 0.28 * sin(k + j + s.variant);
         put(
-          banana,
-          foliage,
+          kolapata[1],
+          kolarong,
           k % 2 ? 0x629334 : 0x438033,
           x,
           0.08,
@@ -846,8 +846,8 @@ function verge(s) {
     const h = 0.17 + 0.24 * (0.5 + 0.5 * cos(j * 5.04 + v));
     for (let k = 0; k < 3; k++)
       put(
-        banana,
-        foliage,
+        kolapata[1],
+        kolarong,
         k === 2 ? 0xa3b253 : 0x6a892e,
         x,
         0.013,

@@ -144,8 +144,8 @@ export function yard(src) {
   float mask=abs(localEdge.x)+.075*(fine.r-.26)+.024*sin(groundXZ.x*3.+groundXZ.y*2.)+.03*sin(groundXZ.x*.9-groundXZ.y*1.3)*sin(groundXZ.y*.8+groundXZ.x*.4);
   if(mask>.482 || localEdge.y>.455+.07*fine.r+.02*sin(groundXZ.x*2.1-groundXZ.y*1.7))discard;
   float trail=abs(abs(localEdge.x+.017*sin(groundXZ.y+groundXZ.x))-.245);
-  diffuseColor.rgb*=vec3(.60,.76,.90)*(.70+fine.g*.75+.16*smoothstep(.012,.064,trail));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.13,.045),.69*smoothstep(.34,.48,mask));`,
+  diffuseColor.rgb*=vec3(.98,.92,.84)*(.70+fine.g*.75+.16*smoothstep(.012,.064,trail));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.14,.07),.69*smoothstep(.34,.48,mask));`,
       );
   };
   return m;

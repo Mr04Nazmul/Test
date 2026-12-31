@@ -1,3 +1,4 @@
+import {kolapata,kolarong,kolagach} from './flora.js'
 import { shadowOf } from './efficiency.js'
 import {clearView,lift} from './sight.js'
 import {airUniforms,airCode,airFrond} from './wind.js'
@@ -72,9 +73,9 @@ export function gardens(ctx, kit) {
   function spray(x, y, z, size, n = 11) {
     for (let i = 0; i < n; i++)
       put(
-        leaves,
-        mat,
-        i % 2 ? 0x518333 : 0x749339,
+        kolapata[i % 2],
+        kolarong,
+        i % 2 ? 0x7aa548 : 0x98b85a,
         x,
         y,
         z,
@@ -107,21 +108,7 @@ export function gardens(ctx, kit) {
   function banana(x, z, j) {
     const h = 2.3 + 0.38 * sin(j);
     rail([x, 1.96, z], [x + 0.17, h + 2, z], 0.216, 0x9eaa57, plank);
-    for (let k = 0; k < 13; k++)
-      put(
-        grasses["Banana"+(k%2)]||leaves,
-        mat,
-        k % 3 ? 0x62952c : 0x87a333,
-        x + 0.17,
-        h + 2,
-        z,
-        0.48,
-        1.74,
-        1.57,
-        -1.21 + 0.14 * k,
-        k * 2.4 + j,
-        0.22 * sin(k),
-      );
+    for (const [leaf, tint, pitch, turn, long, wide] of kolagach(j)) put(leaf, kolarong, tint, x + 0.17, h + 2, z, wide, long, long, pitch, turn, 0.18 * sin(turn));
   }
   const finish = (start, d) => {
     flush();

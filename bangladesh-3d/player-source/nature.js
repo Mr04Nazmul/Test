@@ -174,7 +174,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    g.forEach(([u,h,v,r,a,c,tall],idx)=>{
     tmp.position.set(u,h,v);tmp.rotation.y=a;tmp.scale.set(r,k===1?r*3.4:r,r);if(k>=3)tmp.scale.multiplyScalar(k===6?.96:k===3?.72:.73);tmp.scale.y*=tall;tmp.updateMatrix()
     o.setMatrixAt(idx,tmp.matrix)
-    o.setColorAt(idx,card?color.setRGB(.56+.3*c,.64+.2*c,.46+.16*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
+    o.setColorAt(idx,card?color.setRGB(.50+.34*c,.56+.2*c,.40+.16*c):k===9?color.setRGB(.47,.34,.135):k>=7?color.setRGB(.125+.14*c,.215+.16*c,.038):k>=3?color.setRGB(.70+c*.42,.78+c*.2,.56+c*.2):color.setRGB(.28+c*.23,.42+c*.18,.059+c*.082))
    })
    parts.push(o);scene.add(o)
   })

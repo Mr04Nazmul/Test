@@ -94,6 +94,9 @@ const [grass, soil, roof, straw, wood, wall, bark] = [
 ].map(surface);
 // The land is under short grass, from a scan of real turf.
 grass.map=tex("ghash.jpg",true);grass.normalMap=tex("ghash_nor.jpg");{const k=compressed.findIndex(([m])=>m===grass);compressed.splice(k,1)}
+// Trodden earth is silt; where little grass stands, weeds creep over it.
+soil.map=tex("mati.jpg",true);soil.normalMap=tex("mati_nor.jpg");{const k=compressed.findIndex(([m])=>m===soil);compressed.splice(k,1)}
+const lota=tex("lota.jpg",true);
 roof.map.repeat.set(1.2, 1);
 roof.map.colorSpace = T.NoColorSpace;
 
@@ -202,15 +205,15 @@ grass.onBeforeCompile = (s) => {
   s.vertexShader='varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nland=position;')
   s.uniforms.canopyAO={value:shadeField}
   s.uniforms.dirtN={value:soil.normalMap};s.uniforms.mudN={value:mud.normalMap}
-  s.uniforms.dirtR={value:soil.roughnessMap};s.uniforms.mudR={value:mud.roughnessMap}
+  s.uniforms.lota={value:lota};s.uniforms.mudR={value:mud.roughnessMap}
   s.uniforms.grainMap={value:cloudy.value}
   s.uniforms.bed = { value: mud.map };
   s.uniforms.dirt = { value: soil.map };
   s.fragmentShader =
-    "varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,dirtR,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
+    "varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,lota,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
     s.fragmentShader
       .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv),vColor.r),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))')+'\nnormal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.16),mud),mat3(viewMatrix)[1],water*.97));')
-      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),texture2D(dirtR,vMapUv),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.5,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
+      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),vec4(.93),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.5,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
       .replace(
         "#include <map_fragment>",
         "diffuseColor *= mix(mix(texture2D(map,vMapUv),texture2D(dirt,vMapUv),vColor.r),texture2D(bed,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b));",
@@ -220,13 +223,16 @@ grass.onBeforeCompile = (s) => {
         `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.62,.6,.38),.32*soilPatch);diffuseColor.rgb*=vec3(.80,.90,.74);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
   float wide=texture2D(grainMap,land.xz*.0117).r,patchy=texture2D(grainMap,land.zx*.047+.4).g;
   vec3 lawn=mix(texture2D(map,land.xz*.41).rgb,texture2D(map,mat2(.8,.6,-.6,.8)*land.xz*.107).rgb,.42);
-  lawn*=mix(vec3(.46,.62,.36),vec3(.86,.82,.50),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
+  lawn*=mix(vec3(.66,.66,.50),vec3(.98,.86,.58),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
+  vec2 turn=mat2(.8,.6,-.6,.8)*land.xz;vec3 weed=mix(texture2D(lota,land.xz*.29).rgb,texture2D(lota,turn*.17+.3).rgb,smoothstep(.35,.65,texture2D(grainMap,land.xz*.021+.7).r))*(.62+.42*patchy)*(1.-.55*ao)*(.35+.65*vColor.b);
+  float thick=smoothstep(.36,.66,.5+1.7*(wide-.5)+1.3*(patchy-.5)+1.6*(dot(lawn,vec3(.33))-.10)-.8*(weed.r-weed.g));
+  lawn=mix(weed,lawn,thick*.86);
   diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
   // Bare, trodden earth shows through the grass everywhere, more of it in the shade.
   vec3 clod=texture2D(dirt,land.xz*.43).rgb;float blade=dot(lawn,vec3(.3,.6,.1));
   float bare=smoothstep(.60,.68,texture2D(grainMap,land.xz*.043+.1).r*.62+lie.x*.30+.35*ao+.22*vColor.r+.42*gateGround(land.xz)-1.1*(blade-.09)+.25*(clod.g-.3))*dryLand;
-  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.50,.60,.66)*(.62+.6*lie.x)*(1.-.45*ao),bare*.88*low);
+  diffuseColor.rgb=mix(diffuseColor.rgb,clod*vec3(.66,.63,.59)*(.62+.6*lie.x)*(1.-.45*ao),bare*.88*low);
   float mud=mireAt(land.xz)*dryLand*low*smoothstep(.30,.46,lie.x*.5+.5*texture2D(grainMap,land.zx*.09).g+.1),water=smoothstep(.55,.95,mud)*lie.y;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.076,.043)*(.22+1.5*lie.x),mud*.9);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.071,.042),water*.85);`,
@@ -332,6 +338,7 @@ function grid(n, m, sample) {
 
 plants(time);prepareForest(scene,time);let kit;import {makeKit} from './village.js'
 import {settle,streamStructures} from './structures.js'
+import {malpatra,streamMalpatra} from './malpatra.js'
 import {gram,streamGram} from './gram.js'
 export const smoke=[]
 import {gardens,gardenVisibility} from './landscape.js'
@@ -370,7 +377,7 @@ export function expand(){
   fixed.push({o,b,trim,size,fine,side:o.userData.side,full:o.geometry})
  }
  banks(scene,height,bank,river,time);gardens(ctx,kit);teaGarden(scene,height,time);teaHouse(scene,height,{soil,straw,poles,weave,time})
- settle(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
+ settle(scene);malpatra(scene);districts(scene,{ponds,bank,height,trees,bark,time,plain,soil,clay,weave,dark,straw})
  gram(scene,{bank,height})
  verges(scene,[...roads],line,(x,z)=>bank(x,z)<2.2||worn(x,z)>.1||fields.some(([a,b,c,d])=>x>a-.6&&x<c+.6&&z>b-.6&&z<d+.6)||!clearance(x,z)(x,z)?null:height(x,z),kashBank(),(x,z)=>bank(x,z)<13||yards.some(y=>Math.hypot(x-y.x,z-y.z)<14.5))
  flush()
@@ -400,7 +407,7 @@ const here=new T.Vector3(1e9,0,0);let turn=0,graded=-1
 export function stream(cam,q,grade=q){
  const all=here.distanceToSquared(cam.position)>16||graded!==q;turn=(turn+1)%5
  if(all||!turn){here.copy(cam.position);graded=q}
- meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamStructures(cam,q,scene)
+ meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamStructures(cam,q,scene);streamMalpatra(cam,q)
  if(all||turn===1){showBanks(cam.position,q);streamHouse(cam,q);manageMarket(cam,q)}
  if(all||turn===2){gardenVisibility(cam,q);streamGram(cam,q,night);streamVerges(cam,q)}
  if(!all&&turn!==3)return

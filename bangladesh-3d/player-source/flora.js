@@ -3,7 +3,7 @@
 // trees that stand bare in the cold months. The leaves are photographs of real
 // ones (gachpala.py), the bark is scanned; only how they grow is worked out here.
 import * as T from 'three'
-import {airUniforms,airCode,airTree as swaying,airStalk} from './wind.js'
+import {airUniforms,airCode,airTree as swaying,airStalk,airFrond} from './wind.js'
 import {clearView,liftCode} from './sight.js'
 import kath from './kath.js'
 import {press,presses,trodden,aside,wader} from './real.js'
@@ -12,7 +12,7 @@ const airTree=k=>swaying(k).replace(liftCode,'')
 const {sin,cos,PI,min,max,abs,hypot,sqrt,floor}=Math,V=T.Vector3
 const chance=seed=>()=>((seed=Math.imul(seed^seed>>>15,2246822519)+0x9e3779b9|0)>>>0)/4294967296
 // Where things lie in gachpala.webp, in pixels of 2048 x 1024: x, y, width, height.
-export const TILE={twigs:[0,0,256,1024],frond:[256,0,256,1024],leaf:[512,0,512,512],bloom:[512,512,512,512],grass:[1024,0,512,512],bera:[1536,0,512,512],kochu:[1024,512,512,512],ful:[1536,512,512,512]}
+export const TILE={top:[512,0,512,512],kolaA:[512,512,256,512],kolaB:[768,512,256,512],twigs:[0,0,256,1024],frond:[256,0,256,1024],leaf:[512,0,512,512],bloom:[512,512,512,512],grass:[1024,0,512,512],bera:[1536,0,512,512],kochu:[1024,512,512,512],ful:[1536,512,512,512]}
 const at=([x,y,w,h,H=1024],u,v)=>[(x+1.5+u*(w-3))/2048,1-(y+1.5+v*(h-3))/H] // v from above down
 const load=(id,color=true)=>{const t=new T.TextureLoader().load('./'+id);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
 const here=typeof document!=='undefined'
@@ -20,7 +20,7 @@ export const sheet=here?load('gachpala.webp'):null
 // dal.webp: sprays cut out of scanned trees; dur.webp: those trees whole, from eight sides.
 const dal=here?load('dal.webp'):null,dur=here?load('dur.webp'):null
 for(const t of [sheet,dal,dur])if(t)t.wrapS=t.wrapT=T.ClampToEdgeWrapping
-const spray=(row,i)=>[i*512,row*512,512,512,2560]
+export const spray=(row,i)=>[i*512,row*512,512,512,2560]
 // Small pictures of leaves lose their edges; what is left is taken for more.
 const edge=`#include <map_fragment>
  {vec2 px=fwidth(vMapUv)*vec2(2048.,1024.);diffuseColor.a*=1.+.28*max(0.,log2(max(px.x,px.y)));}`
@@ -28,7 +28,7 @@ const edge=`#include <map_fragment>
 const through=`#include <lights_fragment_end>
  #if NUM_DIR_LIGHTS>0
  {float s=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
-  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.035+.13*s);}
+  reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,1.05,.55)*directionalLights[0].color*(.075+.13*s);}
  #endif`
 const green=(wind,tree,map=sheet)=>{
  const m=new T.MeshLambertMaterial({map,alphaTest:.45,side:T.DoubleSide,vertexColors:true})
@@ -60,6 +60,8 @@ const wood=(map,nor,key)=>{
 }
 export const bark=here?wood('chhal.jpg','chhal_nor.jpg','a'):null,scales=here?wood('khejur.jpg',null,'b'):null
 const shade=(map,wind,leafy)=>{const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:map?.45:0,side:T.DoubleSide});m.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+wind)};m.customProgramCacheKey=()=>'patashade'+leafy;return m}
+export const vine=here?new T.MeshLambertMaterial({map:dal,alphaTest:.45,side:T.DoubleSide,vertexColors:true}):null
+if(vine)vine.userData.preserve=true
 export const leafShade=here?shade(sheet,airTree(.05),1):null,dalShade=here?shade(dal,airTree(.05),2):null,woodShade=here?shade(null,airTree(0),0):null
 
 // ---- how they grow ----------------------------------------------------------
@@ -78,7 +80,7 @@ function mesh(){
   },
   // Cards of leaves, lit as part of the round crown about `heart`.
   card(o,right,up,w,h,t,heart,R,tone=1,rgb=[1,1,1]){
-   const ids=[];for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){const P=o.clone().addScaledVector(right,(i-.5)*w).addScaledVector(up,(j-.5)*h),N=P.clone().sub(heart),deep=min(1,N.length()/R);N.normalize();N.y+=.35;N.normalize();const k=tone*(.50+.54*deep*deep)*(.86+.14*N.y);ids.push(add(P,N,at(t,i,1-j),k*rgb[0],k*rgb[1],k*rgb[2]))}
+   const ids=[];for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){const P=o.clone().addScaledVector(right,(i-.5)*w).addScaledVector(up,(j-.5)*h),N=P.clone().sub(heart),deep=min(1,N.length()/R);N.normalize();N.y+=.35;N.normalize();const k=tone*(.60+.46*deep*deep)*(.86+.14*N.y);ids.push(add(P,N,at(t,i,1-j),k*rgb[0],k*rgb[1],k*rgb[2]))}
    this.quad(...ids)
   },
   // A strip of a picture along points; `side` is across, given per point.
@@ -162,6 +164,8 @@ function scanned(id,low){
   w.tri(...ids)
  }
  const A=new Int16Array(bytes(K.at)),C=[];for(let i=0;i<A.length;i+=3)C.push(new V(A[i]*q,A[i+1]*q,A[i+2]*q))
+ // No bough hangs into the road or before one's eyes.
+ const foot=K.size[1]*(name==='aam'?.36:name==='koroi'?.27:.3);for(let i=C.length;i--;)if(C[i].y<foot)C.splice(i,1)
  const b=new T.Box3().setFromPoints(C),heart=b.getCenter(new V()),R=max(...b.getSize(new V()).toArray())*.52;heart.y=b.min.y+(b.max.y-b.min.y)*.3
  const step=low?1.5:1,size=half*2*(low?1.42:1.12)
  for(let f=0;f<C.length;f+=step){const c=C[floor(f)],out=new V(c.x-heart.x,0,c.z-heart.z).normalize(),F=new V(out.x*.8+(r()-.5)*1.7,.15+r()*.75,out.z*.8+(r()-.5)*1.7).normalize(),up=new V((r()-.5)*.5,1,(r()-.5)*.5),x=new V().crossVectors(up,F).normalize(),y=new V().crossVectors(F,x),s=size*(.8+.4*r()),k=.86+.3*r()
@@ -213,11 +217,21 @@ const lot=(x,z,k=0)=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return
 const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*PI+.3,S=new V(cos(a),0,sin(a)),F=new V(-sin(a),0,cos(a)).multiplyScalar(lean*(i%2?1:-1)),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const k=j?1.05:.42;ids.push(m.add(S.clone().multiplyScalar(e*w*.5).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(e*S.x*.15,1,e*S.z*.15).normalize(),at(t,.5+e*.5,1-j),k))}m.quad(...ids)}return m.done()}
 // Short grass of yards and open ground (nature.js sows it).
 // Little pieces strewn over a patch, so that no tuft is a star from above.
-const patch=(n,R,w,h,seed=5)=>{const r=chance(seed),m=mesh();for(let i=0;i<n;i++){const a=r()*6.283,d=R*Math.sqrt((i+.5)/n),b=i*2.4,k=.7+.6*r(),S=new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),F=new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.5),flip=r()<.5,u0=flip?1:0,u1=flip?0:1,c=new V(cos(b)*d,0,sin(b)*d),ids=[];for(const [e,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(c.clone().addScaledVector(S,e).addScaledVector(F,j).add(new V(0,j*h*k-.02,0)),new V(0,1,0),at(TILE.grass,e<0?u0:u1,1-j*.96),j?1.05:.6));m.quad(...ids)}return m.done()}
-export const turf=here?patch(9,.46,.30,.23):null
+const patch=(n,R,w,h,seed=5)=>{const r=chance(seed),m=mesh(),card=(c,S,F,y0,y1,t,N,k0,k1,f)=>{const ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(c.clone().addScaledVector(S,q).addScaledVector(F,j).add(new V(0,j?y1:y0,0)),N,at(t,q<0?f:1-f,1-j*.97),j?k1:k0));m.quad(...ids)}
+ for(let i=0;i<n;i++){const b=i*2.4+.5,d=R*Math.sqrt((i+.5)/n)*.9,k=.65+.7*r(),a=r()*6.28,t=.85+.3*r();card(new V(cos(b)*d,0,sin(b)*d),new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.3),-.02,h*k,TILE.grass,new V(0,1,0),.6*t,1.05*t,r()<.5?1:0)}
+ // From above one looks down on the blades, not on the edges of cards.
+ for(let i=0;i<2;i++){const a=r()*6.28,b=i*3.14+r(),q=R*(.95+.3*i),S=new V(cos(a),0,sin(a)).multiplyScalar(q),F=new V(-sin(a),0,cos(a)).multiplyScalar(q*2),c=new V(cos(b)*R*.35,0,sin(b)*R*.35).addScaledVector(F,-.5);card(c,S,F,h*(.10+.12*i),h*(.16+.05*i),TILE.top,new V(0,1,0),.92,.92,0)}return m.done()}
+export const turf=here?patch(5,.40,.30,.20):null
+// A banana leaf, held at its foot (z from 0 to 1): it rises, bows over, and its halves hang.
+const kola=(tile,bow)=>{const m=mesh(),n=7;let last=null;for(let i=0;i<=n;i++){const t=i/n,y=.62*t-bow*t*t,row=[-1,-.5,0,.5,1].map(e=>m.add(new V(e*.25,y-.10*e*e*sin(PI*min(1,t*1.1)),t),new V(e*.35,1,.2-t*.3).normalize(),at(tile,.5+e*.48,t),.80+.22*t-.08*(1-abs(e))));if(last)for(let k=1;k<5;k++)m.quad(last[k-1],last[k],row[k],row[k-1]);last=row}return m.done()}
+export const kolapata=here?[kola(TILE.kolaA,1.0),kola(TILE.kolaB,1.45)]:[]
+export const kolarong=here?new T.MeshLambertMaterial({map:sheet,alphaTest:.45,side:T.DoubleSide,vertexColors:true}):null
+if(kolarong){kolarong.userData.preserve=true;kolarong.onBeforeCompile=s=>{airUniforms(s);s.vertexShader=airCode+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+airFrond(.35,.03).replaceAll('uv.y','position.z'));s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',through);clearView(s)};kolarong.customProgramCacheKey=()=>'kola'}
+// A whole plant: [leaf, tint, pitch, turn, length, width] about the top of its stem.
+export const kolagach=j=>Array.from({length:11},(_,k)=>{const old=k>8,l=(old?1.25:1.75)+.35*sin(k*3.1+j);return [kolapata[old||k%3===2?1:0],old?0xb89a62:[0x7fae45,0x93bd50,0x6d9c3e][k%3],old?.75+.2*sin(k+j):-1.22+k*.115+.12*sin(k*5+j),k*2.4+j,l,(old?.7:1.15)+.15*sin(k*7+j)]})
 // Undergrowth: a heap of leaves as high as a man, dark inside.
 function jhop(n,R,H,size){const r=chance(77+n),m=mesh(),heart=new V(0,H*.2,0),far=max(R,H);for(let i=0;i<n;i++){const a=i*2.39996,d=Math.sqrt((i+.4)/n),s=size*(.75+.5*r()),up=new V(cos(a)*d*.45+(r()-.5)*.3,1,sin(a)*d*.45+(r()-.5)*.3).normalize(),F=new V(cos(a+(r()-.5)*2),0,sin(a+(r()-.5)*2)),x=new V().crossVectors(up,F).normalize(),k=i%3?0:max(0,H-s)*(1-d*d)*(.4+.6*r())
- m.card(new V(cos(a)*d*R,k,sin(a)*d*R).addScaledVector(up,s*.46),x,up,s,s,i%5===4?spray(2,1):spray(3,[1,2,3,2][i%4]),heart,far,.78+.35*r(),[.66,.76,.62])}return m.done()}
+ m.card(new V(cos(a)*d*R,k,sin(a)*d*R).addScaledVector(up,s*.46),x,up,s,s,i%5===4?spray(2,1):spray(3,[1,2,3,2][i%4]),heart,far,.78+.35*r(),[.56,.62,.50])}return m.done()}
 // Water hyacinth (কচুরিপানা): rosettes of round leaves lying close on the water.
 function pana(){const r=chance(19),m=mesh();for(let i=0;i<15;i++){const a=i*2.39996,d=.08+.5*Math.sqrt(i/15),t=.5+.5*r(),x=new V(-sin(a),0,cos(a)),y=new V(cos(a)*t,.55,sin(a)*t).normalize();m.card(new V(cos(a)*d,.10+.10*r(),sin(a)*d),x,y,.34,.34,TILE.kochu,new V(0,-.6,0),1,.8+.4*r(),[.58,.70,.50])}
  for(let i=0;i<2;i++){const a=i*2+.6;m.card(new V(.2*cos(a),.33,.2*sin(a)),new V(cos(a),0,sin(a)),new V(0,1,0),.16,.24,TILE.ful,new V(0,0,0),.5,1.1,[1.05,.75,1.6])}return m.done()}
@@ -230,7 +244,7 @@ export function verges(scene,roads,line,test,shore=[],open=()=>false){
  ask=test;thick=(x,z)=>!open(x,z)
  for(const p of shore){const k=floor(p[0]/SQ)*4096+floor(p[2]/SQ);(squares.get(k)||squares.set(k,{x:(floor(p[0]/SQ)+.5)*SQ,z:(floor(p[2]/SQ)+.5)*SQ,at:[]}).get(k)).shore??=[];squares.get(k).shore.push(p)}
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
- for(const [k,g,n] of [['grass',patch(9,.5,.52,.5,9),8600],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
+ for(const [k,g,n] of [['grass',patch(6,.46,.50,.48,9),8600],['kochu',cross(2,1,.95,TILE.kochu,.1),260],['ful',cross(2,.95,.95,TILE.ful,.08),260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),420],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'||k==='bon'?lota:herb,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
 }
 const spot=new T.Object3D(),tone=new T.Color()
 function sow(s){ // what grows in one square is found out once, when he comes near
@@ -241,7 +255,7 @@ function sow(s){ // what grows in one square is found out once, when he comes ne
   const y=ask(x,z);if(y===null)continue
   const c=lot(x,z,7),kind=row&&c<.02?'kochu':row&&c<.045?'ful':'grass',h=kind==='grass'?[.4,.66,.9,1,.85,.7][row]*(.7+.6*lot(x,z,8)):.55+.4*lot(x,z,8)
   spot.position.set(x,y,z);spot.rotation.set(0,lot(x,z,9)*6.3,0);spot.scale.set(kind==='grass'?.8+.5*lot(x,z,3):h,h,kind==='grass'?.8+.5*lot(x,z,3):h);spot.updateMatrix()
-  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.60+.20*g+.12*c,.78+.12*g,.46+.12*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
+  const g=lot(x*.13,z*.13)*0+.5+.5*sin(x*.19+2*sin(z*.11));tone.setRGB(.55+.22*g+.20*c,.62+.13*g+.08*c,.42+.14*c);out[kind].push([x,z,spot.matrix.clone(),tone.clone()])
  }
  for(const [x,y,z,wet] of s.shore||[]){const k=.75+.6*lot(x,z,31);spot.position.set(x,y-.06,z);spot.rotation.set(0,lot(x,z,32)*6.3,0);spot.scale.set(k,k,k);spot.updateMatrix();const g=lot(x,z,33);tone.setRGB(.8+.25*g,.8+.2*g,.72+.2*g);out[wet?'pana':'kash'].push([x,z,spot.matrix.clone(),tone.clone()])}
  for(let band=0;band<3;band++)for(let i=0;i<a.length;i+=[15,25,35][band])for(const e of [-1,1]){

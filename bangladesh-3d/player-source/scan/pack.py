@@ -22,6 +22,23 @@ def bleed(c,al): # colour runs on under the clear parts, so small pictures get n
 def tile(im,size,**k):
     c,al=lift(im,**k);c=bleed(c,al);im=Image.fromarray((np.dstack([c,al])*255).astype('u1'),'RGBA');r=im.split();return Image.merge('RGBA',[x.resize((size,size),Image.LANCZOS) for x in r])
 G={'koroi':dict(gain=1.30,warm=(.90,1.03,.74)),'aam':dict(gain=1.25,warm=(.98,1.04,.8)),'mehgoni':dict(gain=1.18,warm=(1.12,1.0,.72)),'jhop':dict(gain=1.35,warm=(.95,1.04,.66))}
+def kola(): # two banana leaves, tip downward: ribs, tears, a scorched edge. Pale, as they are tinted later.
+    rnd=np.random.default_rng(12);out=np.zeros((512,512,4))
+    Y,X=np.mgrid[0:512,0:256];n=lambda s:np.asarray(Image.fromarray((rnd.random((s*2,s))*255).astype('u1')).resize((256,512),3))/255.
+    for k in range(2):
+        v=(Y+.5)/512;u=(X+.5)/128-1;half=.93*np.clip(np.sin(np.pi*np.clip(v*.97+.015,0,1)),0,1)**.42*np.where(v<.06,v/.06,1);d=np.abs(u);side=(u>0)*1
+        along=v-d*.10                                    # side ribs lean to the tip
+        rib=.5+.5*np.sin(along*2*np.pi*62);fine=.5+.5*np.sin(along*2*np.pi*190+3*n(9))
+        c=.74+.07*rib+.05*fine+.16*(n(5)-.5)+.10*(n(23)-.5)-.10*d
+        rgb=np.dstack([c*.96,c,c*.86]);rgb[d<.035]=[1.0,1.0,.78];al=(d<half).astype(float)
+        for s in (0,1):
+            for q in range(7+9*k):
+                at=rnd.uniform(.12,.95);deep=rnd.uniform(.15,.75);w=rnd.uniform(.003,.012)*(1+k)
+                cut=(side==s)&(np.abs(along-at)<w*np.clip((d-deep)/(1-deep),0,1)*1.6);al[cut]=0
+        burn=np.clip((d/np.maximum(half,.01)-.80-.25*(n(14)-.35)-.0*k)*7,0,1)*(.55+.45*k)
+        rgb=rgb*(1-burn[...,None])+np.array([.80,.60,.36])*(.55+.5*n(31))[...,None]*burn[...,None]
+        out[:,k*256:k*256+256]=np.dstack([rgb,al])
+    c=bleed(out[...,:3],out[...,3]);return Image.fromarray((np.dstack([c,out[...,3]]).clip(0,1)*255).astype('u1'),'RGBA')
 dal=Image.new('RGBA',(2048,2560));dur=Image.new('RGBA',(2048,1280))
 rows=['koroi','aam','mehgoni','jhop','lal']
 for y,n in enumerate(rows):
@@ -29,7 +46,7 @@ for y,n in enumerate(rows):
     for i in range(4): dal.paste(tile(Image.open(f'{O}/{src}-chunks-{i}.png'),512,red=n=='lal',**k),(i*512,y*512))
     for i in range(8): dur.paste(tile(Image.open(f'{O}/{src}-views-{i}.png'),256,red=2*(n=='lal'),**k),(i*256,y*256))
 dal.save(SITE+'/dal.webp',quality=82,alpha_quality=85,method=6,exact=True);dur.save(SITE+'/dur.webp',quality=84,alpha_quality=90,method=6,exact=True)
-sheet=Image.open('orig-sheet.webp').convert('RGBA');g=tile(Image.open(f'{O}/ghash-0.png'),512,gain=1.42,warm=(.82,1.0,.66));sheet.paste(g,(1024,0));sheet.save(SITE+'/gachpala.webp',quality=86,alpha_quality=90,method=6,exact=True)
+sheet=Image.open('orig-sheet.webp').convert('RGBA');g=tile(Image.open(f'{O}/ghash-0.png'),512,gain=1.12,warm=(.80,.99,.64));sheet.paste(g,(1024,0));sheet.paste(tile(Image.open(f'{O}/ghash-2.png'),512,gain=1.05,warm=(.80,.99,.64)),(512,0));sheet.paste(kola(),(512,512));sheet.save(SITE+'/gachpala.webp',quality=86,alpha_quality=90,method=6,exact=True)
 b=lambda a:base64.b64encode(a.tobytes()).decode();out={}
 for n in rows[:4]:
     d=json.load(open(f'{O}/{n}.json'));S=max(d['size'])*1.2;w=[]
