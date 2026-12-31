@@ -14,13 +14,126 @@ if (phone) {
   T.DefaultLoadingManager.setURLModifier((u) => (has.has(u) ? "./phone/" + u.slice(2) : u));
 }
 
+// When Safari closes the page for want of memory it opens it anew without a word.
+// While he plays a mark is kept, and wiped away whenever the game is left in the
+// ordinary way: a mark still there means it was closed. Then the game asks for less.
+const MARK = "rupnagar-awake", TIGHT = "rupnagar-tight";
+export const tight = (() => {
+  if (!phone) return 0;
+  try {
+    let n = +localStorage.getItem(TIGHT) || 0; const at = +localStorage.getItem(MARK) || 0;
+    localStorage.removeItem(MARK);
+    if (at && Date.now() - at < 90000) { n = Math.min(2, n + 1); localStorage.setItem(TIGHT, n); }
+    return n;
+  } catch { return 0; }
+})();
+export function awake() {
+  if (!phone) return;
+  const note = () => { try { if (document.hidden) localStorage.removeItem(MARK); else localStorage.setItem(MARK, Date.now()); } catch {} };
+  note(); setInterval(note, 5000);
+  document.addEventListener("visibilitychange", note);
+  addEventListener("pagehide", () => { try { localStorage.removeItem(MARK); } catch {} });
+}
+
+// ---- pictures packed for the graphics chip (astc.worker.js) --------------------
+let hands = null, asked = 0;
+const queue = [], waiting = new Map();
+/** Can this phone do it? Asked once, before any picture is drawn. */
+export function chip(renderer) {
+  try {
+    if (!phone || !renderer.extensions.has("WEBGL_compressed_texture_astc") || typeof OffscreenCanvas === "undefined" || !window.createImageBitmap || !new OffscreenCanvas(1, 1).getContext("2d")) return;
+    hands = Array.from({ length: Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, () => {
+      const w = new Worker(new URL("./astc.worker.js", import.meta.url), { type: "module" }), h = { w, job: null };
+      w.onmessage = ({ data }) => { const j = h.job; h.job = null; if (data.error) plainly(j); else packedAs(j, data.mips); next(); };
+      w.onerror = () => { const j = h.job; hands = hands.filter((o) => o !== h); w.terminate(); if (j) plainly(j); if (!hands.length) { hands = null; queue.splice(0).forEach(plainly); } else next(); };
+      return h;
+    });
+  } catch { hands = null; }
+}
+function next() {
+  for (const h of hands || []) {
+    if (h.job || !queue.length) continue;
+    const j = (h.job = queue.shift());
+    createImageBitmap(j.image).then((bitmap) => h.w.postMessage({ id: ++asked, bitmap, w: j.w, h: j.h, flip: j.t.flipY, srgb: j.t.colorSpace === T.SRGBColorSpace }, [bitmap]))
+      .catch(() => { h.job = null; plainly(j); next(); });
+  }
+}
+/** All that has been asked for so far is packed. */
+export const settled = async () => { while (hands && (queue.length || hands.some((h) => h.job))) await new Promise((r) => setTimeout(r, 60)); };
+const users = (j) => j.source.users ?? [j.t];
+function plainly(j) { for (const t of users(j)) t.dispose(); j.source.data = j.image; for (const t of users(j)) t.needsUpdate = true; }
+function packedAs(j, mips) {
+  const all = [...users(j)];
+  for (const t of all) t.dispose();
+  j.source.data = { width: j.w, height: j.h }; j.source.stand = null; if (!j.once) j.source.packed = mips;
+  for (const t of all) {
+    t.isCompressedTexture = true; t.mipmaps = mips; t.format = T.RGBA_ASTC_4x4_Format; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
+    // On a figure or a cart nobody else needs them once they are on the chip.
+    t.onUpdate = j.once && all.length === 1 ? () => { t.onUpdate = null; t.mipmaps = mips.map(({ width, height }) => ({ width, height, data: null })); } : null;
+  }
+}
+// Until it is packed a small copy stands in.
+function stand(image, w, h) {
+  const k = 96 / Math.max(w, h), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext("2d").drawImage(image, 0, 0, c.width, c.height); return c;
+}
+if (phone) {
+  const load = T.TextureLoader.prototype.load;
+  T.TextureLoader.prototype.load = function (url, done, ...rest) {
+    const t = load.call(this, url, (x) => {
+      const { source } = x, image = source.data;
+      done?.(x);
+      if (source.planned && image instanceof HTMLImageElement) {
+        // The same picture has come a second time (`shared`): it is packed already, or will be.
+        const p = source.packed; if (p) source.data = { width: p[0].width, height: p[0].height }; else if (source.stand) source.data = source.stand;
+        if (p) Object.assign(x, { isCompressedTexture: true, mipmaps: p, format: T.RGBA_ASTC_4x4_Format, generateMipmaps: false, flipY: false });
+        return;
+      }
+      if (!hands || /^(blob|data):/.test(url) || !(image instanceof HTMLImageElement) || image.naturalWidth * image.naturalHeight < 200000 || source.planned) return;
+      source.planned = true;
+      // Who asked for it says after this what kind of picture it is.
+      queueMicrotask(() => {
+        if (!hands || x.format !== T.RGBAFormat || !(x.colorSpace === T.SRGBColorSpace || /arm\.jpg$/.test(url)) || x.source !== source) return;
+        const w = image.naturalWidth, h = image.naturalHeight;
+        source.data = source.stand = stand(image, w, h); for (const u of source.users ?? [x]) u.needsUpdate = true;
+        queue.push({ t: x, source, image, w, h }); next();
+      });
+    }, ...rest);
+    return t;
+  };
+}
+
+// The shapes of the land, the roads and the houses are never bent: their slopes and
+// colours fit in a quarter of the room, and only where they lie is asked again (physics).
+const FIXED = /^(ground|road|horizon|Chairman’s house|Lookout|Tea garden|New neighbourhoods|Gohal|Verge par|Malpatra|Wayside|stand\/)/;
+export function lighten(scene) {
+  if (!phone) return;
+  const made = new Map(), gone = function () { this.array = new this.array.constructor(0); };
+  const less = (name, a) => {
+    if (made.has(a)) return made.get(a);
+    let b = a;
+    if (a.isBufferAttribute && !a.isInstancedBufferAttribute && a.usage === T.StaticDrawUsage && a.array instanceof Float32Array && a.itemSize === 3) {
+      const s = a.array, n = a.count;
+      if (name === "normal") { const d = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, s[i * 3 + k])) * 127); b = new T.BufferAttribute(d, 4, true); }
+      else if (name === "color") { let most = 0; for (const v of s) if (v > most) most = v; if (most <= 1.0001) { const d = new Uint16Array(n * 3); for (let i = 0; i < d.length; i++) d[i] = Math.round(Math.max(0, Math.min(1, s[i])) * 65535); b = new T.BufferAttribute(d, 3, true); } }
+    }
+    if (b.isBufferAttribute && b.usage === T.StaticDrawUsage) b.onUpload(gone);
+    made.set(a, b); return b;
+  };
+  for (const top of scene.children) if (FIXED.test(top.name)) top.traverse((o) => {
+    const g = o.geometry; if (!o.isMesh || o.isSkinnedMesh || !g || Object.keys(g.morphAttributes).length) return;
+    g.boundingSphere ?? g.computeBoundingSphere();
+    for (const n of ["normal", "color", "uv"]) if (g.attributes[n]) g.attributes[n] = less(n, g.attributes[n]);
+  });
+}
+
 // Grey scans: `T.RedFormat` where only the first channel is read (hollows,
 // heights), `T.RGFormat` where the second is (roughness is read from green).
 export const grey = (t, format) => { t.format = format; return t; };
 
 // The same picture asked for in two places goes to the chip once.
 const sources = {};
-export const shared = (t, name) => { t.source = sources[name] ??= t.source; return t; };
+export const shared = (t, name) => { t.source = sources[name] ??= t.source; if (phone) (t.source.users ??= new Set()).add(t); return t; };
 
 // Numbers made here and never read again: gone after the one upload.
 export function handOver(t) {
@@ -40,14 +153,27 @@ export function handOver(t) {
 const copy = T.Texture.prototype.copy;
 T.Texture.prototype.copy = function (from) {
   from.source.userData = { shared: true };
-  return copy.call(this, from);
+  if (phone) (from.source.users ??= new Set([from])).add(this);
+  copy.call(this, from);
+  if (from.isCompressedTexture) this.isCompressedTexture = true;
+  return this;
 };
 // On a phone what lies on people, carts and cars is made smaller at the moment it
 // is first drawn: colours 1024 points at most, bumps and gloss 512.
 function fit(t, most) {
   const { source } = t; let data = source.data, asked = false;
   if (!phone || !(data instanceof HTMLImageElement) || source.fitted) return;
-  source.fitted = true;
+  source.fitted = true; most /= [1, 1.5, 2][tight];
+  // Colours are packed, from the moment somebody first looks.
+  if (hands && t.colorSpace === T.SRGBColorSpace && data.naturalWidth * data.naturalHeight >= 200000) {
+    const image = data, k = Math.min(1, most / Math.max(image.naturalWidth, image.naturalHeight)), w = Math.round(image.naturalWidth * k), h = Math.round(image.naturalHeight * k);
+    t.onUpdate = null; let small = null;
+    Object.defineProperty(source, "data", { configurable: true, enumerable: true, get() {
+      if (!small) { small = stand(image, w, h); queue.unshift({ t, source, image, w, h, once: !source.userData?.shared }); queueMicrotask(next); }
+      return small;
+    }, set(v) { Object.defineProperty(source, "data", { configurable: true, enumerable: true, writable: true, value: v }); } });
+    return;
+  }
   Object.defineProperty(source, "data", { configurable: true, get() {
     if (!asked && data?.naturalWidth) {
       asked = true; const k = most / Math.max(data.naturalWidth, data.naturalHeight);

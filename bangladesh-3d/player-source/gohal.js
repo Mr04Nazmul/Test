@@ -1,5 +1,5 @@
 // A farmer's yard (গৃহস্থ বাড়ি) as it lies beside the road: the cow shed under
-// tin, huts of mud under thatch, a straw stack, paddy drying on a mat, the hand
+// tin, a mud house (structures.js), a straw stack, paddy drying on a mat, the hand
 // thresher. Thatch, tin, bamboo and clay are scans (Poly Haven, CC0).
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -41,7 +41,7 @@ function builder(){
 }
 const LIFT=.09
 // Boxes nobody walks through: x, y, z, w, h, d.
-const solids=[[-7.9,1,-1.9,.16,2.4,.16],[-5,1,-1.9,.16,2.4,.16],[-2.1,1,-1.9,.16,2.4,.16],[-7.9,1.3,2,.16,2.9,.16],[-5,1.3,2,.16,2.9,.16],[-2.1,1.3,2,.16,2.9,.16],[-5,.65,-2,5.9,1.3,.1],[-5,.3,-.95,5,.6,.7],[1.9,1,-3.9,4.2,2,3],[6.7,.9,-3.3,2.9,1.8,2.6],[7.1,1.1,1.4,1.7,2.3,1.7],[-.9,.6,3.6,1.3,1.1,.8]]
+const solids=[[-7.9,1,-1.9,.16,2.4,.16],[-5,1,-1.9,.16,2.4,.16],[-2.1,1,-1.9,.16,2.4,.16],[-7.9,1.3,2,.16,2.9,.16],[-5,1.3,2,.16,2.9,.16],[-2.1,1.3,2,.16,2.9,.16],[-5,.65,-2,5.9,1.3,.1],[-5,.3,-.95,5,.6,.7],[7.2,1.1,4,1.7,2.3,1.7],[-.9,.6,3.6,1.3,1.1,.8]]
 function homestead(){
  const b=builder(),n=40,edge=(i,r)=>{const a=i/n*2*PI,k=1+.05*sin(a*3+1)+.035*sin(a*7);return [cos(a)*Math.abs(cos(a))**-.35*8.6*k*r,sin(a)*Math.abs(sin(a)+1e-6)**-.35*6*k*r]}
  // The yard: trodden clay, a hand higher than the land, swept bare.
@@ -54,21 +54,20 @@ function homestead(){
  b.quad('bamboo',[-8,.05,-1.98],[-2,.05,-1.98],[-2,1.35,-1.98],[-8,1.35,-1.98],3.4,.75,0xaab09c);b.quad('bamboo',[-8,.05,-1.9],[-8,.05,.6],[-8,1.25,.6],[-8,1.25,-1.9],1.4,.7,0xaab09c)
  for(const x of [-7,-5.4,-3.8,-2.7]){b.turn('clay',x,LIFT,-.95,[[.27,0],[.40,.2],[.44,.42],[.40,.47],[.36,.42],[.30,.22]],0xd49a72);b.turn('plain',x,LIFT+.30,-.95,[[.37,0],[.22,.10],[0,.16]],0x9a8a4c)}
  b.rod('bamboo',[-8,.75,-.45],[-2,.72,-.45],.04,0xc0a878)
- // Hut of mud, hipped thatch; a smaller one for the kitchen.
- const hut=(x,z,w,d,h,seed,rh)=>{b.box('clay',x,0,z,w+.5,.26,d+.6,0x9a9c94,.4);b.box('clay',x,.2,z,w,h,d,0xb9bdb4,.35);b.box('plain',x-.35*(seed%2?1:-1),.26,z+d/2+.02,.82,1.55,.05,0x4d3524);for(const e of [-.43,.43])b.box('plain',x-.35*(seed%2?1:-1)+e,.26,z+d/2+.03,.07,1.62,.08,0x37261a);b.box('plain',x+.95*(seed%2?1:-1),.95,z+d/2+.01,.5,.5,.05,0x2b2019);for(const e of [-.14,0,.14])b.rod('bamboo',[x+.95*(seed%2?1:-1)+e,.95,z+d/2+.05],[x+.95*(seed%2?1:-1)+e,1.45,z+d/2+.05],.014,0xcbb58a,5);for(const [a,c] of [[-1,1],[1,1]])b.rod('bamboo',[x+a*(w/2+.35),0,z+c*(d/2+.45)],[x+a*(w/2+.35),h+.18,z+c*(d/2+.45)],.05,0xaab09c);b.hip(x,z,w,d,h+.05,rh,.68,seed)}
- hut(1.9,-3.9,4.1,2.9,1.95,1,1.65);hut(6.7,-3.3,2.7,2.4,1.7,4,1.25)
+ // The mud house beside it is one of the village's own (structures.js), with its door,
+ // its room and whoever lives there.
  // Paddy drying on a mat, a heap not yet spread.
- b.quad('bamboo',[.3,LIFT+.02,1.9],[3.9,LIFT+.02,1.7],[4,LIFT+.02,-.4],[.4,LIFT+.02,-.2],4,2.4,0xc8b896);for(let i=0;i<16;i++)for(let j=0;j<8;j++){const P=(i,j)=>[.62+i*.187,LIFT+.035+.018*(i%2)*(j%8?1:0)+.008*lot(i,j),1.6-j*.215-.012*i];const c=[0xa87a30,0x9a6d2a,0xb1853a][floor(lot(i,j,2)*3)];b.quad('plain',P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),1,1,c)}
- b.turn('plain',4.7,LIFT,.7,[[.62,0],[.5,.14],[.27,.31],[0,.42]],0xa0742c,16)
+ b.quad('bamboo',[.6,LIFT+.02,4.9],[4.2,LIFT+.02,4.7],[4.3,LIFT+.02,2.6],[.7,LIFT+.02,2.8],4,2.4,0xc8b896);for(let i=0;i<16;i++)for(let j=0;j<8;j++){const P=(i,j)=>[.92+i*.187,LIFT+.035+.018*(i%2)*(j%8?1:0)+.008*lot(i,j),4.6-j*.215-.012*i];const c=[0xa87a30,0x9a6d2a,0xb1853a][floor(lot(i,j,2)*3)];b.quad('plain',P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),1,1,c)}
+ b.turn('plain',5.2,LIFT,4.4,[[.62,0],[.5,.14],[.27,.31],[0,.42]],0xa0742c,16)
  // The straw, thrown round a bamboo.
- b.heap(7.1,1.4,1.12,2.45)
+ b.heap(7.2,4,1.12,2.45)
  // The thresher trodden by foot: a drum with wire teeth between two cheeks.
  for(const e of [-.6,.6]){b.box('plain',-.9+e,LIFT,3.6,.05,.95,.75,0x3c5a4c);b.box('plain',-.9+e,LIFT,3.6,.09,.07,1.05,0x4a3424)}
  for(let i=0;i<14;i++){const a=i/14*2*PI,c=(i+1)/14*2*PI,P=(x,a,r=.31)=>[-.9+x,.74+r*sin(a),3.6+r*cos(a)];b.quad('plain',P(-.56,a),P(.56,a),P(.56,c),P(-.56,c),1,1,i%2?0x5b4330:0x453222);for(let k=0;k<8;k++){const x=-.48+k*.137;b.tri('plain',P(x-.03,a),P(x+.03,a),P(x,a+.05,.39),[0,0],[0,0],[0,0],0x8d8f8c)}}
  b.box('plain',-.9,.98,3.27,1.24,.04,.5,0x4d6a58)
  // Water jars, a broom of coconut ribs, firewood under the eaves.
- for(const [x,z,s] of [[4.35,-1.95,1],[4.8,-2.2,.85],[-1.1,-1.3,.9]])b.turn('clay',x,LIFT,z,[[.09,0],[.2,.09],[.235,.2],[.19,.32],[.09,.39],[.08,.43],[.125,.48]].map(([r,h])=>[r*s,h*s]),0xb8674a)
- for(let i=0;i<15;i++)b.rod('bamboo',[7.6+.02*i,LIFT+.06+.09*floor(i/5),-1.7+.11*(i%5)],[8.7,LIFT+.06+.09*floor(i/5),-1.7+.12*(i%5)],.045,0x9a7a56,5)
+ for(const [x,z,s] of [[.25,-.55,1],[-.2,-.85,.85],[-1.1,-1.3,.9]])b.turn('clay',x,LIFT,z,[[.09,0],[.2,.09],[.235,.2],[.19,.32],[.09,.39],[.08,.43],[.125,.48]].map(([r,h])=>[r*s,h*s]),0xb8674a)
+ for(let i=0;i<15;i++)b.rod('bamboo',[-1.2+.02*i,LIFT+.06+.09*floor(i/5),-3.7+.11*(i%5)],[-.1,LIFT+.06+.09*floor(i/5),-3.7+.12*(i%5)],.045,0x9a7a56,5)
  return b
 }
 async function cow(){
@@ -88,7 +87,7 @@ export function gohal(scene,{mark}){
  wear(yards.flatMap(({x,z,a})=>[-5.5,-1.8,1.8,5.5].map(k=>[x+k*cos(a),z-k*sin(a),5.3])))
  materials();const shapes=homestead().done(),out=scene.userData.extensionSolids??=[],panel=new T.PlaneGeometry(1,1).translate(0,.5,0),up=new V(0,1,0)
  {const [x,y,w,h]=TILE.bera,q=panel.attributes.uv;for(let i=0;i<4;i++)q.setXY(i,(x+2+q.getX(i)*(w-4))/2048,1-(y+2+(1-q.getY(i))*(h-4))/1024)}
- const row=mergeGeometries([0,1,2,3,4,5].map(i=>panel.clone().scale(2.75,1.4+.1*(i%2),1).translate(-7+i*2.72,0,-5.9-.1*(i%2))))
+ const row=mergeGeometries([0,1].map(i=>panel.clone().scale(2.75,1.4+.1*(i%2),1).translate(-7+i*2.72,0,-5.9-.1*(i%2))))
  for(const y of yards){
   const g=new T.Group();g.name='Gohal';g.position.set(y.x,2,y.z);g.rotation.y=y.a;y.g=g
   for(const [k,o] of shapes){const m=new T.Mesh(o,mats[k]);m.castShadow=k!=='mati';m.receiveShadow=true;g.add(m)}

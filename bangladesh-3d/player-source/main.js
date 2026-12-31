@@ -1,4 +1,4 @@
-import "./lean.js";
+import {chip,lighten,awake,tight,settled} from "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
@@ -62,6 +62,7 @@ let renderer = new T.WebGLRenderer({
   antialias: !eco,
   preserveDrawingBuffer: capture,
 });
+chip(renderer);
 startTextures(renderer);
 const canvas = renderer.domElement;
 document.body.append(canvas);
@@ -253,7 +254,7 @@ let shownWide = 0, shownHigh = 0;
 function resize() {
   shownWide = innerWidth; shownHigh = innerHeight;
   renderer.setPixelRatio(
-    transport ? Math.min(devicePixelRatio,eco?1:hd?2.5:1.6,Math.sqrt((hd?2400000:1650000)/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
+    transport ? Math.min(devicePixelRatio,eco?1:hd?2.5:1.6,Math.sqrt((hd?2400000:[1650000,900000,560000][tight])/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
   );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
@@ -569,7 +570,7 @@ let last = 0,
   sample = 0,
   // How hard the machine finds it: 0 easy; with each step up fewer distant things and
   // shadows less often, until it goes well, whatever quality was chosen.
-  load = 0,
+  load = tight,
   strain = 0,
   // How long it must go well before a step is taken back; longer each time that failed.
   calm = .34,
@@ -586,7 +587,7 @@ function sampleDisplay(ms){
  const span=ms-lastDisplay
  if(span<1000)return
  const stats=document.querySelector('#game .stats')
- if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height
+ if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height+(tight?' · হালকা '+tight:'')
  displayFrames=0;lastDisplay=ms
 }
 // A fault in one step must not leave a frozen picture. Most pass with the step;
@@ -680,11 +681,11 @@ T.DefaultLoadingManager.onLoad = async () => {
   life();
   expand();
   if(playing){
-    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank,renderer});mine(game.man.root);walkOnlyShown(scene)}
+    try{game=await (await import('./player/index')).start({scene,cam,canvas,bank,renderer});mine(game.man.root);walkOnlyShown(scene);lighten(scene);if(!capture)awake()}
     catch(e){console.error(e);window.startupError();return}
     // All shaders now, side by side, while the cover is up: not one by one in the
     // middle of the game whenever something new comes into sight.
-    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([renderer.compileAsync(scene,cam),new Promise(r=>setTimeout(r,9000))])}catch(e){console.warn(e)}
+    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([Promise.all([renderer.compileAsync(scene,cam),settled()]),new Promise(r=>setTimeout(r,9000))])}catch(e){console.warn(e)}
     // The village first, then the game. Test pages go straight in.
     if(params.has('opening')||!capture&&!params.has('noopening')){
       try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}

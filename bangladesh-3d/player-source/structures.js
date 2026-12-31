@@ -135,6 +135,7 @@ function dress() {
 import layout from "./layout.json" with { type: "json" };
 import { sites as plots, OLD } from "./land.js";
 import { shops as trades } from "./trades.js";
+import { yards } from "./grove.js";
 const TINTED = new Set(["tin", "limewash", "joinery", "cloth"]);
 const HOMES = ["HomeTin", "HomeBera", "HomeSemi", "HomeMud", "HomePucca", "HomeTwo"];
 const LIFT = 2.73; // from one floor to the next
@@ -186,12 +187,14 @@ export function settle(scene) {
   const sites = [
     ...layout.buildings.filter((b) => b.type === "home").map((b, i) => ({ id: b.id, x: b.x, z: b.z, a: (b.rotation * Math.PI) / 180, n: i, front: FRONT.main, kitchen: [5.3, -5.7] })),
     ...plots.filter((b) => b.kind === "home").map((b) => ({ id: b.id, x: b.x, z: b.z, a: b.a, n: b.variant, front: FRONT.parcel, kitchen: [6.1, -2.4] })),
+    // The farmers' yards by the roads (gohal.js): a house of mud, right of the cow shed.
+    ...yards.map((y, i) => ({ id: "gohal-" + i, x: y.x + 4.65 * Math.cos(y.a), z: y.z - 4.65 * Math.sin(y.a), a: y.a, n: 3 + 6 * (i * 7 + 1), front: -0.75, kitchen: null })),
   ];
   for (const b of sites) {
     const kind = HOMES[b.n % 6], m = frame(b.x, b.z, b.a, 0, b.front), pick = (list, k = 1) => color(list[Math.floor(b.n / 6 + k) % list.length]);
     const tint = { tin: kind === "HomeSemi" ? color(0xffffff) : pick(sheetTone), limewash: pick(wallTone, b.n % 6), joinery: pick(doorTone, b.n % 5) };
     put(kind, kind + "Far", m, 1, tint); solids(kind, m, out);
-    const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out);
+    if (b.kitchen) { const km = frame(b.x, b.z, b.a, ...b.kitchen); put("Kitchen", null, km, 0.55); solids("Kitchen", km, out); }
     if (owners.includes(b.id)) { info.Television ??= { solids: [[1.75, 0.86, 0.62, 1, 1.1, 0.56, 0, "wood"], [4.02, 2.7, -0.4, 0.08, 5.4, 0.08, 0, "wood"]], marks: {} }; solids("Television", m, out); }
     const glow = put(null, "Glow", m, 1); glow.window = true;
     const home = { id: b.id, kind, benches: mark(kind, "bench").map((q) => Object.assign(seat(q, m, b.a), { wall: true })), front: b.front, matrix: m, a: b.a, x: m.elements[12], z: m.elements[14], floors: [] };
