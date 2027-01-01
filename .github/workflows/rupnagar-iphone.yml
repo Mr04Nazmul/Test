@@ -44,7 +44,7 @@ jobs:
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           test -s Payload/App.app/public/index.html
-          lipo -verify_arch arm64 Payload/App.app/App
+          lipo Payload/App.app/App -verify_arch arm64
           ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/Rupnagar-unsigned.ipa"
           unzip -tq "$GITHUB_WORKSPACE/Rupnagar-unsigned.ipa"
       - uses: actions/upload-artifact@v4
