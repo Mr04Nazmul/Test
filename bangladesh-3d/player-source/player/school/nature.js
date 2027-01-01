@@ -229,6 +229,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  }
  function drive(p,dt,X,Z){const a=p.act;a.t+=dt;acts[a.k](p,a,dt,X,Z);return p.act||a}
  // ---- what they make of him --------------------------------------------------
+ // Whoever is hungry, worn out, sad or cross is not the one he is on a good day.
+ const soul=p=>ph.folk?.of(p)||null,willing=(p,kind,v=.7)=>{const w=soul(p);return !w||ph.folk.weigh(w,kind,v)>=.62}
  let next=0,last=0,struck=null,scare=0
  const busy=()=>out.people.reduce((n,p)=>n+(p.act&&p.act.k!=='back'&&p.act.k!=='flee'?1:0),0)
  const crowdNear=r=>[...out.people,...out.sellers,...out.strays].filter(p=>p.px===p.px&&(!p.a.seller||p.here)&&p.dist<40&&gap(p)<r&&same(p)&&p.leg?.k!=='aboard')
@@ -250,6 +252,8 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   if(!ph.attention.spoken(p.px,p.pz,p.ground)&&!(n!=='shy'&&d<3.6&&ph.attention.hello())){p.seen=now()+.6;return false}
   p.seen=now()+50+share(p.a.i,floor(now()))*60
   if(p.a.seller)return false
+  // No heart for it today: he goes by with his head down.
+  if(!p.a.teacher&&n!=='fighter'&&!willing(p,n==='curious'||n==='prank'?'visit':'greet')){ph.folk.note('passed by',soul(p));p.seen=now()+25;return false}
   if(n==='teacher'||n==='strict'){if(d<3.4&&!p.leg.seat)return say(p,pick(LINES[n]));p.seen=now()+4;return false}
   if(!free(p)||!calm){const w=n==='fighter'?null:n==='shy'?null:n==='prank'?LINES.joke:n==='curious'?LINES.kind:LINES.respect;return d<4&&w&&!p.a.teacher?say(p,pick(w)):false}
   if(n==='respect'){if(d<3.6&&begin(p,'greet'))return say(p,pick(LINES.respect));p.seen=now()+3;return false}
@@ -257,7 +261,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   if(n==='curious'){const i=floor(Math.random()*LINES.curious.length);return !!begin(p,p.o.y===p.o.y?'greet':'come',{line:LINES.curious[i],shows:i%3===0||i===2})}
   if(n==='prank')return !!begin(p,p.o.y===p.o.y?'greet':'come',{line:pick(LINES.prank),trick:true})
   if(n==='shy'){if(d<2.4)return !!(begin(p,'greet',{long:2.2})&&say(p,pick(LINES.shy)));p.seen=now()+3;return false}
-  if(n==='fighter'){if(p.o.y===p.o.y||!same(p)||s.health<25){p.seen=now()+6;return false}p.seen=now()+150;const a=begin(p,'fight',{long:10});if(a)a.wait=2.6;return a&&say(p,pick(LINES.fighter),3.2)}
+  if(n==='fighter'){if(p.o.y===p.o.y||!same(p)||s.health<25||!willing(p,'fight')){p.seen=now()+6;return false}p.seen=now()+150;const a=begin(p,'fight',{long:10});if(a)a.wait=2.6;return a&&say(p,pick(LINES.fighter),3.2)}
  }
  // Something bad happened there: a blow, a theft, somebody nearly run over.
  function alarm(r=7,victim=null){
@@ -266,16 +270,20 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
    if(p===victim||p.act&&['fight','reel','chase','flee','fray'].includes(p.act.k))continue
    const n=p.nature,d=gap(p)
    if(lady(p)&&!p.stray){const a=flee(p,loud++<3?cry(p):null);if(a)a.shock=.2+.3*share(p.a.i,3);continue}
-   if(n==='teacher'||n==='strict'){if(told++<2)begin(p,'tell',{line:pick(LINES.scold)})||say(p,pick(LINES.scold));continue}
+   if((n==='teacher'||n==='strict')&&!(soul(p)&&ph.folk.confidence(soul(p))<.22)){if(told++<2)begin(p,'tell',{line:pick(LINES.scold)})||say(p,pick(LINES.scold));continue}
    if(p.a.seller){if(loud++<2)say(p,pick(LINES.seller));continue}
    if(p.stray)continue
-   if(n==='fighter'&&p.o.y!==p.o.y){if(begin(p,'fight',{long:14}))say(p,pick(LINES.fight));continue}
+   if(n==='fighter'&&p.o.y!==p.o.y&&willing(p,'fight',.75)){if(begin(p,'fight',{long:14}))say(p,pick(LINES.fight));continue}
    if(n==='prank'&&d>3.5){if(begin(p,'laugh'))say(p,'হা হা হা!');continue}
    if(d<5.5||share(p.a.i,7)<.5)flee(p,loud++<2?pick(LINES.afraid):null);else begin(p,'greet',{long:2.5})
   }
  }
  function rob(k,left){ // the puller after his rickshaw has been taken
-  const n=k.nature;if(n==='afraid'){say(left,pick(LINES.robAfraid));left.act={...blank(left),k:'flee',far:9,sx:left.px,sz:left.pz}}
+  // The rickshaw is all he has. What he dares to do for it depends on how he is:
+  // worn out he cannot run, in a rage even a timid man goes after it.
+  let n=k.nature;const w=soul(left);if(w){const F=ph.folk,c=F.confidence(w);if(n==='tough'&&c<.3)n='grumpy';if(n==='afraid'&&(c>.6||w.anger>.6&&w.money<60))n='grumpy';if(n==='grumpy'&&!willing(left,'chase',.72+.15*(w.money<40)))n=w.tired>.8?'worn':'afraid';F.aim(w,n==='tough'?'fight':n==='grumpy'?'chase':n==='worn'?'rest':'flee',c,'robbed')}
+  if(n==='worn'){say(left,pick(LINES.robChase));left.act={...blank(left),k:'idle'}}
+  else if(n==='afraid'){say(left,pick(LINES.robAfraid));left.act={...blank(left),k:'flee',far:9,sx:left.px,sz:left.pz}}
   else if(n==='tough'){say(left,pick(k.car?LINES.robCar:LINES.robFight));left.act={...blank(left),k:'fight',long:16,runs:true,wait:.4}}
   else if(n==='kindly'){say(left,pick(LINES.robKind),4);left.act={...blank(left),k:'idle'}}
   else{left.act={...blank(left),k:'chase'}}
@@ -307,7 +315,7 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
  }
  // He stands in somebody's way.
  function blocked(p){
-  if(now()-(p.asked||-9)<5)return;p.asked=now()
+  const w=soul(p);if(now()-(p.asked||-9)<(w?3+5*w.nature.patient*(1-w.anger)*(1-.6*w.stress):5))return;p.asked=now();if(w)ph.folk.feel(w,'push',.25)
   if(p.rider){if(now()-last>1.2){last=now();s.bell=true}say(p,pick(LINES.wayPuller));return}
   if(p.a.teacher){say(p,pick(LINES.wayTeacher));return}
   if(p.nature==='fighter'&&free(p)&&p.o.y!==p.o.y){if(p.irked){const a=begin(p,'fight',{long:10});if(a)a.wait=.3;say(p,pick(LINES.fight))}else{p.irked=true;say(p,pick(LINES.fighter))}return}
@@ -342,5 +350,5 @@ export function nature({out,me,s,ph,cam,level,now,sound}){
   if(best&&now()-last>(best.a.teacher?4:1.7)&&meet(best))last=now()
  }
  const clear=()=>{for(const p of out.people)p.act=null;for(const b of boxes)b.p=null}
- return {say,drive,tick,blocked,alarm,blow,rob,ahead,hail,halt,free,begin,flee,clear,adult,LINES,pick}
+ return {say,drive,tick,blocked,alarm,blow,rob,ahead,hail,halt,free,begin,flee,clear,adult,LINES,pick,acts,face,meet,willing}
 }

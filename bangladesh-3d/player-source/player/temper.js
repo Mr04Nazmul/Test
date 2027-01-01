@@ -1,3 +1,4 @@
+import {confidence} from './npc/brain/person.js'
 import {fits,now as air} from './sense.js'
 import {register} from './said.js'
 import {FRAY} from './words.js'
@@ -34,7 +35,10 @@ register(SAY);register(FRAY)
 // The old and the women get away; the young men and the police do not.
 // A woman never quarrels and never raises a hand: she is afraid, and runs.
 const lady=a=>!a.police&&(a.meek||a.appearance===2||a.appearance===4)
-const bold=a=>!lady(a)&&(!!a.police||a.brave||a.riled>0||a.keeper&&a.nature==='fight')
+// A brave one who is worn out, ill or scared has no heart for it; now and then a
+// quiet one has. How he is when it begins counts, and stays so until it is over.
+const heart=a=>{const w=a.soul;if(w&&!(a.angry>0||a.quarrel||a.away||a.fall||a.knock||a.strike||a.beaten||w.health<.97&&a.heart!==undefined))a.heart=confidence(w);return a.heart??.5}
+const bold=a=>{if(lady(a))return false;if(a.police||a.riled>0)return true;const c=heart(a);return a.brave||a.keeper&&a.nature==='fight'?c>.2:c>.76}
 const HARSH=new Set([...FRAY.rage,...FRAY.help,...FRAY.won,...SAY.angry,...SAY.quarrel,SAY.dodge[1],SAY.phoned[0],SAY.again[2]])
 export function temper(s,ph,residents,cam){
  const walk=afoot(ph)
@@ -181,7 +185,7 @@ export function temper(s,ph,residents,cam){
  }
  function tick(a,p,range,dt){
   if(heated(a)&&!a.away&&!a.fall)a.point=min(.95,(a.point||0)+dt*3);else if(a.point&&!a.quarrel)a.point=max(0,a.point-dt*4)
-  if(!a.police&&!(a.minded>clock)){a.minded=clock+1+Math.random();a.mood=mood(a.seed_??=[...a.id].reduce((h,c)=>(h*31+c.charCodeAt(0))%997,7),air.t,s.school?.day||0,{joy:a.trust?a.joy:.4,sore:clock-(a.nudged??-99)<50})}
+  if(!a.police&&!(a.minded>clock)){heart(a);a.minded=clock+1+Math.random();a.mood=mood(a.seed_??=[...a.id].reduce((h,c)=>(h*31+c.charCodeAt(0))%997,7),air.t,s.school?.day||0,{joy:a.soul?min(1,(a.trust?a.joy*.5:.0)+a.soul.joy*.8):a.trust?a.joy:.4,sore:clock-(a.nudged??-99)<50||a.soul&&(a.soul.anger>.45||a.soul.stress>.6)})}
   // Something with wheels comes straight at him: he runs out of its way, and
   // stands there with his hands up until it is past.
   if(!a.police&&!a.meet){

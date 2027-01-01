@@ -93,6 +93,8 @@ export function traffic({out,me,s,ph,mind,level,now,person}){
  const drop=k=>{if(k.stray){const i=out.strays.indexOf(k.stray);if(i>=0)out.strays.splice(i,1);k.stray=null}}
  // The puller on his own feet beside it.
  function down(k,side){
+  // He was off it already, about his own affairs.
+  if(k.stray&&out.strays.includes(k.stray))return k.stray
   const x=k.px+side*1.15*cos(k.yaw),z=k.pz-side*1.15*sin(k.yaw)
   const p=Object.assign(person({i:k.a.i+500,build:1},k.kind),{lib:k.lib,k:k.k,half:.27,cloth:k.cloth,px:x,pz:z,py:level(x,z),ground:level(x,z),yaw:atan2(me.x-x,me.z-z),leg:{k:'stay',clip:'idle'},stray:k,nature:k.nature,dist:3,born:now()})
   p.act={k:'idle',t:0,x,z,yaw:p.yaw,v:0,clip:'idle',still:false};out.strays.push(p);k.stray=p;return p

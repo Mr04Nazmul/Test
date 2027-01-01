@@ -23,7 +23,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
  function actor(p){
   if(p.foe)return p.foe
   const pos={x:0,y:0,z:0},at=new V(),none=()=>{}
-  const a=p.foe={crowd:p,id:p.a.id??'s'+p.a.i,i:p.a.i,name:'',h:1.9*p.k,appearance:woman(p)?2:p.a.look==='03'&&p.beard?.w>.35&&p.a.shade%.3>.15?3:5,meek:kid(p),brave:!woman(p)&&!kid(p)&&bold(p),
+  const a=p.foe={crowd:p,id:p.a.id??'s'+p.a.i,i:p.a.i,name:'',h:1.9*p.k,appearance:woman(p)?2:p.a.look==='03'&&p.beard?.w>.35&&p.a.shade%.3>.15?3:5,meek:kid(p),get brave(){if(p.dared!==undefined)return p.dared;if(woman(p)||kid(p))return false;const w=ph.folk?.of(p);if(p.heart===undefined||!(this.angry>0||this.beaten||p.down||w?.health<.97))p.heart=w?ph.folk.confidence(w):.5;return bold(p)?p.heart>.3:p.heart>.74},set brave(v){p.dared=v},
    voice:!folk(p)?p.a.seller?'se':p.a.teacher?woman(p)?'tf':'tm':'rk':woman(p)?'w':kid(p)?'b':p.a.i%2?'m1':'m2',stun:0,guard:0,out:false,
    model:{get position(){return at.set(p.px,p.py??p.ground,p.pz)},rotation:{get y(){return p.yaw||0}}},
    body:{translation(){pos.x=p.px;pos.y=(p.ground??p.py)+a.h/2;pos.z=p.pz;return pos}},

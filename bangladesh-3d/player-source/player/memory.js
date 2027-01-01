@@ -31,8 +31,9 @@ export function memory(s,ph){
  }
  function wrong(kind,who){
   const v=id(who);if(v!==null)keep(v,kind)
+  const F=ph.folk;F?.event(kind,who,{who:'player',x:s.p.x,z:s.p.z})
   if(kind==='push'||kind==='home')return
-  for(const p of around(12))if(p!==who&&!p.police)keep(id(p),'seen')
+  for(const p of around(12))if(p!==who){if(!p.police)keep(id(p),'seen');F?.event('seen',p,{who:'player',x:s.p.x,z:s.p.z})}
   // At home he tells of it.
   const h=who?.a?.home?.id;if(h!==undefined)for(const p of ph.village?.people||[])if(p!==who&&p.a.home?.id===h)keep(id(p),'kin')
  }
@@ -41,7 +42,7 @@ export function memory(s,ph){
  const recall=p=>live(id(p))
  // He greets him or puts it right: what was, weighs less.
  function amends(p){
-  const k=id(p),m=live(k);if(!m||m[0]==='good'){keep(k,'good');return null}
+  ph.folk?.event('good',p,{who:'player'});const k=id(p),m=live(k);if(!m||m[0]==='good'){keep(k,'good');return null}
   m[1]-=WEIGHT[m[0]]>4?.6:1;if(m[1]<=.01)delete book[k];else m[2]-=LASTS[m[0]]*.3
   return m[0]
  }

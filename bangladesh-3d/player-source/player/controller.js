@@ -77,7 +77,7 @@ export function controller(s,ph,bank){
   if(cartMode&&(!savedVillage||s.riding||s.pushing||s.boating||s.swim||!s.ground))return
   // A fall, a bed or a wall being climbed is no place to begin from next time.
   const out={pos:(s.fall||s.rest||s.vault||s.jumpStage||!s.ground||ph.sunk(p)?stood[1]:p).toArray(),crate:cratePos().toArray()}
-  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept minds lived freed politics'.split(' '))out[k]=s[k]
+  for(const k of 'health energy stamina hunger thirst fatigue hygiene mood injury limp money cigs due market level jail bag slots slot yaw pitch zoom angle sensitivity size opacity left first volume mapScale plot done doors lights swept minds lived freed politics folk'.split(' '))out[k]=s[k]
   out.money=s.had??s.money
   if(s.seat||s.carry||s.action?.sitting||s.action?.id==='stand'){try{const last=JSON.parse(localStorage.getItem(key));out.pos=last?.pos||spawn;out.crate=last?.crate||s.crate}catch{}}
   try{localStorage.setItem(key,JSON.stringify(out))}catch{}

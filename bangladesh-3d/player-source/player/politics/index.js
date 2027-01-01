@@ -1,5 +1,6 @@
 // The politics of the village: the chairman and his house, the man who stands
 // against him, those who work for either, and everybody who has a vote.
+import {needs} from './needs.js'
 import {join} from './cast.js'
 import {society} from '../npc/society.js'
 import {doorway} from './mansion.js'
@@ -75,7 +76,7 @@ export async function politics(G){
  const nearest=(p,r,ok=()=>true)=>{let b=null,d=r;S.grid.near(p.x,p.z,r,m=>{const l=hypot(m.x-p.x,m.z-p.z);if(l<d&&!m.inside&&ok(m)){d=l;b=m}});return b}
  out.nearest=nearest
  out.police=(m,e)=>{if(e.who==='player')ph.law?.call({name:m.name});out.called?.(m,e)}
- out.U=ui();out.K=await props({scene,ph,ground});out.K.eye=cam.position;out.X=stagecraft({G,S,B:out.B,U:out.U});out.parts=[];out.shoutLine=(m,id)=>out.X.shout(m,id);out.traffic=[];out.fleet=vehicles({G,S,out});out.mission=mission({G,S,out,P});S.now_=()=>time;out.alarm=alarm({G,S,B:out.B,out,P});out.parts.push(out.alarm.tick,out.K.tick,out.U.tick,out.fleet.tick,out.mission.tick)
+ out.needs=needs({S,ph,P,hour});out.U=ui();out.K=await props({scene,ph,ground});out.K.eye=cam.position;out.X=stagecraft({G,S,B:out.B,U:out.U});out.parts=[];out.shoutLine=(m,id)=>out.X.shout(m,id);out.traffic=[];out.fleet=vehicles({G,S,out});out.mission=mission({G,S,out,P});S.now_=()=>time;out.alarm=alarm({G,S,B:out.B,out,P});out.parts.push(out.alarm.tick,out.K.tick,out.U.tick,out.fleet.tick,out.mission.tick)
  // ---- every frame -----------------------------------------------------------------------------------
  let first=true
  out.update=dt=>{

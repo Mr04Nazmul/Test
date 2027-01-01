@@ -5,33 +5,26 @@
 // open. Out of all that is possible where he is, he chooses by himself what is
 // worth most to him now, leaves his way for it, and goes back to his work.
 // Nobody is told what to do, and nothing here waits for him who plays.
-import {onRoad} from '../school/plan.js'
+// Who he is, what he lacks and feels and what he owns is kept in npc/brain: here it
+// only says what those of the village can do about it.
+import {onRoad,sites} from '../school/plan.js'
+import {nature,liking,grow,decide,hash} from '../npc/brain/person.js'
+export {nature,liking,grow,decide,hash}
 const {sin,cos,atan2,hypot,min,max,abs,PI,floor}=Math
-export const hash=k=>{let h=7;for(const c of String(k))h=h*31+c.charCodeAt(0)|0;h=Math.imul(h^h>>>15,0x2c1b3c6d);h=Math.imul(h^h>>>12,0x297a2d39);return ((h^h>>>15)>>>0)/4294967296}
-// Who he is, always the same for the same person.
-export function nature(id,sort){
- const q=k=>hash(id+k);return {sort,social:.25+.75*q('s'),curious:.2+.8*q('c'),kind:.3+.7*q('k'),lazy:q('l'),calm:q('q'),play:sort==='child'?.5+.5*q('p'):0}
-}
-// How much two like each other, 0 to 1; who shares a roof does.
-export function liking(a,b,kin,since=0){const [x,y]=a<b?[a,b]:[b,a];return min(1,max(0,.08+.84*hash(x+'|'+y)+(kin?.5:0)+since))}
-// What grows in him while he goes about his day.
-export function grow(w,dt,moving){
- const n=w.nature,up=(k,v)=>w[k]=min(1,max(0,w[k]+v*dt))
- up('company',n.social/150);up('thirst',(moving?1.5:1)/520);up('tired',moving?(.5+n.lazy)/260:-1/120);up('bored',n.curious/70);up('play',n.play/60)
-}
-// Of several wishes the best, if it is worth leaving his work for.
-export const decide=(wishes,least=.62)=>{let best=null;for(const w of wishes)if(w&&w.worth>=least&&(!best||w.worth>best.worth))best=w;return best}
 
+const TEA=10,WORKS=/sow|weed|hoe/
 export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
- const book=new Map(),since=new Map(),met=new Map(),done={greet:0,join:0,play:0,look:0,rest:0,tea:0,help:0,care:0,visit:0,snub:0,news:0},pairs=new Set()
+ const book=new Map(),since=new Map(),met=new Map(),done={greet:0,join:0,play:0,look:0,rest:0,tea:0,help:0,care:0,visit:0,snub:0,news:0,eat:0,quarrel:0,endure:0,shared:0},pairs=new Set(),F=ph.folk
  let turn=0,visited=-60,cared=-60,pair=0
  const key=(a,b)=>a<b?a+'|'+b:b+'|'+a,d2=(p,q)=>hypot(p.px-q.px,p.pz-q.pz)
  const sortOf=p=>p.a.student?'child':p.a.role==='woman'?'woman':'man'
  const head=(id,sort)=>{let w=book.get(id);if(!w){const q=k=>hash(id+k);book.set(id,w={id,nature:nature(id,sort),company:q('1'),thirst:q('2')*.8,tired:q('3')*.6,bored:q('4'),play:q('5'),next:now()+q('6')*4,log:[]});if(book.size>600)book.delete(book.keys().next().value)}return w}
- const will=p=>head(p.a.id,sortOf(p))
- const like=(p,q)=>liking(p.a.id,q.a.id,!!p.a.home&&p.a.home===q.a.home,since.get(key(p.a.id,q.a.id))||0)
- const warm=(p,q,v)=>{const k=key(p.a.id,q.a.id);since.set(k,min(.4,max(-.4,(since.get(k)||0)+v)))}
- const note=(w,k,who)=>{w.log.push([k,who??null,now()]);if(w.log.length>8)w.log.shift();done[k]++}
+ const will=p=>F?.of(p)||head(p.a.id,sortOf(p))
+ // What a wish is worth to him as he feels just now; what it costs him counts too.
+ const worth=(w,k,v,o)=>F?F.weigh(w,k,v,o):v
+ const like=(p,q)=>F?F.like(p,q):liking(p.a.id,q.a.id,!!p.a.home&&p.a.home===q.a.home,since.get(key(p.a.id,q.a.id))||0)
+ const warm=(p,q,v)=>{if(F){F.relate(will(p),q.a.id,v);F.relate(will(q),p.a.id,v);return}const k=key(p.a.id,q.a.id);since.set(k,min(.4,max(-.4,(since.get(k)||0)+v)))}
+ const note=(w,k,who)=>{w.log.push([k,who??null,now()]);if(w.log.length>8)w.log.shift();done[k]++;F?.note(k,w)}
  // May he leave what he is at? Not in prayer or on the way to it, not at table or
  // in bed, not with a load, an animal, a net or a customer; not when he is late already.
  const STAYS=/meal|quilt|basket|linen|book|cook|dishes|bed|lie|angle|net|pour|scrub|load|steer|steady|buy|attend/
@@ -47,7 +40,7 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
  // Each is one head for fray.js, which walks him there and back: aim() tells it
  // where he goes or how he stands, and null when he has had enough.
  function begin(p,kind,long,aim,end){
-  const m={will:kind,p,t:0,stuck:0,live:true,over:false};m.aim=(_,x,y,z,dt)=>{m.t+=dt;if(!m.over&&(kind!=='visit'&&kind!=='care'&&ph.attention?.spoken?.(x,z,y)||m.t>long||m.stuck>2||!quiet()))m.over=true;const q=m.over?null:aim(m,x,y,z,dt);if(!q){if(!m.ended){m.ended=m.over=true;m.live=false;end?.(m)}}return q}
+  const m={will:kind,p,t:0,stuck:0,live:true,over:false};m.aim=(_,x,y,z,dt)=>{m.t+=dt;if(!m.over&&(kind!=='visit'&&kind!=='care'&&ph.attention?.spoken?.(x,z,y)||m.t>long||m.stuck>2||!quiet()))m.over=true;const q=m.over?null:aim(m,x,y,z,dt);if(!q){if(!m.ended){m.ended=m.over=true;m.live=false;F?.learn(will(p),kind,m.stuck>2?-1:1);end?.(m)}}else if(q.go&&F)q.pace*=F.vigour(will(p));return q}
   fight.join(p,m);return m
  }
  const to=(x,z,X,Z,pace=1.15)=>({go:true,x:X,z:Z,yaw:atan2(X-x,Z-z),pace})
@@ -68,7 +61,7 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    },()=>{if(c_.ring.every(e=>!e.m||e.m.over))pairs.delete(c_)});slot.i=i}
   c_.enter=enter;enter(p,0);enter(q,1);pairs.add(c_);pair++
   for(const [x,y] of [[p,q],[q,p]]){const w=will(x);w.company=max(0,w.company-.75);w.bored*=.5;note(w,'greet',y.a.id)}
-  warm(p,q,.04);met.set(key(p.a.id,q.a.id),now());tell(p,q);tell(q,p);return true
+  warm(p,q,.04);F?.met(p,q);met.set(key(p.a.id,q.a.id),now());tell(p,q);tell(q,p);return true
  }
  // What one has lived through with him who plays, the other knows afterwards.
  function tell(p,q){const M=ph.memory,bad=M?.bad(p)||0;if(bad>3&&like(p,q)>.45&&!(M.bad(q)>1)){M.heard?.(q);done.news++}}
@@ -83,14 +76,43 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    if(!g.goal||hypot(g.goal.x-x,g.goal.z-z)<.6)g.goal=point();if(!g.goal)return {yaw:atan2(other.px-x,other.pz-z),clip:'idle'}
    return to(x,z,g.goal.x,g.goal.z,2.45)
   })
-  for(const [x,o] of [[p,q],[q,p]]){const w=will(x);w.play=0;w.tired=min(1,w.tired+.3);note(w,'play',o.a.id)}warm(p,q,.06);return true
+  for(const [x,o] of [[p,q],[q,p]]){const w=will(x);w.play=0;w.tired=min(1,w.tired+.3);F?.feel(w,'game');note(w,'play',o.a.id)}warm(p,q,.06);return true
  }
  // He stops and looks: at a vehicle that comes by, at somebody he knows, at him.
  function look(p,at){const w=will(p),long=1.8+2.4*w.nature.curious;w.bored=0;note(w,'look');begin(p,'look',long,(m,x,y,z)=>{const q=at();return q&&{yaw:atan2(q.x-x,q.z-z),clip:m.t>.8&&w.nature.curious>.6?'watch':'idle'}});return true}
  // Tired of walking, he sits down on his heels beside the way for a while.
  function rest(p){const c=aside(p.px+1.2*cos(p.yaw||0),p.pz-1.2*sin(p.yaw||0),p.ground,3.5);if(!c)return false;const w=will(p),yaw=(p.yaw||0)+1.2*(w.nature.calm-.5);w.tired=0;note(w,'rest');begin(p,'rest',11+16*w.nature.lazy,(m,x,y,z)=>hypot(c.x-x,c.z-z)>.35&&!m.sat?to(x,z,c.x,c.z):(m.sat=true,{yaw,clip:'attend'}));return true}
  // A glass of water or tea: to the stall, a few words, and on.
- function tea(p,c){const w=will(p);w.thirst=0;note(w,'tea');begin(p,'tea',40,(m,x,y,z)=>{if(!m.sat&&hypot(c.x-x,c.z-z)>.45)return to(x,z,c.x,c.z,1.25);m.sat??=m.t;return m.t-m.sat>9+6*w.nature.calm?null:{yaw:atan2(c.fx-x,c.fz-z),clip:(m.t-m.sat)%6<2.4?'talk':'idle'}});return true}
+ function tea(p,c){const w=will(p);if(F&&!F.pay(w,c.shop||null,TEA,'tea'))return false;w.thirst=0;w.stress*=.7;note(w,'tea');begin(p,'tea',40,(m,x,y,z)=>{if(!m.sat&&hypot(c.x-x,c.z-z)>.45)return to(x,z,c.x,c.z,1.25);m.sat??=m.t;return m.t-m.sat>9+6*w.nature.calm?null:{yaw:atan2(c.fx-x,c.fz-z),clip:(m.t-m.sat)%6<2.4?'talk':'idle'}});return true}
+ // Hungry he looks where there is something to be had: bought at a stall, at home,
+ // or with what a friend gives him. He has thought out the whole way before he goes.
+ const FOOD={1:15,10:50,11:20},HOMES=new Map(sites.map(h=>[h.id,h]))
+ function stall(p,money){let b=null,m=26;for(const o of ph.village?.stores||[]){const price=FOOD[o.type];if(!price||price>money)continue;const e=o.matrix.elements,d=hypot(e[12]-p.px,e[14]-p.pz);if(d<m+6)for(const x of [-.8,.5,1.7,-1.9]){const X=e[0]*x+e[8]*2.5+e[12],Z=e[2]*x+e[10]*2.5+e[14],l=hypot(X-p.px,Z-p.pz);if(l<m&&open(X,Z,p.ground)){m=l;b={x:X,z:Z,fx:e[12],fz:e[14],price,d:l,shop:'shop-'+o.id};break}}}return b}
+ function yard(p){const h=HOMES.get(p.a.home?.id);if(!h)return null;const d=hypot(h.gate[0]-p.px,h.gate[1]-p.pz);if(d>34)return null;for(const k of [.55,.35,.2]){const x=h.gate[0]+(h.door[0]-h.gate[0])*k,z=h.gate[1]+(h.door[1]-h.gate[1])*k;if(open(x,z,p.ground))return {x,z,fx:h.gate[0],fz:h.gate[1],d}}return null}
+ function hungry(p){
+  const w=will(p),all=stall(p,1e9),own=stall(p,w.money),home=yard(p);let from=null
+  if(!own&&all)for(const q of out.people)if(q!==p&&free(q)&&d2(p,q)<9&&q.a.role!=='talib'&&(!from||d2(p,q)<d2(p,from))&&F.gives(q,p,all.price))from=q
+  const shop=own||all,way=F.means(w,{price:shop?.price,shop:shop&&shop.d,home:home&&home.d,food:w.house.pantry+w.house.purse,giver:from&&d2(p,from)})
+  return way&&{way:way.path,cost:way.cost,shop,home,from}
+ }
+ function eat(p,c){
+  const w=will(p),l=[...c.way];note(w,'eat');F.aim(w,'eat',w.hunger,l.join('>'));let at=null,t0=0
+  // Whom he asks stands still for him and hears him out.
+  const asked=c.from&&l.includes('ask')?begin(c.from,'help',30,(m,x,y,z)=>l.includes('ask')||m.t<1?{yaw:atan2(p.px-x,p.pz-z),clip:m.near?'talk':'idle'}:null):null
+  begin(p,'eat',75,(m,x,y,z,dt)=>{
+   const k=l[0];if(!k)return null
+   if(k==='ask'){const q=c.from,d=hypot(q.px-x,q.pz-z);if(q.down||!asked||asked.over)return null;if(d>1.1)return to(x,z,q.px,q.pz,1.25);asked.near=true;t0+=dt;if(t0>3){t0=0;l.shift();if(!F.share(q,p,c.shop.price))return null;done.shared++}return {yaw:atan2(q.px-x,q.pz-z),clip:'talk'}}
+   if(k==='shop'||k==='home'){at=k==='shop'?c.shop:c.home;const d=hypot(at.x-x,at.z-z);if(l[1]==='ask'&&d>2){const n=l.shift();l.splice(1,0,n);return to(x,z,c.from.px,c.from.pz)}if(d>.45)return to(x,z,at.x,at.z,1.3);l.shift();return {yaw:atan2(at.fx-x,at.fz-z),clip:'idle'}}
+   if(!t0){if(k==='buy'){if(!F.pay(w,c.shop.shop,c.shop.price,'food'))return null}else m.share=F.serve(w)}
+   t0+=dt;if(t0>13){l.shift();F.eat(w,m.share??1);return null}
+   return {yaw:atan2(at.fx-x,at.fz-z),clip:t0%4.2<3?(p.lib?.clips.bite?'bite':'eat'):'idle'}
+  });return true
+ }
+ // Two who cannot stand each other, and one of them in a rage: words, no fists.
+ function quarrel(p,q){
+  const w=will(p);note(w,'quarrel',q.a.id);for(const [x,o] of [[p,q],[q,p]])begin(x,'quarrel',7+2*hash(x.a.id),(m,X,_,Z)=>o.fray&&!o.down?{yaw:atan2(o.px-X,o.pz-Z),clip:(m.t%4.4<2.2)===(x===p)?'scold':'idle'}:null)
+  for(const [x,o] of [[p,q],[q,p]]){F.feel(will(x),'quarrel',.5);F.remember(will(x),'quarrel',{who:o.a.id})}w.anger*=.55;warm(p,q,-.08);met.set(key(p.a.id,q.a.id),now());return true
+ }
  // He goes up to him who plays: because he likes him, or because he lies there.
  function visit(p,why){
   const w=will(p);if(why==='care')cared=now();else visited=now();note(w,why);w.company=max(0,w.company-.5)
@@ -108,38 +130,45 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
   const w=will(p),n=w.nature,t=now(),moving=p.leg.k==='move',wishes=[];w.next=t+1.1+1.4*n.calm
   const fresh=(k,d)=>!w.log.some(e=>e[0]===k&&t-e[2]<d),slack=moving?0:.06
   // Somebody lies there and nobody is with him: that goes before everything else.
-  const hurt=out.people.find(q=>q!==p&&q.down&&q.down.k!=='stand'&&!q.hid&&d2(p,q)<13&&!out.people.some(o=>o.fray?.tend===q));if(hurt&&n.sort!=='child'&&fresh('help',20))wishes.push({worth:.7+.5*n.kind,go:()=>{note(w,'help',hurt.a.id);const f=fight.enlist(p);f.will=true;f.tend=hurt;f.tended=0;f.cared=false;return true}})
+  const hurt=out.people.find(q=>q!==p&&q.down&&q.down.k!=='stand'&&!q.hid&&d2(p,q)<13&&!out.people.some(o=>o.fray?.tend===q));if(hurt&&n.sort!=='child'&&fresh('help',20))wishes.push({k:'help',worth:worth(w,'help',.7+.5*n.kind),go:()=>{note(w,'help',hurt.a.id);const f=fight.enlist(p);f.will=true;f.tend=hurt;f.tended=0;f.cared=false;return true}})
   const d=hypot(p.px-me.x,p.pz-me.z),same=abs(me.y-p.ground)<1.1
-  if(s.fall&&same&&d<11&&n.sort!=='child'&&t-cared>12&&(ph.memory?.bad(p)||0)<2)wishes.push({worth:.7+.45*n.kind-d*.02,go:()=>visit(p,'care')})
+  if(s.fall&&same&&d<11&&n.sort!=='child'&&t-cared>12&&(ph.memory?.bad(p)||0)<2)wishes.push({k:'care',worth:worth(w,'care',.7+.45*n.kind-d*.02),go:()=>visit(p,'care')})
   // Who is near him: whom he likes he stops for, whom he does not like he does not see.
   for(const q of out.people){
    if(q===p||q.px===undefined||q.hid||q.down)continue;const l=d2(p,q);if(l>9)continue
    const kin=like(p,q),k=key(p.a.id,q.a.id),last=met.get(k)??-999
    if(!free(q)||will(q).nature.sort==='child'!==(n.sort==='child'))continue
-   if(n.sort==='child'){if(l<8&&fresh('play',75)&&will(q).play>.3&&w.play>.45)wishes.push({worth:.35+.5*w.play+.3*kin-l*.02,go:()=>play(p,q)});continue}
+   if(n.sort==='child'){if(l<8&&fresh('play',75)&&will(q).play>.3&&w.play>.45)wishes.push({k:'play',worth:worth(w,'play',.35+.5*w.play+.3*kin-l*.02),go:()=>play(p,q)});continue}
+   if(F&&w.anger>.45&&kin<.3&&l<4.5&&n.sort==='man'&&will(q).nature.sort==='man'&&t-last>60&&fresh('quarrel',120))wishes.push({k:'quarrel',worth:.3+.75*w.anger*(.6+.6*n.temper)-.3*n.calm,go:()=>quarrel(p,q)})
    if(t-last<240||abs(p.ground-q.ground)>.6)continue
    if(kin<.2){if(l<3&&moving){met.set(k,t);done.snub++}continue}
    // A man does not stop a woman of another house on the road.
    if(n.sort!==will(q).nature.sort&&p.a.home!==q.a.home)continue
-   wishes.push({worth:.55*w.company+.25*will(q).company+.45*kin-l*.035+slack,go:()=>meet(p,q)})
+   // Somebody he is fond of looks sad: he does not go by.
+   const low=F?max(0,will(q).sad-.25):0;wishes.push({k:'greet',worth:worth(w,'greet',.55*w.company+.25*will(q).company+.45*kin-l*.035+slack+.8*low*n.kind),go:()=>meet(p,q)})
   }
-  for(const c of pairs)if(c.ring.length<4&&c.till-t>6&&n.sort!=='child'&&c.ring.every(e=>!e.m.over&&will(e.o).nature.sort===n.sort)){const l=hypot(c.at.x-p.px,c.at.z-p.pz);if(l<9)wishes.push({worth:.6*w.company+.4*max(...c.who.map(o=>like(p,o)))-l*.03,go:()=>{const a=c.a+(c.ring.length===2?PI/2:-PI/2);if(!open(c.at.x+sin(a)*.58,c.at.z+cos(a)*.58,p.ground))return false;c.enter(p,c.ring.length);c.till+=5;w.company=max(0,w.company-.6);note(w,'join');return true}})}
-  if(w.thirst>.75){const l=p.par?.places?.tea||[];let b=null,m=22;for(const q of l){const e=q.out?.[0]||q.p,r=hypot(e[0]-p.px,e[1]-p.pz);if(r<m&&open(e[0],e[1],p.ground)){m=r;b={x:e[0],z:e[1],fx:q.p[0],fz:q.p[1]}}}if(b&&n.sort==='man')wishes.push({worth:w.thirst*.85-m*.008,go:()=>tea(p,b)})}
-  if(moving&&w.tired>.8&&n.sort==='man')wishes.push({worth:.4+.3*w.tired+.15*n.lazy,go:()=>rest(p)})
+  for(const c of pairs)if(c.ring.length<4&&c.till-t>6&&n.sort!=='child'&&c.ring.every(e=>!e.m.over&&will(e.o).nature.sort===n.sort)){const l=hypot(c.at.x-p.px,c.at.z-p.pz);if(l<9)wishes.push({k:'join',worth:worth(w,'join',.6*w.company+.4*max(...c.who.map(o=>like(p,o)))-l*.03),go:()=>{const a=c.a+(c.ring.length===2?PI/2:-PI/2);if(!open(c.at.x+sin(a)*.58,c.at.z+cos(a)*.58,p.ground))return false;c.enter(p,c.ring.length);c.till+=5;w.company=max(0,w.company-.6);note(w,'join');return true}})}
+  if(F&&w.hunger>.6&&!p.a.room){
+   if(fresh('eat',200)&&fresh('endure',45)){const c=hungry(p);if(c)wishes.push({k:'eat',worth:worth(w,'eat',.18+.78*w.hunger-.12*c.cost),go:()=>eat(p,c)});else if(w.hunger>.8){note(w,'endure');F.feel(w,'hungry',.6);F.aim(w,'endure',w.hunger,'no money, nobody to ask')}}
+  }
+  if(w.thirst>.75){const l=p.par?.places?.tea||[];let b=null,m=22;for(const q of l){const e=q.out?.[0]||q.p,r=hypot(e[0]-p.px,e[1]-p.pz);if(r<m&&open(e[0],e[1],p.ground)){m=r;b={x:e[0],z:e[1],fx:q.p[0],fz:q.p[1]}}}if(!b&&F){const q=stall(p,1e9);if(q)b=q}if(b&&n.sort==='man')wishes.push({k:'tea',worth:worth(w,'tea',w.thirst*.85-m*.008,{cost:TEA,at:b}),go:()=>tea(p,b)})}
+  if((moving||F&&(p.leg.work||WORKS.test(p.leg.clip||'')))&&w.tired>.8&&n.sort!=='woman'&&fresh('rest',60))wishes.push({k:'rest',worth:worth(w,'rest',.4+.3*w.tired+.15*n.lazy+(n.sort==='child'?.05:0)),go:()=>rest(p)})
   // He stands there quite alone, and is somebody one likes to talk to.
-  if(same&&d<9&&d>1.5&&me.speed<.3&&near()>5&&t-visited>150&&n.sort==='man'&&!s.riding&&!s.visit&&!s.sleep&&!s.fall&&(ph.memory?.bad(p)||0)<1&&fresh('visit',600))wishes.push({worth:.3+.5*n.social+(ph.memory?.recall(p)?.[0]==='good'?.4:0)-d*.02,go:()=>visit(p,'visit')})
+  if(same&&d<9&&d>1.5&&me.speed<.3&&near()>5&&t-visited>150&&n.sort==='man'&&!s.riding&&!s.visit&&!s.sleep&&!s.fall&&(ph.memory?.bad(p)||0)<1&&fresh('visit',600))wishes.push({k:'visit',worth:worth(w,'visit',.3+.5*n.social+(ph.memory?.recall(p)?.[0]==='good'?.4:0)-d*.02),go:()=>visit(p,'visit')})
   if(w.bored>.7&&fresh('look',26)){
-   const c=ph.danger.list?.find(c=>c.v>1.5&&hypot(c.x-p.px,c.z-p.pz)<15&&abs(c.y-p.ground)<2);if(c)wishes.push({worth:.3+.45*n.curious,go:()=>look(p,()=>({x:c.x,z:c.z}))})
-   else if(same&&d<10&&(me.speed>3.2||s.riding)&&me.on)wishes.push({worth:.25+.45*n.curious,go:()=>look(p,()=>me)})
+   const c=ph.danger.list?.find(c=>c.v>1.5&&hypot(c.x-p.px,c.z-p.pz)<15&&abs(c.y-p.ground)<2);if(c)wishes.push({k:'look',worth:worth(w,'look',.3+.45*n.curious),go:()=>look(p,()=>({x:c.x,z:c.z}))})
+   else if(same&&d<10&&(me.speed>3.2||s.riding)&&me.on)wishes.push({k:'look',worth:worth(w,'look',.25+.45*n.curious),go:()=>look(p,()=>me)})
   }
-  const best=decide(wishes.sort((a,b)=>b.worth-a.worth));if(!best)return
-  for(const x of wishes)if(x.worth>=.62&&x.go())return
+  // What comes later may offer more than is written here.
+  if(F)for(const o of F.offered(w,{p,x:p.px,z:p.pz,begin,to}))if(o.go)wishes.push(o)
+  w.wishes=wishes;const best=decide(wishes.sort((a,b)=>b.worth-a.worth));if(!best)return
+  for(const x of wishes)if(x.worth>=.62&&x.go()){if(F&&x.k!=='eat')F.aim(w,x.k,x.worth);return}
  }
  // ---- a little in every frame ------------------------------------------------------------
  function tick(dt){
   const l=out.people;if(!l.length||!ph.ways||!ph.danger)return
   // What grows in them, one sixth of them at a time.
-  turn=(turn+1)%6;for(let i=turn;i<l.length;i+=6){const p=l[i];if(p.a?.id!==undefined&&p.leg&&p.dist<90)grow(will(p),dt*6,p.leg.k==='move')}
+  if(!F){turn=(turn+1)%6;for(let i=turn;i<l.length;i+=6){const p=l[i];if(p.a?.id!==undefined&&p.leg&&p.dist<90)grow(will(p),dt*6,p.leg.k==='move')}}
   if(!quiet())return
   let busy=0;for(const p of fight.active)if(p.fray?.mind?.will||p.fray?.will)busy++
   // Two or three thoughts a frame are enough; near him first come, first served.
@@ -150,5 +179,5 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    const [q,a]=lines.pairs[floor(Math.random()*lines.pairs.length)];c.said+=1;s.voice?.aired?.();if(say(h[0].o,q)){c.next=now()+max(2.4,q.length*.1)+8;c.reply={o:h[1].o,line:a,at:now()+max(2.2,q.length*.1)}}}
   for(const c of pairs)if(c.reply&&now()>c.reply.at){const r=c.reply;c.reply=null;if(r.o.dist<16&&r.o.fray?.mind)say(r.o,r.line)}
  }
- return {tick,will,free,like,done,pairs,think,get busy(){return [...fight.active].filter(p=>p.fray?.mind?.will||p.fray?.will).length}}
+ return {tick,will,hungry,stall,free,like,done,pairs,think,get busy(){return [...fight.active].filter(p=>p.fray?.mind?.will||p.fray?.will).length}}
 }

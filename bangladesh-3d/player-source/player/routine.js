@@ -24,7 +24,15 @@ export function routine({residents,s,ph,cam,now,clear}){
   return {work:[a.x,a.z,a.bx,a.bz],home,evening,shift:(a.i*37%41)-20,at:'work'}
  }
  const own=a=>!a.police&&!a.keeper&&a.bx!==undefined&&!a.far&&a.follow===undefined&&!a.pick
- const want=(a,t)=>{const w=whereabouts(t,a.day.shift);return w==='evening'&&!a.day.evening?'home':w}
+ // Too hungry or too worn out to go on he does not wait for the hour: with money
+ // he goes to the shops to eat, without it home, where there may be something.
+ function lacks(a,w){
+  const F=ph.folk,p=F?.of(a);if(!p)return null
+  if(a.lacks==='eat'&&(p.hunger<.55)||a.lacks==='rest'&&p.tired<.4)a.lacks=null
+  if(!a.lacks&&w==='work'){if(F.weigh(p,'eat',.1+.74*p.hunger)>=.72)a.lacks='eat';else if(F.weigh(p,'rest',.2+.55*p.tired)>=.72-(p.nature.lazy-.5)*.1+(p.money<30?.12:0))a.lacks='rest';if(a.lacks){F.aim(p,a.lacks,p[a.lacks==='eat'?'hunger':'tired']);F.note(a.lacks==='eat'?'leaves work to eat':'leaves work to rest',p)}}
+  return a.lacks==='eat'?(p.money>=45&&a.day.evening?'evening':a.day.home?'home':null):a.lacks==='rest'&&a.day.home?'home':null
+ }
+ const want=(a,t)=>{let w=whereabouts(t,a.day.shift);w=lacks(a,w)||w;return w==='evening'&&!a.day.evening?'home':w}
  const seen=a=>{const p=a.body.translation(),c=cam.position,x=p.x-c.x,z=p.z-c.z,d=hypot(x,z),e=cam.matrixWorld.elements;return d<7||(x*-e[8]+z*-e[10])/(d*hypot(e[8],e[10])||1)>.35}
  const route=(a,w)=>{if(w==='home')return;[a.x,a.z,a.bx,a.bz]=a.day[w];a.y=undefined}
  // From where he is to where he has to be.

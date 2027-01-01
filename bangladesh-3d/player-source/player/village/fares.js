@@ -142,7 +142,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  // ---- one of them, from the time he comes to the time he is gone ------------------
  const until=function*(f,most=1e9){let t=0;while(!f()&&t<most)t+=yield;return t<most},rest=t=>until(()=>false,t)
  function*both(...g){let live=g.map(x=>[x,x.next()]);while(live.some(([,r])=>!r.done)){const dt=yield;live=live.map(([x,r])=>[x,r.done?r:x.next(dt)])}}
- function*go(f,a,b){f.v.ai.follow(part(f.r,a,b),{speed:KINDS[f.id].speed*(.9+.2*random())});yield*until(()=>!f.v.ai?.busy,120);f.d=b}
+ function*go(f,a,b){f.v.ai.follow(part(f.r,a,b),{speed:KINDS[f.id].speed*(.9+.2*random())*spirit(f)});yield*until(()=>!f.v.ai?.busy,120);f.d=b}
  // Up to it, on to the seat; or down from it.
  const beside=(f,i)=>{const [x,,z]=KINDS[f.id].seats[i],k=x>0||f.id!=='family'?1:-1,p=local(f,k*(KINDS[f.id].w+.42),0,z+(f.id==='rickshaw'?.35:.1));p.y=level(p.x,p.z);return p}
  function*walk(p,x,z,v=1.35,near=.12){let t=0;while(t<14){const dx=x-p.px,dz=z-p.pz,l=hypot(dx,dz);if(l<near||p.gone)break;const dt=yield;t+=dt;if(p.act||p.down)continue;const k=min(1,v*dt/l),q={x:p.px+dx*k,z:p.pz+dz*k};q.y=level(q.x,q.z);p.o.v=v;p.leg.k='move';place(p,q,p.yaw+turn(atan2(dx,dz)-p.yaw)*min(1,dt*9),0,'walk')}p.o.v=0;p.leg.k='stay';p.leg.clip='idle'}
@@ -184,7 +184,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   if(!well){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}
   face(p,f.driver||p);f.fee=fee(f,trip.r.line.length)
   if(f.id!=='family'){
-   deal(f,f.driver,'where');yield*rest(1.5);deal(f,p,trip.to.line);p.leg.clip='talk';yield*rest(2.5);deal(f,f.driver,PRICE[f.fee]);p.leg.clip='idle';yield*rest(1.8);deal(f,p,'deal');yield*rest(.7)
+   deal(f,f.driver,'where');yield*rest(1.5);deal(f,p,trip.to.line);p.leg.clip='talk';yield*rest(2.5);deal(f,f.driver,PRICE[f.fee]);p.leg.clip='idle';yield*rest(1.8);if(!afford(f,w)){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}deal(f,p,'deal');yield*rest(.7)
    if(w.some(p=>p.act||p.down)){for(const p of w)stroll(p,f.r,q.d);f.waits=null;return}
   }
   f.waits=null;f.loose=[...w];yield*both(...w.map((p,i)=>on(f,p,i)));f.loose=null;yield*rest(.5)
@@ -197,7 +197,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   yield*both(go(f,f.d||0,q.d),(function*(){yield*until(()=>clearOf(f,q,11),200);deal(f,all[0],'here',true)})())
   yield*rest(.35);f.loose=all;yield*both(...all.map(p=>off(f,p)));const p=all[0]
   if(f.id==='family'){yield*visit(f,all);f.loose=null;return}
-  if(!p.act&&!p.down){face(p,f.driver||p);p.leg.clip='pay';deal(f,p,random()<.5?PAID[f.fee||0]:'pay');yield*rest(1.9);p.leg.clip='idle';deal(f,f.driver,'thanks');yield*rest(.9)}
+  const free=f.free;f.free=false;if(!p.act&&!p.down&&!free){face(p,f.driver||p);p.leg.clip='pay';if(F&&f.driver&&F.pay(p,f.driver,TAKA[f.fee||0],'fare'))did('paid',f.driver);deal(f,p,random()<.5?PAID[f.fee||0]:'pay');yield*rest(1.9);p.leg.clip='idle';deal(f,f.driver,'thanks');yield*rest(.9)}
   f.loose=null;arrive(f,all);out.done++;out.log.push([f.id,f.dest?.k,...q.d?[q.x|0,q.z|0]:[]]);if(out.log.length>20)out.log.shift();f.dest=null;f.stop=null
  }
  // Through the gate he came for, till nobody sees him any more.
@@ -215,8 +215,32 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   for(let i=0;i<3&&!f.stop;i++){const q=stopAt(r,60);if(q&&!seen(q.x,q.z)&&q.d>30)f.stop=q}
   if(f.stop)wait(f,group(f));return true
  }
+ // How the man at the wheel is: a tired one drives slower, and between two fares he
+ // pulls up for a rest or a bite, unless he has not earned enough for that yet.
+ const F=ph.folk,TAKA=[20,30,40],soul=p=>F?.of(p),spirit=f=>{const w=f.driver&&soul(f.driver);return w?min(1.05,max(.82,F.vigour(w))):1}
+ out.chores={rest:0,eat:0,tea:0,'works on':0,share:0,free:0,refused:0,paid:0}
+ out.breather=f=>breather(f)
+ const did=(k,p)=>{out.chores[k]++;F.note('fare '+k,soul(p))}
+ function*breather(f){
+  const p=f.driver,w=p&&soul(p);if(!w||f.id==='family')return
+  const at=w.hunger>.6||w.thirst>.75?ph.village?.will?.stall?.({px:p.px,pz:p.pz,ground:p.py},w.money):null,poor=w.money<50?.18:0
+  const o=F.decide([at&&{k:'eat',worth:F.weigh(w,'eat',.14+.74*w.hunger,{cost:at.price})},at&&{k:'tea',worth:F.weigh(w,'tea',.8*w.thirst,{cost:10})},{k:'rest',worth:F.weigh(w,'rest',.26+.45*w.tired+.1*w.nature.lazy)-poor}])
+  if(!o){if(w.tired>.8&&poor)did('works on',p);return}
+  F.aim(w,o.k,o.worth);p.chore=o.k==='rest'?'rest':'stand'
+  try{if(o.k!=='rest'&&!F.pay(w,at.shop,o.k==='eat'?at.price:10,o.k))return;yield*rest(o.k==='rest'?16:11);if(o.k==='eat')F.eat(w);else if(o.k==='tea')w.thirst=0;else w.tired*=.55;did(o.k,p)}finally{p.chore=null}
+ }
+ // Before he gets on: has he the money for it? One of them may pay for the other,
+ // and a driver with a heart takes a poor one along for nothing.
+ function afford(f,w){
+  if(!F||f.id==='family'||!f.driver)return true
+  const v=TAKA[f.fee||0],p=soul(w[0]);if(!p||p.money>=v)return true
+  for(const q of w.slice(1))if(F.share(q,w[0],v)){did('share',q);return true}
+  const d=soul(f.driver);if(d&&F.weigh(d,'share',.3+.55*d.nature.kind-.2*d.nature.thrift)>=.62){f.free=true;did('free',f.driver);F.feel(p,'treat');F.relate(p,d.id,.15);return true}
+  F.feel(p,'refused');did('refused',w[0]);return false
+ }
  function*life(f){
   for(let i=0;i<60&&!f.over;i++){
+   if(!f.riders.length&&!f.waits)yield*breather(f)
    if(f.riders.length)yield*carry(f)
    else if(f.waits)yield*fetch(f)
    else if(f.id==='family'||!look(f))break
@@ -248,7 +272,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   const m=isMotor(id)?make(id):{front:.55,rear:-1.28}
   v.away=false;v.car.body.setEnabled(true);v.car.running=true;v.ai||patrol(v,ph,{ground:level,ahead:ahead(f),clash:clash(f),fits:fits(f),front:m.front,rear:m.rear}).take();v.ai.put(o.x,o.z,yaw)
   ph.wreck?.wounds.get(v.car)?.mend();if(id!=='family')v.model.visible=true
-  f.driver=dress(someone(pick(['05','06']),'driver'),.65)
+  f.driver=dress(someone(pick(['05','06']),'driver'),.65);f.driver.who_='hire-'+key
   f.home=id==='family'?{k:'house',at:v.home,gate:null}:null;f.fee=due?.fee||0
   // They are in it already, on their way to a place near him; or one waits at the roadside.
   if(got){f.dest=got.to;f.stop=got.stop;f.fresh=true;const g=due?due.who.map(w=>{const p=someone(w.look,w.role,w);p.cloth.copy(w.was.cloth);if(w.was.vest)for(const k of ['vest','low','beard','shirt','hand','cap','wears','lib','topi'])p[k]=w.was[k];return p}):group(f);g.forEach((p,i)=>{p.seat=i;f.riders.push(p)});f.fee=due?due.fee:fee(f,150+random()*300)}

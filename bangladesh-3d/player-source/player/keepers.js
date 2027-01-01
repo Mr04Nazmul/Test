@@ -92,7 +92,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   p.y+=a.floor;a.model.position.copy(p);a.model.rotation.y=a.yaw+a.b.a
   a.hull.setNextKinematicTranslation({x:p.x,y:p.y+.81,z:p.z})
  }
- ph.keeperAt=id=>staff.get(id);ph.shopSay=(id,line)=>{const a=staff.get(id);if(a&&!a.order&&!a.devout?.w)voiced(a,line)}
+ ph.staff=staff;ph.keeperAt=id=>staff.get(id);ph.shopSay=(id,line)=>{const a=staff.get(id);if(a&&!a.order&&!a.devout?.w)voiced(a,line)}
  // One step of a job at a time. Every step says when it is done.
  function walk(a,x,z,dt){
   const dx=x-a.x,dz=z-a.z,d=hypot(dx,dz);if(d<.05){a.want=0;return true}
@@ -196,6 +196,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
  function attend(a){
   const l=ph.village?.buyers?.(a.b.id)||[];if(!l.length)return
   const p=l[Math.floor(Math.random()*l.length)],b=a.b,q=local(b,new V(p.px,p.py,p.pz)),here=()=>p.leg?.shop===b.id&&p.leg.k==='stay'&&!p.hid&&!p.down&&!p.fray
+  if(!sells(a,p))return
   if(p.leg.chair){
    if(b.type!==9)return
    const f=[sin(p.yaw-b.a),cos(p.yaw-b.a)],k=-.90,w=.40,x=q.x+f[0]*k-f[1]*w,z=q.z+f[1]*k+f[0]*w,cut=act('trim',()=>({until:16+Math.random()*10,scalp:()=>new V(p.px,p.py+1.36,p.pz)}))
@@ -204,6 +205,26 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   if(b.type===9)return
   const x=T.MathUtils.clamp(q.x,-2.1,.5),X=T.MathUtils.clamp(x+(Math.random()-.5)*1.2,-2.0,.4)
   a.steps=[go(x,-1.02),face(0),pause(1+Math.random()),go(X,-1.15),face(PI),act('work',a=>({point:at(b,X,1.25,-1.7),until:1.6+Math.random(),pace:.7})),go(x,-1.02),face(0),busy(x,-.5,2+Math.random()*2),pause(1.5)]
+ }
+ // Between two customers he looks to himself: eats what he has brought along, has
+ // his tea, or sits it out on his feet when he is worn out. Else there is work.
+ function own(a){
+  const F=ph.folk,w=F?.of(a);if(!w)return false
+  const n=ph.village?.buyers?.(a.b.id)?.length||0,l=[{k:'eat',worth:F.weigh(w,'eat',.14+.74*w.hunger-.06*n)},{k:'tea',worth:F.weigh(w,'tea',.84*w.thirst-.06*n)},{k:'rest',worth:F.weigh(w,'rest',.24+.45*w.tired+.1*w.nature.lazy-.1*n)}],o=F.decide(l)
+  if(!o)return false;F.aim(w,o.k,o.worth);F.note('keeper '+o.k,w);a.chored=0
+  if(o.k==='rest')a.chore='rest';else{a.acting.start(o.k);if(a.acting.id!==o.k)return false;a.does=o.k;a.chore='stand'}return true
+ }
+ function busied(a,dt){
+  const F=ph.folk,w=F.of(a);a.chored+=dt
+  if(a.does){if(a.acting.id===a.does)return true;if(a.chored>4){if(a.does==='eat')F.eat(w,F.serve(w));else w.thirst=0}a.does=a.chore=null;return false}
+  if(a.chored>24||w.tired<.35){a.chore=null;w.tired*=.7;return false}return true
+ }
+ // What is bought of him is paid: who cannot pay is served only by one with a heart.
+ const COSTS=[20,10,25,30,20,15,40,30,25,30,50,20]
+ function sells(a,p){
+  const F=ph.folk;if(!F||p.leg===p.bought)return true;p.bought=p.leg;const v=COSTS[a.b.type]||20;if(F.pay(p,a,v,'goods'))return true
+  const w=F.of(a),q=F.of(p);if(w&&q&&w.nature.kind+.4*F.like(w,q)>.85){F.feel(q,'treat',.6);F.relate(q,w.id,.06);F.note('on credit',w);return true}
+  if(q)F.feel(q,'refused');F.note('cannot pay',q);return false
  }
  function update(dt){
   clock+=dt
@@ -215,14 +236,14 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   }
   for(const a of [...staff.values()]){
    const p=local(a.b,s.p),d=hypot(p.x-a.x,p.z-a.z)
-   a.want=0;devout(a,d)
+   a.want=0;devout(a,d);if(a.chore&&(a.order||a.steps.length)){if(a.does&&a.acting.id===a.does)a.acting.stop();a.does=a.chore=null}
    if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
-   else if(!a.devout?.w){
+   else if(!a.devout?.w&&!(a.chore&&busied(a,dt))){
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
     if(d<3.4&&clock-a.said>240&&!s.message&&!s.riding&&(!s.voice||s.voice.quiet)){a.said=clock;s.voice?.aired();ph.temper.say(a,calls[a.b.type])}
     if(!a.steps.length&&!a.acting.id){const l=ph.brain?.shop(a.b);if(l){const q=local(a.b,s.p),x=T.MathUtils.clamp(q.x,-2.1,.5);a.serves=9;if(a.b.type!==9)a.steps=[go(x,-1.02),face(0),run(a=>{if(l!==true)voiced(a,l)}),...Array.from({length:5},()=>(a,dt)=>{const q=local(a.b,s.p);return turn(a,T.MathUtils.clamp(atan2(q.x-a.x,q.z-a.z),-1.1,1.1),dt)}),pause(4)]}}
     if((a.serves=(a.serves??2)-dt)<0&&!a.acting.id&&d>1.4){a.serves=4+Math.random()*7;attend(a)}
-    if(!a.steps.length&&a.b.type!==9&&(a.rest-=dt)<0&&!a.acting.id){a.rest=9+Math.random()*14;a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
+    if(!a.steps.length&&(a.rest-=dt)<0&&!a.acting.id&&(a.rest=9+Math.random()*14,d<2.2||!own(a))&&a.b.type!==9){a.acting.start('work',{point:at(a.b,a.x+(Math.random()-.5)*.3,1.05,-.5),until:2.5+Math.random()*2,pace:.7})}
    }
    a.speed=T.MathUtils.damp(a.speed,a.want,9,dt);a.mix=T.MathUtils.damp(a.mix,min(1,a.speed/.55),10,dt)
    a.walk.setEffectiveWeight(a.mix);a.idle.setEffectiveWeight(1-a.mix);a.walk.timeScale=max(.3,a.speed/a.pace)

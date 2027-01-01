@@ -27,6 +27,7 @@ import {pose,round_} from './games.js'
 import {toys} from './toys.js'
 import {outfit} from './clothes.js'
 import {nature,temper} from './nature.js'
+import {ownWill} from './own.js'
 import {traffic} from './traffic.js'
 import {pass} from './pass.js'
 import {televisions,enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
@@ -104,7 +105,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
  }
  // ---- who is there, second by second ---------------------------------------
  const me={x:0,z:0,y:0,vx:0,vz:0,on:false},was=new V(NaN),grid=new Map(),hits=[]
- const mind=nature({out,me,s,ph,cam,level:(x,z)=>level(x,z),now:()=>clockTime,sound}),lanes=traffic({out,me,s,ph,mind,level:(x,z)=>level(x,z),now:()=>clockTime,person:(a,k)=>person(a,k)});out.lanes=lanes;out.mind=mind;out.lanes=lanes
+ const mind=nature({out,me,s,ph,cam,level:(x,z)=>level(x,z),now:()=>clockTime,sound}),lanes=traffic({out,me,s,ph,mind,level:(x,z)=>level(x,z),now:()=>clockTime,person:(a,k)=>person(a,k)});out.lanes=lanes;out.mind=mind;const own=out.own=ownWill({out,ph,s,me,now:()=>clockTime,mind,lanes,level:(x,z)=>level(x,z)})
  function carrier(k){const x=k.px??k.o.x,z=k.pz??k.o.z,yaw=k.yaw??k.o.yaw;return [x-1.2*sin(yaw),z-1.2*cos(yaw),(k.o.y===k.o.y?k.o.y:level(x,z))+.81,yaw]}
  function where(p,dt){
   const T1=t-p.lag,i=p.hint=find(p.legs,max(0,T1),p.hint),g=p.legs[i];p.leg=g;p.T=T1
@@ -313,6 +314,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
  const black=new T.Color(0,0,0),CONE=new M()
  // The paper cone in the left hand of one who eats.
  function snack(p){
+  // Grown people who eat have their plate elsewhere.
+  if(!palm.has(p.kind)||!p.lib.clips.eat)return
   const L=p.lib;frame(L.clips.eat,p.phase,f0);const e=L.pixels,row=(f0.w>.5?f0.b:f0.a)*L.width*4+L.index.LeftHand*12
   HAND.set(e[row],e[row+1],e[row+2],e[row+3],e[row+4],e[row+5],e[row+6],e[row+7],e[row+8],e[row+9],e[row+10],e[row+11],0,0,0,1);grab.copy(palm.get(p.kind)).applyMatrix4(HAND);place(p);CONE.makeTranslation(grab.x,grab.y+.045,grab.z+.02);parts.snack.put(n.multiplyMatrices(m,CONE))
  }
@@ -441,7 +444,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   if(was.x===was.x&&dt>0){me.vx=T.MathUtils.clamp((s.p.x-was.x)/dt,-9,9);me.vz=T.MathUtils.clamp((s.p.z-was.z)/dt,-9,9)}was.copy(s.p);me.x=s.p.x;me.z=s.p.z;me.y=s.p.y;me.on=!s.boating&&!s.swim;me.wheels=!!(s.riding||ph.police?.driving);me.wide=me.wheels?.8:.3;me.speed=hypot(me.vx,me.vz)
   const eye=cam.position
   games(dt)
-  mind.tick(dt);lanes.tick(dt);grid.clear();for(const p of out.people)if((p.near||p.dist<58)&&p.leg&&(p.leg.k!=='aboard'||lanes.off(p)>.3)&&!p.leg.bed){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
+  mind.tick(dt);own.tick(dt);lanes.tick(dt);grid.clear();for(const p of out.people)if((p.near||p.dist<58)&&p.leg&&(p.leg.k!=='aboard'||lanes.off(p)>.3)&&!p.leg.bed){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.ricks)if(p.near&&!p.taken){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   // The rickshaws first: their passengers sit where they are.
   for(const p of [...out.ricks,...out.people]){

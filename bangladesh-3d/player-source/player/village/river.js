@@ -73,7 +73,7 @@ export function riverFolk({ph,s,cam,person,level,night,talk:told,splash}){
   // Nor with a stranger standing in the boat: he lets it lie until he has gone.
   const u0=s.p.x-c.x,w0=s.p.z-c.z,aboard=!s.boating&&s.p.y<2.2&&abs(u0*fx+w0*fz)<4.8&&abs(u0*fz-w0*fx)<1.3;if(aboard){shut=true;c.v*=1-min(1,dt*6);c.turn*=1-min(1,dt*6)}
   if(s.p.y<1.1)see(s.p.x,s.p.z,s.boating?1.5:0);for(const b of boats())if(b.crew===false||!b.crew){const p=b.body.translation();if(hypot(p.x-c.x,p.z-c.z)<18)see(p.x,p.z,1)}
-  c.v+=(shut?0:c.speed*max(.16,cos(off)))*min(1,dt*.9)-c.v*min(1,dt*.9);c.turn+=((shut?0:T.MathUtils.clamp(off*.8,-.34,.34))-c.turn)*min(1,dt*1.4);c.a+=c.turn*dt
+  const arm=ph.folk?.of(c.men[0].p),speed=c.speed*(arm?ph.folk.vigour(arm):1);c.v+=(shut?0:speed*max(.16,cos(off)))*min(1,dt*.9)-c.v*min(1,dt*.9);c.turn+=((shut?0:T.MathUtils.clamp(off*.8,-.34,.34))-c.turn)*min(1,dt*1.4);c.a+=c.turn*dt
   // The boat goes on in little pushes, with the strokes.
   const m=c.men[0].p,push=1+.28*sin(m.phase*2*PI);c.x+=fx*c.v*push*dt;c.z+=fz*c.v*push*dt
  }

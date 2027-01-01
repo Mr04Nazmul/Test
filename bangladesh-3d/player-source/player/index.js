@@ -9,6 +9,8 @@ import {runover} from './runover'
 import {voices} from './voice'
 import {brain} from './brain.js'
 import {memory} from './memory.js'
+import {folk} from './npc/brain/index.js'
+import {clock} from './school/clock.js'
 import {sayings} from './said.js'
 import {chatter} from './chatter'
 import {beam} from '../transport/headlight.js'
@@ -92,6 +94,10 @@ const crate=new T.Group();scene.add(crate)
   portion.scale.y=.4*(1-(s.action?.id==='rice'?s.action.elapsed/s.action.duration:0))
  }
 }
+// All who live here, whoever draws them, are one people with one kind of mind.
+const everybody=(s,ph)=>folk({time:second,hour:()=>clock(second()),saved:s.folk,me:()=>s.p,sources:()=>{
+ const o=s.school,v=ph.village,S=ph.politics?.S
+ return [v?.people,o?.ready&&o.people,o?.ready&&o.sellers,o?.ready&&o.ricks,o?.guests?.filter(p=>!p.mind?.traits),o?.strays,ph.residents?.filter(a=>!a.mind_),ph.staff&&[...ph.staff.values()],S?.list].filter(Boolean)}})
 const sole=new T.Vector3(),soles=[{x:0,z:0,up:9},{x:0,z:0,up:9}]
 export async function start({scene,cam,canvas,bank,renderer}){
  const s=state(),manor=mansion(scene)
@@ -100,7 +106,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.attention=attention(s);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
- ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
+ ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.folk=everybody(s,ph);s.folk=ph.folk.record;ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -169,6 +175,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
   ph.danger.tick(dt);ph.attention.tick(dt)
   // Drawn between the last two steps of the world, so that it glides.
   seated?.();seated=null
+  ph.folk.tick(dt)
   const part=c.update(dt);c.glass.show(manual?1:part)
   people.update(dt);duel(dt)
   armed.paint(ph.law?.guard,s.p,dt)

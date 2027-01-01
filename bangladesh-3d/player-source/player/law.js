@@ -271,6 +271,30 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
  // The two who are always at the station: at the desk, and at the gate.
  const desk=officer('desk',YARD.x,YARD.z-4.85,{name:'এসআই হাসান',rank:2,appearance:6,figure:'kabir',face:0,y:2.12,task:{k:'stand',yaw:0},facing:0})
  const guard=officer('guard',YARD.x-3.7,YARD.z+7.4,{name:'কনস্টেবল রফিক',appearance:6,figure:'rubel',h:1.72,face:0,y:2.06,task:{k:'stand',yaw:0},facing:0})
+ // What the two at the station do when nothing else is asked of them: a round when
+ // the post grows dull, tea or a bite when they need it, a rest against the wall.
+ // Anything that happens calls them back at once.
+ let off=3;const ROUND=[[3.7,7.4],[3.4,4.6],[-3.4,4.6]]
+ function breaks(){
+  const F=ph.folk;if(!F)return
+  for(const a of [guard,desk]){
+   const w=a.model&&F.of(a);if(!w)continue;const busy=a.fall||a.angry>0||state.play||s.custody||state.stage
+   if(a.chore){
+    a.chored+=.5;if(busy){if(a.acting?.id===a.does)a.acting.stop();a.chore=a.round=null;continue}
+    if(a.does){if(!a.acting.id){if(a.does==='eat')F.eat(w);else w.thirst=0;a.chore=a.does=null}}
+    else if(a.round){if(a.task.done||a.chored>16){a.chored=0;if(!a.round.length){a.round=a.chore=null;w.bored*=.3}else{const [x,z]=a.round.shift();a.task={k:'go',x:YARD.x+x,z:YARD.z+z,yaw:0,pace:1.15}}}}
+    else if(w.tired<.45||a.chored>40)a.chore=null
+    continue
+   }
+   if(busy||a.acting?.id||far(a)<2.6||state.clock<(a.pausing??=12))continue
+   const l=[{k:'eat',worth:F.weigh(w,'eat',.12+.74*w.hunger,{cost:20})},{k:'tea',worth:F.weigh(w,'tea',.84*w.thirst,{cost:10})},{k:'rest',worth:F.weigh(w,'rest',.24+.45*w.tired+.1*w.nature.lazy)}]
+   if(a===guard)l.push({k:'round',worth:F.weigh(w,'round',.3+.42*w.bored)})
+   const o=F.decide(l);a.pausing=state.clock+14;if(!o)continue;F.aim(w,o.k,o.worth);F.note('guard '+o.k,w);a.chored=0
+   if(o.k==='eat'||o.k==='tea'){if(a===desk&&o.k==='eat'){F.pay(w,null,20,'food');F.eat(w);continue}if(a===desk){F.pay(w,null,10,'tea');w.thirst=0;continue}if(F.pay(w,null,o.k==='eat'?20:10,o.k)&&a.acting){a.acting.start(o.k);a.does=o.k;a.chore='stand'}}
+   else if(o.k==='round'){a.chore='walk';a.round=ROUND.map(q=>[...q]);a.task={k:'stand',done:true,yaw:0}}
+   else a.chore='rest'
+  }
+ }
  const deskSeat=()=>({p:new V(YARD.x,2.60,YARD.z-4.80),q:new Q(),feet:[-.44,.36],hands:{Left:new V(YARD.x+.20,3.13,YARD.z-4.33),Right:new V(YARD.x-.17,3.13,YARD.z-4.35)}})
  sitting(desk,deskSeat,true)
  // ---- the script ----------------------------------------------------------------------
@@ -917,8 +941,9 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
   bars=T.MathUtils.damp(bars,state.cell?1:0,3.2,dt);if(abs(bars-(state.barsAt??-1))>.0004)police.cell((state.barsAt=bars)*1.72)
   // At the desk he sits again when there is nothing to do.
   if(desk.model&&!desk.aboard&&!desk.fall&&!(desk.angry>0)&&!state.play&&far(desk)>4){const f=foot(desk);if(hypot(f.x-YARD.x,f.z-YARD.z+4.85)<.9)sitting(desk,deskSeat,true);else desk.task={k:'go',x:YARD.x,z:YARD.z-5.55,pace:1.4,stop:.7}}
-  for(const a of [desk,guard])if(a.model&&!a.fall&&!(a.angry>0)&&!s.custody&&far(a)<3&&state.clock-(a.spoke||-60)>45&&!state.play){a.spoke=state.clock;say(a,LINES.duty)}
-  if(guard.model&&!guard.fall&&!(guard.angry>0)&&!state.play){const f=foot(guard);if(hypot(f.x-guard.x,f.z-guard.z)>1&&guard.task.k!=='go')guard.task={k:'go',x:guard.x,z:guard.z,yaw:0};else if(guard.task.done)guard.task={k:'stand',yaw:0}}
+  for(const a of [desk,guard])if(a.model&&!a.fall&&!(a.angry>0)&&!s.custody&&far(a)<3&&state.clock-(a.spoke||-60)>45&&!state.play&&a.chore!=='rest'){a.spoke=state.clock;say(a,LINES.duty)}
+  if((off-=dt)<0){off=.5;breaks()}
+  if(guard.model&&!guard.round&&!guard.fall&&!(guard.angry>0)&&!state.play){const f=foot(guard);if(hypot(f.x-guard.x,f.z-guard.z)>1&&guard.task.k!=='go')guard.task={k:'go',x:guard.x,z:guard.z,yaw:0};else if(guard.task.done)guard.task={k:'stand',yaw:0}}
   if(state.give&&state.stage!=='chase'&&state.stage!=='coming')state.give=false
   if(state.give&&!s.custody){wantUp=1;if(!s.meet&&s.ground)halt();if(hypot(input.x,input.y)>.5){state.give=false;s.meet=null}}
   if(!state.give)wantUp=0

@@ -16,6 +16,16 @@ import {MEALS,TEATIME,serves} from './instinct.js'
 // Why somebody stops for a while: at the shops that serve it a meal, tea or water,
 // anywhere else a call or a smoke, and often nothing at all.
 function pastime(a,lady,ph){
+ // He eats when he is hungry and has the money; the hour only makes it likelier.
+ const F=ph.folk,w=F?.of(a)
+ if(w&&a.model){
+  const at=serves(ph,a.model.position.x,a.model.position.z,7),meal=MEALS.some(([b,e])=>air.t>=b&&air.t<e)
+  if(at>=10&&F.weigh(w,'eat',(meal?.3:.12)+.76*w.hunger,{cost:EATS})>=.62&&F.pay(w,null,EATS,'food')){F.aim(w,'eat',w.hunger);a.pause=Math.max(a.pause,15);return 'eat'}
+  if(at===1&&F.weigh(w,'tea',(TEATIME()?.3:0)+.8*w.thirst,{cost:10})>=.62&&F.pay(w,null,10,'tea')){F.aim(w,'tea',w.thirst);return 'tea'}
+  if(at&&w.thirst>.4){F.aim(w,'water',w.thirst);return 'water'}
+  if(w.fear>.5||w.hunger>.85||ph.onRoad?.(a.model.position.x,a.model.position.z))return null
+  return !lady&&a.figure!=='hujur'&&a.pause>9&&Math.random()<.2+.5*w.stress?'smoke':Math.random()<.25+.5*w.company?'phone':null
+ }
  const t=air.t,r=Math.random(),at=a.model&&serves(ph,a.model.position.x,a.model.position.z,7)
  if(at>=10&&MEALS.some(([b,e])=>t>=b&&t<e)&&a.pause>9&&r<.55)return 'eat'
  if(at===1&&TEATIME()&&r<.7)return 'tea'
@@ -23,6 +33,9 @@ function pastime(a,lady,ph){
  if(Math.random()<.45||a.model&&ph.onRoad?.(a.model.position.x,a.model.position.z))return null
  return !lady&&a.figure!=='hujur'&&a.pause>9&&Math.random()<.35?'smoke':'phone'
 }
+const EATS=40
+// What the thing he has just done was good for.
+const sated=(a,F)=>{const w=F?.of(a);if(!w)return;if(a.does==='eat')F.eat(w);if(a.does==='tea'||a.does==='water')w.thirst=a.does==='tea'?0:.15;if(a.does==='tea'||a.does==='smoke')w.stress*=.7;if(a.does==='phone')w.company*=.5}
 import {bodies,figureOf} from './figures.js'
 import {residentBrain} from './resident-brain.js'
 import {contacts} from './contact.js'
@@ -327,12 +340,12 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       // By him, and with a reason: he has come up and stands before that one, they are
       // talking, or it is one who greets him of his own accord.
       const beside=range<3.4&&Math.abs(s.p.y+a.h/2-p.y)<1.1&&!s.riding&&!s.boating
-      const near=beside&&(ph.attention.spoken(p.x,p.z,p.y-a.h/2,2.1)||a.meet||a.cooldown>27||a.talk?.until>mind.clock||!a.greeted&&a.i%3===0&&!a.police&&a.cooldown<=0&&ph.attention.hello())
+      const near=beside&&(ph.attention.spoken(p.x,p.z,p.y-a.h/2,2.1)||a.meet||a.cooldown>27||a.talk?.until>mind.clock||!a.greeted&&a.i%3===0&&!a.police&&a.cooldown<=0&&(!ph.folk||ph.folk.weigh(ph.folk.of(a),'greet',.72)>=.62)&&ph.attention.hello())
       // A stop has a reason: a call. Whoever is spoken to puts the thing away.
       if(a.calls){if(!(a.pause>0)||near||a.fall||a.away||a.quarrel||a.angry>0){a.calls=false;if(a.acting?.id===a.does)a.acting.stop()}}
       else if(a.pause>6&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper){a.does=pastime(a,mind.lady(a),ph);if(a.does){a.calls=true;a.acting.start(a.does)}else a.pause=6}
       // At work or on the way, everybody takes a breather now and then.
-      if(a.calls&&!a.acting?.id){a.calls=false;a.pause=Math.min(a.pause,1)}
+      if(a.calls&&!a.acting?.id){sated(a,ph.folk);a.calls=false;a.pause=Math.min(a.pause,1)}
       else if(!a.calls&&!near&&a.acting&&!a.acting.id&&!a.police&&!a.keeper&&!a.fall&&!a.away&&!a.quarrel&&!(a.angry>0)&&!a.meet&&!a.duty&&!a.goal&&!a.talk&&!a.calling&&!a.devout?.busy&&!(a.fearful>mind.clock)&&!mind.mishap&&mind.clock>(a.breather??=mind.clock+8+Math.random()*70)){
         a.breather=mind.clock+80+Math.random()*110;a.does=pastime(a,mind.lady(a),ph);if(a.does){a.pause=a.does==='smoke'?42:24;a.calls=true;a.acting.start(a.does)}
       }
@@ -347,7 +360,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       // A word with him, and then he has his work to go on with.
       const stays=near&&!craft.busy(a)&&(!a.work||a.cooldown<=0||a.cooldown>27||s.voice?.talking(a.id)||a.talk?.until>mind.clock)
       const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
-      a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);if(mood)a.pause=0
+      a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);{const w=ph.folk&&!a.keeper&&ph.folk.of(a);if(w)a.pace=a.pace===undefined?(a.police||!a.cfg.walkSpeed?undefined:a.cfg.walkSpeed*ph.folk.vigour(w)):a.pace*(a.police?Math.max(.88,Math.min(1.05,ph.folk.vigour(w))):ph.folk.vigour(w))}if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
       const greet=mood?mood.face:a.meet||!free&&((stays&&!a.patrol)||a.wave>0)
