@@ -7,10 +7,10 @@ import {chromium} from 'playwright'
 const url=process.argv[2]||'http://localhost:8111/',only=process.argv[3]
 const groups={
  phone:()=>{put(-60,125);for(let i=0;i<60&&ph.onRoad(s.p.x,s.p.z);i++)put(-60+i*.5,125);s.instinct=true;const did=new Set();step(150,()=>{if(s.using)did.add(s.using);if(s.use)did.add(s.use)});return {did:[...did],ok:!did.has('phone')}},
- // He steps off the road when he has stood there for long; a touch of the stick and he stays his own master.
- aside:()=>{const l=[];for(const [x,z] of [[-39,125],[-39,140],[20,100]]){put(x,z);if(!ph.onRoad(s.p.x,s.p.z))continue;s.instinct=true;const a=s.p.clone();step(8);const early=s.p.distanceTo(a);let t=0;while(ph.onRoad(s.p.x,s.p.z)&&t<25){step(1);t++}l.push([x,z,early,t,ph.onRoad(s.p.x,s.p.z),s.p.distanceTo(a)])}
+ // He steps off the road when he has stood there for long, or before that for a vehicle that waits or to greet somebody; a touch of the stick and he stays his own master.
+ aside:()=>{const l=[];for(const [x,z] of [[-39,125],[-39,140],[20,100]]){put(x,z);if(!ph.onRoad(s.p.x,s.p.z))continue;s.instinct=true;const a=s.p.clone();let held=false;step(8,()=>{held||=!!s.meet||!!ph.fares?.list.some(f=>f.on&&f.v.ai?.blocked>1&&Math.hypot(f.v.ai.at.x-a.x,f.v.ai.at.z-a.z)<9)});const early=s.p.distanceTo(a);let t=0;while(ph.onRoad(s.p.x,s.p.z)&&t<25){step(1);t++}l.push([x,z,early,t,ph.onRoad(s.p.x,s.p.z),s.p.distanceTo(a),held])}
   put(-39,125);let n=0;while(!s.aside&&n++<600)step(1/30);const began=!!s.aside;Object.assign(c.input,{x:0,y:1});step(.1);const off=!s.aside;Object.assign(c.input,{x:0,y:0});s.instinct=false
-  return {l,began,off,ok:l.length>1&&l.every(e=>e[2]<.3&&!e[4]&&e[5]<10)&&began&&off}},
+  return {l,began,off,ok:l.length>1&&l.every(e=>(e[2]<.3||e[6])&&!e[4]&&e[5]<10)&&began&&off}},
  street:async()=>{const r=await blows('badol',[10,97]);return {...r,ok:!r.said.some(x=>['w8','w10','w7'].includes(x))&&!r.told.some(x=>/ঢোকা/.test(x))&&!r.grudge&&r.on}},
  house:async()=>{const p=P.manor.at([1,-9,0]),r=await blows('motaleb',[p.x,p.z,p.y]);return {...r,ok:r.on&&r.grudge>0&&r.told.some(x=>/ঢোকা নিষেধ|হারিয়ে/.test(x))}},
  crowd:()=>{put(-5,101);const at=new Map();let most=0,sum=0,who;const seen=new Set();step(100,()=>{for(const m of P.S.list){if(m.inside||m.inCar||m.gone||m.range>60)continue;seen.add(m.id);const e=at.get(m);if(!e||Math.hypot(e.x-m.x,e.z-m.z)>.5||!ph.onRoad(m.x,m.z))at.set(m,{x:m.x,z:m.z,t:0});else{e.t+=1/30;if(e.t>4)sum+=1/30;if(e.t>most){most=e.t;who=m.id}}}});return {people:seen.size,most,who,sum,ok:seen.size>4&&most<40&&sum<200}},

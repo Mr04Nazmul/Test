@@ -34,10 +34,10 @@
         url.searchParams.set('eco','1')
         url.searchParams.set('retry',Date.now())
         retry.href=url.href
-        retry.textContent='হালকা মোডে আবার খুলুন'
+        retry.textContent='Open again in light mode'
         retry.style.color='#ffdf99'
         screen.style.cssText='z-index:99999;pointer-events:auto;background:#092925;color:white;text-align:center'
-        screen.replaceChildren('গেম চালু করা যায়নি। ',retry)
+        screen.replaceChildren('The game could not start. ',retry)
       }
       window.addEventListener('error',e=>{if(e.error||e.target?.tagName==='SCRIPT')startupError()},true)
       window.addEventListener('unhandledrejection',startupError)
@@ -99,7 +99,7 @@
         }
         // The voice of the opening. Phones allow sound only after a touch, so any touch
         // while loading opens the way, and the flight then starts by itself. Without one it
-        // waits for a touch on "শুরু করুন", so that picture and sound begin together.
+        // waits for a touch on "START", so that picture and sound begin together.
         performance.setResourceTimingBufferSize?.(2000)
         const voice=window.introVoice=new Audio();let go=false,trying=false,since=0,waiting=false
         voice.preload='auto'
@@ -122,7 +122,7 @@
             trying=true;voice.muted=false;try{voice.currentTime=0}catch{}
             Promise.resolve(voice.play()).then(start,e=>{
               if(e?.name!=='NotAllowedError'||done)return start()
-              waiting=true;const b=document.createElement('div');b.className='begin';b.textContent='▶ শুরু করুন'
+              waiting=true;const b=document.createElement('div');b.className='begin';b.textContent='▶ START'
               boot.querySelector('.stage').append(b);boot.classList.add('ready')
             })
           }
@@ -166,12 +166,12 @@
       })()
     </script>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-_wdiec6h.js"></script>
+    <script type="module" crossorigin src="./assets/index-qKZYHTdT.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BR37x908.css">
   </head>
   <body>
     <script>if(new URLSearchParams(location.search).has("play"))document.body.classList.add("playing")</script>
-    <div id="rotate-hint"><span>↻</span>ফোনটি আড়াআড়ি করুন</div>
+    <div id="rotate-hint"><span>↻</span>Turn your phone sideways</div>
     <style>#rotate-hint{display:none}@media(pointer:coarse) and (orientation:portrait) and (max-width:900px){body.playing #rotate-hint{display:flex;position:fixed;inset:0;background:#092925;color:#ffdf99;z-index:2147483647;flex-direction:column;align-items:center;justify-content:center;gap:15px;font:bold 22px system-ui}#rotate-hint span{font-size:70px}}</style>
     <header>
       <div class="brand">

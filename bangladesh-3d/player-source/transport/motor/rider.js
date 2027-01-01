@@ -113,9 +113,9 @@ export async function motoring(s, ph, man, cart, model, id, local, near, panel, 
     return false;
   }
   button.onclick = toggle;
-  function setUp(then) {
+  function setUp(then, most) {
     if (state !== "walk" || s.pushing || Math.abs(cart.speed) > 0.3) return false;
-    if (!auto && !near()) return false;
+    if (!auto && !near(most)) return false;
     if (auto) {
       // Four hundred kilos: everyone who is about lends a hand.
       state = "righting"; t = 0; lift = then;

@@ -382,7 +382,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(g.load&&!p.fray){part(p,f,'Head');const w=g.lift?T.MathUtils.smoothstep(g.down?1-p.o.f:p.o.f,0,.85):1;pos.set(0,p.hat?2.0:1.93,0).applyMatrix4(HAND).applyMatrix4(m);h1.set(p.px+sin(p.yaw)*.55,p.py+.05,p.pz+cos(p.yaw)*.55);if(w<1){h1.lerp(pos,w);h1.x+=sin(p.yaw)*.30*sin(PI*w);h1.z+=cos(p.yaw)*.30*sin(PI*w);pos.copy(h1)}tools.sheaf.put(n.compose(pos,q2.setFromAxisAngle(Y,p.yaw+.12),size.set(1,1,1)))}
   if(g.cup&&p.fade>.6){hand(p,f,'Right',h1);tools.glass.put(n.compose(h1.setY(h1.y+.01),q,size.set(1,1,1)))}
   if(g.plate&&p.fade>.6){hand(p,f,'Right',h1);hand(p,f,'Left',h2);pos.addVectors(h1,h2).multiplyScalar(.5);pos.y+=.02;tools.plate.put(n.compose(pos,q,size.set(1,1,1)))}
-  if(g.tool==='bag'){hand(p,f,'Left',h1);tools.bag.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw+PI/2),size.set(1,1,1)),FABRIC[p.a.i%6])}
+  if(g.tool==='bag'&&!p.fray&&!p.down){hand(p,f,'Left',h1);tools.bag.put(n.compose(h1,q2.setFromAxisAngle(Y,p.yaw+PI/2),size.set(1,1,1)),FABRIC[p.a.i%6])}
   else if(g.tool==='rod'){
    hand(p,f,'Right',h1);const fx=sin(p.yaw),fz=cos(p.yaw)
    if(g.k==='stay'){q2.setFromUnitVectors(Y,dir.set(fx*.80,.60,fz*.80).normalize());tools.rod.put(n.compose(h1,q2,size.set(1,1,1)));h2.copy(h1).addScaledVector(dir,2.68);const w=g.water,b=.012*sin(clockTime*2.1+p.a.i),pull=max(0,sin(clockTime*.37+p.a.i*2))**24;pos.set(h2.x+(w[0]-h2.x)*.55,b-.08*pull,h2.z+(w[1]-h2.z)*.55);bar(tools.line,h2,pos);tools.float.put(n.makeTranslation(pos.x,pos.y,pos.z))}

@@ -23,8 +23,9 @@ const code = {
  if(sight.x>0.)gone=max(gone,max(1.-smoothstep(.8,1.5,far),(1.-smoothstep(sight.x-.9,sight.x-.2,far))*(1.-smoothstep(sight.y*.4,sight.y*.75,off))));
  if(gone>oneLeaf*.98+.01)discard;}`,
   grain: `{float far=vViewPosition.z,off=length(vViewPosition.xy);${grain}
- float gone=1.-smoothstep(.5,1.,far);
- if(sight.x>0.)gone=max(gone,max(1.-smoothstep(1.,1.8,far),(1.-smoothstep(sight.x-.7,sight.x+.1,far))*(1.-smoothstep(sight.y*.5,sight.y*.9,off))));
+ float gone=1.-smoothstep(.5,.62,far);
+ // Gone altogether or there altogether, with only a thin rim of dots between.
+ if(sight.x>0.)gone=max(gone,max(1.-smoothstep(1.25,1.45,far),(1.-smoothstep(sight.x-.45,sight.x-.25,far))*(1.-smoothstep(sight.y*.66,sight.y*.76,off))));
  if(gone>grainy)discard;}`,
 }
 export function clearView(s, how = 'grain') {

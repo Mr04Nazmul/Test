@@ -40,10 +40,12 @@ export function danger(s,ph){
   for(const u of ph.village?.tillers||[])if(u.of&&u.d<60)list.push({who:u,x:u.at.x,y:u.y,z:u.at.z,ux:sin(u.at.yaw),uz:cos(u.at.yaw),v:0,live:false,half:.42,len:1})
   // What stands parked is walked round, not through.
   for(const u of ph.transport?.all||[]){
-   if(!u.slot||(s.riding||s.pushing)&&ph.transport.cart===u.cart)continue
+   if(!u.slot||(s.riding||s.pushing&&ph.transport.id==='tiller')&&ph.transport.cart===u.cart)continue
    const b=u.cart.body,p=b.translation();if(hypot(p.x-s.p.x,p.z-s.p.z)>26)continue
    const q=b.rotation(),x=2*(q.x*q.z+q.w*q.y),z=1-2*(q.x*q.x+q.y*q.y),l=hypot(x,z)||1,[half,len,back]=SIZE[u.id]||SIZE.naked
-   list.push({who:u,x:p.x+x/l*back,y:p.y,z:p.z+z/l*back,ux:x/l,uz:z/l,v:0,live:false,half,len})
+   // Fallen over it takes up the ground beside its wheels, as far as it is high.
+   const tx=2*(q.x*q.y-q.w*q.z),ty=1-2*(q.x*q.x+q.z*q.z),tz=2*(q.y*q.z+q.w*q.x),lies=ty<.6?.5:0
+   list.push({who:u,x:p.x+x/l*back+tx*lies,y:p.y,z:p.z+z/l*back+tz*lies,ux:x/l,uz:z/l,v:0,live:false,half:Math.max(half,lies+.1),len})
   }
  }
  // Is something coming at the one who stands here? Gives the way out: which way

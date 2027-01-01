@@ -13,6 +13,7 @@ const icons={hoe:Pickaxe,seed:Sprout,can:CupSoda,rice:Utensils,water:GlassWater,
 const icon=(i,size=26)=>createElement(i,{width:size,height:size,'stroke-width':2}).outerHTML
 const actions={ground:'মাটিতে বসুন',bed:'বিছানায় বসুন',chair:'টুলে বসুন',bench:'বেঞ্চে বসুন',stand:'উঠুন',lie:'শুয়ে ঘুমান',wake:'জাগুন',wash:'হাত ধোয়া',pickup:'বাক্স তুলুন',drop:'বাক্স নামান',hoe:'মাটি খুঁড়ুন',sow:'বীজ বুনুন',waterCrop:'পানি দিন',harvest:'ফসল তুলুন',sell:'ফসল বিক্রি +৳৬০',buy:'চাল, পানি ও বীজ ৳২৫',fish:'মাছ ধরুন',rice:'ভাত খান',fruit:'ফল খান',tea:'চা পান',water:'পানি পান',sweep:'ঝাড়ু দিন',phone:'ফোন',read:'বই পড়ুন',wave:'সালাম',nod:'হ্যাঁ',shake:'না',laugh:'হাসি',happy:'খুশি',sad:'মন খারাপ',angry:'রাগ',fear:'ভয়',surprise:'অবাক',tired:'ক্লান্ত',pain:'ব্যথা',cry:'কান্না',yawn:'হাই',talk:'অডিও পরীক্ষা',cancel:'বাতিল',door:'দরজা'}
 const {min,max,cos,sin,PI}=Math
+const Fist=['svg',Bike[1],[['path',{d:'M6 11V7.5a1.6 1.6 0 0 1 3.2 0V6.3a1.6 1.6 0 0 1 3.2 0v.5a1.6 1.6 0 0 1 3.2 0v1a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1.2A6.4 6.4 0 0 1 5 13.6V12a1.6 1.6 0 0 1 1.6-1.6H11a1.5 1.5 0 0 1 0 3H9'}],['path',{d:'M9.2 7.5v2.9M12.4 7v3.6M15.6 7.5v3.5'}]]]
 // The way into a car: its door, with the window and the handle.
 const CarDoor=['svg',Bike[1],[['path',{d:'M4 21V11.5L11 3h9v18Z'}],['path',{d:'M7.6 11.5 12.2 6H17v5.5Z'}],['path',{d:'M14 15h3'}]]]
 const btn=(k,i,t='',size=28)=>'<button data-k="'+k+'" aria-label="'+k+'">'+(i?icon(i,size):'')+t+'</button>'
@@ -72,13 +73,13 @@ export function hud(s,c,canvas){
  <div class="tasks"><button data-k="tasks" class="glass">${icon(Target)}<b>বর্তমান কাজ</b><span></span>${icon(ChevronUp,19)}</button><div class="glass"></div></div>
  <div class="rail">${[['bag',Backpack,'ব্যাগ'],['quest',BookOpen,'কোয়েস্ট'],['map',Atlas,'ম্যাপ'],['character',Users,'চরিত্র'],['shop',Store,'দোকান']].map(([a,b,d])=>btn(a,b,'<small>'+d+'</small>',30)).join('')}</div>
  <div class="joy"><span>▲</span><span>▸</span><span>▼</span><span>◂</span><i></i></div>
- <div class="controls">${[['run',Footprints,'',50],['jump',ArrowUpFromDot,'লাফ'],['crouch',ArrowDownToLine,'নিচু'],['sit',Armchair,'বসুন'],['camera',Camera,'ক্যামেরা'],['look',Undo2,'পেছনে'],['interact',Hand,'ধরুন'],...(review?[['wave',Hand,'সালাম'],['strafe',ArrowLeftRight,'পাশে'],['board',CarDoor]]:[['talk',MessagesSquare,'কাজ']])].map(([k,i,t,n=25])=>btn(k,i,t&&'<small>'+t+'</small>',n)).join('')}${[['punch','ঘুষি'],['kick','লাথি'],['shove','ধাক্কা'],['guard','ঠেকান']].map(([k,t])=>btn(k,null,t)).join('')}</div>
+ <div class="controls">${[['run',Footprints,'',50],['jump',ArrowUpFromDot,'লাফ'],['crouch',ArrowDownToLine,'নিচু'],['sit',Armchair,'বসুন'],['camera',Camera,'ক্যামেরা'],['look',Undo2,'পেছনে'],['interact',Hand,'ধরুন'],...(review?[['wave',Hand,'সালাম'],['strafe',ArrowLeftRight,'পাশে'],['board',CarDoor]]:[['talk',MessagesSquare,'কাজ']])].map(([k,i,t,n=25])=>btn(k,i,t&&'<small>'+t+'</small>',n)).join('')}${btn('punch',Fist,'<small>মারুন</small>',40)}</div>
  <div class="bar glass">${btn('prev',ChevronLeft)}${Array.from({length:5},(_,i)=>btn('slot'+i,null)).join('')}${btn('next',ChevronRight)}</div>
  <div class="stats glass"></div><div class="feedback"></div><div class="offers"></div><div class="panel glass" hidden></div>`
  const $=q=>root.querySelector(q),panel=$('.panel'),joy=$('.joy'),keys={},pointers=new Map(),input=c.input
  if(second)root.querySelector('.avatar').style.background="url('./henley-face.jpg') 50% 40% / 182% auto"
  else root.querySelector('.avatar').style.backgroundImage="url('./hero-face.jpg')"
- if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=guard],[data-k=shove],[data-k=punch],[data-k=kick],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=strafe],[data-k=board]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
+ if(review){root.querySelectorAll('.tasks,.rail button:not([data-k=shop],[data-k=bag],[data-k=map]),.bar,.controls button:not([data-k=punch],[data-k=run],[data-k=jump],[data-k=crouch],[data-k=interact],[data-k=camera],[data-k=sit],[data-k=wave],[data-k=strafe],[data-k=board]),.coins button:not([data-k=settings],[data-k=balance])').forEach(el=>el.style.display='none')}
  let offered='',jid=null,jx=0,jy=0,run=null,runAt=0,keep=false,steered=false,look=null,scale=1,summary='',renderT=-1,mapT=-1,close=0
  // A phone being turned may tell its new size only some time after it said that
  // it has changed: the size is looked at again and again.
@@ -149,12 +150,16 @@ export function hud(s,c,canvas){
   for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id==='run'){if(run===e.pointerId){run=null;keep=!keep&&n==='pointerup'&&e.timeStamp-runAt<350;steered=false}}else if(look===e.pointerId)look=null})
  }
  {
-  // Held, the arms stay up.
-  const b=$('[data-k=guard]');b.dataset.hold='';let id=null
-  b.addEventListener('pointerdown',e=>{if(e.button||id!==null)return;id=e.pointerId;b.setPointerCapture(id);press('guard')})
-  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id===e.pointerId){id=null;want=null;c.unguard()}})
+  // One button for all of it. Each press is the next blow of the row - fists, then the
+  // foot, now and then a push; held down, the arms go up and stay up until it is let go.
+  // Pressed just as a blow is coming he slips it and hits back.
+  const b=$('[data-k=punch]'),ROW=['punch','punch','kick','punch','punch','punch','kick','shove'];b.dataset.hold='';let id=null,n=0,at=-9,timer=0,up=false
+  const strike=()=>{if(s.t-at>1.1)n=0;at=s.t;if(c.threat?.())return press('guard');press(ROW[n++%ROW.length])}
+  const off=()=>{clearTimeout(timer);if(up){up=false;if(want?.id==='guard')want=null}c.unguard()}
+  b.addEventListener('pointerdown',e=>{if(e.button||id!==null)return;id=e.pointerId;b.setPointerCapture(id);strike();clearTimeout(timer);timer=setTimeout(()=>{if(id!==null){up=true;press('guard')}},320)})
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,e=>{if(id===e.pointerId){id=null;off()}})
  }
- for(const k of ['run','jump','crouch','punch','kick','shove','guard'])drag($('[data-k='+k+']'))
+ for(const k of ['run','jump','crouch','punch'])drag($('[data-k='+k+']'))
  canvas.onpointerdown=e=>{
   if(!panel.hidden){panel.hidden=true;return}
   canvas.setPointerCapture(e.pointerId)
@@ -285,7 +290,7 @@ export function hud(s,c,canvas){
  }
  const vehicleStats=new URLSearchParams(location.search).has("transport")
  let frameStart=0,frames=0
- const blows=['shove','punch','kick','guard'].map(k=>$('[data-k='+k+']')),lamps=Object.fromEntries(['interact','crouch','sit','strafe','camera'].map(k=>[k,$('[data-k='+k+']')])),boardKey=$('[data-k=board]'),feedback=$('.feedback'),viewName=$('[data-k=camera] small'),chart=$('.mini canvas'),compass=$('.heading div'),aimed=$('.tasks div')
+ const blows=['punch'].map(k=>$('[data-k='+k+']')),lamps=Object.fromEntries(['interact','crouch','sit','strafe','camera'].map(k=>[k,$('[data-k='+k+']')])),boardKey=$('[data-k=board]'),feedback=$('.feedback'),viewName=$('[data-k=camera] small'),chart=$('.mini canvas'),compass=$('.heading div'),aimed=$('.tasks div')
  const lamp=(k,on)=>{const b=lamps[k];if(b&&b.classList.contains('lit')!==!!on)b.classList.toggle('lit',!!on)}
  // The whole compass once; turning only slides it.
  compass.innerHTML=Array.from({length:49},(_,i)=>{const j=i-12,n=(j%24+24)%24;return '<span style="left:'+(50+j*15*.59)+'%">'+(['N','NE','E','SE','S','SW','W','NW'][n/3]||n*15)+'</span>'}).join('')
@@ -311,7 +316,7 @@ export function hud(s,c,canvas){
   lamp('interact',review?shop:value);const grab=shop&&!nearby;if(review&&lamps.interact.hidden===grab)lamps.interact.hidden=!grab // the punch button has its place
   if(boardKey){
    const b=panel.hidden&&!s.custody?c.board?.():null;if(boardKey.hidden===!!b)boardKey.hidden=!b
-   if(b){if(boardKey.door!==b.door){boardKey.door=b.door;boardKey.innerHTML=icon(b.door?CarDoor:Bike)}boardKey.classList.toggle('lit',b.going);const l=b.going?'বাতিল':'উঠুন';if(boardKey.ariaLabel!==l)boardKey.ariaLabel=l}
+   if(b){const l=b.going?'বাতিল':b.down?'তুলে চালান':'চালান';if(boardKey.door!==b.door||boardKey.word!==l){boardKey.door=b.door;boardKey.word=l;boardKey.innerHTML=icon(b.door?CarDoor:Bike)+'<small>'+l+'</small>';boardKey.ariaLabel=l}boardKey.classList.toggle('lit',b.going)}
   }
   lamp('crouch',c.crouched);lamp('sit',s.rest||s.seat||s.seek);lamp('strafe',s.strafe);say(viewName,s.first?'Character':'3rd Person')
   const heading=((s.yaw*180/PI)%360+360)%360

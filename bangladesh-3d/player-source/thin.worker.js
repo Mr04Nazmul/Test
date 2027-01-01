@@ -7,7 +7,10 @@ onmessage = async ({ data: { key, at, ix, share, error } }) => {
   const list = share.map((s, i) => {
     try {
       const want = Math.floor(ix.length * s / 3) * 3
-      let out = S.simplify(ix, at, 3, want, error[i], ['Permissive'])[0]
+      // Along the seams of its picture first: going across them tears the cloth
+      // (a face with one corner in the shirt and one in the hair).
+      let out = S.simplify(ix, at, 3, want, error[i], [])[0]
+      if (out.length > want * 1.35) out = S.simplify(ix, at, 3, want, error[i], ['Permissive'])[0]
       // Seen so small that only its outline counts.
       if (i && out.length > want * 1.7) out = S.simplifySloppy(ix, at, 3, null, want, .04)[0]
       return small(out)

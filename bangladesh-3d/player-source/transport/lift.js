@@ -138,11 +138,20 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
     while (step > dt * 0.3 && far(step) > 2.9 * dt) step *= 0.85;
     m.t = Math.min(TIME, m.t + step);
     const w = smoothstep(m.t, 0.64, 1.72);
-    if (m.t < 1.8) {
+    if (m.t < (m.firm?.end ?? 1.8)) {
       const p = m.from.p.clone().lerp(m.to.p, w),
         q = m.from.q.clone().slerp(m.to.q, w);
       // On its saddle and bars it turns only if it is taken up off them first.
       p.y += m.over * smoothstep(w, 0, 0.12) * (1 - smoothstep(w, 0.5, 1));
+      // Caught on something, on its head or against a wall, it is not given up: from
+      // there his hands bring it round, whatever it rubs against.
+      if (m.late > 0.3 && !m.firm) m.firm = { t: m.t, end: Math.max(1.72, m.t + 0.3), p: new V().copy(b.translation()), q: new Q().copy(b.rotation()) };
+      if (m.firm) {
+        const g = smoothstep(m.t, m.firm.t, m.firm.end);
+        b.setRotation(m.firm.q.clone().slerp(m.to.q, g), true);
+        b.setTranslation(m.firm.p.clone().lerp(m.to.p, g).setY(lerp(m.firm.p.y, m.to.p.y, g) + 0.35 * Math.sin(Math.PI * g) * Math.min(1, m.over * 3)), true);
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      } else {
       const by = q.multiply(new Q().copy(b.rotation()).invert());
       if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
       const a = 2 * Math.acos(Math.min(1, by.w)),
@@ -151,6 +160,7 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
       b.setAngvel(n.multiplyScalar(Math.min(6, a / dt)), true);
       b.setLinvel(p.sub(b.translation()).divideScalar(dt).clampLength(0, 2.5), true);
       m.late = w > 0 && a > 0.5 ? m.late + dt : 0;
+      }
     } else cart.step(dt, { brake: 1 });
     ph.advanceRide();
     const [u, , z] = m.hips(m.t);
@@ -158,7 +168,6 @@ export function lifting(s, ph, man, cart, model, back = 0.95) {
     s.angle = m.yaw - (m.k * m.pelvis(m.t)[0] * Math.PI) / 180;
     s.ground = true;
     s.speed = s.verticalSpeed = 0;
-    if (m.late > 0.5) return end(false);
     return m.t < TIME || end(true);
   }
   function paint() {

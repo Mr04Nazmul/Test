@@ -6,6 +6,7 @@ import * as T from 'three'
 import {airUniforms,airCode,airTree as swaying,airStalk,airFrond} from './wind.js'
 import {clearView,liftCode} from './sight.js'
 import kath from './kath.js'
+import {onMat,matsSoFar} from './stalls.js'
 import {bent,middle,press,presses,trodden,aside,wader} from './real.js'
 // These grow to their own height: no crown is raised on a stretched trunk.
 const airTree=k=>swaying(k).replace(liftCode,'')
@@ -85,14 +86,15 @@ function mesh(){
  const p=[],n=[],u=[],c=[],ix=[]
  const add=(P,N,U,k,g=k,b=k)=>{p.push(P.x,P.y,P.z);n.push(N.x,N.y,N.z);u.push(U[0],U[1]);c.push(k,g,b);return p.length/3-1}
  return {p,add,tri(a,b,d){ix.push(a,b,d)},quad(a,b,d,e){ix.push(a,b,d,a,d,e)},
-  // A limb along points, each [x, y, z, radius]. The foot spreads into roots.
+  // A limb along points, each [x, y, z, radius]. The foot spreads into roots. Its
+  // faces look outwards: the other way round one saw through to its far inside.
   limb(pts,sides,roots=0,tone=1){
    const P=pts.map(q=>new V(q[0],q[1],q[2]));let dir=new V(),x=new V(1,0,0),z=new V(),long=0,last=null
    pts.forEach((q,i)=>{
     dir.copy(P[min(i+1,P.length-1)]).sub(P[max(0,i-1)]).normalize();if(abs(dir.dot(x))>.95)x.set(0,0,1);z.crossVectors(x,dir).normalize();x.crossVectors(dir,z).normalize()
     if(i)long+=P[i].distanceTo(P[i-1]);const row=[],turns=max(1,Math.round(pts[0][3]*5))
     for(let j=0;j<=sides;j++){const a=j/sides*2*PI,f=roots&&i<3?1+roots*[1,.42,.1][i]*(.55+.6*max(0,sin(a*4+1.1))):1,N=x.clone().multiplyScalar(cos(a)).addScaledVector(z,sin(a));row.push(add(P[i].clone().addScaledVector(N,q[3]*f),N,[j/sides*turns,long/1.5],tone*(i?1:.72)))}
-    if(last)for(let j=0;j<sides;j++)this.quad(last[j],last[j+1],row[j+1],row[j]);last=row})
+    if(last)for(let j=0;j<sides;j++)this.quad(last[j],row[j],row[j+1],last[j+1]);last=row})
   },
   // Cards of leaves, lit as part of the round crown about `heart`.
   card(o,right,up,w,h,t,heart,R,tone=1,rgb=[1,1,1]){
@@ -142,9 +144,15 @@ function khejur(seed,far){
  for(let i=0;i<=(far?4:9);i++){const t=i/(far?4:9),p=axis(t);pts.push([p.x,p.y-(i?0:.3),p.z,.25-.05*t+.05*max(0,t-.86)*7+.07*max(0,.1-t)*10])}
  w.limb(pts,far?6:10,.12,.9)
  // The stumps of the old fronds, cut back year by year, wind round the trunk.
- if(!far)for(let i=0;i<150;i++){const t=.06+.94*i/150,a=i*2.39996,p=axis(t),R=.2+.03*max(0,t-.8)*5,out=.085+.16*max(0,t-.62)+.03*r(),N=new V(cos(a),.1,sin(a)),S=new V(-sin(a),0,cos(a)),h=.15+.1*t,k=.75+.5*r()
-  const A=p.clone().addScaledVector(N,R-.03),tip=p.clone().addScaledVector(N,R+out).add(new V(0,h,0)),v=[A.clone().addScaledVector(S,-.085),A.clone().addScaledVector(S,.085),tip.clone().addScaledVector(S,.045),tip.clone().addScaledVector(S,-.045)]
-  const f=v.map((q,j)=>w.add(q,new V(N.x,-.35,N.z).normalize(),[j%3?.12:0,j>1?.16:0],k*(j>1?1.25:.55)));w.quad(f[0],f[3],f[2],f[1]);const top=p.clone().addScaledVector(N,R-.03).add(new V(0,h+.05,0)),g=[v[3],v[2],top.clone().addScaledVector(S,.07),top.clone().addScaledVector(S,-.07)].map(q=>w.add(q,new V(N.x*.4,1,N.z*.4).normalize(),[.1,.1],k*1.35));w.quad(g[0],g[3],g[2],g[1])}
+ // Each is a blunt scale grown to the trunk all round, as on an old date palm: seen
+ // from near or from above there is never a loose piece in the air.
+ // Worn and weathered, no two alike: low, wider than high, ragged at the lip.
+ if(!far)for(let i=0;i<230;i++){
+  const t=.02+.96*(i+r()*.8)/230,a=i*2.39996+(r()-.5)*.22,p=axis(t),R=.25-.05*t+.05*max(0,t-.86)*7+.07*max(0,.1-t)*10,out=.020+.024*r()+.10*max(0,t-.74),N=new V(cos(a),0,sin(a)),S=new V(-sin(a),0,cos(a)),h=.105+.03*r()+.06*max(0,t-.6),wide=.088+.03*r(),k=.74+.34*r(),tilt=(r()-.5)*.05,z=r()*.5
+  const on=(u,v,o)=>{const e=a+u/R;return p.clone().add(new V(cos(e)*(R+o),v,sin(e)*(R+o)))},q=[on(tilt*.5,-h*.5,-.004),on(wide,tilt,-.005),on(-tilt,h*.95,-.010),on(-wide,-tilt,-.005),on(-.35*wide,h*(.20+.2*r()),out),on(.4*wide,h*(.20+.2*r()),out*(.75+.25*r()))]
+  const face=(f,y,tone)=>{const n=N.clone().addScaledVector(S,y[0]).add(new V(0,y[1],0)).normalize(),g=f.map(j=>w.add(q[j],n,[z+[0,.10,0,-.10,-.04,.04][j],z+[-.06,0,.1,0,.04,.04][j]],k*tone*(j>3?1.08:.86)));for(let m=2;m<g.length;m++)w.tri(g[0],g[m-1],g[m])}
+  face([0,4,5],[0,-.2],.86);face([0,5,1],[.25,-.15],.84);face([0,3,4],[-.25,-.15],.84);face([1,5,2],[.22,.45],1.04);face([5,4,2],[0,.5],1.08);face([4,3,2],[-.22,.45],1.04)
+ }
  const top=axis(1),n=far?20:46
  for(let i=0;i<n;i++){
   const u=i/n,a=i*2.39996+r()*.3,old=u>.86,el=old?-.75-.4*r():1.42-1.75*u+(r()-.5)*.2,L=(old?1.7:2.7+.5*r())*(u<.1?.8:1),bend=old?.7:.55+1.15*u+.25*r(),s=far?4:7,P=[];let g=el,q=top.clone().add(new V(.1*cos(a),.08,.1*sin(a)));P.push(q)
@@ -340,7 +348,7 @@ export function vergeSquares(p,F,some=3){
  for(let i=floor((p.x-F)/SQ);i<=floor((p.x+F)/SQ);i++)for(let j=floor((p.z-F)/SQ);j<=floor((p.z+F)/SQ);j++){const s=squares.get(i*4096+j);if(!s||hypot(s.x-p.x,s.z-p.z)>F+14)continue;if(!s.sown){if(some--<=0){all=false;continue}s.sown=sow(s)}out.push(s)}
  return {out,all}
 }
-const spot=new T.Object3D(),tone=new T.Color()
+const spot=new T.Object3D(),tone=new T.Color();let wasMats=0
 function sow(s){ // what grows in one square is found out once, when he comes near
  const out={grass:[],kochu:[],ful:[],jhop:[],kash:[],bon:[],pana:[]},a=s.at
  for(let i=0;i<a.length;i+=5)for(const e of [-1,1])for(let row=0;row<6;row++){
@@ -363,13 +371,13 @@ function sow(s){ // what grows in one square is found out once, when he comes ne
 export function streamVerges(cam,q){
  if(!ask)return
  const p=cam.position,R=REACH[q];if(p.y>60){for(const o of [...Object.values(beds),dense])o.visible=false;wasQ=-1;return}
- if(q===wasQ&&p.distanceToSquared(wasAt)<9)return
- wasQ=q;wasAt.copy(p);SHORT.value=REACH[q];MID.value=FAR[q]*.7;LONG.value=FAR[q];const n={grass:0,kochu:0,ful:0,jhop:0,kash:0,bon:0,pana:0};let left=6
+ if(q===wasQ&&p.distanceToSquared(wasAt)<9&&wasMats===matsSoFar())return
+ wasQ=q;wasMats=matsSoFar();wasAt.copy(p);SHORT.value=REACH[q];MID.value=FAR[q]*.7;LONG.value=FAR[q];const n={grass:0,kochu:0,ful:0,jhop:0,kash:0,bon:0,pana:0};let left=6
  const F=FAR[q],i0=floor((p.x-F)/SQ),i1=floor((p.x+F)/SQ),j0=floor((p.z-F)/SQ),j1=floor((p.z+F)/SQ),near=[]
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const s=squares.get(i*4096+j);if(s)near.push([hypot(s.x-p.x,s.z-p.z),s])}
  near.sort((a,b)=>a[0]-b[0])
  for(const [d,s] of near){if(!s.sown){if(left--<=0){wasQ=-1;continue}s.sown=sow(s)}
-  for(const k in n){const R=k==='bon'?FAR[q]:k==='jhop'||k==='kash'||k==='pana'?FAR[q]*.7:REACH[q];if(d>R+15)continue;for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R+3||n[k]>=beds[k].instanceMatrix.count)continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}}
+  for(const k in n){const R=k==='bon'?FAR[q]:k==='jhop'||k==='kash'||k==='pana'?FAR[q]*.7:REACH[q];if(d>R+15)continue;for(const [x,z,m,c] of s.sown[k]){const f=hypot(x-p.x,z-p.z);if(f>R+3||n[k]>=beds[k].instanceMatrix.count)continue;if(onMat(x,z,k==='bon'?3.4:k==='jhop'?1.9:1.3))continue;const o=beds[k];m.toArray(o.instanceMatrix.array,n[k]*16);c.toArray(o.instanceColor.array,n[k]*3);n[k]++}}}
  {let far=0;const o=beds.bon,R=FAR[q]*.8;for(const [x,z,m,c,M,C] of belt){const f=hypot(x-p.x,z-p.z);if(f>330||!m&&f<44)continue
   if(m&&f<R&&n.bon<o.instanceMatrix.count){m.toArray(o.instanceMatrix.array,n.bon*16);c.toArray(o.instanceColor.array,n.bon*3);n.bon++}
   else{M.toArray(dense.instanceMatrix.array,far*16);C.toArray(dense.instanceColor.array,far*3);far++}}

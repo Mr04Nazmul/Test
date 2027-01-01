@@ -17,11 +17,14 @@ if (phone) {
 // When Safari closes the page for want of memory it opens it anew without a word.
 // While he plays a mark is kept, and wiped away whenever the game is left in the
 // ordinary way: a mark still there means it was closed. Then the game asks for less.
-const MARK = "rupnagar-awake", TIGHT = "rupnagar-tight";
+const MARK = "rupnagar-awake", TIGHT = "rupnagar-light", TRIED = "rupnagar-light-tried";
 export const tight = (() => {
   if (!phone) return 0;
   try {
-    let n = +localStorage.getItem(TIGHT) || 0; const at = +localStorage.getItem(MARK) || 0;
+    let n = localStorage.getItem(TIGHT);
+    // What an earlier game, which took more memory, had asked for counts half.
+    if (n === null) { n = +localStorage.getItem("rupnagar-tight") ? 1 : 0; localStorage.setItem(TIGHT, n); localStorage.removeItem("rupnagar-tight"); }
+    n = +n || 0; const at = +localStorage.getItem(MARK) || 0;
     localStorage.removeItem(MARK);
     if (at && Date.now() - at < 90000) { n = Math.min(2, n + 1); localStorage.setItem(TIGHT, n); }
     return n;
@@ -31,6 +34,9 @@ export function awake() {
   if (!phone) return;
   const note = () => { try { if (document.hidden) localStorage.removeItem(MARK); else localStorage.setItem(MARK, Date.now()); } catch {} };
   note(); setInterval(note, 5000);
+  // Six minutes without trouble, and next time it may have more again. Twice at most:
+  // a phone that closes it every time is left in peace.
+  if (tight) setTimeout(() => { try { const t = +localStorage.getItem(TRIED) || 0; if (t < 2) { localStorage.setItem(TRIED, t + 1); localStorage.setItem(TIGHT, tight - 1); } } catch {} }, 360000);
   document.addEventListener("visibilitychange", note);
   addEventListener("pagehide", () => { try { localStorage.removeItem(MARK); } catch {} });
 }
@@ -95,7 +101,12 @@ function letGo(j, mips) {
     } }); }
   }, 12000); } });
 }
+// The skin, the shirt and the trousers of somebody lie side by side in one picture,
+// without a gap. In its smallest sizes they run into each other, and there was skin
+// along every seam: a figure does without those.
+export const seamless = (mips) => { const most = Math.max(mips[0].width, mips[0].height); return mips.filter((m, i) => !i || Math.max(m.width, m.height) >= Math.min(256, most / 2)); };
 function packedAs(j, mips) {
+  if (j.body) mips = seamless(mips);
   const all = [...users(j)];
   for (const t of all) t.dispose();
   // What stood in for it takes no room any more.
@@ -204,13 +215,13 @@ T.Texture.prototype.copy = function (from) {
 function fit(t, most) {
   const { source } = t; let data = source.data, asked = false;
   if (!phone || !(data instanceof HTMLImageElement) || source.fitted) return;
-  source.fitted = true; most /= [1, 1.5, 2][tight];
+  source.fitted = true; most /= t.colorSpace === T.SRGBColorSpace ? [1, 1.25, 1.5][tight] : [1, 1.5, 2][tight];
   // Colours are packed, from the moment somebody first looks.
   if (hands && t.colorSpace === T.SRGBColorSpace && data.naturalWidth * data.naturalHeight >= 200000) {
     const image = data, k = Math.min(1, most / Math.max(image.naturalWidth, image.naturalHeight)), w = Math.round(image.naturalWidth * k), h = Math.round(image.naturalHeight * k);
     t.onUpdate = null; let small = null;
     Object.defineProperty(source, "data", { configurable: true, enumerable: true, get() {
-      if (!small) { small = stand(image, w, h); queue.unshift({ t, source, image, w, h, once: !source.userData?.shared }); queueMicrotask(next); }
+      if (!small) { small = stand(image, w, h); queue.unshift({ t, source, image, w, h, body: true, once: !source.userData?.shared }); queueMicrotask(next); }
       return small;
     }, set(v) { Object.defineProperty(source, "data", { configurable: true, enumerable: true, writable: true, value: v }); } });
     return;

@@ -22,6 +22,8 @@ vec4 shed(vec2 p,float one){vec2 q=p/.8,i=floor(q),f=q-i;float h=fract(sin(dot(i
   float roughEdge=sin(pathXZ.x*6.+sin(pathXZ.y*3.))+sin(pathXZ.y*4.+pathXZ.x);
   float edge=abs(lateral)+.045*roughEdge+.22*(stone.g-.35);
   edge=clamp(edge,0.,1.);
+  // No road ends in a line: its rim breaks up into the earth beside it.
+  if(abs(lateral)+.42*(texture2D(grainMap,pathXZ*.19).r-.5)+.22*(texture2D(grainMap,pathXZ*.93).g-.5)>.84)discard;
   float tread=abs(abs(lateral+.014*roughEdge+.043*sin(dot(pathXZ,vec2(.28,.19))))-.44);
   float wet=(1.-smoothstep(.022,.165,tread))*(.42+.25*sin(dot(pathXZ,vec2(.42,.79))));
   diffuseColor.rgb*=mix(vec3(1.),stone*2.8,.42)*(1.-.24*wet);
@@ -73,6 +75,7 @@ vec4 shed(vec2 p,float one){vec2 q=p/.8,i=floor(q),f=q-i;float h=fract(sin(dot(i
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.62,.585),max(dash,rim*.7)*wear*.55);
   // Earth from the shoulder, ragged where the tar has broken away.
   float torn=side+.11*(g2-.45)+.05*(g3-.45);
+  if(side+.20*(g1-.5)+.14*(g2-.5)+.05*(g3-.5)>.965)discard;
   float dust=smoothstep(.80,.96,side+.25*(g2-.45))*.7+.30*smoothstep(.45,.75,g2*.6+g1*.6)*smoothstep(.2,.9,side);
   vec3 earth=vec3(.150,.112,.066)*(.55+.95*g3);
   earth=mix(earth,vec3(.075,.105,.030)*(.5+g3),smoothstep(.42,.6,g2+.25*(side-.9)));

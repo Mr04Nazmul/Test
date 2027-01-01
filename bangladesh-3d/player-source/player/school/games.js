@@ -138,7 +138,7 @@ function fallen(set,c){const w=set.a+(hash(c,set.seed)-.5)*1.5,r=1.25+.55*hash(c
 const COLOURS=['#c8262c','#1f7a4d','#2457a8','#e3a01c','#7b3aa0','#e2e0d4']
 // ---- the things --------------------------------------------------------------
 // put(kind,x,y,z,{yaw,pitch,roll,s,sx,sy,sz,c}). `hand(i,side)` is the place of a hand.
-export function things(set,t,ground,put,hand,size=()=>1){
+export function things(set,t,ground,put,hand,size=()=>1,where=()=>null){
  const q=round_(set,t),{n}=set,g=(x,z)=>ground(x,z),o={}
  switch(set.kind){
   case 'lattu':for(let i=0;i<n;i++){
@@ -155,7 +155,10 @@ export function things(set,t,ground,put,hand,size=()=>1){
    for(let k=0;k<all;k++){const a=k*.9+set.seed,r=k?.05+.028*(k%3):0,x0=set.at[0]+r*sin(a*2.1),z0=set.at[1]+r*cos(a*2.1);let x=x0,z=z0;const h=hash(k+1,c+set.seed);if(v>.3){const e=(1-exp(-(v-.3)*2.6))*(.12+.55*h*h),b=w+PI+(hash(k+9,c)-.5)*2.6;x+=e*sin(b)*(1-gather);z+=e*cos(b)*(1-gather)}put('marble',x,g(x,z)+.018,z,{c:COLOURS[k%6],yaw:v*4*h})}
    const p0=[set.at[0]+.52*sin(w),set.at[1]+.52*cos(w)],p1=[set.at[0]+.03*sin(w),set.at[1]+.03*cos(w)];if(v<0||gather>.5){const p=v<0&&hand(sh,1);if(p)put('marble',p.x,p.y-.02,p.z,{c:'#dfeef2',s:1.15})}else{const f=min(1,v/.3),side=(1-exp(-max(0,v-.3)*3))*.22;put('marble',mix(p0[0],p1[0],f)+side*cos(w),g(...p1)+.02+.03*sin(f*PI),mix(p0[1],p1[1],f)-side*sin(w),{c:'#dfeef2',s:1.15})}
    put('ring',set.at[0],g(...set.at)+.012,set.at[1],{s:.3});break}
-  case 'hoop':{const l=lap(set,q),c=course(set);for(let i=0;i<n;i++){pose(set,i,t,ground,o,size(i));const run=q.on&&l.v>.35,yaw=o.yaw,r=.30,x=o.x+(run?.62:.34)*sin(yaw)-.27*cos(yaw),z=o.z+(run?.62:.34)*cos(yaw)+.27*sin(yaw),y=g(x,z)
+  case 'hoop':{const l=lap(set,q),c=course(set);for(let i=0;i<n;i++){pose(set,i,t,ground,o,size(i));let run=q.on&&l.v>.35
+   // One who was held up drives his hoop where he is, not where he ought to be; and no hoop runs without a child.
+   const w=where(i);if(w===false)continue;if(w&&hypot(w.x-o.x,w.z-o.z)>.7){o.x=w.x;o.z=w.z;o.yaw=w.yaw;run=w.v>.35}
+   const yaw=o.yaw,r=.30,x=o.x+(run?.62:.34)*sin(yaw)-.27*cos(yaw),z=o.z+(run?.62:.34)*cos(yaw)+.27*sin(yaw),y=g(x,z)
    put('hoop',x,y+r,z,{yaw,pitch:(q.on?q.c*c.L*0+l.d:0)/r,roll:run?.05*sin(t*3+i):.10,c:i%3?'#ffffff':'#c9a27a'})
    const p=hand(i,1);if(p){const tx=x-.24*sin(yaw),ty=y+r+.10,tz=z-.24*cos(yaw);put('stick',p.x,p.y,p.z,{to:[tx,ty,tz]})}
    if(run)for(let k=0;k<2;k++){const a=(t*2.2+k*.5+i*.3)%1;put('dust',x-(.2+a*.9)*sin(yaw),y+.04+a*.16,z-(.2+a*.9)*cos(yaw),{s:.05+.13*a*(1-a)*4*.5})}}

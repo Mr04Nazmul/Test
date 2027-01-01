@@ -332,7 +332,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
    if(d<62&&!today.sets.some(q=>q.p===v&&t>=q.from-9&&t<=q.to+4))play.put('tv',x,y,z,{yaw,off:true})}
   for(const set of today.sets){
    if(t<set.from-9||t>set.to+4)continue;const d=hypot(set.at[0]-me.x,set.at[1]-me.z);if(d>limits.far+40)continue
-   play.show(set,t,ground,handIn,i=>out.of(set.kids[i]).k)
+   play.show(set,t,ground,handIn,i=>out.of(set.kids[i]).k,i=>{const p=out.of(set.kids[i]);return !p||p.px!==p.px||p.act?false:{x:p.px,z:p.pz,yaw:p.yaw,v:p.pace||0}})
    if(d>45||t<set.from||t>set.to)continue
    const q=round_(set,t),was=set.heard??t;set.heard=t;if(t-was>1||t<was)continue
    const at={x:set.at[0],y:3,z:set.at[1]}

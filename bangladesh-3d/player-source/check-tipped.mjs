@@ -13,6 +13,8 @@ const rows=await p.evaluate(([sx,sz,ks])=>{const g=test.game,{s,c,ph}=g,tr=ph.tr
  s.p.set(sx,3,sz);ph.place();go(60);const at=s.p.clone(),yf=at.y
  for(const k of ks)for(const side of [1,-1]){if(s.riding||tr.ride.metrics.state!=='walk'){tr.ride.toggle();go(200)}
   s.p.copy(at);ph.place();const r=Math.max(.35,.3-1.11*Math.cos(k));B.setTranslation({x:at.x+.63,y:yf+r,z:at.z},true);B.setRotation(new Q().setFromAxisAngle(new V(0,0,1),side*k),true);B.setLinvel({x:0,y:0,z:0},true);B.setAngvel({x:0,y:0,z:0},true);go(240)
+  // Thrown out of his reach by the fall he has to walk up to it first.
+  {const t=B.translation(),d=Math.hypot(t.x-s.p.x,t.z-s.p.z);if(d>2){s.p.set(t.x+(s.p.x-t.x)/d*1.3,yf+.1,t.z+(s.p.z-t.z)/d*1.3);ph.place();go(40)}}
   const t0={...B.translation()},lay=tilt(),same=tr.cart===u.cart;let n=0,press=0,far=0
   for(;press<3&&tr.ride.metrics.state!=='ride';press++){tr.ride.toggle();for(let i=0;i<650&&tr.ride.metrics.state!=='ride';i++){go(1);n++;const t=B.translation();far=Math.max(far,Math.hypot(t.x-t0.x,t.z-t0.z))}}
   o.push({turned:k*side,lay:+lay.toFixed(2),same,state:tr.ride.metrics.state,press,seconds:+(n/60).toFixed(1),moved:+far.toFixed(1),up:+tilt().toFixed(2)})}

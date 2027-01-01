@@ -147,6 +147,29 @@ function nest() {
   g.add(chick);
   return g;
 }
+// A bough to sit on: bark on it, thinner to the end, crooked, with side shoots.
+let skin;
+function twig(seed) {
+  skin ??= (() => {
+    const load = (f, c) => { const t = new T.TextureLoader().load("./" + f); if (c) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+    return new T.MeshStandardMaterial({ color: 0x8d837b, map: load("chhal.jpg", true), normalMap: load("chhal_nor.jpg"), roughness: 0.95 });
+  })();
+  const limb = (pts, r, end) => {
+    const c = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), g = new T.TubeGeometry(c, 16, r, 7), p = g.attributes.position, uv = g.attributes.uv, v = new T.Vector3(), o = new T.Vector3();
+    for (let k = 0; k < p.count; k++) {
+      const ring = Math.floor(k / 8), t = ring / 16; c.getPointAt(t, o);
+      v.fromBufferAttribute(p, k).sub(o).multiplyScalar((1 - t * (1 - end)) * (1 + 0.14 * sin(ring * 2.3 + seed * 1.7) + 0.08 * sin((k % 8) * 1.57 + ring))).add(o);
+      p.setXYZ(k, v.x, v.y, v.z); uv.setXY(k, uv.getY(k) * 0.5, t * 0.9 + seed * 0.13);
+    }
+    g.computeVertexNormals(); return g;
+  };
+  const a = 0.05 * sin(seed * 2.1);
+  return new T.Mesh(mergeGeometries([
+    limb([[-0.05, -0.03, 0], [0.24, 0.10 + a, 0.05], [0.56, 0.19, 0.02 - a], [0.78, 0.262, 0], [1.07, 0.25, 0.11], [1.38, 0.33, 0.06]], 0.024, 0.28),
+    limb([[0.45, 0.155, 0.03], [0.58, 0.28, -0.10], [0.66, 0.43, -0.13 - a]], 0.011, 0.35),
+    limb([[0.95, 0.25, 0.05], [1.06, 0.20, 0.22], [1.22, 0.24, 0.34 + a]], 0.009, 0.35),
+  ]), skin);
+}
 export function orchard(scene, s, night) {
   const sites = trees
     .filter((t) => t.height > 6 && t.radius > 3 && bank(t.x, t.z) > 4)
@@ -154,22 +177,7 @@ export function orchard(scene, s, night) {
   const pool = birds.map((row, i) => {
     const bird = songbird(row),
       branch = new T.Group();
-    const stick = new T.Mesh(
-      new T.TubeGeometry(
-        new T.CatmullRomCurve3(
-          [
-            [0, 0, 0],
-            [0.56, 0.19, 0.07],
-            [0.78, 0.26, 0],
-            [1.07, 0.27, 0.11],
-          ].map((p) => new T.Vector3(...p)),
-        ),
-        18,
-        0.023,
-        8,
-      ),
-      new T.MeshStandardMaterial({ color: 0x67432a }),
-    );
+    const stick = twig(i);
     branch.add(stick);
     if (i % 3 === 1) {
       const n = nest();

@@ -114,7 +114,7 @@ export function toys(draw){
  return {get ready(){return made},make:ready,put,parts,
   begin(cam,clock){eye=cam.position;facing.copy(cam.quaternion);now=clock},
   // set: one game; `hand(set,i,side)` gives the place of a hand, or null if he is too far to be drawn.
-  show(set,t,ground,hand,size){const c=set.at,far=hypot(c[0]-eye.x,c[1]-eye.z,eye.y-3);if(far>(set.kind==='kite'?240:set.kind==='fire'?80:62))return;things(set,t,ground,put,(i,s)=>hand(set,i,s),size)},
+  show(set,t,ground,hand,size,where){const c=set.at,far=hypot(c[0]-eye.x,c[1]-eye.z,eye.y-3);if(far>(set.kind==='kite'?240:set.kind==='fire'?80:62))return;things(set,t,ground,put,(i,s)=>hand(set,i,s),size,where)},
   // One who writes at home in the evening: slate, chalk and lamp on his table.
   lesson(x,y,w,yaw,k,f,held){chalk(f);const at=(l,h,a)=>[x+l*k*cos(yaw)+a*k*sin(yaw),y+h*k,w-l*k*sin(yaw)+a*k*cos(yaw)],a=at(0,.772,.37),b=at(0,.7793,.3677);put('slate',...a,{yaw:yaw+PI,pitch:.3});put('word',...b,{yaw:yaw+PI,pitch:.3})
    if(held)put('chalk',held.x,held.y-.03,held.z,{yaw});const l=at(.64,.787,.24);put('lamp',...l,{yaw,s:.9});put('glow',l[0],l[1]+.14,l[2],{s:.42+.015*sin(now*9),c:'#ff9a3c'})},

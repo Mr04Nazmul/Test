@@ -494,5 +494,5 @@ export function controller(s,ph,bank){
  clock.register("village",{fixedUpdate:tick})
  clock.register("humanoid",{fixedUpdate:dt=>ph.updateHuman?.(dt)})
  clock.register("after",{fixedUpdate:glass.after})
- return {unguard:()=>ph.shield?.(false),door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,glass,update(dt){return clock.advance(dt)}}
+ return {unguard:()=>ph.shield?.(false),threat:()=>ph.threat?.(),door,canStrike:()=>ph.fightAvailable?.(),a,body,patch,input,act,why,get crouched(){return crouched},nearby,save,tell,plantIDs,glass,update(dt){return clock.advance(dt)}}
 }

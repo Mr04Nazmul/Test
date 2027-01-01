@@ -1,6 +1,7 @@
 import {barren} from './worn.js'
 import {airUniforms,airCode,airStalk} from './wind.js'
 import {mire} from './mire.js'
+import {stall,laid} from './stalls.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
@@ -109,11 +110,11 @@ let sow=null,lastX=0,lastZ=0
 const bare=new Map()
 let shade=null;const shed=()=>{shade=new Map();for(const t of grove){const r=min(9,t.radius||4);for(let i=Math.floor((t.x-r)/8);i<=Math.floor((t.x+r)/8);i++)for(let j=Math.floor((t.z-r)/8);j<=Math.floor((t.z+r)/8);j++){const k=i*4096+j;(shade.get(k)||shade.set(k,[]).get(k)).push([t.x,t.z,r])}};return shade}
 const under=(x,z)=>(shade||shed()).get(Math.floor(x/8)*4096+Math.floor(z/8))||[]
-const matted=(u,v)=>{for(const [x,z] of bare.get(Math.floor(u/8)+'/'+Math.floor(v/8))||[])if(hypot(u-x,v-z)<1.25)return true;return false}
+const matted=(u,v)=>{if(stall(u,v))return true;for(const [x,z] of bare.get(Math.floor(u/8)+'/'+Math.floor(v/8))||[])if(hypot(u-x,v-z)<1.6)return true;return false}
 export function spread(x,z){
- const k=Math.floor(x/8)+'/'+Math.floor(z/8);if(bare.get(k)?.some(p=>hypot(p[0]-x,p[1]-z)<.3))return
- for(const i of new Set([-1.25,1.25].map(d=>Math.floor((x+d)/8))))for(const j of new Set([-1.25,1.25].map(d=>Math.floor((z+d)/8)))){const l=bare.get(i+'/'+j)||bare.set(i+'/'+j,[]).get(i+'/'+j);l.push([x,z])
-  for(const [key,parts] of tiles)if(key.startsWith(i+'/'+j+'/'))for(const o of parts){const e=o.instanceMatrix.array;let n=0;for(let q=0;q<e.length;q+=16)if(hypot(e[q+12]-x,e[q+14]-z)<1.25){e.fill(0,q,q+11);n++}if(n)o.instanceMatrix.needsUpdate=true}}
+ laid(x,z);const k=Math.floor(x/8)+'/'+Math.floor(z/8);if(bare.get(k)?.some(p=>hypot(p[0]-x,p[1]-z)<.3))return
+ for(const i of new Set([-1.6,1.6].map(d=>Math.floor((x+d)/8))))for(const j of new Set([-1.6,1.6].map(d=>Math.floor((z+d)/8)))){const l=bare.get(i+'/'+j)||bare.set(i+'/'+j,[]).get(i+'/'+j);l.push([x,z])
+  for(const [key,parts] of tiles)if(key.startsWith(i+'/'+j+'/'))for(const o of parts){const e=o.instanceMatrix.array;let n=0;for(let q=0;q<e.length;q+=16)if(hypot(e[q+12]-x,e[q+14]-z)<1.6){e.fill(0,q,q+11);n++}if(n)o.instanceMatrix.needsUpdate=true}}
 }
 // ---- grass seen from afar -------------------------------------------------------
 //

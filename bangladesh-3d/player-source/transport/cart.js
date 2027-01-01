@@ -419,6 +419,8 @@ export async function manual(scene, s, ph, man, id) {
     }
   })();
   let current = all[0],
+    forced = false,
+    idle = 0,
     approach = 0;
   stream(current, false);
   current = list[0].live || all[0];
@@ -466,12 +468,15 @@ export async function manual(scene, s, ph, man, id) {
     if (!available() || distance(current) > reach(current)) return;
     if (current.ride.toggle() || (lying(current.cart.body) && current.ride.setUp(again))) return true;
     path = route(current);
-    approach = 9;
+    approach = lying(current.cart.body) ? 6 : 9;
+    forced = false;
   }
   // Set up on its wheels, he gets on.
   function again() {
-    path = [];
-    approach = 3;
+    // Out of the side he heaved an auto up from he may have to go round it.
+    path = wide(current.id) ? route(current) : [];
+    approach = wide(current.id) ? 5 : 3;
+    forced = false;
   }
   // The way on foot to the side he gets on from, round the ends of the vehicle:
   // the cycle itself, and what it carries behind.
@@ -518,6 +523,26 @@ export async function manual(scene, s, ph, man, id) {
     ph.heaving = fallen && !approach && Math.hypot(v.x, v.y, v.z) > 0.08;
     if (!approach) return speed;
     approach -= dt;
+    // Standing there for a second and getting nowhere he has as good as run out of time.
+    idle = s.speed < 0.15 && s.ground ? idle + dt : 0;
+    if (idle > 1 && !forced && approach > 0.01) approach = idle = 0;
+    // Wedged against a wall, a tree or the bank there may be no way to take hold of
+    // it. He does not give up on it: it is put on its wheels, and he gets on.
+    if (approach <= 0 && !forced && !s.fall && !s.action && !s.swim && s.ground && distance(current) < 3.2 && Math.hypot(input.x, input.y) <= 0.2) {
+      const b = current.cart.body, down = lying(b), e = new T.Euler().setFromQuaternion(new T.Quaternion().copy(b.rotation()), "YXZ"), at = b.translation();
+      forced = true;
+      if (down) {
+        const floor = ph.floor(new V(at.x, at.y + 0.6, at.z), 0.5, 2.5);
+        b.setTranslation({ x: at.x, y: (floor?.y ?? at.y) + 0.04, z: at.z }, true);
+        b.setRotation(new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), e.y), true);
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      } else {
+        const stand = ph.foothold(current.target(), b);
+        if (stand) { s.p.copy(stand); ph.place(); }
+      }
+      path = route(current); approach = 5;
+      return speed;
+    }
     if (
       s.jumpStage ||
       s.fall ||
@@ -536,7 +561,7 @@ export async function manual(scene, s, ph, man, id) {
     }
     // He cannot get round to the place meant for it: from where he has got to.
     // Nor does he wade on through one that lies against him, pushing it along.
-    if ((approach < 6 || ph.beneath) && lying(current.cart.body) && distance(current) < 2) {
+    if ((approach < 4 || ph.beneath) && lying(current.cart.body) && distance(current) < 2) {
       if (current.ride.setUp(again, 2)) approach = 0;
       return speed;
     }
@@ -584,6 +609,9 @@ export async function manual(scene, s, ph, man, id) {
       },
       get on() {
         return !s.riding && !s.pushing && available() && (!!approach || distance(current) <= reach(current));
+      },
+      get down() {
+        return !!current.slot && lying(current.cart.body);
       },
       get far() {
         return distance(current);

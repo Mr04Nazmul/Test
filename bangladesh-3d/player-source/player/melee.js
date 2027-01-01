@@ -1,5 +1,5 @@
 // What is to be seen of a fight besides the men: over each of them how much he
-// can still take, a sign when his blow is coming, and the lit button to stop it.
+// can still take, a sign when his blow is coming, and the button lit when it can be stopped.
 import {Vector3 as V} from 'three'
 import {vigour} from './contact.js'
 export function melee(s,ph,cam){
@@ -10,7 +10,7 @@ export function melee(s,ph,cam){
     const sign=document.createElement('b');sign.textContent='!';sign.style.cssText='position:absolute;left:15px;top:-23px;width:16px;font:900 21px/1 system-ui;text-align:center;color:#ffd23e;text-shadow:0 1px 3px #000;visibility:hidden'
     el.append(fill,sign);box.append(el);return {el,fill,sign,on:false,k:1}
   })
-  const button=document.querySelector('#game [data-k=guard]')
+  const button=document.querySelector('#game [data-k=punch]')
   let lit=false,tally=null
   return dt=>{
     const list=[]
