@@ -122,6 +122,8 @@ export function gohal(scene,{mark}){
   
   const f=new T.Mesh(row,bera);f.castShadow=true;g.add(f)
   for(const [x,Y,z,w,hh,d] of solids)out.push({pos:new V(x,Y+LIFT,z).applyAxisAngle(up,y.a).add(new V(y.x,2,y.z)),size:new V(w,hh,d),q:new T.Quaternion().setFromAxisAngle(up,y.a),type:w>1?'soil':'wood'})
+  // The yard itself bears him too: four slabs under its rounded shape, or his feet would sink into the clay.
+  for(const [hx,hz] of [[7.75,2.7],[7,3.8],[5.9,4.6],[4,5.2]])out.push({pos:new V(y.x,2+LIFT-.1,y.z),size:new V(hx*2,.2,hz*2),q:new T.Quaternion().setFromAxisAngle(up,y.a),type:'soil'})
   g.updateMatrixWorld(true);g.traverse(o=>{o.matrixAutoUpdate=false;o.userData.preserve=true});g.visible=false;scene.add(g);mark(y.x,y.z,9)
  }
  cow().then(([g,m])=>{for(const y of yards)for(const [x,z,a,s] of [[-6.2,.5,PI,.98],[-4.5,.62,PI+.12,1.04],[-2.95,.45,PI-.15,.9]]){const o=new T.Mesh(g,m);o.scale.setScalar(s);o.position.set(x,LIFT,z);o.rotation.y=a;o.castShadow=o.receiveShadow=true;y.g.add(o);o.updateMatrixWorld(true);o.matrixAutoUpdate=false}}).catch(()=>{})
