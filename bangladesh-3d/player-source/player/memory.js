@@ -36,6 +36,8 @@ export function memory(s,ph){
   // At home he tells of it.
   const h=who?.a?.home?.id;if(h!==undefined)for(const p of ph.village?.people||[])if(p!==who&&p.a.home?.id===h)keep(id(p),'kin')
  }
+ // A neighbour has told him.
+ const heard=p=>{const k=id(p);if(!live(k))keep(k,'seen')}
  const recall=p=>live(id(p))
  // He greets him or puts it right: what was, weighs less.
  function amends(p){
@@ -54,5 +56,5 @@ export function memory(s,ph){
  }
  const bad=p=>{const m=recall(p);return m&&m[0]!=='good'?WEIGHT[m[0]]:0}
  const age=p=>{const m=recall(p);return m?s.lived-m[2]:1e9}
- return {id,age,wrong,keep,recall,amends,word,bad,book,sorry:sort=>pick(sort==='woman'?RECALL.woman.sorry:RECALL.sorry),tick(dt){s.lived+=dt}}
+ return {heard,id,age,wrong,keep,recall,amends,word,bad,book,sorry:sort=>pick(sort==='woman'?RECALL.woman.sorry:RECALL.sorry),tick(dt){s.lived+=dt}}
 }

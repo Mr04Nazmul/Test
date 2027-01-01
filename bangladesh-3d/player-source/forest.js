@@ -85,18 +85,15 @@ const SHADE = 66;
 // Along the wide roads the trunks are painted, as the road people do it: that is
 // told to the bark by two more in the first number of the tint (delta.js).
 const kept = new WeakMap();
+let wide = null;
+const stretches = () => wide ??= roads.filter((r) => !(r.width < 4.4)).flatMap((r) => { const p = line(r), reach = r.width / 2 + 7; return p.slice(1).map(([a, b], i) => { const [x, z] = p[i], u = a - x, v = b - z; return { x, z, u, v, l: u * u + v * v || 1, reach, x0: Math.min(x, a) - reach, x1: Math.max(x, a) + reach, z0: Math.min(z, b) - reach, z1: Math.max(z, b) + reach }; }); });
 function painted(t) {
   if (kept.has(t)) return kept.get(t);
-  let yes = false;
-  if (t.look && t.look !== "Shukna") for (const r of roads) {
-    if (r.width < 4.4) continue;
-    const p = line(r), reach = r.width / 2 + 7;
-    for (let i = 1; i < p.length && !yes; i++) {
-      const [x, z] = p[i - 1], u = p[i][0] - x, v = p[i][1] - z, k = Math.max(0, Math.min(1, ((t.x - x) * u + (t.z - z) * v) / (u * u + v * v || 1)));
-      yes = Math.hypot(t.x - x - k * u, t.z - z - k * v) < reach;
-    }
-    if (yes) break;
-  }
+  const yes = !!t.look && t.look !== "Shukna" && stretches().some((s) => {
+    if (t.x < s.x0 || t.x > s.x1 || t.z < s.z0 || t.z > s.z1) return false;
+    const k = Math.max(0, Math.min(1, ((t.x - s.x) * s.u + (t.z - s.z) * s.v) / s.l));
+    return Math.hypot(t.x - s.x - k * s.u, t.z - s.z - k * s.v) < s.reach;
+  });
   kept.set(t, yes); return yes;
 }
 function stand({ trees, parts, metrics }) {

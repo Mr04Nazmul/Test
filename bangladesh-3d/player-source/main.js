@@ -713,19 +713,23 @@ T.DefaultLoadingManager.onProgress = (url, n, total) => {
     $("#loading").textContent =
       "Loading the delta · " + Math.round((n / total) * 100) + "%";
 };
+const early=playing?import('./warm.js'):null;early?.catch(()=>{});
 T.DefaultLoadingManager.onLoad = async () => {
- T.DefaultLoadingManager.onLoad=undefined;
+ T.DefaultLoadingManager.onLoad=undefined;performance.mark('1 fetched');
+ // A breath, so that these requests are out before the building begins.
+ if(playing)try{(await early).warm();await new Promise(r=>setTimeout(r,40))}catch{}
   build();
   life();
   expand();
+  performance.mark('2 built');
   if(playing){
     try{game=await (await import('./player/index')).start({scene,cam,canvas,bank,renderer});mine(game.man.root);walkOnlyShown(scene);lighten(scene);if(!capture)awake()}
     catch(e){console.error(e);window.startupError();return}
     // All shaders now, side by side, while the cover is up: not one by one in the
     // middle of the game whenever something new comes into sight.
-    let covered=true
+    let covered=true;performance.mark('3 peopled')
     try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([Promise.all([renderer.compileAsync(scene,cam).then(()=>{if(!covered)return;shadeOnce(renderer,scene,cam)}),settled()]),new Promise(r=>setTimeout(r,packing()?30000:9000))])}catch(e){console.warn(e)}
-    covered=false
+    covered=false;performance.mark('4 shaders')
     // The village first, then the game. Test pages go straight in.
     if(params.has('opening')||!capture&&!params.has('noopening')){
       try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}
@@ -733,7 +737,7 @@ T.DefaultLoadingManager.onLoad = async () => {
     }
   }else if (new URLSearchParams(location.search).has("character")) openPreview(second?"Front":"Face");
   if (capture)
-    window.test = {packing,
+    window.test = {packing,world:async()=>({...await import('./nature.js'),...await import('./world.js'),...await import('./land.js'),trees:(await import('./grove.js')).default}),
       load: async id=>(await import("./transport/models")).loadModel(id),
       game,inspect,
       get opening(){return opening},

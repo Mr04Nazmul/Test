@@ -178,9 +178,12 @@ function rod(A, B, w, c = 0x986d45, m = bark) {
 
 export const river=z=>266+41*sin((z-244)*.008)+22*sin(z*.016)+.19*max(0,z-180)
 const width=z=>18+3*cos(.026*z)+1.5*sin(z*.064)
+// By squares: which ponds can matter at a place is found out once for each.
+const NONE=[],pondsAt=new Map()
+for(const p of ponds){const [cx,cz,w,h]=p;for(let i=Math.floor((cx-2*w)/64);i<=Math.floor((cx+2*w)/64);i++)for(let j=Math.floor((cz-2*h)/64);j<=Math.floor((cz+2*h)/64);j++){const k=i*4096+j;(pondsAt.get(k)||pondsAt.set(k,[]).get(k)).push(p)}}
 export function bank(x,z){
  let d=abs(x-river(z))-width(z)
- for(let [cx,cz,w,h] of ponds){
+ for(let [cx,cz,w,h] of pondsAt.get(Math.floor(x/64)*4096+Math.floor(z/64))||NONE){
   let u=(x-cx)/w,v=(z-cz)/h
   if(abs(u)>2||abs(v)>2)continue
   const a=Math.atan2(v,u)

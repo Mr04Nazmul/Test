@@ -135,7 +135,7 @@
           const seen=new Set([entry.src]),get=u=>{u=new URL(u,entry.src).href;if(seen.has(u))return;seen.add(u);return fetch(u,{priority:'low'})}
           if(matchMedia('(pointer:coarse)').matches)for(const f of ['../characters/rge-mobile.glb','../Amar-lite.glb'])get(f)?.catch(()=>{})
           for(const n of names((await (await fetch(entry.src)).text()).slice(0,600))){
-            const r=await get(n);if(r?.ok&&/^index.*js$/.test(n))for(const m of names(await r.text()))get(m)?.catch(()=>{})
+            const r=await get(n);if(r?.ok&&/^(index|player|warm).*js$/.test(n))for(const m of names(await r.text()))get(m)?.catch(()=>{})
           }
         }
         document.addEventListener('DOMContentLoaded',()=>ahead().catch(()=>{}))

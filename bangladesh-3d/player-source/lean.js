@@ -5,13 +5,16 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import small from "./phone.json" with { type: "json" };
+import webp from "./webp.json" with { type: "json" };
 
 // A phone gets the largest pictures at half their size (scan/phone.py): on its
 // screen nobody can tell, and it is a quarter of the memory.
 export const phone = typeof matchMedia !== "undefined" && matchMedia("(pointer:coarse)").matches;
 if (phone) {
-  const has = new Set(small.map((n) => "./" + n));
-  T.DefaultLoadingManager.setURLModifier((u) => (has.has(u) ? "./phone/" + u.slice(2) : u));
+  const has = new Map(small.map((n) => ["./" + n, "./phone/" + n]));
+  // The same pictures in the same size, in half as many bytes: he waits less.
+  for (const n of webp) has.set("./" + n, "./phone/" + n.replace(/\.\w+$/, ".webp"));
+  T.DefaultLoadingManager.setURLModifier((u) => has.get(u) || has.get("./" + u) || u);
 }
 
 // When Safari closes the page for want of memory it opens it anew without a word.

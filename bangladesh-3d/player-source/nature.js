@@ -1,7 +1,7 @@
 import {barren} from './worn.js'
 import {airUniforms,airCode,airStalk} from './wind.js'
 import {mire} from './mire.js'
-import {stall,laid} from './stalls.js'
+import {stall,laid,paved} from './stalls.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
@@ -46,6 +46,7 @@ export function clearance(x,z){
  const near=(squares[0].get(here)||[]).filter(t=>abs(t.x+t.dx*.5-x)<abs(t.dx)*.5+12&&abs(t.z+t.dz*.5-z)<abs(t.dz)*.5+12)
  const sites=(squares[1].get(here)||[]).filter(t=>hypot(t.x-x,t.z-z)<8+hypot(t.w,t.d)/2)
  return (u,v)=>{
+  if(paved(u,v))return false
   if(u>226.45&&u<234&&v>86.42&&v<88.9 || u>226.48&&u<229.1&&v>=88.9&&v<100)return false
   for(const t of sites){
    const a=u-t.x,b=v-t.z

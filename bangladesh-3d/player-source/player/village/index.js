@@ -20,6 +20,7 @@ import {spread} from '../../nature.js'
 import {azan} from './azan.js'
 import {room as inner,dayAt} from './household.js'
 import talk from '../talk.json'
+import {wills} from './will.js'
 import {mood,line as spirit} from '../moods.js'
 import {tilawat} from './tilawat.js'
 import {trample} from '../../riparian.js'
@@ -214,6 +215,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   return p.heed
  }
  const fight=frays({out,s,ph,me,cam,level,now:()=>clockTime})
+ const own=out.will=wills({out,s,ph,me,now:()=>clockTime,fight,say:(p,l)=>{const r=school.mind.say(p,l,3);if(r)p.said=spoke=clockTime;return r},told:p=>told(p),lines:{pairs:talk.V,get shock(){return SHOCK}},near:()=>ph.attention?.still||0})
  out.join=(p,m)=>fight.join(p,m);out.active=fight.active
  function speak(p,line){if(school.mind.say(p,line,3)){p.said=spoke=clockTime;ph.chatter?.met({id:p},line)}}
  // His own salam is returned by whoever stands nearest.
@@ -503,7 +505,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   for(const p of out.river?.near()||[]){p.day0=day;out.people.push(p)}
   grid.clear();for(const p of out.people)if(p.near&&!p.hid&&p.px!==undefined){const k=floor(p.px/2)*8192+floor(p.pz/2);(grid.get(k)||grid.set(k,[]).get(k)).push(p)}
   for(const p of out.people)move(p,dt,jump||p.px===undefined,u,p.daily?day:p.par.days.get(day))
-  ploughs(dt);fight.tick();bodies();show();words();water(dt)
+  ploughs(dt);fight.tick();own.tick(dt);bodies();show();words();water(dt)
   reading.tick(out.people.find(p=>p.leg?.recite&&p.clip===p.leg.clip&&p.fade>=1&&p.dist<70),jump)
   const c=call.tick(dt,u,friday(day),jump)
   if(c)tell(c.jumuah?'আজ শুক্রবার — জুমার আযান হচ্ছে':({fajr:'ফজরের',dhuhr:'যোহরের',asr:'আসরের',maghrib:'মাগরিবের',isha:'এশার'})[c.id]+' আযান হচ্ছে')

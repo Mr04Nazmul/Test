@@ -4,6 +4,7 @@ import plan from "./parcels.json";
 import { outerTrees, roads, line, ponds, fields, sites } from "./land.js";
 import { clearance } from "./nature.js";
 import { worn } from "./worn.js";
+import { pave } from "./stalls.js";
 import { pasture } from "./player/habitat.js";
 // The yard of the police station: no branches over the cars or before its door.
 const yard = (t) => Math.hypot(Math.max(0, Math.abs(t.x - 102) - 7.8), Math.max(0, Math.abs(t.z - 87) - 9.4)) < (t.radius ?? 3.5);
@@ -61,6 +62,8 @@ export const yards = [];
     }
   }
 }
+// Swept bare: nothing is sown on them (clearance() in nature.js).
+for (const y of yards) pave(y.x, y.z, 18.9, 13.4, y.a);
 const yarded = (x, z, m) => yards.some((y) => { const dx = x - y.x, dz = z - y.z; return abs(dx * Math.cos(y.a) - dz * sin(y.a)) < 9.4 + m && abs(dx * sin(y.a) + dz * Math.cos(y.a)) < 6.4 + m; });
 function avenue(there) {
   const map = new Map(), key = (x, z) => floor(x / 16) * 4096 + floor(z / 16), out = [];
