@@ -1,4 +1,4 @@
-import {phone,chip,lighten,awake,tight,settled,packing} from "./lean.js";
+import {sound,refused} from './sound.js';import {phone,chip,lighten,awake,tight,settled,packing} from "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
@@ -254,7 +254,7 @@ let shownWide = 0, shownHigh = 0;
 function resize() {
   shownWide = innerWidth; shownHigh = innerHeight;
   renderer.setPixelRatio(
-    transport ? Math.min(devicePixelRatio,eco?1:hd?2.5:1.6,Math.sqrt((hd?2400000:[...(phone?[540000,860000]:[900000,1650000]),1650000,1650000,1650000].map(n=>Math.min(n,[1650000,900000,560000][tight]))[q])/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
+    transport ? Math.min(devicePixelRatio,eco?1:hd?2.5:1.6,Math.sqrt((hd?2400000:[...(phone?[540000,760000,980000]:[900000,1650000,1650000]),1650000,1650000].map(n=>Math.min(n,[1650000,900000,560000][tight]))[q])/(innerWidth*innerHeight)))*ratio : Math.min(devicePixelRatio, [0.75, 1, 1.25, 1.6, 2][q]) * ratio,
   );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
@@ -611,7 +611,7 @@ function sampleDisplay(ms){
  const span=ms-lastDisplay
  if(span<1000)return
  const stats=document.querySelector('#game .stats')
- if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height+(tight?' · হালকা '+tight:'')
+ if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height+(tight?' · হালকা '+tight:'')+' · '+quality[q]+(load?' −'+load:'')+(refused.length?' · '+refused[0]:'')
  displayFrames=0;lastDisplay=ms
 }
 // A fault in one step must not leave a frozen picture. Most pass with the step;
@@ -646,13 +646,13 @@ function draw(ms) {
     const now = Math.max(0, q - load);
     sunlight(cam, now);
     stream(cam, now, q);
-    if(playing){asSeen(cam,canvas.height,now>1?1:now&&!load?.55:.3);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1?30:q<1||load>1?6:load?8:11);game?.ph.transport?.afar?.tick(cam,game.s.p,now)}
+    if(playing){asSeen(cam,canvas.height,now>1&&!phone?1:now&&!load?.55:.3);tiny(scene,cam,innerHeight,time.value);wholes(cam,now>1&&!phone?30:q<1||load>1?6:load?8:11);game?.ph.transport?.afar?.tick(cam,game.s.p,now)}
     if(eco&&!hd)economy(scene)
-    takeTurns(renderer, now, q < 1 ? Math.max(1, load) : load);
+    takeTurns(renderer, phone ? Math.min(now, 1) : now, q < 1 ? Math.max(1, load) : load);
     if (survey) renderPlan(renderer, scene);
     else {
       if (playing) onlyNear(cam, HAZE[now] * (load > q + 1 ? .7 : 1));
-      if (playing && (renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate)) fewerShadows(cam, sunAt.value, now > 1 ? Infinity : load > 1 ? 26 : 38);
+      if (playing && (renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate)) fewerShadows(cam, sunAt.value, now > 1 && !phone ? Infinity : load > 1 ? 26 : 38);
       renderer.render(scene, cam);
       bringBack();
     }
@@ -663,6 +663,7 @@ function draw(ms) {
   if(transport&&!capture)sampleDisplay(ms)
   frames++;
   if (!capture && ms - sample > 1300 && frames > 1) {
+    if(playing)sound(renderer,scene);
     fps = (frames * 1000) / (ms - sample);
     frames = 0;
     sample = ms;
@@ -709,7 +710,9 @@ T.DefaultLoadingManager.onLoad = async () => {
     catch(e){console.error(e);window.startupError();return}
     // All shaders now, side by side, while the cover is up: not one by one in the
     // middle of the game whenever something new comes into sight.
-    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([Promise.all([renderer.compileAsync(scene,cam).then(()=>shadeOnce(renderer,scene,cam)),settled()]),new Promise(r=>setTimeout(r,packing()?30000:9000))])}catch(e){console.warn(e)}
+    let covered=true
+    try{move(time.value);animate(time.value,cam);sunlight(cam,q);stream(cam,q);await Promise.race([Promise.all([renderer.compileAsync(scene,cam).then(()=>{if(!covered)return;shadeOnce(renderer,scene,cam)}),settled()]),new Promise(r=>setTimeout(r,packing()?30000:9000))])}catch(e){console.warn(e)}
+    covered=false
     // The village first, then the game. Test pages go straight in.
     if(params.has('opening')||!capture&&!params.has('noopening')){
       try{opening=(await import('./player/opening')).opening({cam,game,dawn,stream:view=>stream(view,q)})}

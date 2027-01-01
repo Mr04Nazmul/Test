@@ -205,7 +205,7 @@ const shadeField=handOver(canopy())
 // earth before the goals and in the middle, a track along the edge, what is left of the
 // chalk. x: how worn, y: chalk.
 const pitches=layout.buildings.filter(b=>b.type==='secondary'||b.type==='primary').map(b=>{const high=b.type==='secondary',a=b.rotation*PI/180;return{x:b.x,z:b.z,c:Math.cos(a),s:Math.sin(a),half:high?15:9,at:high?18:13}})
-const yardCode=()=>`vec2 yard(vec2 p,sampler2D g){vec2 o=vec2(0.);if(!(${pitches.map(y=>`length(p-vec2(${y.x.toFixed(1)},${y.z.toFixed(1)}))<48.`).join('||')}))return o;vec2 q;float n=textureLod(g,p*.061,0.).r,m=textureLod(g,p*.27,0.).g;${pitches.map(y=>`
+const yardCode=()=>`vec2 yard(vec2 p,sampler2D g){vec2 o=vec2(0.);vec2 q;float n=texture2D(g,p*.061).r,m=texture2D(g,p*.27).g;${pitches.map(y=>`
  q=p-vec2(${y.x.toFixed(3)},${y.z.toFixed(3)});q=vec2(q.x*${y.c.toFixed(5)}-q.y*${y.s.toFixed(5)},q.x*${y.s.toFixed(5)}+q.y*${y.c.toFixed(5)}-${y.at.toFixed(1)});
  if(abs(q.x)<${(y.half+7).toFixed(1)}&&abs(q.y)<17.){float X=abs(q.x)-${y.half.toFixed(1)},e=length(vec2((X+1.6)/3.4,q.y/4.2)),mid=length(q/vec2(5.5,4.));
   float run=1.-smoothstep(.3,1.3,abs(abs(q.y)-10.6+1.2*(n-.5)));
@@ -226,21 +226,21 @@ grass.onBeforeCompile = (s) => {
   s.fragmentShader =
     yardCode()+"varying vec3 land;uniform sampler2D grainMap;float gateGround(vec2 p){p=abs(p-vec2(108.,-218.5))-vec2(25.,3.4);return 1.-smoothstep(-1.5,2.2,max(p.x,p.y));}"+mireCode+"uniform sampler2D canopyAO;uniform sampler2D dirtN,mudN,lota,mudR;uniform sampler2D bed;uniform sampler2D dirt;\n" +
     s.fragmentShader
-      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv*1.3),max(vColor.r,1.-thick)),(vColor.b<.69?textureGrad(mudN,vMapUv*1.6,bedX,bedY):vec4(.5,.5,1.,1.)),1.-smoothstep(.15,.68,vColor.b))')+'\nif(mud>.004)normal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.085),mud),mat3(viewMatrix)[1],water*.97));')
-      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),vec4(.93),vColor.r),(vColor.b<.69?textureGrad(mudR,vMapUv*1.6,bedX,bedY):vec4(1.))*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.74,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.45,mud),.33,water);reflectedLight.directSpecular*=1.-.65*mud*(1.-water);')
+      .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )','mix(mix(texture2D(normalMap,vMapUv),texture2D(dirtN,vMapUv*1.3),max(vColor.r,1.-thick)),texture2D(mudN,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b))')+'\nnormal=normalize(mix(mix(normal,mudTilt(land.xz,grainMap,.085),mud),mat3(viewMatrix)[1],water*.97));')
+      .replace('#include <roughnessmap_fragment>', T.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )','mix(mix(texture2D(roughnessMap,vMapUv),vec4(.93),vColor.r),texture2D(mudR,vMapUv*1.6)*.58,1.-smoothstep(.15,.68,vColor.b))')+'\nroughnessFactor=mix(mix(roughnessFactor,.74,mud),.08,water);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(mix(1.,.62,mud),.33,water);')
       .replace(
         "#include <map_fragment>",
-        "vec2 bedX=dFdx(vMapUv)*1.6,bedY=dFdy(vMapUv)*1.6;vec3 dirt37=texture2D(dirt,land.xz*.37).rgb;diffuseColor *= mix(mix(texture2D(map,vMapUv),texture2D(dirt,vMapUv),vColor.r),vColor.b<.69?textureGrad(bed,vMapUv*1.6,bedX,bedY):vec4(1.),1.-smoothstep(.15,.68,vColor.b));",
+        "diffuseColor *= mix(mix(texture2D(map,vMapUv),texture2D(dirt,vMapUv),vColor.r),texture2D(bed,vMapUv*1.6),1.-smoothstep(.15,.68,vColor.b));",
       )
       .replace(
         "#include <color_fragment>",
-        `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,dirt37*vec3(.62,.6,.38),.32*soilPatch);diffuseColor.rgb*=vec3(.80,.90,.74);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
+        `diffuseColor.rgb=mix(vec3(.052,.085,.082),diffuseColor.rgb,exp(min(0.,land.y)*3.2));vec2 cell=vMapUv+1.3*sin(vMapUv.yx*.17)+.26*cos(vMapUv.yx*.34);cell/=vec2(6.4,9.6);vec2 fieldId=floor(cell);float farm=fract(sin(dot(fieldId,vec2(32.72,17.13)))*1423.67);float seed=mix(vColor.g,farm,smoothstep(18.,130.,cameraPosition.y));vec2 rim=abs(fract(cell)-.5);float ridge=smoothstep(.466,.49,max(rim.x,rim.y));diffuseColor.rgb*=mix(vec3(.32+seed*.14,.51+.19*seed,.271),vec3(.91,.84,.63),vColor.r)*vColor.b*(1.-ridge*.36);float ao=texture2D(canopyAO,land.xz*${(.5/LIMIT).toFixed(6)}+.5).r;float clayEdge=texture2D(dirt,land.xz*.061).r;float soilPatch=smoothstep(.31,.62,clayEdge+.09*sin(land.x*.64+land.z*.97));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(dirt,land.xz*.37).rgb*vec3(.62,.6,.38),.32*soilPatch);diffuseColor.rgb*=vec3(.80,.90,.74);float speckle=.5+.24*sin(land.x*1.7+cos(land.z*1.2))+.26*cos(land.z*2.5+sin(land.x*.9));diffuseColor.rgb*=1.-.78*ao;diffuseColor.rgb*=mix(vec3(.54,.72,.51),vec3(1.,1.13,.96),speckle);float aerial=smoothstep(220.,850.,cameraPosition.y);float cover=sin(cell.x*.7+cos(cell.y*.63))+cos(cell.y*.85+sin(cell.x*.54))+sin(cell.y*.31+cell.x*.23);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.42,.86,.69),vec3(.116,.37,.255),smoothstep(-1.1,1.6,cover)),aerial);diffuseColor.rgb=mix(vec3(.062,.15,.165),diffuseColor.rgb,exp(min(0.,land.y+.12)*2.4));`+`
   float wide=texture2D(grainMap,land.xz*.0117).r,patchy=texture2D(grainMap,land.zx*.047+.4).g;
   vec3 lawn=mix(texture2D(map,land.xz*.41).rgb,texture2D(map,mat2(.8,.6,-.6,.8)*land.xz*.107).rgb,.42);
   lawn*=mix(vec3(.66,.66,.50),vec3(.98,.86,.58),clamp(.5+1.5*(wide-.5)+.7*(patchy-.5),0.,1.))*(1.-.62*ao)*(.35+.65*vColor.b);
   vec2 turn=mat2(.8,.6,-.6,.8)*land.xz;vec3 weed=mix(texture2D(lota,land.xz*.29).rgb,texture2D(lota,turn*.17+.3).rgb,smoothstep(.35,.65,texture2D(grainMap,land.xz*.021+.7).r))*(.62+.42*patchy)*(1.-.55*ao)*(.35+.65*vColor.b);
   float wild=.5+.27*sin(land.x*.41+1.7*sin(land.z*.23))+.23*sin(land.z*.67-land.x*.19+sin(land.x*.9)); // as nature.js sows the tufts
-  float thick=smoothstep(.26,.56,wild+.55*(patchy-.5)+2.4*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(dirt37,texture2D(dirt,turn*.12).rgb,.4)*vec3(.86,.80,.70)*(.62+.6*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.62*smoothstep(.38,.60,patchy));
+  float thick=smoothstep(.26,.56,wild+.55*(patchy-.5)+2.4*(dot(lawn,vec3(.33))-.10));lawn*=vec3(.74,.80,.66);vec3 loam=mix(texture2D(dirt,land.xz*.37).rgb,texture2D(dirt,turn*.12).rgb,.4)*vec3(.86,.80,.70)*(.62+.6*patchy)*(1.-.5*ao);weed=mix(loam,weed*vec3(1.1,.94,.70),.62*smoothstep(.38,.60,patchy));
   lawn=mix(weed,lawn,thick*.86);lawn=mix(vec3(dot(lawn,vec3(.35,.55,.10))),lawn,.74);
   diffuseColor.rgb=mix(lawn*exp(min(0.,land.y-.6)*1.4),diffuseColor.rgb,max(smoothstep(.45,.85,vColor.r),aerial*.55));
   vec2 lie=mudLie(land.xz,grainMap);float dryLand=smoothstep(.9,1.6,land.y),low=1.-aerial;
@@ -285,7 +285,7 @@ let dirt=1-T.MathUtils.smoothstep(d+.39*sin(X*1.1+Z*.8),1.2,4.05); if(edge)dirt=
   g.computeVertexNormals();
   const weave=g.index.array;g.index.array=weaves[weave.length+weave.constructor.name]??=weave;
   let o = new T.Mesh(g, grass);
-  o.name = "ground";o.renderOrder=1; // after what stands on it, so that nothing hidden is painted
+  o.name = "ground";
   if(size===100&&depth===100&&n%4===0)o.userData.side=n;
   o.receiveShadow = true;
   scene.add(o);
