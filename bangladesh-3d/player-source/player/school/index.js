@@ -28,6 +28,7 @@ import {toys} from './toys.js'
 import {outfit} from './clothes.js'
 import {nature,temper} from './nature.js'
 import {traffic} from './traffic.js'
+import {pass} from './pass.js'
 import {televisions,enrol,plant,school,locate,find,at,clock,bangla,DAY,T as TIME,SCHOOL} from './plan.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,Y=new V(0,1,0),{sin,cos,abs,min,max,hypot,atan2,PI,floor}=Math
 const diff=(a,b)=>atan2(sin(a-b),cos(a-b)),FOLDER='./characters/school/'
@@ -109,6 +110,29 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   const T1=t-p.lag,i=p.hint=find(p.legs,max(0,T1),p.hint),g=p.legs[i];p.leg=g;p.T=T1
   locate(g,T1,p.o,p.rick&&(g.k==='aboard'||g.climb)?carrier(p.rick):null);return g
  }
+ // Those on wheels look where they go (pass.js).
+ const about_=[]
+ function wheel(p,dt){
+  if(p.held>6){p.loose=clockTime+2.5+p.a.i%3;p.held=0}
+  const loose=p.loose>clockTime;about_.length=0
+  const y=p.ground??me.y,add=(x,z,r,vx=0,vz=0,him=false)=>{if(hypot(x-p.px,z-p.pz)<15)about_.push({x,z,r,vx,vz,him,still:hypot(vx,vz)<.3})}
+  const cx=floor(p.px/2),cz=floor(p.pz/2);if(!loose)for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++)for(const q of grid.get((cx+i)*8192+cz+j)||[]){
+   if(q===p||q===p.rick||q.rider===p||abs((q.ground??y)-y)>1||q.px!==q.px)continue
+   const v=q.stop||q.act?.still||q.leg.k!=='move'?0:q.o.v||0,fx=sin(q.yaw||0),fz=cos(q.yaw||0),big=!!q.rider,wh=q.leg.clip==='ride'
+   // A cycle and a rickshaw are longer than they are wide.
+   if(wh||big)for(const e of big?[.45,-.35,-1]:[.5,-.4])add(q.px+e*fx,q.pz+e*fz,big?.55:.25,v*fx,v*fz)
+   else add(q.px,q.pz,.24,v*fx,v*fz)
+  }
+  const him=me.on&&abs(me.y-y)<1.2;if(him&&!me.wheels)add(me.x,me.z,me.wide,me.speed>.5?me.vx:0,me.speed>.5?me.vz:0,true)
+  const cars=ph.danger.list.filter(c=>abs(c.y-y)<1.6&&hypot(c.x-p.px,c.z-p.pz)<16)
+  // What of his stands about and is in no list of vehicles that move.
+  for(const o of lanes.things())if(!cars.some(c=>hypot(c.x-o.x,c.z-o.z)<1))add(o.x,o.z,.7)
+  const act=pass(p,dt,about_,cars),stop=act.stop||p.halt>clockTime||!!p.bumped;p.bumped=false
+  if(act.him&&(act.stop||act.slow<.7)){p.wait+=dt;if(p.wait>.6)mind.blocked(p)}else if(!act.him)p.wait=max(0,p.wait-dt*.5)
+  if(stop)p.veer=T.MathUtils.damp(p.veer||0,0,5,dt)
+  p.held=stop?p.held+dt:max(0,p.held-dt*2);p.stop=stop
+  if(stop)p.lag+=dt;else if(act.slow<1)p.lag+=dt*(1-act.slow);else if(p.lag>0)p.lag=max(0,p.lag-dt*.32)
+ }
  // Blocked by him, by another in front, or free to go?
  function heed(p,dt,near){
   const o=p.o,g=p.leg,wheels=g.clip==='ride',fx=sin(o.yaw),fz=cos(o.yaw),tight=o.y===o.y
@@ -118,10 +142,13 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   if(p.yield&&p.yield.until>clockTime&&!(p.halt>clockTime)){
    const y=p.yield,lim=T.MathUtils.clamp(y.side,-3.4,3.4);if(!y.cross){
     // Wheels do not go sideways: he steers over while they roll.
-    const most=(.3+.6*max(o.v||0,2))*dt,d=T.MathUtils.clamp(lim-p.side,-most,most);p.side=p.aside=p.side+d;p.stop=abs(lim-p.side)<.3
-    p.veer=T.MathUtils.damp(p.veer||0,p.stop?0:T.MathUtils.clamp(atan2(d/dt,max(o.v||0,2)),-.55,.55),7,dt);if(p.stop)p.lag+=dt}
+    const most=(.15+.5*(o.v||0))*dt,d=T.MathUtils.clamp(lim-p.side,-most,most);p.side=p.aside=p.side+d;p.stop=abs(lim-p.side)<.3
+    p.veer=T.MathUtils.damp(p.veer||0,p.stop?0:T.MathUtils.clamp(atan2(d/dt,max(o.v||0,.6)),-.55,.55),12,dt);if(p.stop)p.lag+=dt}
+   p.way=null
    return
   }
+  if(wheels&&near&&g.k==='move'&&g.path)return wheel(p,dt)
+  p.way=null
   if(p.veer)p.veer=abs(p.veer)<.004?0:T.MathUtils.damp(p.veer,0,5,dt)
   // Two on cycles in one place would each wait for the other for ever, and all
   // the rest behind them: after a while one simply rides on.
@@ -371,12 +398,12 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   for(const p of out.guests)if(p.px===p.px&&p.px!==undefined&&far(p))order.push(p)
   order.sort((a,b)=>a.dist-b.dist);let near=0
   for(const p of order)if(p.clip==='eat'&&p.dist<45)snack(p)
-  for(const p of order){if(!p.a.teacher&&!p.a.seller&&!p.stray&&near<limits.near&&p.dist<limits.close&&figure(p)){near++;continue}paint(p)}
+  for(const p of order){if(p.rick?.lost&&p.leg?.k==='aboard'&&smother(p.rick))continue;if(!p.a.teacher&&!p.a.seller&&!p.stray&&near<limits.near&&p.dist<limits.close&&figure(p)){near++;continue}paint(p)}
   for(const [a,g] of figures)if(g.used!==clockTime){g.c.model.visible=false;if(figures.size>limits.near+8||clockTime-g.used>25){g.c.dispose();figures.delete(a)}}
   for(const k of out.ricks){
    if(k.dist>limits.far||k.taken)continue;ball.center.set(k.px,k.py+.9,k.pz);ball.radius=2;const vis=frustum.intersectsSphere(ball);ball.radius=1.4;if(!vis)continue
    // The lens is in under the hood, or the hood stands between it and him.
-   if(!s.visit&&!s.drive&&smother(k))continue
+   if(k.lost=!s.visit&&!s.drive&&smother(k))continue
    machine('rick',k.px,k.py,k.pz,k.yaw,1,k.roll,k.dist<(tier?14:8)?0:1,k.clip==='ride'?k.phase*2*PI:.9,k.a.i*7%BOARDS,lanes.tilted(k));if(!k.gone&&!k.stray)paint(k)
   }
   playthings();draw.end();out.guise?.end();out.near=near;out.drawn=order.length
@@ -426,7 +453,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
    if(!(p.rick&&(g.k==='aboard'||g.climb))&&!p.act&&!p.taken)heed(p,dt,p.near&&!jump)
    if(p.stop)locate(g,t-p.lag,o,null)
    // The step aside itself takes time, also round corners.
-   {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),k=jump||p.dist>90?1:min(1,(p.yield?.until>clockTime?3.2:2.2)*dt/(l||1));p.offX+=u*k;p.offZ+=w*k}
+   {const u=cos(o.yaw)*p.side-p.offX,w=-sin(o.yaw)*p.side-p.offZ,l=hypot(u,w),rolls=g.clip==='ride'&&g.k==='move'&&p.near,k=jump||p.dist>90?1:min(1,(rolls?p.stop?0:.45*(o.v||0)*dt+abs(p.side-(p.sideWas??p.side)):(p.yield?.until>clockTime?3.2:2.2)*dt)/(l||1));p.sideWas=p.side;p.offX+=u*k;p.offZ+=w*k}
    let x=o.x+p.offX,z=o.z+p.offZ,yaw=o.yaw+(p.veer||0)
    const acted=!!p.actor;p.actor=g.set?(!(p.dist>limits.far+30)||p.dist===undefined?pose(g.set,g.n,t,ground,p.mime??={},p.k):null):g.k==='game'?(g.game==='ball'?match?.men[g.n]:tag?.kids[g.n]):null
    p.wet=!!g.set&&p.actor?.y!==undefined
@@ -443,7 +470,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
     if(cyc){
      // The nearest point of the machine to him, and out to the side from there.
      const ax=x+u*sin(yaw)-me.x,az=z+u*cos(yaw)-me.z,lat=ax*cos(yaw)-az*sin(yaw),fwd=ax*sin(yaw)+az*cos(yaw),need=me.wheels?.85:.46,d=hypot(ax,az)
-     if(d<need&&(!me.wheels||me.speed>.3)){
+     if(d<need&&!me.wheels){if(u>-.3)p.bumped=true;p.shy=T.MathUtils.damp(p.shy||0,0,1.6,dt)}
+     else if(d<need&&me.speed>.3){
       const side=abs(lat)>.03?Math.sign(lat):p.side>=0?1:-1,q=Math.sqrt(max(0,need*need-fwd*fwd))-abs(lat)
       p.shy=T.MathUtils.damp(p.shy||0,side*(abs(p.shy||0)+max(0,q)),12,dt);if(abs(lat)<.34&&u>.5)p.bumped=true
      }else p.shy=T.MathUtils.damp(p.shy||0,0,d<1.4?0:1.6,dt)

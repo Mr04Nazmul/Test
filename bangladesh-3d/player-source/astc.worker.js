@@ -51,10 +51,16 @@ export function pack(rgba,w,h,{flip,srgb}){
   return {data,width:w,height:h}
  })
 }
+// An iPhone short of memory for canvases gives an empty one without a word. Packed
+// like that, leaves and grass are gone and bark is black: it is never let through.
+export const empty=d=>{for(let i=0;i<d.length;i+=4)if(d[i+3]&&(d[i]||d[i+1]||d[i+2]))return false;return true}
+// One canvas for all of them: each new one counts until somebody clears up.
+let c=null,x=null
 if(typeof self!=='undefined'&&typeof document==='undefined'&&self.postMessage)self.onmessage=({data:{id,bitmap,w,h,flip,srgb}})=>{
  try{
-  const c=new OffscreenCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bitmap,0,0,w,h);bitmap.close()
-  const mips=pack(x.getImageData(0,0,w,h).data,w,h,{flip,srgb});c.width=c.height=1
+  if(!c){c=new OffscreenCanvas(w,h);x=c.getContext('2d',{willReadFrequently:true})}else{c.width=w;c.height=h}x.imageSmoothingQuality='high';x.drawImage(bitmap,0,0,w,h);bitmap.close()
+  const seen=x.getImageData(0,0,w,h).data;c.width=c.height=1;if(empty(seen)){c=x=null;throw Error('empty')}
+  const mips=pack(seen,w,h,{flip,srgb})
   self.postMessage({id,mips},mips.map(m=>m.data.buffer))
  }catch(e){self.postMessage({id,error:String(e)})}
 }

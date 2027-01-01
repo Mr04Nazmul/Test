@@ -36,7 +36,9 @@ export function awake() {
 }
 
 // ---- pictures packed for the graphics chip (astc.worker.js) --------------------
-let hands = null, asked = 0;
+let hands = null, asked = 0, resting = 0;
+/** How often a picture came back empty, and how many are shown unpacked for it. */
+export const lost = { empty: 0, plain: 0 };
 const queue = [], waiting = new Map();
 /** Can this phone do it? Asked once, before any picture is drawn. */
 export function chip(renderer) {
@@ -44,8 +46,8 @@ export function chip(renderer) {
     if (!phone || !renderer.extensions.has("WEBGL_compressed_texture_astc") || typeof OffscreenCanvas === "undefined" || !window.createImageBitmap || !new OffscreenCanvas(1, 1).getContext("2d")) return;
     hands = Array.from({ length: Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, () => {
       const w = new Worker(new URL("./astc.worker.js", import.meta.url), { type: "module" }), h = { w, job: null };
-      w.onmessage = ({ data }) => { const j = h.job; h.job = null; if (data.error) plainly(j); else packedAs(j, data.mips); next(); };
-      w.onerror = () => { const j = h.job; hands = hands.filter((o) => o !== h); w.terminate(); if (j) plainly(j); if (!hands.length) { hands = null; queue.splice(0).forEach(plainly); } else next(); };
+      w.onmessage = ({ data }) => { const j = h.job; h.job = null; if (data.error) failed(j, data.error); else packedAs(j, data.mips); next(); };
+      w.onerror = () => { const j = h.job; hands = hands.filter((o) => o !== h); w.terminate(); if (j) failed(j, "worker"); if (!hands.length) { hands = null; queue.splice(0).forEach(plainly); } else next(); };
       return h;
     });
   } catch { hands = null; }
@@ -54,15 +56,31 @@ function next() {
   for (const h of hands || []) {
     if (h.job || !queue.length) continue;
     const j = (h.job = queue.shift());
-    createImageBitmap(j.image).then((bitmap) => h.w.postMessage({ id: ++asked, bitmap, w: j.w, h: j.h, flip: j.t.flipY, srgb: j.t.colorSpace === T.SRGBColorSpace }, [bitmap]))
-      .catch(() => { h.job = null; plainly(j); next(); });
+    createImageBitmap(j.image).then((bitmap) => h.w.postMessage({ id: ++asked, bitmap, w: j.w, h: j.h, flip: j.flip ??= j.t.flipY, srgb: j.t.colorSpace === T.SRGBColorSpace }, [bitmap]))
+      .catch((e) => { h.job = null; failed(j, String(e)); next(); });
   }
 }
 /** All that has been asked for so far is packed. */
-export const packing = () => hands ? queue.length + hands.filter((h) => h.job).length : 0;
+export const packing = () => hands ? resting + queue.length + hands.filter((h) => h.job).length : 0;
 export const settled = async () => { while (packing()) await new Promise((r) => setTimeout(r, 60)); };
 const users = (j) => j.source.users ?? [j.t];
-function plainly(j) { for (const t of users(j)) t.dispose(); j.source.data = j.image; for (const t of users(j)) t.needsUpdate = true; }
+// It is tried again a little later, when there may be room. If that does not help
+// the picture is shown as it came, which needs no canvas at all.
+function failed(j, why) {
+  lost.empty++; j.tries = (j.tries || 0) + 1;
+  if (hands && j.tries < 4) { resting++; setTimeout(() => { resting--; queue.push(j); if (hands) next(); else queue.splice(0).forEach(plainly); }, 250 * j.tries ** 2); return; }
+  console.warn("Picture not packed", why); plainly(j);
+}
+function plainly(j) {
+  const all = [...users(j)]; lost.plain++;
+  for (const t of all) t.dispose();
+  j.source.data = j.image; j.source.packed = null;
+  for (const t of all) {
+    // It may have been a packed one before.
+    if (t.isCompressedTexture) { t.isCompressedTexture = false; t.mipmaps = []; t.format = T.RGBAFormat; t.generateMipmaps = true; t.flipY = j.flip ?? true; }
+    t.onUpdate = null; t.needsUpdate = true;
+  }
+}
 // Once it is on the chip nobody needs the packed picture here. Should it be asked for
 // again after all, there is plain grey for a moment, and it is fetched and packed anew.
 const GREY = [0xfc, 0xfd, 255, 255, 255, 255, 255, 255, 0, 64, 0, 64, 0, 56, 255, 255];
@@ -72,7 +90,7 @@ function letGo(j, mips) {
   const plain = (n) => { const d = new Uint8Array(n); for (let i = 0; i < n; i += 16) d.set(GREY, i); return d; };
   Object.defineProperty(mips, "used", { value: () => { clearTimeout(timer); timer = setTimeout(() => {
     for (const m of mips) { const n = m.data.length; Object.defineProperty(m, "data", { configurable: true, get() {
-      if (!again && hands) { again = true; const image = new Image(); image.onload = () => { queue.unshift({ ...j, image }); next(); }; image.src = url; }
+      if (!again && hands) { again = true; const image = new Image(); image.onload = () => { queue.unshift({ ...j, image, tries: 0 }); next(); }; image.onerror = () => { setTimeout(() => { image.src = url; }, 3000); }; image.src = url; }
       return plain(n);
     } }); }
   }, 12000); } });
@@ -80,6 +98,8 @@ function letGo(j, mips) {
 function packedAs(j, mips) {
   const all = [...users(j)];
   for (const t of all) t.dispose();
+  // What stood in for it takes no room any more.
+  const { stand: small } = j.source; if (small?.getContext) small.width = small.height = 1;
   j.source.data = { width: j.w, height: j.h }; j.source.stand = null; if (!j.once) j.source.packed = mips;
   if (!j.once) letGo(j, mips);
   for (const t of all) {
@@ -91,7 +111,10 @@ function packedAs(j, mips) {
 // Until it is packed a small copy stands in.
 function stand(image, w, h) {
   const k = Math.min(1, 256 / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-  c.getContext("2d").drawImage(image, 0, 0, c.width, c.height); return c;
+  const x = c.getContext("2d", { willReadFrequently: true }); if (!x) return image; x.drawImage(image, 0, 0, c.width, c.height);
+  // Empty: then rather the large one.
+  const d = x.getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && (d[i] || d[i + 1] || d[i + 2])) return c;
+  lost.empty++; return image;
 }
 if (phone) {
   const load = T.TextureLoader.prototype.load;
@@ -197,7 +220,7 @@ function fit(t, most) {
       asked = true; const k = most / Math.max(data.naturalWidth, data.naturalHeight);
       if (k < 1) {
         const c = document.createElement("canvas"); c.width = Math.round(data.naturalWidth * k); c.height = Math.round(data.naturalHeight * k);
-        c.getContext("2d").drawImage(data, 0, 0, c.width, c.height); data = c;
+        const x = c.getContext("2d"); if (x) { x.drawImage(data, 0, 0, c.width, c.height); const p = x.getImageData(c.width >> 1, c.height >> 1, 1, 1).data, q = x.getImageData(c.width >> 2, c.height >> 2, 1, 1).data; if (p[3] || q[3]) data = c; else lost.empty++; }
       }
     }
     return data;

@@ -1,4 +1,4 @@
-import {sound,refused} from './sound.js';import {phone,chip,lighten,awake,tight,settled,packing} from "./lean.js";
+import {sound,refused} from './sound.js';import { lost,phone,chip,lighten,awake,tight,settled,packing} from "./lean.js";
 import { wholes } from "./transport/whole.js";
 import {second,asset} from './cast.js'
 import './film.js'
@@ -611,7 +611,7 @@ function sampleDisplay(ms){
  const span=ms-lastDisplay
  if(span<1000)return
  const stats=document.querySelector('#game .stats')
- if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height+(tight?' · হালকা '+tight:'')+' · '+quality[q]+(load?' −'+load:'')+(refused.length?' · '+refused[0]:'')
+ if(stats)stats.textContent=(1000*displayFrames/span).toFixed(1)+' FPS · '+canvas.width+'×'+canvas.height+(tight?' · হালকা '+tight:'')+' · '+quality[q]+(load?' −'+load:'')+(lost.empty?' · ছবি '+lost.empty+'/'+lost.plain:'')+(refused.length?' · '+refused[0]:'')
  displayFrames=0;lastDisplay=ms
 }
 // A fault in one step must not leave a frozen picture. Most pass with the step;
