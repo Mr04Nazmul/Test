@@ -4,8 +4,9 @@ import {mire} from './mire.js'
 import {TOP,PEAK,SHED,offWalk,open as teaOpen,ROW,LANE} from './teapath.js'
 import {roads,bridges,fields,sites as plots,line,LIMIT} from './land.js'
 import {grasses} from "./delta.js"
-import {maath,NEAR,dwindle,turf,agacha,kochugach,bichuti,fuljhar,jhorapata} from "./flora.js"
+import {maath,NEAR,dwindle,AFAR,afarM,clump,vergeSquares,turf,agacha,kochugach,bichuti,fuljhar,jhorapata} from "./flora.js"
 import grove from "./grove.js"
+import {glance} from './sight.js'
 import {bent,middle,press,presses,trodden,aside,wader} from './real.js'
 import * as T from 'three'
 import layout from './layout.json' with {type:'json'}
@@ -114,6 +115,55 @@ export function spread(x,z){
  for(const i of new Set([-1.25,1.25].map(d=>Math.floor((x+d)/8))))for(const j of new Set([-1.25,1.25].map(d=>Math.floor((z+d)/8)))){const l=bare.get(i+'/'+j)||bare.set(i+'/'+j,[]).get(i+'/'+j);l.push([x,z])
   for(const [key,parts] of tiles)if(key.startsWith(i+'/'+j+'/'))for(const o of parts){const e=o.instanceMatrix.array;let n=0;for(let q=0;q<e.length;q+=16)if(hypot(e[q+12]-x,e[q+14]-z)<1.25){e.fill(0,q,q+11);n++}if(n)o.instanceMatrix.needsUpdate=true}}
 }
+// ---- grass seen from afar -------------------------------------------------------
+//
+// The tufts reach some twenty metres on a phone; beyond them the land used to lie
+// bare until he came. Now wide clumps stand wherever grass grows, out to where the
+// haze takes over, from the first picture on. They are found a plot at a time, always
+// beyond the edge of what is shown.
+const REACH=[95,115,130,150,170],found=new Map(),look=glance(20),ball=new T.Sphere(new T.Vector3(),7),turnUp=new T.Matrix4(),hue=new T.Color()
+let far=null,farAll=false,farX=1e9,farZ=1e9,ring=[],roadside=[]
+function plot(i,j,height,bank){
+ const X=i*8+4,Z=j*8+4,out=[];if(abs(X)>LIMIT||abs(Z)>LIMIT)return out
+ const free=clearance(X,Z);let seed=(i*19349663^j*83492791)^977
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ for(let k=0;k<110;k++){
+  const u=X-4+rand()*8,v=Z-4+rand()*8,a=rand(),b=rand(),c=rand(),e=rand()
+  const wild=.5+.27*sin(u*.41+1.7*sin(v*.23))+.23*sin(v*.67-u*.19+sin(u*.9)),inside=min(1,max(0,(wild-.38)/.34)),thick=inside*inside*(3-2*inside)
+  if(a>SPARSE*(.28+1.82*thick)*.84||!free(u,v)||bareAt(u,v)||barren(u,v)||matted(u,v))continue
+  const h=height(u,v);if(h<.3||bank(u,v)<1.5||abs(u-102)<7.7&&v>77.8&&v<96.6||fields.some(([a,b,c,d])=>u>a&&u<c&&v>b&&v<d)||h>2.6&&tea(u,v)||offWalk(u,v)<1.4||mire(u,v)>.5||u>83&&u<134&&v>-223&&v<-213.4)continue
+  const r=(.8+.5*b)*(.72+.34*thick),y=r*(.70+.85*wild*wild+.3*c)*.9
+  spotF.position.set(u,h-.03,v);spotF.rotation.y=e*6.28;spotF.scale.set(r,y,r);spotF.updateMatrix()
+  out.push([spotF.matrix.clone(),.88+.50*c,.95+.32*c,.66+.2*c,b])
+ }
+ return out
+}
+const spotF=new T.Object3D()
+export function farGrass(scene,cam,q,height,bank){
+ if(!clump)return
+ if(!far){far=new T.InstancedMesh(clump,afarM,9000);far.name='Afar ghash';far.count=0;far.frustumCulled=false;far.receiveShadow=true;far.userData.preserve=true;far.setColorAt(0,hue.setRGB(1,1,1));far.instanceMatrix.setUsage(T.DynamicDrawUsage);far.instanceColor.setUsage(T.DynamicDrawUsage);scene.add(far);look.soon()}
+ const p=cam.position,R=REACH[q];if(p.y>60){far.visible=false;farX=1e9;return}
+ const jump=hypot(p.x-farX,p.z-farZ)
+ if(jump>6||!farAll){
+  // After a jump all at once; while he walks, some plots in each frame.
+  let left=jump>60?1e9:5;farAll=true;farX=p.x;farZ=p.z;AFAR.value=R;ring=[]
+  const E=R+10;for(let i=Math.floor((p.x-E)/8);i<=Math.floor((p.x+E)/8);i++)for(let j=Math.floor((p.z-E)/8);j<=Math.floor((p.z+E)/8);j++){
+   const d=hypot(i*8+4-p.x,j*8+4-p.z);if(d>E)continue
+   const key=i*4096+j;let l=found.get(key);if(!l){if(left--<=0){farAll=false;continue}found.set(key,l=plot(i,j,height,bank))}
+   if(l.length)ring.push([i*8+4,j*8+4,l])
+  }
+  const v=vergeSquares(p,E,jump>60?1e9:2);roadside=v.out;if(!v.all)farAll=false
+  if(found.size>2600)for(const k of found.keys()){const i=Math.round(k/4096),j=k-i*4096;if(hypot(i*8-p.x,j*8-p.z)>R*2)found.delete(k)}
+  look.soon()
+ }
+ if(!look.ask(cam,q))return
+ const at=far.instanceMatrix.array,tint=far.instanceColor.array;let n=0
+ const put=(m,r,g,b)=>{m.toArray(at,n*16);tint[n*3]=r;tint[n*3+1]=g;tint[n*3+2]=b;n++}
+ for(const [x,z,l] of ring){const d=hypot(x-p.x,z-p.z);ball.center.set(x,height(x,z),z);ball.radius=7;if(!look.frustum.intersectsSphere(ball))continue;const most=d>75?.34:d>45?.62:1;for(const e of l)if(e[4]<most&&n<9000)put(e[0],e[1],e[2],e[3])}
+ for(const s of roadside){const d=hypot(s.x-p.x,s.z-p.z);ball.center.set(s.x,2,s.z);ball.radius=17;if(!look.frustum.intersectsSphere(ball))continue;const step=d>70?6:d>40?4:3,l=s.sown.grass;for(let k=0;k<l.length&&n<9000;k+=step)put(turnUp.copy(l[k][2]).scale(wide),l[k][3].r,l[k][3].g,l[k][3].b)}
+ far.count=n;far.visible=n>0;far.instanceMatrix.clearUpdateRanges();far.instanceMatrix.addUpdateRange(0,n*16);far.instanceColor.clearUpdateRanges();far.instanceColor.addUpdateRange(0,n*3);far.instanceMatrix.needsUpdate=far.instanceColor.needsUpdate=true
+}
+const wide=new T.Vector3(1.15,1.5,1.15)
 export function meadow(scene,cam,q,time,height,bank,grade=q){
  if(!ready){
   ready=true
@@ -124,7 +174,7 @@ export function meadow(scene,cam,q,time,height,bank,grade=q){
    `+dwindle()+airStalk(.95,2.4)+trodden+aside)
   }
  }
- const {x,y,z}=cam.position,range=[15,20,26,32,38][q],wanted=new Set(),all=!tiles.size||hypot(x-lastX,z-lastZ)>7
+ const {x,y,z}=cam.position,range=[18,24,29,34,38][q],wanted=new Set(),all=!tiles.size||hypot(x-lastX,z-lastZ)>7
  // Stable seeded prefixes. Thin individual instances instead of swapping a tile.
  function densityAt(parts,d){
   for(const o of parts){

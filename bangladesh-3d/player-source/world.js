@@ -5,7 +5,7 @@ import {airUniforms,airCode,airFrond} from './wind.js'
 import trees,{yards} from "./grove.js"
 import {banks,showBanks} from './riparian.js'
 import {plants,canopy} from './botany.js'
-import {rise,meadow,tea,clearance} from './nature.js'
+import {rise,meadow,farGrass,tea,clearance} from './nature.js'
 import {verges,streamVerges} from './flora.js'
 import {worn} from './worn.js'
 import {districts,streamDistricts} from './districts.js'
@@ -427,7 +427,7 @@ const here=new T.Vector3(1e9,0,0);let turn=0,graded=-1
 export function stream(cam,q,grade=q){
  const all=here.distanceToSquared(cam.position)>16||graded!==q;turn=(turn+1)%5
  if(all||!turn){here.copy(cam.position);graded=q}
- meadow(scene,cam,q,time,height,bank,grade);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamStructures(cam,q,scene);streamMalpatra(cam,q)
+ meadow(scene,cam,q,time,height,bank,grade);farGrass(scene,cam,q,height,bank);streamDistricts(cam,q);streamForest(cam,q);streamTea(cam,q);streamStructures(cam,q,scene);streamMalpatra(cam,q)
  if(all||turn===1){showBanks(cam.position,q);streamHouse(cam,q);manageMarket(cam,q)}
  if(all||turn===2){gardenVisibility(cam,q);streamGram(cam,q,night);streamVerges(cam,q)}
  if(!all&&turn!==3)return

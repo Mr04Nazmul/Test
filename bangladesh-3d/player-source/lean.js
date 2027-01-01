@@ -125,7 +125,9 @@ const FIXED = /^(ground|road|horizon|Chairman’s house|Lookout|Tea garden|New n
 export function lighten(scene) {
   if (!phone) return;
   const made = new Map(), gone = function () { this.array = new this.array.constructor(0); };
-  const less = (name, a) => {
+  // The ground leaves the chip when he is far off and comes back with him (world.js):
+  // it must keep what it is drawn from. Emptied, it came back as nothing at all.
+  const less = (name, a, keep) => {
     if (made.has(a)) return made.get(a);
     let b = a;
     if (a.isBufferAttribute && !a.isInstancedBufferAttribute && a.usage === T.StaticDrawUsage && a.array instanceof Float32Array && a.itemSize === 3) {
@@ -133,13 +135,13 @@ export function lighten(scene) {
       if (name === "normal") { const d = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, s[i * 3 + k])) * 127); b = new T.BufferAttribute(d, 4, true); }
       else if (name === "color") { let most = 0; for (const v of s) if (v > most) most = v; if (most <= 1.0001) { const d = new Uint16Array(n * 3); for (let i = 0; i < d.length; i++) d[i] = Math.round(Math.max(0, Math.min(1, s[i])) * 65535); b = new T.BufferAttribute(d, 3, true); } }
     }
-    if (b.isBufferAttribute && b.usage === T.StaticDrawUsage) b.onUpload(gone);
+    if (!keep && b.isBufferAttribute && b.usage === T.StaticDrawUsage) b.onUpload(gone);
     made.set(a, b); return b;
   };
   for (const top of scene.children) if (FIXED.test(top.name)) top.traverse((o) => {
     const g = o.geometry; if (!o.isMesh || o.isSkinnedMesh || !g || Object.keys(g.morphAttributes).length) return;
     g.boundingSphere ?? g.computeBoundingSphere();
-    for (const n of ["normal", "color", "uv"]) if (g.attributes[n]) g.attributes[n] = less(n, g.attributes[n]);
+    for (const n of ["normal", "color", "uv"]) if (g.attributes[n]) g.attributes[n] = less(n, g.attributes[n], o.name === "ground" || o.name === "horizon");
   });
 }
 

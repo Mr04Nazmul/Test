@@ -54,6 +54,8 @@ const plainWind=airStalk(.17,1.4)+trodden+aside
 const AG={bichuti:[0,0,512,512],fuljhar:[512,0,512,512],kochu:[1024,0,512,512],kochuTola:[1536,0,512,512],ghash:[0,512,512,512],tola:[512,512,512,512],pata:[1024,512,512,512],patla:[1536,512,512,512]}
 export const agacha=here?green(plainWind,false,load('agacha.webp')):null
 export const NEAR={value:18},maath=here?green(plainWind,false,agacha.map,NEAR):null
+// Seen from afar: a wide clump for many tufts. Near by it gives way to them.
+export const AFAR={value:110},afarM=here?green(`{float d_=distance(cameraPosition.xz,instanceMatrix[3].xz);transformed*=smoothstep(6.,15.,d_);}`+plainWind,false,agacha.map,AFAR,.72):null
 const SHORT={value:24},MID={value:40},LONG={value:56},vergeM=here?green(plainWind,false,agacha.map,SHORT):null,jhopM=here?green(plainWind,false,dal,MID,.8,'leaf'):null,bonM=here?green(plainWind,false,dal,LONG,.97,'leaf'):null,herbM=here?green(plainWind,false,sheet,MID,.7):null
 export const leaves=here?green(airTree(.05),true):null,herb=here?green(plainWind):null,dalpata=here?green(airTree(.05),true,dal):null,lota=here?green(plainWind,false,dal):null
 // Bamboo fences: the same sheet, but they stand still.
@@ -268,7 +270,7 @@ const cross=(n,w,h,t,lean=0)=>{const m=mesh();for(let i=0;i<n;i++){const a=i/n*P
 // Little pieces strewn over a patch, so that no tuft is a star from above.
 // Loose blades stand out of it and beyond its edge, each bowed its own way: no
 // carpet with a rim, but grass that thins out into bare earth.
-const patch=(n,R,w,h,seed=5,loose=22)=>{const r=chance(seed),m=mesh(),card=(c,S,F,y0,y1,t,N,k0,k1,f,foot=1)=>{const ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const g=j?1:foot;ids.push(m.add(c.clone().addScaledVector(S,q*g).addScaledVector(F,j).add(new V(0,j?y1:y0,0)),N,at(t,.5+(q<0?f-.5:.5-f)*g,1-j*.97),j?k1:k0))}m.quad(...ids)}
+const patch=(n,R,w,h,seed=5,loose=14)=>{const r=chance(seed),m=mesh(),card=(c,S,F,y0,y1,t,N,k0,k1,f,foot=1)=>{const ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]]){const g=j?1:foot;ids.push(m.add(c.clone().addScaledVector(S,q*g).addScaledVector(F,j).add(new V(0,j?y1:y0,0)),N,at(t,.5+(q<0?f-.5:.5-f)*g,1-j*.97),j?k1:k0))}m.quad(...ids)}
  // A tuft grows out of a narrow foot; a wide one would end in a straight cut on the earth.
  for(let i=0;i<n;i++){const b=i*2.4+.5,d=R*Math.sqrt((i+.5)/n)*.9,k=.65+.7*r(),a=r()*6.28,t=.85+.3*r();card(new V(cos(b)*d,0,sin(b)*d),new V(cos(a),0,sin(a)).multiplyScalar(w*k*.5),new V(-sin(a),0,cos(a)).multiplyScalar(h*(r()-.5)*.3),-.02,h*k,AG.ghash,new V(0,1,0),.55*t,1.1*t,r()<.5?1:0,.34)}
  for(let i=0;i<loose;i++){const b=i*2.39996,d=R*(.25+1.15*Math.sqrt((i+.5)/loose)),a=b+1.3*(r()-.5),l=h*(.42+.62*r()),o=l*(.25+.6*r()),e=.0032+.0026*r(),k=.8+.4*r(),X=cos(b)*d,Z=sin(b)*d,u=.42+.12*r(),v=.80+.08*r()
@@ -276,6 +278,7 @@ const patch=(n,R,w,h,seed=5,loose=22)=>{const r=chance(seed),m=mesh(),card=(c,S,
   m.quad(row[0][0],row[0][1],row[1][1],row[1][0]);m.quad(row[1][0],row[1][1],row[2][1],row[2][0])}
  // From above one looks down on the blades, not on the edges of cards.
  for(let i=0;i<1;i++){const a=r()*6.28,b=i*3.14+r(),q=R*(.68+.2*i),S=new V(cos(a),0,sin(a)).multiplyScalar(q),F=new V(-sin(a),0,cos(a)).multiplyScalar(q*2),c=new V(cos(b)*R*.35,0,sin(b)*R*.35).addScaledVector(F,-.5);card(c,S,F,h*(.10+.12*i),h*(.16+.05*i),AG.tola,new V(0,1,0),.92,.92,0)}return m.done()}
+export const clump=here?patch(3,.85,.95,.30,11,0):null
 export const turf=here?patch(7,.40,.38,.24):null
 // Weeds: three cards from the side and, for the broad-leaved ones, one from above.
 const weed=(side,w,h,top)=>{const m=mesh();for(let i=0;i<3;i++){const a=i*1.047+.3,S=new V(cos(a),0,sin(a)).multiplyScalar(w/2),F=new V(-sin(a),0,cos(a)).multiplyScalar(.12*h*(i-1)),ids=[];for(const [q,j] of [[-1,0],[1,0],[1,1],[-1,1]])ids.push(m.add(S.clone().multiplyScalar(q).addScaledVector(F,j).add(new V(0,j*h-.03,0)),new V(0,1,0),at(side,i%2?.5+q*.5:.5-q*.5,1-j*.98),j?1.1:.5));m.quad(...ids)}
@@ -303,7 +306,7 @@ function pana(){const r=chance(19),m=mesh();for(let i=0;i<15;i++){const a=i*2.39
 // Kans grass (কাশফুল): long bent blades and pale plumes, on the banks of rivers.
 function kash(){const r=chance(41),m=mesh();for(let i=0;i<11;i++){const a=i*2.39996,h=.9+.8*r(),b=.35+.5*r(),S=new V(-sin(a),0,cos(a)),P=[];for(let j=0;j<4;j++){const t=j/3;P.push(new V(cos(a)*(.1+b*t*t),h*t*(1-.18*t),sin(a)*(.1+b*t*t)))}m.strip(P,()=>S,.34,TILE.grass,()=>new V(0,1,0),t=>.4+.6*t,0,[.95,.9,.55])}
  for(let i=0;i<8;i++){const a=i*2.39996+.7,h=1.7+.7*r(),b=.25+.35*r(),S=new V(-sin(a),0,cos(a)),at=t=>new V(cos(a)*(.05+b*t*t),h*t-.08*t*t,sin(a)*(.05+b*t*t));m.strip([at(0),at(.4),at(.75)],()=>S,.035,[1100,300,60,200],()=>new V(0,1,0),t=>.7+.3*t,0,[1.1,1.05,.7]);m.strip([at(.7),at(.8),at(.9),at(1).add(new V(cos(a)*.1,-.03,sin(a)*.1))],()=>S,.10,TILE.frond,()=>new V(0,1,0),()=>1.3,0,[2.0,1.42,2.6])}return m.done()}
-const SQ=20,REACH=[24,32,42,52,62],FAR=[56,78,104,134,164],squares=new Map(),beds={};let ask=null,wasAt=new V(1e9,0,0),wasQ=-1
+const SQ=20,REACH=[24,32,42,52,62],FAR=[64,92,112,138,164],squares=new Map(),beds={};let ask=null,wasAt=new V(1e9,0,0),wasQ=-1
 let thick=()=>true
 // The scrub round every pond. Near by it is bushes, from across the water their photograph.
 const belt=[];let dense=null
@@ -329,6 +332,13 @@ export function verges(scene,roads,line,test,shore=[],open=()=>false,ponds=[],gr
  for(const r of roads){if(r.width<2.3)continue;const p=line(r);let left=.4;for(let i=1;i<p.length;i++){const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,L=hypot(dx,dz);let d=left;for(;d<L;d+=.58){const X=x+dx*d/L,Z=z+dz*d/L,k=floor(X/SQ)*4096+floor(Z/SQ);(squares.get(k)||squares.set(k,{x:(floor(X/SQ)+.5)*SQ,z:(floor(Z/SQ)+.5)*SQ,at:[]}).get(k)).at.push(X,Z,dx/L,dz/L,r.width)}left=d-L}}
  for(const [k,g,n] of [['grass',patch(7,.46,.46,.48,9,12),8600],['kochu',kochugach,260],['ful',fuljhar,260],['jhop',jhop(14,.75,1.1,1.1),620],['bon',jhop(44,2.3,2.9,1.9),760],['pana',pana(),1500],['kash',kash(),520]]){const o=new T.InstancedMesh(g,k==='jhop'?jhopM:k==='bon'?bonM:k==='pana'||k==='kash'?herbM:vergeM,n);o.name='Verge '+k;o.count=0;o.frustumCulled=false;o.receiveShadow=true;o.setColorAt(0,new T.Color(1,1,1));o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);beds[k]=o}
  scrub(scene,ponds,ground)
+}
+// What grows by the roads round `p`, as far as `F`, for the grass seen from afar
+// (nature.js). Some squares at a time; says whether all is found out.
+export function vergeSquares(p,F,some=3){
+ const out=[];let all=true;if(!ask)return {out,all:false}
+ for(let i=floor((p.x-F)/SQ);i<=floor((p.x+F)/SQ);i++)for(let j=floor((p.z-F)/SQ);j<=floor((p.z+F)/SQ);j++){const s=squares.get(i*4096+j);if(!s||hypot(s.x-p.x,s.z-p.z)>F+14)continue;if(!s.sown){if(some--<=0){all=false;continue}s.sown=sow(s)}out.push(s)}
+ return {out,all}
 }
 const spot=new T.Object3D(),tone=new T.Color()
 function sow(s){ // what grows in one square is found out once, when he comes near
