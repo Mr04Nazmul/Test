@@ -36,6 +36,7 @@ function resident(a,s,ph){
  const id=a.acting?.id;if(id==='yawn'||a.living?.active==='Yawn')return ['yawn',1]
  if(id==='phone')return CALLS[a.i%4];if(id==='eat'||id==='tea')return ['kind',1];if(id==='smoke')return ['tired',.5]
  if(a.talk)return a.talk.who===s||!a.talk.who?.tone?['kind',1]:[MOOD[a.talk.who.tone]==='laugh'?'happy':'kind',.8]
+ if(a.man?.mien)return a.man.mien
  return a.joy>.75?['happy',.6]:QUIET[a.mood]||['calm',1]
 }
 // `a.lip` is his face. Called for every drawn frame.
@@ -50,7 +51,7 @@ export function showResident(a,s,ph,dt){
  const m=s.shows;if(m&&d<7&&f.answered!==m&&m.age>.7&&!a.angry&&!a.away&&!a.fall&&!a.strike&&ANSWER[m.name]){f.answered=m;f.flash(ANSWER[m.name],2.8,.85)}
  // Eyes on him, or on whom he talks with.
  const o=a.talk?.who,you=o&&o!==s&&o.model?.position
- f.look(n==='devout'?null:you?at.set(you.x,you.y+1.5,you.z):d<7?seen(s):null);f.tick(dt)
+ const e=a.man?.seen;f.look(n==='devout'?null:you?at.set(you.x,you.y+1.5,you.z):e?at.set(e.x,(e.y??p.y)+1.5,e.z):d<7&&!a.man?seen(s):null);f.tick(dt)
 }
 // ---- the many: school, fields, passengers --------------------------------------
 const BED=/lie|bed|sleep/,PRAY=/sujud|jalsa|qiyam|ruku|dua|mat|stand-pray|salam-/,PLAY=/cheer|toss|jump|hoop|kick|hurl|dive|flick|run/
@@ -70,6 +71,7 @@ function pupil(p,s){
  if(c==='scold')return ['angry',.8]
  const tone=p.lip>.01||p.feels>0?p.toned:null;if(tone&&MOOD[tone])return [MOOD[tone],.85]
  if(k==='greet'||k==='come'||c==='salam')return p.nature==='shy'?['shy',1]:['happy',.9]
+ if(p.man?.mien&&!PLAY.test(c))return p.man.mien
  if(PLAY.test(c))return i%4?['happy',1]:['laugh',.8]
  if(p.a.teacher&&!p.par)return p.nature==='strict'?['doubt',.6]:['kind',.7]
  if(c==='talk'||c==='chat')return i%3?['happy',.7]:['kind',1]
@@ -85,7 +87,7 @@ export function showPupil(p,s,dt){
  p.feels=max(0,(p.feels||0)-dt);const [n,k]=pupil(p,s);f.feel(n,k);f.value=p.lip||0;f.chew=/^(eat|meal|lunch|snack)/.test(p.clip||'')?1:0
  const m=s.shows;if(m&&p.dist<6&&f.answered!==m&&m.age>.7&&!p.act&&ANSWER[m.name]){f.answered=m;f.flash(ANSWER[m.name],2.8,.9)}
  // His eyes find the one who comes near, as far as they go without the head.
- if(p.px!==undefined&&p.dist<6&&n!=='devout'){let w=Math.atan2(s.p.x-p.px,s.p.z-p.pz)-(p.yaw||0)-(p.look||0)*.85;w=Math.atan2(sin(w),Math.cos(w));f.toward(abs(w)<1.2?max(-1,min(1,w*1.5)):null,p.a.student||p.a.kind&&!p.a.teacher&&!p.par?.35:0)}else f.toward(null)
+ const e=p.eyeing||(p.man?.at===null&&!p.gaze?null:s.p);if(e&&p.px!==undefined&&(p.eyeing||p.dist<6)&&n!=='devout'){let w=Math.atan2(e.x-p.px,e.z-p.pz)-(p.yaw||0)-(p.look||0)*.85;w=Math.atan2(sin(w),Math.cos(w));f.toward(abs(w)<1.2?max(-1,min(1,w*1.5)):null,p.a.student||p.a.kind&&!p.a.teacher&&!p.par?.35:0)}else f.toward(null)
  f.tick(dt);return p.pulls=f.pulls
 }
 export const line=(p,l,time_=3)=>{p.toned=moodIn(l);p.feels=time_}

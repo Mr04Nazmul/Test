@@ -215,7 +215,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   if(match){const b=match.ball,x=SCHOOL.x+b.x,z=SCHOOL.z+b.z;out.ball.visible=true;const y=level(x,z)+b.y;out.ball.position.set(x,y,z)
    const v=hypot(b.vx,b.vz);if(v>.02)out.ball.quaternion.premultiply(spin.setFromAxisAngle(axis.set(b.vz/v,0,-b.vx/v),v*dt/BALL))}else out.ball.visible=false
  }
- const spin=new Q(),axis=new V(),turnQ=new Q()
+ const spin=new Q(),axis=new V(),turnQ=new Q(),tipQ=new Q(),tipX=new V(1,0,0)
  // ---- bodies one can bump into ----------------------------------------------
  const HURT={hit:['উফ! লাগছে!','ও বাবা গো!'],sit:['আহ্‌! এইডা কী করলেন!','উফ! লাগছে!']}
  // As tall as they are, so that nobody can be climbed on. They are where the
@@ -280,7 +280,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   if(!act&&(p.easeX||p.easeZ)&&g.k==='stay'){c='walk';v=1.1}
   if(c==='watch'&&out.cheer>clockTime+(p.a.i%5)*.15)c='cheer'
   if(c==='wait'||c==='roll')c='seat'
-  const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk';showPupil(p,s,dt)
+  const talks=p.dist<20&&s.voice?.talking(p);p.lip=talks?s.voice.mouth(p):0;if(talks&&c==='idle')c='talk';c=ph.manner?.(p,c,dt,{hands:!g.pray&&!p.actor})??c;showPupil(p,s,dt)
   if(act?.k==='fray'&&!p.down&&p.fray)return
   if(!L[c])c='idle'
   if(c!==p.clip){p.old={...frame(L[p.clip],p.phase,{})};p.clip=c;p.fade=0;if(c==='walk'||c==='run')p.phase=p.a.i*.17%1;else if(c==='jab'||c==='push'||c==='cheer'||c==='cheersit')p.phase=0;if(!act&&g.set&&p.actor?.phase!==undefined)p.phase=p.actor.phase}
@@ -301,7 +301,7 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   // In the distance a change of pose is one short glide between two frames.
   if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
-  f.lip=p.lip||0;f.face=p.pulls;if(p.vest)return;/* drawn with the villagers' clothes */place(p);const l=out.guise?out.guise.fine(p.dist):p.dist<(tier?26:15)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;f.look=p.look||0;f.nod=p.nod||0;if(p.vest)return;/* drawn with the villagers' clothes */place(p);const l=out.guise?out.guise.fine(p.dist):p.dist<(tier?26:15)?0:1
   if(p.guise&&out.guise?.put(p.guise,m,f,l,p.shade))return
   if(p.a.teacher||p.a.seller||p.kind==='05'||p.kind==='06'){parts[p.kind][l].put(m,f,p.cloth,one);return}
   parts[p.kind][l].put(m,f,p.tone.skin,black,p.leg.home&&!(p.leg.clip==='change'&&p.act)?outfit(p.a):null);parts[p.a.head][l].put(m,f,p.tone.face,p.tone.hair)
@@ -387,8 +387,8 @@ export function schoolLife({scene,ph,s,cam,tell,now,height,road,sound,tier=1,ren
   c.mien(p.pulls);place(p);c.model.position.copy(pos);c.model.quaternion.copy(q);const b=p.a.build
   frame(p.lib.clips[p.clip],p.phase,f1);strike(p.lib,c.joints,c.bones.Hips,f1,p.old,p.fade*p.fade*(3-2*p.fade))
   // All eyes on him.
-  p.look=T.MathUtils.damp(p.look||0,p.gaze?T.MathUtils.clamp(diff(atan2(me.x-p.px,me.z-p.pz),p.yaw),-1.05,1.05):0,5,.033)
-  if(abs(p.look)>.02&&c.bones.Head){c.model.updateMatrixWorld(true);const b=c.bones.Head;b.parent.getWorldQuaternion(turnQ);b.quaternion.premultiply(turnQ.clone().invert().multiply(spin.setFromAxisAngle(Y,p.look*.85)).multiply(turnQ))}
+  p.glance=T.MathUtils.damp(p.glance||0,p.gaze?T.MathUtils.clamp(diff(atan2(me.x-p.px,me.z-p.pz),p.yaw),-1.05,1.05):p.look||0,5,.033)
+  if((abs(p.glance)>.02||abs(p.nod||0)>.02)&&c.bones.Head){c.model.updateMatrixWorld(true);const b=c.bones.Head;b.parent.getWorldQuaternion(turnQ);b.quaternion.premultiply(turnQ.clone().invert().multiply(spin.setFromAxisAngle(Y,p.glance*.85)).multiply(turnQ)).multiply(tipQ.setFromAxisAngle(tipX,(p.nod||0)*.85))}
   return true
  }
  const order=[]

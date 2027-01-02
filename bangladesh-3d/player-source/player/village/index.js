@@ -333,7 +333,7 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
   if(stare&&!g.bench&&/^(talk|chat|idle)$/.test(c)&&p.lib.clips.watch)c='watch'
   // One hand holds the umbrella up, whatever the other does.
   if(p.cover&&!p.dried&&/^(walk|idle|talk|chat)$/.test(c)&&out.lib[p.day||'03']?.clips.shade)c=c==='walk'?'shade':'shaded'
-  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;showPupil(p,s,dt);if(talk&&(c==='idle'||p.airs&&(c==='talk'||c==='chat')))c=out.lib[p.day||'03']?.clips[p.airs]?p.airs:'talk'
+  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;if(!p.airs)c=ph.manner?.(p,c,dt,{hot:T1<900&&!ph.sky?.shower?.k?.35:0})??c;showPupil(p,s,dt);if(talk&&(c==='idle'||p.airs&&(c==='talk'||c==='chat')))c=out.lib[p.day||'03']?.clips[p.airs]?p.airs:'talk'
   const L=(p.lib=lib(p,g)).clips;if(!L[c])c='idle'
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(c!==p.clip||g.cut&&p.cut!==g){const low=!g.pray&&/sujud|jalsa|mat|ground|dua|wudu|angle|cook|dishes|weed|cut|bench|meal|quilt|basket|linen|book|lie|seen|shrink/.test(c+p.clip)&&c!==p.clip;if(c!==p.clip){p.old={...frame((L[p.clip]||L.idle),p.phase,{})};p.fade=0;p.pace=low?.85:g.pray?.22:.4}p.clip=c;p.phase=g.cut||c==='shelf'?0:p.a.phase;p.cut=g}
@@ -361,7 +361,8 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  const inview=(x,y,z,r=1.5)=>{ball.center.set(x,y,z);ball.radius=r;return frustum.intersectsSphere(ball)}
  function hand(p,f,side,to){const L=p.lib,e=L.pixels,r=(f.w>.5?f.b:f.a)*L.width*4+L.index[side+'Hand']*12;HAND.set(e[r],e[r+1],e[r+2],e[r+3],e[r+4],e[r+5],e[r+6],e[r+7],e[r+8],e[r+9],e[r+10],e[r+11],0,0,0,1);return to.copy(GRIP[side]).applyMatrix4(HAND).applyMatrix4(m)}
  // Where a bone has carried what was at rest at a place of the figure.
- function part(p,f,name){const L=p.lib,e=L.pixels,r=(f.w>.5?f.b:f.a)*L.width*4+L.index[name]*12;return HAND.set(e[r],e[r+1],e[r+2],e[r+3],e[r+4],e[r+5],e[r+6],e[r+7],e[r+8],e[r+9],e[r+10],e[r+11],0,0,0,1)}
+ function part(p,f,name){const L=p.lib,e=L.pixels;if(name==='Head'&&(f.look||f.nod)){const t=L.turn.at,l=f.look,o=f.nod;f.look=f.nod=0;part(p,f,name);f.look=l;f.nod=o;h3.set(t.x,t.y,t.z).applyMatrix4(HAND);return HAND.premultiply(n3.makeTranslation(-h3.x,-h3.y,-h3.z)).premultiply(n3.makeRotationFromEuler(tip.set(o,l,0,'YXZ'))).premultiply(n3.makeTranslation(h3.x,h3.y,h3.z))}const r=(f.w>.5?f.b:f.a)*L.width*4+L.index[name]*12;return HAND.set(e[r],e[r+1],e[r+2],e[r+3],e[r+4],e[r+5],e[r+6],e[r+7],e[r+8],e[r+9],e[r+10],e[r+11],0,0,0,1)}
+ const h3=new V(),n3=new M(),tip=new T.Euler()
  const CROWN=new M().makeTranslation(0,1.88,.0)
  const GRIP={Left:new V(.80,1.42,.03),Right:new V(-.80,1.42,.03)}
  const n0=new M(),side=new V(),fore=new V()
@@ -371,14 +372,14 @@ export function villageLife({scene,ph,s,cam,tell,now,height,road,sound,school,ti
  out.vest=p=>{if(!out.lib)return p;const w=person({i:p.a.i,phase:p.a.phase,shade:random(),own:random(),look:pick(['05','06','06','05','03']),lungi:true,shirt:pick(SHIRTS),role:'man'},null);for(const k of ['low','beard','shirt','hand','cap'])p[k]=w[k];p.wears=w.a.look;p.lib=out.lib['03'];p.topi=random()<.18;return p.vest=true,p}
  function vested(p){
   const L=p.lib;frame(L.clips[p.clip]||L.clips.idle,p.phase,f1);let f=f1;if(p.old&&p.fade<1)f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:p.fade*p.fade*(3-2*p.fade)}
-  f.lip=p.lip||0;f.face=p.pulls;if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else{pos.set(p.px,p.py-L.seat*p.k*p.sat,p.pz);q.setFromAxisAngle(Y,p.yaw)}m.compose(pos,q,size.setScalar(p.k))
+  f.lip=p.lip||0;f.face=p.pulls;f.look=p.look||0;f.nod=p.nod||0;if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else{pos.set(p.px,p.py-L.seat*p.k*p.sat,p.pz);q.setFromAxisAngle(Y,p.yaw)}m.compose(pos,q,size.setScalar(p.k))
   coats.put(p.wears,m,f,p.dist<(tier?24:14)?0:1,{cloth:p.shirt,skin:p.hand,cap:p.topi?p.cap:null,low:p.low,beard:p.beard})
  }
  const pick=l=>l[floor(random()*l.length)],random=Math.random,SHIRTS=['#ffffff','#c9b48c','#8fa7b5','#a9b58a','#b98a78','#d9cfb6','#7d8896','#9c7f68','#cfd8dc','#86a08f','#b7a0b0']
  function paint(p){
   const g=p.leg,L=p.lib;frame(L.clips[p.clip],p.phase,f1);let f=f1
   if(p.old&&p.fade<1){const k=p.fade*p.fade*(3-2*p.fade);f={a:p.old.w>.5?p.old.b:p.old.a,b:f1.w>.5?f1.b:f1.a,w:k}}
-  f.lip=p.lip||0;f.face=p.pulls;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=school.guise?school.guise.fine(p.dist):p.dist<(tier?24:14)?0:1
+  f.lip=p.lip||0;f.face=p.pulls;f.look=p.look||0;f.nod=p.nod||0;pos.set(p.px,p.py,p.pz);q.setFromAxisAngle(Y,p.yaw);if(p.down){pos.copy(p.down.pos);q.copy(p.down.q)}else if(g.bed){if(g.mat){tools.mat.put(n.compose(h1.set(p.px-sin(p.yaw)*.2,p.py-.02,p.pz-cos(p.yaw)*.2),q,size.set(1,1,1)))}pos.x+=sin(p.yaw)*.62;pos.z+=cos(p.yaw)*.62;pos.y+=.1;q.multiply(LYING)}m.compose(pos,q,size.setScalar(p.k));const l=school.guise?school.guise.fine(p.dist):p.dist<(tier?24:14)?0:1
   const white=g.dress==='white'
   if(!white&&p.guise&&p.lib===out.lib[p.guiseOn]&&school.guise?.put(p.guise,m,f,l,p.tint)){}
   else if(white||!p.day)coats.put(p.a.look,m,f,l,{cloth:white?p.white:p.shirt,skin:p.hand,cap:white?p.cap:null,face:p.face,hair:p.hair,bare:white&&p.o.y===p.o.y||g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)&&p.fade>.6,low:!white&&g.k==='stay'&&!g.bench&&ON_MAT.test(g.clip)?(p.lap??=p.low.clone().setW(2)):p.low,beard:p.beard})

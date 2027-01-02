@@ -6,7 +6,17 @@ import {CUT,GARB} from './clothes.js'
 const HEAD=`attribute vec4 skinIndex,skinWeight,beat;uniform highp sampler2D bones;
 mat4 poseAt(float f){int y=int(f+.5);vec4 a=vec4(0.),b=vec4(0.),c=vec4(0.);for(int i=0;i<4;i++){float w=skinWeight[i];if(w>0.){int x=int(skinIndex[i]+.5)*3;a+=w*texelFetch(bones,ivec2(x,y),0);b+=w*texelFetch(bones,ivec2(x+1,y),0);c+=w*texelFetch(bones,ivec2(x+2,y),0);}}return transpose(mat4(a,b,c,vec4(0.,0.,0.,1.)));}
 `
-const pose=(s,depth)=>{s.vertexShader=HEAD+s.vertexShader.replace(depth?'~':'#include <beginnormal_vertex>','mat4 stance=poseAt(beat.x)*(1.-beat.z)+poseAt(beat.y)*beat.z;vec3 objectNormal=mat3(stance)*vec3(normal);').replace('#include <begin_vertex>',(depth?'mat4 stance=poseAt(beat.x)*(1.-beat.z)+poseAt(beat.y)*beat.z;':'')+'vec3 transformed=(stance*vec4(position,1.)).xyz;')}
+// The head turns on its own, by two numbers that ride in the last row of his matrix, which
+// is nothing but zeros: aside and down. (There is no room for another kind of numbers.)
+const TURN=`uniform vec4 turnAt;uniform vec2 turnTo;
+mat4 headOf(float f){ivec2 p=ivec2(int(turnAt.w+.5)*3,int(f+.5));return transpose(mat4(texelFetch(bones,p,0),texelFetch(bones,p+ivec2(1,0),0),texelFetch(bones,p+ivec2(2,0),0),vec4(0.,0.,0.,1.)));}
+mat4 poseAtHead(vec4 b){return headOf(b.x)*(1.-b.z)+headOf(b.y)*b.z;}
+mat3 turnOf(vec2 l){if(l.x==0.&&l.y==0.)return mat3(1.);float k=0.;for(int i=0;i<4;i++){float b=skinIndex[i];k+=skinWeight[i]*(b>turnAt.w-.5&&b<turnTo.x+.5?1.:abs(b-turnTo.y)<.5?.35:0.);}
+ l*=k;float s=sin(l.x),c=cos(l.x),u=sin(l.y),v=cos(l.y);return mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,v,u,0.,-u,v);}
+#define PLACED mat4(vec4(instanceMatrix[0].xyz,0.),vec4(instanceMatrix[1].xyz,0.),vec4(instanceMatrix[2].xyz,0.),vec4(instanceMatrix[3].xyz,1.))
+`
+const LOOK='mat3 turned=turnOf(vec2(instanceMatrix[0].w,instanceMatrix[1].w));',placed=n=>T.ShaderChunk[n].replaceAll('instanceMatrix','PLACED')
+const pose=(s,depth,lib)=>{s.uniforms.turnAt={value:lib.turn.at};s.uniforms.turnTo={value:lib.turn.to};for(const n of ['project_vertex','worldpos_vertex'])s.vertexShader=s.vertexShader.replace('#include <'+n+'>',placed(n));s.vertexShader=HEAD+TURN+s.vertexShader.replace(depth?'~':'#include <beginnormal_vertex>','mat4 stance=poseAt(beat.x)*(1.-beat.z)+poseAt(beat.y)*beat.z;'+LOOK+'vec3 objectNormal=turned*mat3(stance)*vec3(normal);').replace('#include <begin_vertex>',(depth?'mat4 stance=poseAt(beat.x)*(1.-beat.z)+poseAt(beat.y)*beat.z;'+LOOK:'')+'vec3 transformed=(stance*vec4(position,1.)).xyz;{vec3 joint=(poseAtHead(beat)*vec4(turnAt.xyz,1.)).xyz;transformed=joint+turned*(transformed-joint);}')}
 const PAINT={
  // Skin is multiplied and black hair lightened, as on the figures standing near.
  skin:GARB+'{vec3 k=pow(max(diffuseColor.rgb,vec3(.0001)),vec3(.4545));float top=max(k.r,max(k.g,k.b)),sat=(k.r-k.b)/top,skin=smoothstep(LOW,HIGH,sat)*smoothstep(.13,.24,k.r)*(1.-garb),dark=(1.-smoothstep(.16,.26,top))*(1.-skin);diffuseColor.rgb*=mix(vec3(1.),vOne,skin);diffuseColor.rgb+=vTwo*dark;}',
@@ -44,7 +54,7 @@ export function crowd(scene,shadows){
   if(wear){for(const a of [wearA,wearB])a.setUsage(T.DynamicDrawUsage);g.setAttribute('wearOne',wearA);g.setAttribute('wearTwo',wearB)}
   for(const a of [beat,one,two])a.setUsage(T.DynamicDrawUsage);g.setAttribute('beat',beat);g.setAttribute('one',one);g.setAttribute('two',two)
   const m=new T.MeshStandardMaterial({map,roughness:rough,metalness:0,side:paint==="skin"?T.FrontSide:T.DoubleSide});m.userData.preserve=true
-  m.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s);s.vertexShader='attribute vec3 one,two;varying vec3 vOne,vTwo;\n'+s.vertexShader.replace('vec3 transformed=','vOne=one;vTwo=two;vec3 transformed=')
+  m.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s,false,lib);s.vertexShader='attribute vec3 one,two;varying vec3 vOne,vTwo;\n'+s.vertexShader.replace('vec3 transformed=','vOne=one;vTwo=two;vec3 transformed=')
    s.fragmentShader='varying vec3 vOne,vTwo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+PAINT[paint].replace('LOW',low).replace('HIGH',high))
    if(wear){s.vertexShader='attribute vec4 wearOne,wearTwo;varying vec4 wearA,wearB;varying vec3 wearP;\n'+CUT+s.vertexShader.replace('(stance*vec4(position,1.))','(stance*vec4(cut(position,wearTwo.w),1.))').replace('vOne=one;','vOne=one;wearA=wearOne;wearB=wearTwo;wearP=position;');s.fragmentShader='#define WEAR\nvarying vec4 wearA,wearB;varying vec3 wearP;\n'+s.fragmentShader}
    if(talks){faceUniforms(s,face,picture);s.uniforms.lipDown={value:drop}
@@ -64,9 +74,9 @@ export function crowd(scene,shadows){
   {const was=m.onBeforeCompile;m.onBeforeCompile=s=>{was(s);for(const [a,b] of Object.entries(CLEAR))s.fragmentShader=s.fragmentShader.replace(a,()=>b)}}
   m.customProgramCacheKey=()=>'school-'+paint+low+(talks?'face':'')+!!bare+(own||'')+wear
   const o=new T.InstancedMesh(g,m,limit);o.instanceMatrix.setUsage(T.DynamicDrawUsage);o.count=0;o.visible=false;o.frustumCulled=false;o.userData.preserve=true;o.receiveShadow=true;o.castShadow=shadow&&shadows
-  if(o.castShadow){const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});d.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s,true)};d.customProgramCacheKey=()=>'school-depth';o.customDepthMaterial=d}
+  if(o.castShadow){const d=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});d.onBeforeCompile=s=>{s.uniforms.bones={value:lib.map};pose(s,true,lib)};d.customProgramCacheKey=()=>'school-depth';o.customDepthMaterial=d}
   group.add(o);const b={o,beat,one,two,four,wearA,wearB,pullA,pullB,picture,limit,n:0,tris:g.index.count/3
-   ,put(matrix,f,a,c,d){if(b.n>=limit)return;const i=b.n++;if(wear){wearA.array.set(d?d.one:NONE,i*4);wearB.array.set(d?d.two:NONE,i*4)}matrix.toArray(o.instanceMatrix.array,i*16);beat.array[i*4]=f.a;beat.array[i*4+1]=f.b;beat.array[i*4+2]=f.w;beat.array[i*4+3]=talks?100:f.lip||0;
+   ,put(matrix,f,a,c,d){if(b.n>=limit)return;const i=b.n++;if(wear){wearA.array.set(d?d.one:NONE,i*4);wearB.array.set(d?d.two:NONE,i*4)}matrix.toArray(o.instanceMatrix.array,i*16);if(f.look||f.nod){o.instanceMatrix.array[i*16+3]=f.look||0;o.instanceMatrix.array[i*16+7]=f.nod||0}beat.array[i*4]=f.a;beat.array[i*4+1]=f.b;beat.array[i*4+2]=f.w;beat.array[i*4+3]=talks?100:f.lip||0;
     if(talks){const e=f.face;if(e){b.faced=true;e.A.toArray(pullA.array,i*4);e.B.toArray(pullB.array,i*4);beat.array[i*4+3]=Math.round((e.C.x+1)*100)+min(.99,max(0,(e.C.y+1)/2))}else{pullA.array.fill(0,i*4,i*4+4);pullB.array.fill(0,i*4,i*4+4);beat.array[i*4+3]=100.5}}
     a.toArray(one.array,i*3);c.toArray(two.array,i*3);if(four&&d)d.toArray(four.array,i*4)}}
   all.push(b);return b

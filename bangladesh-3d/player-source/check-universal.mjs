@@ -1,10 +1,11 @@
 // One mind for everybody: does it really decide, in every kind of person there is?
 // The same man is taken twice, hungry and full, poor and rich, worn out and fresh,
 // and what counts is what his body then does, not what is written down about him.
-//   node check-universal.mjs <url> [pure|news|life|rain|duty|react|rumour|village|school|bazaar|thana|politics|fares|save]
+//   node check-universal.mjs <url> [pure|news|life|rain|duty|react|rumour|village|school|bazaar|thana|politics|fares|save|express|deeds|signs|deed|lost]
 import {person,live,weigh,means,vigour,confidence,pack,unpack,identify,JOBS,mood,feel,remember,plan} from './player/npc/brain/person.js'
 import {house,enter,kinship} from './player/npc/brain/house.js'
 import {folk} from './player/npc/brain/index.js'
+import {mien,gesture,gestures,draws,carriage} from './player/npc/brain/express.js'
 import {weather,umbrella,respond,duty,fulfil,DUTIES} from './player/npc/brain/life.js'
 const url=process.argv[2]||'http://localhost:3240/',only=process.argv[3];let bad=0
 const ok=(name,v,info='')=>{if(!v)bad++;console.log((v?'PASS  ':'FAIL  ')+name+(info!==''?'  '+(typeof info==='string'?info:JSON.stringify(info)):''))}
@@ -52,6 +53,38 @@ if(want('news')){
   go(7000,1);ok('after some days nobody speaks of it any more',F.news.list.size===0,F.news.list.size)}
 }
 
+// ---- what can be seen of them, without the game
+if(want('express')){
+ const mk=(o={},n={},j='farmer')=>{const w=person('E'+JSON.stringify(n)+j,{job:j});Object.assign(w.nature,{social:.6,kind:.6,temper:.4,courage:.5,honest:.7,clever:.5,pride:.4,curious:.5},n);Object.assign(w,{anger:0,sad:0,fear:0,tired:.2,hunger:.2,thirst:.2,stress:.1,joy:.5,bored:.2,money:200},o);return w},F=(o,c,n)=>mien(mk(o,n),c)[0]
+ ok('his face is his heart',F({anger:.9})==='angry'&&F({fear:.8})==='afraid'&&F({sad:.5})==='sad'&&F({sad:.9},{},{courage:.2})==='cry'&&F({tired:.95})==='tired'&&F({joy:.9})==='happy'&&F({stress:.8})==='doubt'&&/calm|kind/.test(F({})),[F({anger:.9}),F({fear:.8}),F({sad:.5}),F({tired:.95}),F({joy:.9}),F({})])
+ ok('first he starts, then he takes it in',F({},{seen:{kind:'accident',age:.3}})==='surprised'&&F({},{seen:{kind:'accident',age:3}})==='sad'&&F({},{seen:{kind:'accident',age:12}})!=='sad')
+ const m=mk({joy:.7});ok('with a friend he laughs, with an enemy not',F({joy:.7},{mate:m,like:.8})==='laugh'&&F({joy:.7},{mate:m,like:.1})==='angry');ok('bad news makes a grave face',F({joy:.7},{mate:m,like:.8,topic:'run'})==='sad')
+ ok('the stronger the feeling, the stronger the face',mien(mk({anger:.95}))[1]>mien(mk({anger:.55}))[1])
+ const roll=(w,c,n=4000)=>{const o={},last=[];let twice=0;for(let i=0;i<n;i++){const k=gesture(w,c,last);if(k===last[0]&&k!=='idle')twice++;o[k]=(o[k]||0)+1;last.unshift(k);last.length=2}o.twice=twice/n;return o}
+ const a=roll(mk(),{speaks:true,like:.6}),b=roll(mk({anger:.9},{temper:.9}),{speaks:true,like:.2}),c=roll(mk(),{speaks:false,like:.7,mate:mk({sad:.8})}),d=roll(mk(),{speaks:true,topic:'accident'}),e=roll(mk({},{honest:.2}),{speaks:true,secret:true}),z=roll(mk(),{speaks:null}),h=roll(mk({tired:.9}),{speaks:null,hot:.9}),p=roll(mk({money:3},{pride:.1}),{speaks:true})
+ ok('the same sign hardly ever twice',[a,b,c,d].every(o=>o.twice<.08),[a,b,c,d].map(o=>+o.twice.toFixed(3)));ok('angry hands scold',b.scold>600&&!a.scold,[b.scold,a.scold||0]);ok('the sad one is comforted',c.comfort>500&&!a.comfort,c.comfort);ok('of an accident he points and worries',d.point>500&&!a.point,[d.point,d.worry]);ok('a secret is whispered',e.whisper>500&&!a.whisper,e.whisper);ok('alone he mostly just stands',z.idle>2000,z);ok('heat and work: sweat from the brow',h.brow>(z.brow||0)+300,[h.brow,z.brow||0]);ok('a poor man begs',p.plead>300&&!a.plead,p.plead)
+ ok('children do not stand like grown men',!roll(mk(),{speaks:null,grown:false}).hips)
+ ok('what happens draws the eye first, a known face wears off',draws(mk(),{kind:'event'})>draws(mk(),{kind:'player',d:2,like:.6})&&draws(mk(),{kind:'player',d:2,like:.6,times:0})>draws(mk(),{kind:'player',d:2,like:.6,times:3})*3);ok('the sad and the tired hang their heads',carriage(mk({sad:.8}))>.12&&carriage(mk({tired:1}))>.06&&carriage(mk())<.02,[carriage(mk({sad:.8})),carriage(mk())].map(v=>+v.toFixed(2)))
+}
+// ---- asked, and doing it; missions over the same people
+if(want('deeds')){
+ const world=(n,f=()=>({}),o={})=>{const list=Array.from({length:n},(_,i)=>({a:{i,role:'man',id:'d'+i,look:'05',home:{id:'dh'+i}},px:i*3,py:0,pz:0,yaw:0,leg:{k:'stay',clip:'idle'},...f(i)}));let t=1200;const F=folk({time:()=>t%2727,hour:()=>(t%2727)/2727*24,me:()=>({x:900,z:900}),sources:()=>[list],sight:()=>true,...o}),go=(s,dt=.1)=>{for(let i=0;i<s/dt;i++){t+=dt;F.tick(dt)}};go(1);return {F,list,go,w:i=>F.of(list[i])}}
+ {const {F,w}=world(60),A=(i,o,x={})=>{const v=w(i);Object.assign(v,{tired:.2,hunger:.2,fear:0,anger:0,money:60},x);return F.ask(v,o)},count=(o,x)=>Array.from({length:60},(_,i)=>A(i,o,x)).filter(r=>r.yes).length
+  const r={kind:count({kind:'search'}),harm:count({kind:'harm'}),paid:count({kind:'harm',pay:200}),work:count({kind:'work'}),wage:count({kind:'work',pay:80}),worn:count({kind:'work',pay:80},{tired:1}),police:count({kind:'police'})}
+  ok('each says yes or no as he is',r.kind>30&&r.harm===0&&r.paid>0&&r.paid<35&&r.wage>r.work&&r.worn<r.wage&&r.police>0&&r.police<60,r)
+  const v=w(1);F.relate(v,w(2).id,-.6);F.relate(v,w(3).id,.5);ok('for a friend, not for an enemy',!F.ask(v,{kind:'help',from:w(2).id}).yes&&F.ask(v,{kind:'help',from:w(3).id}).yes&&typeof F.ask(v,{kind:'help',from:w(2).id}).why==='string',F.ask(v,{kind:'help',from:w(2).id}))}
+ {const {F,go,w}=world(6),a=w(0),b=w(1);a.money=100;b.money=50;let n=0,ends=0;const d=F.deed(a,{kind:'errand',from:b.id,pay:20,steps:[{to:{x:40,z:0}},{wait:2},{call:()=>n++},{give:10,to:w(2)},{to:w(3)},{meet:w(3),for:3}],end:()=>ends++});ok('he takes it on',d&&a.deed===d);go(4);const mid={x:d.x,i:d.i};go(90)
+  ok('far from all eyes he still goes the whole way',mid.i===0&&mid.x>2&&d.state==='done'&&n===1&&ends===1&&!a.deed&&a.money===110,[mid,d.state,d.why,n,a.money]);ok('and what they said has stayed',F.bond(a,w(3).id).like>0)
+  const e=F.deed(a,{worth:.6,steps:[{wait:60}]}),f=F.deed(a,{worth:.5,steps:[{wait:1}]}),g=F.deed(a,{worth:.9,steps:[{wait:1}]});ok('what is worth more goes before',f===null&&e.state==='failed'&&e.why==='other'&&g.state==='waiting');go(5);ok('done',g.state==='done')
+  const l=F.deed(a,{till:5,steps:[{wait:60}]});go(8);ok('too late is failed',l.state==='failed'&&l.why==='late'&&!a.deed);let q=null;F.on('deed',x=>q=x);const bad=F.deed(a,{steps:[{call:()=>{throw Error('x')}}]});go(3);ok('a broken step breaks nobody else',bad.state==='failed'&&q?.state==='failed'&&F.errors.length===1)}
+ {const {F,go,w}=world(8);const log=[];const def={auto:()=>F.hour()>9?{who:w(1).id}:null,stages:{talk:{enter:q=>log.push('talk'),on:{pay:(e,q)=>F.missions.stage(q.id,'deal')}},deal:{enter:q=>{log.push('deal');F.deed(F.people.get(q.data.who),{steps:[{wait:3},{call:()=>F.missions.end(q.id,'won')}]})},most:60}},ended:(q,r)=>log.push(r)}
+  F.missions.register('village council',def);go(4);ok('a mission begins by itself when its time has come',F.missions.state('village council')?.stage==='talk',F.missions.state('village council'));const s=JSON.parse(JSON.stringify(F.save()));w(2).money=50;F.pay(w(2),w(3),10);go(12);ok('what people do moves it on, and it ends',log.join()==='talk,deal,won'&&F.missions.state('village council').on===false,log)
+  go(20);ok('once a day is enough',log.length===3);F.missions.link('election',()=>({on:true,stage:'visit'}));const h=[];F.on('mission',e=>h.push(e.id+':'+e.state));go(4);ok('one that is run elsewhere speaks the same language',h.includes('election:visit')&&F.missions.state('election').stage==='visit',h)
+  const again=[],G=folk({time:()=>1200,hour:()=>10,saved:s});G.missions.register('village council',{...def,resume:q=>q.data.who==='d1',stages:{talk:{enter:q=>again.push(q.stage)},deal:{}}});ok('kept with the game and taken up at the same stage',again.join()==='talk'&&s.v===3&&s.q.l.length===1,s.q)
+  for(const v of [1,2]){const H=folk({time:()=>1200,hour:()=>10,saved:{v,d:2,n:null,p:{d5:[[50,10,10,10,10,50,0,0,0,5,100],77]},h:{}}});ok('a save of form '+v+' is still taken',H.kept&&H.day===2&&H.missions.live.size===0)}
+  for(const q of [null,5,{l:5},{l:[null]},{l:[['x']],p:'z'}]){let good=true;try{folk({time:()=>1,hour:()=>9,saved:{v:3,d:0,n:null,q,p:{},h:{}}}).tick(.1)}catch(e){good=String(e)}ok('a spoiled one breaks nothing',good===true,good)}}
+}
+
 // ---- rain, duties and what happens before them, without the game
 if(want('life')){
  const mk=(job,n={},o={})=>{const w=person('L'+job+JSON.stringify(n),{job,sort:job==='pupil'?'child':job==='housewife'?'woman':'man',age:job==='pupil'?11:job==='elder'?66:38,...o});enter(house('L'+w.id),w);w.house=house('H'+w.id);Object.assign(w.nature,{kind:.5,courage:.5,calm:.5,curious:.5,lazy:.4,play:.5,clever:.5,social:.5,patient:.5,pride:.4,honest:.7,thrift:.4,temper:.4,...n});Object.assign(w,{hunger:.1,thirst:.1,tired:.1,play:.5,joy:.5,sad:0,anger:0,fear:0,stress:.05,money:100,habits:{}});return w}
@@ -67,7 +100,7 @@ if(want('life')){
 }
 
 // ---- in the game -------------------------------------------------------------------------
-const rest=['rain','duty','react','rumour','village','school','bazaar','thana','politics','fares','save'].filter(want)
+const rest=['rain','duty','react','rumour','village','school','bazaar','thana','politics','fares','save','signs','deed','lost'].filter(want)
 if(rest.length){
  const {chromium}=(await import('playwright')).default||await import('playwright')
  const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -259,6 +292,52 @@ if(rest.length){
   ok('the game keeps them',a.folk&&a.size<400000,a.size);await g.page.reload();await g.page.waitForFunction(()=>window.test?.game?.school?.ready,null,{timeout:150000})
   const b=await g.ev(async id=>{const F=test.game.ph.folk,G=test.game;let T=1000;for(let i=0;i<60;i++){G.s.school.set(T+=1/30);G.update(1/30,true)}const w=F.people.get(id);return {kept:F.kept,errors:F.errors,v:w&&[w.hunger,w.money,w.bonds.get('player')?.like],mem:w&&F.memories(w).map(e=>e.kind),back:w?.back}},a.id)
   ok('and he who comes back is who he was',b.kept&&b.back&&b.v[1]===a.v[1]&&Math.abs(b.v[0]-a.v[0])<.15&&Math.abs((b.v[2]||0)-a.v[2])<.02,[a.v,b]);ok('save: no errors',!b.errors.length&&!g.errs.length,g.errs.slice(0,2).join('|'))
+ }
+ // Heads, faces and hands in every category: measured on what is drawn, over some time.
+ if(rest.includes('signs')){
+  const g=await open()
+  const r=await g.ev(async()=>{
+   const out={};const M=ph.manner,kind=p=>p.a?.room?p.a.teacher?'teacher':'pupil':p.a?.seller?'seller':p.rider?'puller':p.par?F.of(p).sort==='child'?'child':p.a.role==='woman'?'woman':'man':p.traits?'society':p.a?'guest':'resident'
+   for(const [name,x,z,t] of [['village',-110,165,905],['bazaar',5,97,1000],['school',106,-207,640]]){
+    at(x,z,t);await run(400);const T=new Map();let snap=0,pray=0,nan=0;const all=()=>[...ph.village.people,...(G.school.people||[]),...(G.school.sellers||[])].filter(p=>p.man&&p.dist<28&&!p.hid).concat(ph.residents.filter(a=>a.man&&a.model))
+    await run(1500,()=>{for(const p of all()){const a=p.a?p:p.man,l=p.a?p.look:p.man.look,n=p.a?p.nod:p.man.nod,o=T.get(p)||{k:kind(p),lo:9,hi:-9,l,g:new Set(),n:0,swing:0};if(!Number.isFinite(l)||!Number.isFinite(n))nan++;if(o.n){const v=Math.abs(l-o.l)*30;if(v>o.fast||!o.fast)o.fast=v;o.swing+=Math.abs(l-o.l)}o.n++;o.l=l;o.lo=Math.min(o.lo,l);o.hi=Math.max(o.hi,l);if(p.man.g)o.g.add(p.man.g);if(p.leg?.pray&&Math.abs(l)>.35)pray++;if(p.man.mien)o.mien=p.man.mien[0];T.set(p,o)}})
+    const l=[...T.values()].filter(o=>o.n>200),by={};for(const o of l){const b=by[o.k]??={n:0,turn:0,signs:new Set(),faces:new Set(),fast:0};b.n++;if(o.hi-o.lo>.25)b.turn++;for(const k of o.g)b.signs.add(k);b.faces.add(o.mien);b.fast=Math.max(b.fast,o.fast||0)}
+    for(const k in by)by[k]={...by[k],signs:[...by[k].signs],faces:[...by[k].faces],fast:+by[k].fast.toFixed(1)};out[name]={by,pray,nan,all:l.length,turned:l.filter(o=>o.hi-o.lo>.25).length,still:l.filter(o=>o.swing/o.n*30>1.2).length}}
+   // Something happens before them: who sees it turns his head to it and starts.
+   at(-110,165,905);await run(300);const v=ph.village.people.filter(p=>p.man&&p.dist<22&&!p.hid&&p.px===p.px);const P={x:s.p.x+1,z:s.p.z+4};F.notice('danger',{x:P.x,z:P.z,loud:24});const e=F.happen('accident',{x:P.x,y:s.p.y,z:P.z});await run(45);const saw=v.filter(p=>e.saw.has(F.of(p))&&p.man.mien);out.event={saw:saw.length,look:saw.filter(p=>F.of(p).eyes&&(p.man.at?.kind==='event'||Math.abs(Math.atan2(Math.sin(Math.atan2(P.x-p.px,P.z-p.pz)-p.yaw-p.look),Math.cos(Math.atan2(P.x-p.px,P.z-p.pz)-p.yaw-p.look)))<.6)).length,faces:[...new Set(saw.map(p=>p.man.mien[0]))]}
+   // And what he feels can be read in his face, the same man twice.
+   at(-110,165,905);await run(120);const q=ph.village.people.filter(p=>p.man?.mien&&p.dist<14&&!p.hid).sort((a,b)=>a.dist-b.dist)[0],w=q&&F.of(q);out.face={};if(q)for(const [k,o] of Object.entries({angry:{anger:.95},sad:{sad:.6},afraid:{fear:.9},happy:{joy:.95}})){make(w,{anger:0,sad:0,fear:0,stress:0,tired:.1,hunger:.1,thirst:.1,joy:.5,...o});w.eyes=null;await run(6);out.face[k]=q.man.mien?.[0]}
+   out.rays=M.stats.rays;out.chosen=M.stats.chosen;out.errors=F.errors;return out});console.log(JSON.stringify(r))
+  for(const k of ['village','bazaar','school']){const o=r[k];ok(k+': heads turn by themselves, and not all of them',o.turned>=o.all*.35&&o.all>5,[o.turned,o.all]);ok(k+': no head is flung about or lost',!o.nan&&!o.still&&Object.values(o.by).every(b=>b.fast<11),Object.entries(o.by).map(([k,b])=>k+' '+b.fast).join(', '));ok(k+': nobody looks round in prayer',!o.pray,o.pray)}
+  const signs=new Set(Object.values({...r.village.by,...r.bazaar.by}).flatMap(b=>b.signs)),faces=new Set([r.village,r.bazaar,r.school].flatMap(o=>Object.values(o.by).flatMap(b=>b.faces)));ok('many kinds of signs',signs.size>=8,[...signs]);ok('many kinds of faces',faces.size>=4,[...faces]);ok('what happens turns their heads',r.event.saw>0&&r.event.look>=r.event.saw*.6,r.event);ok('a face shows what he feels',r.face.angry==='angry'&&/sad|cry/.test(r.face.sad)&&r.face.afraid==='afraid'&&/happy|laugh/.test(r.face.happy),r.face);ok('signs: no errors',!r.errors.length&&!g.errs.length,[...r.errors,...g.errs].slice(0,2))
+ }
+ // The same deed for one of every kind: he walks there, points, waits, is paid, goes back.
+ if(rest.includes('deed')){
+  const g=await open()
+  const r=await g.ev(async()=>{
+   const out={},one=async(name,x,z,t,f,warm=300)=>{at(x,z,t);await run(warm);const l=F.queue.filter(f).slice(0,4);if(!l.length){out[name]='nobody';return}
+    for(const e of l){const b=e.b,w=e.w,p=F.where(b),p0={x:p.x,z:p.z},y=p.y??s.p.y;let q=null;for(let i=0;i<40&&!q;i++){const u=i*.7,R=5-i*.06,X=p0.x+R*Math.sin(u),Z=p0.z+R*Math.cos(u);if(ph.ways.free(X,Z,y)&&!ph.onRoad(X,Z))q={x:X,z:Z}}if(!q)continue
+     let n=0,wall=0,jump=0,last={...p0};const clips=new Set();w.event=null;const d=F.deed(b,{kind:'message',worth:.97,pay:20,from:'player',steps:[{to:q},{do:'point',for:2,at:'player'},{call:()=>n++}]});if(!d)continue;const m0=w.money
+     await run(1300,()=>{const a=F.where(b);if(a){const j=Math.hypot(a.x-last.x,a.z-last.z);if(j>.6&&d.drawn)jump++;last={x:a.x,z:a.z}}if(d.state!=='done'||1)clips.add(b.clip||b.shown);return d.state==='done'||d.state==='failed'});const away=Math.hypot(last.x-q.x,last.z-q.z);await run(300)
+     const o={id:w.id,job:w.who.job,state:d.state,why:d.why,n,drawn:d.drawn,away:+away.toFixed(1),jump,point:clips.has('point'),free:!w.deed};out[name]=o;if(o.state==='done')break}}
+   await one('villager',-110,165,905,e=>e.b.par&&e.d<30&&e.w.sort==='man'&&ph.village.will.free(e.b));await one('woman',-110,165,905,e=>e.b.par&&e.d<40&&e.w.sort==='woman'&&!e.w.passing&&ph.village.will.free(e.b));await one('pupil',106,-207,640,e=>e.b.a?.room&&!e.b.a.teacher&&e.d<40&&s.school.mind.free(e.b)&&!e.b.act,60);await one('teacher',106,-207,640,e=>e.b.a?.room&&e.b.a.teacher&&e.d<60&&s.school.mind.free(e.b)&&!e.b.act,60)
+   await one('society',60,60,1000,e=>e.b.traits&&e.d<80&&!e.b.inside&&!e.b.frozen);await one('resident',5,97,1000,e=>!e.b.a&&!e.b.traits&&e.b.day&&!e.b.police&&e.b.model&&!e.b.b,900);await one('police',98,104,1200,e=>e.b.police&&!e.b.traits&&e.b.model,700)
+   at(5,97,1000);await run(900);{const e=F.queue.find(e=>e.w.who.job==='shopkeeper'&&e.b.b&&e.b.hull!==undefined&&e.b.model);if(e){let n=0;const no=F.ask(e.b,{kind:'search'}),d0=F.deed(e.b,{steps:[{to:{x:0,z:0}}]}),d=F.deed(e.b,{steps:[{do:'point',for:3,at:'player'},{call:()=>n++}]});let arm=0;await run(1500,()=>{arm=Math.max(arm,e.b.shown==='point'?e.b.signed:0);return d?.state==='done'});out.keeper={no:no.why,d0,state:d?.state,n,arm}}}
+   out.errors=F.errors;return out});console.log(JSON.stringify(r))
+  for(const k of ['villager','woman','pupil','teacher','society','resident','police']){const o=r[k];ok(k+': asked to go somewhere, he goes, does it and is free again',o.state==='done'&&o.n===1&&o.drawn&&o.away<1.2&&o.free,o);ok(k+': on his own legs',o.jump===0,o.jump)}
+  ok('shopkeeper: does not leave his shop, but shows the way',r.keeper&&r.keeper.no==='shop'&&r.keeper.d0===null&&r.keeper.state==='done'&&r.keeper.n===1&&r.keeper.arm>.5,r.keeper);ok('deed: no errors',!r.errors.length&&!g.errs.length,[...r.errors,...g.errs].slice(0,2))
+ }
+ // A child is lost at dusk: once its people find it, once he who plays brings it home.
+ if(rest.includes('lost')){
+  const g=await open()
+  const r=await g.ev(async()=>{
+   const out={},M=F.missions,D=M.defs.get('lost child');D.chance=1;const put=(x,z)=>{s.p.set(x,(ph.level?.(x,z)??2)+1,z);ph.place()},begin=async(x,z,t)=>{M.past.clear();D.tried=-1;at(x,z,t);let q=null;await run(1500,()=>(q=M.live.get('lost child')));return q}
+   {const q=await begin(-110,165,1070);if(q){const d=q.data,k=F.people.get(d.kid),w=F.people.get(d.mum),x={worry:0,sad:0,clips:new Set()};let far=0;await run(16000,()=>{const a=F.deeds.place(k),b=F.deeds.place(w);if(a&&b)far=Math.max(far,Math.hypot(a.x-b.x,a.z-b.z));if(q.stage==='search'){x.worry=Math.max(x.worry,w.stress);const c=F.deeds.body(w)?.clip;if(c)x.clips.add(c)}return !M.live.has('lost child')});out.alone={kin:F.kin(w,k),far:+far.toFixed(0),asked:d.asked?.length||0,saw:Object.keys(d.saw||{}).length,worry:+x.worry.toFixed(2),clips:[...x.clips],end:M.past.get('lost child')?.result,free:!w.deed&&!k.deed,t:+q.all.toFixed(0)}}}
+   // Her own people may be quicker than he: then he tries it another evening.
+   for(let n=0;n<4&&out.by!=='player';n++){const q=await begin(...[[-110,165,1160],[106,-207,1110],[-110,165,1070]][n%3]);if(q){const d=q.data,k=F.people.get(d.kid),w=F.people.get(d.mum),B=()=>F.deeds.body(k);await run(6000,()=>q.stage!=='away');d.asked=Array(9).fill('x');const l0=F.bond(w,'player').like;let p;for(let i=0;i<10&&q.stage==='search';i++){p=F.where(B());put(p.x+.8,p.z+.8);await run(70)}out.by=d.by;let lag=0;for(let i=0;i<300&&q.stage==='brought';i++){const m=F.deeds.place(w),x=m.x-s.p.x,z=m.z-s.p.z,l=Math.hypot(x,z)||1,v=Math.min(1,l);put(s.p.x+x/l*v,s.p.z+z/l*v);await run(20);p=F.where(B());lag=Math.max(lag,Math.hypot(p.x-s.p.x,p.z-s.p.z))}await run(2500,()=>!M.live.has('lost child'));out.player={end:M.past.get('lost child')?.result,lag:+lag.toFixed(1),like:[l0,F.bond(w,'player').like],news:[...F.news.list.values()].some(i=>i.kind==='brought'&&i.who==='player'),stand:F.standing(w,'player')}}}
+   out.errors=F.errors;return out});console.log(JSON.stringify(r))
+  const a=r.alone;ok('lost: she misses her own child, goes out, asks, and it comes home',a&&/mother|father|aunt|uncle|sister|brother|son|daughter|niece|nephew/.test(a.kin)&&a.far>20&&a.end&&a.end!=='gone'&&a.free,a);ok('lost: she worries while she looks',a&&a.worry>.2,a?.worry)
+  ok('lost: it goes with him who plays, and is given back',r.by==='player'&&r.player?.end==='player'&&r.player.lag<26,r.player);ok('lost: she does not forget it, and it is told',r.player?.like[1]>r.player?.like[0]+.15&&r.player.news,r.player?.stand);ok('lost: no errors',!r.errors.length&&!g.errs.length,[...r.errors,...g.errs].slice(0,2))
  }
  await browser.close()
 }

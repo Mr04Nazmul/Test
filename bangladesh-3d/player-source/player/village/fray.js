@@ -115,7 +115,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
  function perch(p,x,z){const h=level(x,z,p.ground);if(h-p.ground<.3)return false;for(const [a,b] of [[1,0],[0,1],[.7,.7],[.7,-.7]])if(level(x+a*.62,z+b*.62,h)<h-.25&&level(x-a*.62,z-b*.62,h)<h-.25)return true;return false}
  function drive(p,dt,o){
   const f=p.fray,a=actor(p),d=hypot(p.px-me.x,p.pz-me.z),t=a.body.translation();f.t+=dt;if(folk(p)){p.lag+=dt;p.hid=false}p.near=true
-  if(p.dist>75&&!(d<40)){release(p,o);p.astray=null;return false}
+  if(p.dist>(f.mind?.will==='deed'?210:75)&&!(d<40)){release(p,o);p.astray=null;return false}
   // About his own affairs he is no safer before the wheels than on his way.
   if((f.mind?.will||f.will)&&folk(p)){const c=ph.runover.hit(p.px,p.ground,p.pz);if(c&&ph.runover.strike(p,c)){f.mind=null;if(c.mine||c.own)ph.temper?.alarm(null);return true}}
   if(f.hit){f.hit.t+=dt;if(f.hit.t>(f.hit.soft?.28:.62))f.hit=null}
@@ -180,7 +180,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
   else if(a.sore>0)clip='f-sore'
   else if(a.fearful>mind().clock&&d<4)clip='cower'
   if(!a.quarrel)a.calls_=false
-  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;showPupil(p,s,dt)
+  const talk=p.dist<18&&s.voice?.talking(p);p.lip=talk?s.voice.mouth(p):0;clip=ph.manner?.(p,clip,dt)??clip;showPupil(p,s,dt)
   if(p.drawn!==p.lib){p.old=null;p.fade=1;p.drawn=p.lib}
   if(!L[clip])clip='idle'
   if(clip!==p.clip||a.strike&&f.blow!==a.strike){p.old={...frame(L[p.clip]||L.idle,p.phase,{})};p.fade=0;p.pace=/^f-(?!guard|step|sore|stop)/.test(clip)?.085:.2;p.clip=clip;p.phase=0;f.blow=a.strike}

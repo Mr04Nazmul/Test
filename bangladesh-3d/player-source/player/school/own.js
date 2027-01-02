@@ -5,7 +5,7 @@
 import {weather,umbrella,patience} from '../npc/brain/life.js'
 const {hypot,atan2,min,max,floor}=Math
 export function ownWill({out,ph,s,me,now,mind,lanes,level}){
- const F=ph.folk,done={dry:0,romp:0,event:0,gather:0,duty:0,snack:0,share:0,rest:0,comfort:0,drink:0,call:0,bite:0,mend:0,sit:0,without:0,treat:0},last=new WeakMap();let turn=0
+ const F=ph.folk,done={dry:0,romp:0,event:0,gather:0,duty:0,deed:0,snack:0,share:0,rest:0,comfort:0,drink:0,call:0,bite:0,mend:0,sit:0,without:0,treat:0},last=new WeakMap();let turn=0
  const {acts,begin,face,say,pick}=mind,of=p=>F.of(p),d2=(p,q)=>hypot(p.px-q.px,p.pz-q.pz),note=(k,p)=>{done[k]++;F.note(k,of(p))}
  // The children have a bite of their own; grown people eat as they do at home.
  const chew=p=>p.lib?.clips.bite?'bite':'eat'
@@ -81,6 +81,10 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
   if(a.k==='flee'){const r=room(p,x,z);return r&&begin(p,'off',{gx:r.x,gz:r.z,ex:x,ez:z})}
   return begin(p,'stare',{ex:x,ez:z,long:4+5*w.nature.curious})
  }
+ // What he has taken on for somebody: step by step from npc/brain/deeds.js.
+ acts.deed=(p,a,dt)=>{const d=a.deed,w=of(p);if(w.deed!==d)return off(p,a);if(!d.drawn&&p.dist>30&&hypot(d.x-a.x,d.z-a.z)>4){a.x=d.x;a.z=d.z}spot_.x=a.x;spot_.z=a.z;spot_.y=p.ground??p.py;const o=F.deeds.step(d,spot_,dt);if(!o)return off(p,a);if(o.go){go(p,a,o.x,o.z,o.pace,dt,o.stop);return}a.v=0;a.clip=p.lib?.clips[o.clip]?o.clip:'idle';if(o.yaw!==undefined)face(a,dt,o.yaw)}
+ const spot_={x:0,y:0,z:0}
+ const takes=p=>{const d=of(p).deed;if(d.x!==undefined&&!d.drawn&&p.dist>30&&hypot(d.x-p.px,d.z-p.pz)>4){p.px=d.x;p.pz=d.z;p.ground=p.py=ph.level?.(d.x,d.z)??p.ground}return begin(p,'deed',{deed:d})}
  // Down on the ground for a while, where he is or beside the way.
  acts.sit=(p,a,dt)=>{a.v=0;const long=a.long??14;a.clip=a.t<long?'ground':'idle';if(a.t>long+.8){of(p).tired*=.55;F.learn(of(p),'rest',1);if(p.stray){a.k='return';a.t=0;return}a.need=null;a.k='back';a.t=0;a.stuck=0}}
  // ---- one who stands behind his goods stays there
@@ -133,6 +137,7 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
  function tick(){
   if(!out.ready||!ph.temper?.walk)return
   const l=out.people;for(let i=0;i<4&&l.length;i++){const p=l[turn=(turn+1)%l.length];if(!(p.dist<70)||p.px!==p.px)continue;buys(p);if(of(p)?.event&&!p.act&&!seated(p)&&mind.free(p)&&!ph.fray?.tense&&!s.custody&&startled(p))continue;if(ph.sky.raining()&&!p.act&&mind.free(p)&&left(p)>12)wet(p);if(p.act||seated(p)||p.leg.k!=='stay'||p.leg.home||p.leg.shop||!mind.free(p)||(p.thinks||0)>now())continue;const w=of(p);p.thinks=now()+3+3*w.nature.calm;if(me.on&&!s.custody&&!ph.fray?.tense&&!out.people.some(q=>q.act?.k==='flee'))pupil(p)}
+  for(const d of F.deeds.live)if(!d.drawn||F.age-d.held>.5){const p=F.deeds.body(d.w);if(p?.a?.room&&p.px===p.px&&(!p.act||/^(return|back|deed)$/.test(p.act.k)&&p.act.deed!==d)&&!p.fray&&!p.down&&!p.leg?.seat&&!p.hid){p.act=null;if(takes(p))note('deed',p)}}
   if(now()<next)return;next=now()+1.1
   // One who was frightened off on his way still goes back to his rickshaw.
   for(const p of out.strays){const k=p.stray;if(p.act?.k==='idle'&&p.act.t>2&&k?.a&&!k.taken&&!k.over&&!p.fray&&!p.down){p.act.k='return';p.act.t=0;p.act.held=0;p.act.nav=null}}

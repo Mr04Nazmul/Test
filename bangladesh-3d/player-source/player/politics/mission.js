@@ -278,7 +278,7 @@ export function mission({G,S,out,P}){
   if(E.stage===7&&n===8&&!M.tally)M.tally={tal:0,ana:0,none:0}
   if(n>1&&!E.side)E.side='free';E.stage=n;E.t=0;E.q={};M.over=false;M.deal=null;M.filmed=0;for(const m of S.list)m.led_=false;life.campaign=n>=3&&n<9;M.log.push(n);if(n>=9){conclude();return}live=run(D[STAGES[n].id].run(),STAGES[n].id);c.save()
  }
- M.enter=enter;M.skip=()=>{if(M.scene||U.asking||!M.on)return;if(E.stage===8&&!E.votes)return;enter(E.stage+1)}
+ M.enter=enter;ph.folk?.missions.link('election',()=>({on:M.on,stage:STAGES[E.stage]?.id,done:!!E.done,result:E.winner||null,side:E.side}));M.skip=()=>{if(M.scene||U.asking||!M.on)return;if(E.stage===8&&!E.votes)return;enter(E.stage+1)}
  // On the screen the button asks first: what is left out does not come back.
  const leave=()=>{if(M.scene||U.asking||!M.on)return;run((function*(){if((yield*U.ask('এই ধাপটা বাদ দিয়ে পরের ধাপে যাবেন?',['হ্যাঁ, বাদ দিন','না, এই কাজটাই করব'],15))===0)M.leap=true})(),'leave')}
  // The end of the story, as it came out.

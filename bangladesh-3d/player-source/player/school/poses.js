@@ -5,6 +5,7 @@
 import * as T from 'three'
 import {crossed} from '../village/poses.js'
 import {createRig} from '../body/captures.js'
+import {signs} from './signs.js'
 const V=T.Vector3,Q=T.Quaternion,{sin,cos,PI,max,min,hypot,sqrt}=Math
 const SIDES=[['Left',1],['Right',-1]],X=new V(1,0,0),Y=new V(0,1,0),Z=new V(0,0,1)
 const turn=(axis,a)=>new Q().setFromAxisAngle(axis,a),v=(x,y,z)=>new V(x,y,z)
@@ -104,6 +105,7 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
   teach:[20,4.4,(h,f)=>{const a=.5+.5*wave(f),b=.5+.5*wave(f,3);h.hips(.02*wave(f),hipY,0);h.body(.03,-.25*a);h.head(.04,.3*wave(f,1,.3));stand(h);h.arm(1,[.45+.4*a,-1+.85*a,.25-.35*a],[.25+.4*a,.2+.35*a,.7-.6*a]);h.arm(0,[.2,-1,.12],[-.3+.2*b,.05+.25*b,1])}],
   scold:[14,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY,0);h.body(.1);h.head(.16,.05*wave(f));stand(h);h.arm(1,[.22,-.75,.6],[-.05,.75+.35*a,1-.4*a]);h.arm(0,[.75,-1,-.2],[-1,-.35,.35])}],
  })
+ if(cycle||adult||girl)Object.assign(hand,signs({u,hipY,stand,hang,wave}))
  if(extra)Object.assign(hand,extra({u,seat,hipY,stand,hang,seated,wave,turn,X,Y,Z}))
   // The games of games.js. Those in LED are moved along by hand, from their first frame to the last.
  const down=(h,y=.25,z=-.12,b=.42)=>{h.hips(0,y*u,z*u);h.pelvis(.18);h.body(b);for(const s of [0,1])h.step(s,[(s?-1:1)*.12*u,ankle,.05*u],[.6,.5,1],0,.35)}
@@ -198,12 +200,16 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
  const width=skeleton.bones.length*3,pixels=new Float32Array(width*frames.length*4);frames.forEach((r,i)=>pixels.set(r,i*width*4))
  const map=new T.DataTexture(pixels,width,frames.length,T.RGBAFormat,T.FloatType);map.needsUpdate=true
  const index={};skeleton.bones.forEach((b,i)=>{index[b.name.replace(/^mixamorig[:_]?/,'')]=i})
- return {clips:made,map,pixels,width,data:new Float32Array(data),place:new Float32Array(place),joints:names,index,fingers,seat,u,rest:at,frames:frames.length}
+ // The head, for those who turn it on the graphics card: which bones it has, and the joint
+ // it turns about, where the skin has it at rest.
+ const H=index.Head,own=new Set([H]);skeleton.bones.forEach((b,i)=>{if(own.has(skeleton.bones.indexOf(b.parent)))own.add(i)});let last=H;while(own.has(last+1))last++
+ const neck=new V().applyMatrix4(new T.Matrix4().multiplyMatrices(skeleton.boneInverses[H],mesh.bindMatrix).invert())
+ return {clips:made,map,pixels,width,data:new Float32Array(data),place:new Float32Array(place),joints:names,index,turn:{at:new T.Vector4(neck.x,neck.y,neck.z,H),to:new T.Vector2(last,index.Neck??-1)},fingers,seat,u,rest:at,frames:frames.length}
 }
 // Which two frames, and how far between them. `phase` counts whole rounds.
 export function frame(clip,phase,out){
  const x=clip.loop?((phase%1)+1)%1*clip.n:min(.999,max(0,phase))*(clip.n-1),i=Math.floor(x)
- out.a=clip.at+i%clip.n;out.b=clip.at+(clip.loop?(i+1)%clip.n:min(clip.n-1,i+1));out.w=x-i;return out
+ out.a=clip.at+i%clip.n;out.b=clip.at+(clip.loop?(i+1)%clip.n:min(clip.n-1,i+1));out.w=x-i;out.look=out.nod=0;return out
 }
 // Writes a pose into the joints of a figure standing near.
 const p=new Q(),q=new Q()

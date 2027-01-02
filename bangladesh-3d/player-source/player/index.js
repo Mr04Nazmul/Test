@@ -34,6 +34,8 @@ import {second,setSecond,skies,shower,gloomy,raining,stormy} from '../sky.js'
 import {roofs} from '../rainfall.js'
 import {height,bank} from '../world.js'
 import {sight} from '../sight.js'
+import {lost} from './npc/brain/lost.js'
+import {manners} from './face/manner.js'
 import {blocking} from './blocking.js'
 import {sentry} from './sidearms.js'
 import {roadLevel} from './school/road.js'
@@ -116,7 +118,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.attention=attention(s);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
- ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.sky={shower,gloomy,raining,stormy};ph.folk=everybody(s,ph);s.folk=ph.folk.record;ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
+ ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.sky={shower,gloomy,raining,stormy};ph.folk=everybody(s,ph);s.folk=ph.folk.record;ph.level=(x,z)=>Math.max(height(x,z),roadLevel(x,z)??-9);lost(ph.folk,{ph,s});ph.manner=manners({ph,s,me:{on:true},now:()=>ph.folk.age});ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)

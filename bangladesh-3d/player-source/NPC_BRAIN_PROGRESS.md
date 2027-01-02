@@ -2,8 +2,7 @@
 
 Phase 1 of 4: one brain for everybody – done. Phase 2: what they see and hear,
 rumours, friendship and enmity – done. Phase 3: work of each trade, weather, accidents
-and fights – done. Phase 4 is **not started**; it begins only when the owner of the
-game says so.
+and fights – done. Phase 4: eyes, faces, hands, and one interface for missions – done.
 
 ## Architecture
 
@@ -33,6 +32,7 @@ frame. When the clock jumps (sleep) all of them live through these hours.
 
 ### For the later phases
 
+- `ph.folk.ask`, `ph.folk.deed`, `ph.folk.missions` – see Phase 4.
 - `ph.folk.offer(name, (person, ctx) => ({k, worth, go}))` – a new wish for anybody.
 - `ph.folk.on(kind, f)` – hear what happens: `hit`, `run`, `rob`, `pay`, … or `*`.
 - `ph.folk.seen(kind, x, z, r)` – something all those about have noticed.
@@ -98,6 +98,67 @@ Who sees it, how near he is, whether the man is of his family, his friend or his
 whether somebody is already helping, and his courage, kindness and curiosity decide.
 Afterwards everybody goes back to where his day has him.
 
+## Phase 4: eyes, faces, hands, and missions
+
+| File | What it does |
+| --- | --- |
+| `npc/brain/express.js` | Decisions only: `mien` (his face), `gesture` (what his hands say as speaker, listener or alone), `draws` (what takes his eyes), `carriage` (how he holds his head) |
+| `face/manner.js` | Carries them out: whom or what he looks at and how long, head and eyes, nodding, which sign for how long; for the many (`manner`) and for those with bones (`manner.bones`) |
+| `school/signs.js` | The fourteen new poses of the crowd: explain, point, refuse, agree, ponder, plead, hips, whisper, count, heart, brow, comfort, soothe, worry |
+| `temper.js` (`SIGNS`) | The same signs for residents and shopkeepers |
+| `school/crowd.js`, `school/poses.js` | The head of a crowd figure is turned on the graphics card, neck and shoulders following |
+| `npc/brain/deeds.js` | `ask`, `deed`, `missions` |
+| `npc/brain/lost.js` | The first mission on it: a child that is lost at dusk |
+
+Eyes: what happens before him, then whom he talks with, then he who plays, a vehicle, a
+friend or an enemy going by, else the country. Only within 30 m, only what is before him,
+beyond 2 m only with a free line of sight; a known face wears off. In prayer, in bed, at
+fine work and in a fight the head is left alone.
+
+Face: what has just happened, fear, anger, sorrow, then the talk (friend, enemy, bad news),
+then tiredness, hunger, worry, joy. Hands: by what is spoken of (an accident, a secret,
+money), by mood, by who speaks; the last two signs are avoided.
+
+### For missions
+
+```js
+const F = ph.folk
+F.ask(body, {kind, from, pay, risk, effort, good})   // {yes, worth, why}
+F.deed(body, {kind, from, pay, worth, till, steps: [
+  {to: {x,z} | person | 'player', pace, stop}, {follow: person | 'player', until},
+  {meet: person, for}, {do: 'point', for, at}, {wait: seconds | f},
+  {tell: person}, {give: taka, to}, {call: f}], end: (deed, 'done' | 'failed') => …})
+F.missions.register(id, {auto, begin, resume, ended, stages: {
+  name: {enter, tick, most, late, on: {pay, hit, news, deed, …}}}})
+F.missions.start(id, data); .stage(id, name); .end(id, result); .state(id); .link(id, f)
+F.on('mission', e => …); F.on('deed', e => …)
+```
+
+`kind` of a request: errand, search, follow, witness, help, work, campaign, message,
+police, harm, lie, family. He says yes or no by liking, kinship, friend or enemy, need of
+money, thrift, kindness, honesty, courage, tiredness, fear and anger, and `why` names what
+weighed most. Nobody is moved like a puppet: the same legs, walls and road sense as
+always; something worse happening before him comes first, then he takes it up again. One
+whom nobody sees does it by time and distance alone.
+
+| Who | A deed is done by |
+| --- | --- |
+| Villagers, farmers, women, village children | `village/will.js` |
+| Pupils, teachers | `school/own.js` |
+| Residents, police at their post | `routine.js` (the police go back to their post) |
+| Shopkeepers | `keepers.js`, at the counter only; what takes them from the shop they decline |
+| Chairman, household, officers, party, voters | `politics/needs.js` |
+| Passengers, drivers under way | decline: they are on their way |
+
+The election mission goes on as it was and reports its stages through `missions.link`.
+
+**The lost child.** On some evenings between 16.6 and 19.6 h a child strays. Somebody of
+its family misses it, worries, goes out, asks the neighbours; each answers by what he has
+really seen, and points there or shakes his head; a kind one joins the search. Found by
+them, or by the player: when he stands by the child for a moment or speaks to it, it
+follows him, and he can lead it home. Then she (or he) is his friend, and it is told in
+the village. No mark or writing says so; it is seen.
+
 ## What decides what
 
 | Category | Needs, money and feelings change |
@@ -114,8 +175,8 @@ Afterwards everybody goes back to where his day has him.
 
 ## Save
 
-Key `folk` in the game's save, version 2 (version 1 is brought up to it, and the
-news and what each knows of it are added): at most 420 persons and their houses.
+Key `folk` in the game's save, version 3 (versions 1 and 2 are brought up to it; 2 added
+the news and what each knows of it, 3 the missions and their stages): at most 420 persons and their houses.
 A game saved before this has no such key: everybody begins anew, the rest loads as
 it was. A broken or newer entry is ignored.
 
@@ -220,6 +281,47 @@ Found by these tests and put right:
 - Those who were talking or buying took no notice of a man knocked down next to them.
 - The guard could not leave, the gate being shut.
 
+## Test results (Phase 4)
+
+In a browser without a graphics card, not on a phone. New groups of `check-universal.mjs`:
+`express` and `deeds` (without the game), `signs`, `deed` and `lost` (in the game). The
+whole suite was run once on the finished code, except for the last change to the reunion
+of the lost child, after which `lost`, `signs`, `deed`, `express`, `deeds` were run again.
+
+- All regular checks pass, `sense` too.
+- `duty`: one check of thirteen (a labourer asking for work) did not finish once in the
+  suite; three runs afterwards were good.
+- `village` ("afraid they keep to themselves"): compares two small numbers of greetings and
+  fails now and then; traced side by side, both builds behave alike there.
+- `deed`: the same deed given to villager, woman, pupil, teacher, one of the political cast,
+  resident and policeman is walked, done and left again by each; the shopkeeper does his at
+  the counter and declines to leave.
+- `lost`: in six runs the child came home each time, by its people and by the player. Two
+  of them were marked failed because the child had fallen 15–17 m behind a player who goes
+  straight through houses in the test; the check now allows 26 m.
+
+| Step of the game, ms (mean) | Live (Phase 3) | Phase 4 |
+| --- | --- | --- |
+| village (parish) | 8.7 | 7.2 |
+| bazaar (three runs) | 17.2 / 16.2 / 20.0 | 18.3 / 15.4 / 20.7 |
+| school | 7.9 | 8.0 |
+| police station | 10.5 | 10.0 |
+| evening (three runs) | 12.3 / 17.5 / 16.0 | 15.0 / 20.3 / 17.2 |
+| evening, one after the other under the profiler | 14.9 | 15.0 |
+
+The machine was noisier than for Phase 3. Eyes, faces and hands by themselves cost 0.3–0.6
+ms a step for about 150–240 people. Script memory 205–221 MB in both; long run up to 599 MB,
+no reload by itself. Last file loaded at 20 Mbit 36 s in both; the scripts grew by 35 KB
+before compression. A save made by the live game is taken up (46 KB, version 3).
+
+Found by these tests and put right:
+
+- The new eyes used a name on the body that the village already used for "not again before";
+  people turned to the player over and over.
+- Pupils in a game, and people on their way back, could not take up a deed.
+- Nobody agreed to help in the search, because he had just been given the answer to make.
+- The thanks for a child brought home were lost when something held its family up.
+
 ## Known issues
 
 - There are few recorded lines about rumours: what is passed on is mostly seen in how
@@ -237,6 +339,12 @@ Found by these tests and put right:
 - The chairman does not leave a journey or a meeting to eat.
 - On patrol and in pursuit the police only slow down a little when tired.
 
+- In the search for the child there are no recorded words; it is shown by walking, faces
+  and hands.
+- Heads are turned and signs made only within 30 m; those who carry something in their
+  hands make no signs.
+
 ## Remaining
 
-- Phase 4: face, eyes and hands; an interface for missions.
+Nothing of the four phases. Further missions (family events, village conflicts, police
+inquiries, trade) can be written on `ph.folk.missions`; only the lost child is there now.

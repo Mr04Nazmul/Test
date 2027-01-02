@@ -6,7 +6,7 @@
 import {weather,umbrella,patience} from '../npc/brain/life.js'
 const {hypot,max}=Math
 export function needs({S,ph,P,hour}){
- const F=ph.folk,done={eat:0,tea:0,rest:0,share:0,without:0,comfort:0,rain:0,hears:0},of=m=>F.of(m);if(!F)return {done}
+ const F=ph.folk,done={eat:0,tea:0,rest:0,share:0,without:0,comfort:0,rain:0,hears:0,deed:0},of=m=>F.of(m);if(!F)return {done}
  const bad=m=>m.inCar||m.fsm.state==='sleeping'||m.has?.('react')||m.seat!=null&&m.fsm.state==='working'
  const count=(k,m)=>{done[k]++;F.note(k,of(m))}
  const stall=m=>{const q=P.at('teastall',m);return {...q,d:hypot(q.x-m.x,q.z-m.z)}},lodge=m=>m.home&&{x:m.home[0],z:m.home[1],y:m.home[2],d:hypot(m.home[0]-m.x,m.home[1]-m.z)}
@@ -28,7 +28,9 @@ export function needs({S,ph,P,hour}){
   for(const q of F.around(m.x,m.z,9,(v,o)=>v!==w&&v.sort!=='child'&&o.traits&&!o.frozen&&!o.inCar&&(o.doing?.()?.pri??0)<2)){const v=q.w,x=.24+.3*w.nature.kind+.14*w.nature.pride+.5*max(v.sad,v.stress,v.money<60?.45:0,v.anger)+.15*F.like(m,q.b);if(x>b){b=x;m.plea=q.b}}
   return m.plea?F.weigh(w,'help',b):-1
  }
+ // What he has taken on for somebody: the steps come from npc/brain/deeds.js.
  const L={
+  deed:{id:'deed',score:m=>{const d=of(m).deed;return d&&!bad(m)?d.worth:-1},task:m=>{const w=of(m),d=w.deed;return d&&{key:'deed',*run(){count('deed',m);let dt=.03;const at={x:0,y:0,z:0};while(w.deed===d){at.x=m.x;at.z=m.z;at.y=m.y;const o=F.deeds.step(d,at,dt);if(!o)return;if(o.go){const gx=o.x,gz=o.z;const walk=S.go(m,()=>({x:gx,z:gz}),{pace:o.pace,stop:o.stop,most:3});let r=walk.next(0);while(!r.done&&w.deed===d){dt=yield;at.x=m.x;at.z=m.z;const q=F.deeds.step(d,at,dt||.03);if(!q||!q.go||hypot(q.x-gx,q.z-gz)>1){walk.return?.();break}r=walk.next(dt)}}else{if(o.yaw!==undefined)m.face=o.yaw;m.clip=o.clip;dt=yield}}m.clip='idle'}}}},
   rain:{id:'rain',score:wet,task:m=>{const q=m.dry,w=of(m);return q&&{key:'rain',*run(){if(m.slot)ph.shelter.leave(m.slot);m.slot=ph.shelter.take(q);m.sheltered=F.age+22;m.wetting=-1;count('rain',m);try{yield*S.go(m,{x:q.x,z:q.z},{pace:2.2*F.vigour(w),stop:.35,most:20});m.face=q.yaw;let t=0;const long=patience(w,ph.sky.stormy());while(t<long&&ph.sky.raining()){m.sheltered=F.age+4;m.clip='idle';yield*S.wait(1.5);t+=1.5}}finally{m.sheltered=0;if(m.slot){ph.shelter.leave(m.slot);m.slot=null}m.rained=F.age+30}}}}},
   hears:{id:'hears',score:asks,task:m=>{const o=m.plea;m.heard=F.age+180;return o&&{key:'hears',*run(){const w=of(m),v=of(o);yield*S.go(m,()=>o,{pace:1.25,stop:1.3,most:12});if(!S.chat(m,o,9))return;yield*S.wait(5);v.stress*=.6;v.anger*=.7;F.feel(v,'comfort',.6);if(v.money<60&&w.money>200&&w.nature.kind>.35)F.share(m,o,50);F.relate(v,w.id,.08);F.gossip(v,w,{again:3,most:3});count('hears',m)}}}},
   eat:{id:'eat',score:m=>{const w=of(m);if(m.dining)return .98;if(w.hunger<.62||bad(m)||w.meal!==null)return -1;if((m.fed||-1)>F.age)return -1;return F.weigh(w,'eat',.12+.74*w.hunger)},task:m=>{
@@ -53,7 +55,7 @@ export function needs({S,ph,P,hour}){
  // A procession, a loudspeaker on a rickshaw, a horn, the police coming: no news, but
  // whoever is near hears it and makes up his mind whether to look.
  const LOUD={gathering:34,loudspeaker:28,police:30,horn:14},last={};S.on('*',e=>{const r=LOUD[e.kind];if(!r||e.x===undefined||e.kind==='horn'&&e.who==='player'||F.age-(last[e.kind]??-99)<4)return;last[e.kind]=F.age;F.notice(e.kind,{x:e.x,z:e.z,loud:r,who:e.who})})
- S.wishes.push(L.eat,L.tea,L.comfort,L.rain,L.hears)
+ S.wishes.push(L.deed,L.eat,L.tea,L.comfort,L.rain,L.hears)
  // What was there already now asks how he is as well.
  const by=id=>S.wishes.find(w=>w.id===id),day=by('routine'),rest=by('rest'),d0=day.score,r0=rest.score,t0=rest.task
  day.score=m=>{const w=of(m),s=S.slot(m);return d0(m)+(w.money<60&&s&&!/sleep|rest|loiter|visit/.test(s.what)?.10:0)}

@@ -137,6 +137,15 @@ export function temper(s,ph,residents,cam){
  }
  const HEATED=new Set(['cross','scold','curse'])
  const heated=a=>clock<(a.toned||0)&&HEATED.has(a.tone)
+ // What his hands say when he listens, waits or asks: from brain/express.js. Each hand
+ // has a place measured from a joint (x outwards), and a way the elbow points.
+ const SIGNS={heart:{R:['Spine1',-.03,0,.20]},worry:{R:['Head',.085,0,.07]},ponder:{R:['Head',.02,-.10,.13],L:['Spine1',-.06,-.16,.19]},plead:{R:['Spine1',.022,.02,.26],L:['Spine1',.022,.02,.26]},point:{R:['RightArm',.10,.02,.48]},comfort:{R:['RightArm',-.06,-.05,.44]},soothe:{R:['RightArm',-.06,-.28,.42]},hips:{R:['Hips',.18,.05,.02],L:['Hips',.18,.05,.02]},refuse:{R:['RightArm',-.02,-.05,.33]},explain:{R:['RightArm',.02,-.26,.28],L:['LeftArm',.02,-.28,.27]},count:{R:['Spine1',.02,-.04,.27],L:['Spine1',.05,-.08,.25]},brow:{R:['Head',.04,.09,.12]},whisper:{R:['Head',.06,-.05,.17]},hail:{R:['RightArm',.10,.42,.16]}}
+ function signs(a){
+  const free=a.rig&&!a.acting?.id&&!a.strike&&!a.point&&!(a.chat>.05)&&!(a.cower>.03)&&!(a.scare>.03)&&!(a.wave>0)&&!(a.vx*a.vx+a.vz*a.vz>.5),want=free&&a.sign&&SIGNS[a.sign]?a.sign:null
+  if(want&&!(a.signed>.04))a.shown=want;a.signed=(a.signed||0)+((want&&want===a.shown?1:0)-(a.signed||0))*.10;const S=SIGNS[a.shown];if(!S||!(a.signed>.03)||!a.rig)return
+  const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),t=clock*3+(a.i||0),sway=a.shown==='refuse'?.07*sin(clock*6):a.shown==='brow'?.05*sin(clock*3.4):0;a.model.updateMatrixWorld(true)
+  for(const [k,side,n] of [['R','Right',-1],['L','Left',1]]){const o=S[k];if(o&&b[o[0]])reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],pos(b[o[0]]).add(l(n*(o[1]+sway),o[2]+.012*sin(t),o[3])),l(n,a.shown==='hips'?.05:-.8,a.shown==='hips'?-.8:0),a.signed*.95)}
+ }
  // The arm that goes with it: pointing and wagging at him.
  function gesture(a){
   // Who speaks lets a hand speak along, and nods.
@@ -164,6 +173,7 @@ export function temper(s,ph,residents,cam){
   if(a.cower>.03&&a.rig){const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),k=a.cower,t=.012*sin(clock*31+(a.i||0))
    b.Spine.rotateX(.26*k);b.Spine1?.rotateX(.14*k);b.Head.rotateX(.34*k);b.Head.rotateY((.22+t)*k);a.model.updateMatrixWorld(true)
    for(const [side,n] of [['Left',1],['Right',-1]])reach(b[side+'Arm'],b[side+'ForeArm'],b[side+'Hand'],pos(b.Head).add(l(n*.075+t,.05+(n>0?.03:0),.19)),l(n*.7,-1,.15),k)}
+  if(!a.police)signs(a)
   const w=a.point||0;if(w<.02||!a.rig||a.acting?.id)return
   const b=a.rig.bones,q=a.model.quaternion,l=(x,y,z)=>new V(x,y,z).applyQuaternion(q),beat=.5+.5*sin(clock*9)
   const goal=pos(b.RightArm).add(l(-.02+.03*sin(clock*2.1),-.02+.12*beat,.46));reach(b.RightArm,b.RightForeArm,b.RightHand,goal,l(-.8,-1,.1),w)

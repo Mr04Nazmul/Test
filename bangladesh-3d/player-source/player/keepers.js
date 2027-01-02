@@ -210,6 +210,12 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
  }
  // Something happens in front of his shop: he has his goods to mind, and his own heart.
  // In the rain he draws what stands at the edge in under the roof.
+ const at_=a=>{const p=a.model.position;return {x:p.x,y:p.y,z:p.z}}
+ // What he has taken on for somebody he does from behind his counter.
+ function deals(a,dt){
+  const d=ph.folk?.of(a)?.deed;if(!d){a.signs=null;return false}const o=ph.folk.deeds.step(d,at_(a),dt);a.signs=o&&!o.go?o.clip:null;if(!o)return false
+  turn(a,o.yaw===undefined?0:T.MathUtils.clamp(near(o.yaw,a.b.a),-1.1,1.1),dt);return true
+ }
  function stirred(a){
   const F=ph.folk,w=F?.of(a);if(!w?.event)return false
   const e=w.event.e,q=local(a.b,new V(e.x,s.p.y,e.z)),c=F.answer(w,{post:true,d:0});if(!c||c.k==='ignore'||a.b.type===9)return false
@@ -252,6 +258,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
    const p=local(a.b,s.p),d=hypot(p.x-a.x,p.z-a.z)
    a.want=0;devout(a,d);if(a.chore&&(a.order||a.steps.length)){if(a.does&&a.acting.id===a.does)a.acting.stop();a.does=a.chore=null}
    if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
+   else if(!a.devout?.w&&!a.acting.id&&deals(a,dt));
    else if(!a.devout?.w&&!(a.chore&&busied(a,dt))){
     if(!a.steps.length&&!a.acting.id||ph.folk?.of(a)?.event)if(stirred(a)||rained(a)){place(a);continue}
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
@@ -267,7 +274,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
    a.devout?.undo();if(a.own)for(const [b,q] of a.own)b.quaternion.copy(q)
    a.manner.before();a.mixer.update(dt);a.own??=a.rig.joints.map(b=>[b,new T.Quaternion()]);for(const [b,q] of a.own)q.copy(b.quaternion)
    a.model.updateMatrixWorld(true);a.free=T.MathUtils.damp(a.free,a.acting.id||a.devout?.w?0:1,7,dt);a.manner.update(dt,{still:a.want<.05&&a.speed<.12,speed:a.speed,free:a.free});a.manner.fingers()
-   a.acting.update(dt,1);showResident(a,s,ph,dt);if(!a.order)ph.temper.gesture(a,dt);a.devout?.update(dt);a.model.updateMatrixWorld(true);a.acting.seat()
+   a.acting.update(dt,1);showResident(a,s,ph,dt);if(!a.order)ph.temper.gesture(a,dt);ph.manner?.bones(a,dt);a.devout?.update(dt);a.model.updateMatrixWorld(true);a.acting.seat()
   }
  }
  return {update,order,staff,stores,evict,at:b=>staff.get(b.id),jobs}

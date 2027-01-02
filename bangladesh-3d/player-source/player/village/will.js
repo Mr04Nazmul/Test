@@ -15,7 +15,7 @@ const {sin,cos,atan2,hypot,min,max,abs,PI,floor}=Math
 
 const TEA=10,WORKS=/sow|weed|hoe/
 export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
- const book=new Map(),since=new Map(),met=new Map(),done={greet:0,join:0,play:0,look:0,rest:0,tea:0,help:0,care:0,visit:0,snub:0,news:0,eat:0,quarrel:0,endure:0,shared:0,see:0,mend:0,part:0,duty:0,event:0,fetch:0,flee:0,watch:0},pairs=new Set(),F=ph.folk
+ const book=new Map(),since=new Map(),met=new Map(),done={greet:0,join:0,play:0,look:0,rest:0,tea:0,help:0,care:0,visit:0,snub:0,news:0,eat:0,quarrel:0,endure:0,shared:0,see:0,mend:0,part:0,duty:0,event:0,deed:0,fetch:0,flee:0,watch:0},pairs=new Set(),F=ph.folk
  let turn=0,visited=-60,cared=-60,pair=0
  const key=(a,b)=>a<b?a+'|'+b:b+'|'+a,d2=(p,q)=>hypot(p.px-q.px,p.pz-q.pz)
  const sortOf=p=>p.a.student?'child':p.a.role==='woman'?'woman':'man'
@@ -41,7 +41,7 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
  // Each is one head for fray.js, which walks him there and back: aim() tells it
  // where he goes or how he stands, and null when he has had enough.
  function begin(p,kind,long,aim,end){
-  const m={will:kind,p,t:0,stuck:0,live:true,over:false};m.aim=(_,x,y,z,dt)=>{m.t+=dt;if(!m.over&&(kind!=='visit'&&kind!=='care'&&ph.attention?.spoken?.(x,z,y)||m.t>long||m.stuck>2||!quiet()))m.over=true;const q=m.over?null:aim(m,x,y,z,dt);if(!q){if(!m.ended){m.ended=m.over=true;m.live=false;F?.learn(will(p),kind,m.stuck>2?-1:1);end?.(m)}}else if(q.go&&F)q.pace*=F.vigour(will(p));return q}
+  const m={will:kind,p,t:0,stuck:0,live:true,over:false};m.aim=(_,x,y,z,dt)=>{m.t+=dt;if(!m.over&&(!/visit|care|deed/.test(kind)&&ph.attention?.spoken?.(x,z,y)||m.t>long||m.stuck>2||!quiet()))m.over=true;const q=m.over?null:aim(m,x,y,z,dt);if(!q){if(!m.ended){m.ended=m.over=true;m.live=false;F?.learn(will(p),kind,m.stuck>2?-1:1);end?.(m)}}else if(q.go&&F)q.pace*=F.vigour(will(p));return q}
   fight.join(p,m);return m
  }
  const to=(x,z,X,Z,pace=1.15)=>({go:true,x:X,z:Z,yaw:atan2(X-x,Z-z),pace})
@@ -58,8 +58,9 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
     if(c_.till&&here.length<2)return null
     // He looks at the one who is speaking, and at the other when he speaks himself.
     const on=here.filter(e=>e.o!==o),speaker=here[floor((now()-c_.t0)/3.1)%here.length],e=speaker&&speaker.o!==o?speaker:on[0]
+    m.mate=e?.o||null;m.says=speaker?.o===o
     if(!e)return {yaw:atan2(c.x-x,c.z-z),clip:'idle'}
-    return {yaw:atan2(e.o.px-x,e.o.pz-z),clip:speaker?.o===o?'talk':m.t%9<6.5?'chat':'idle'}
+    return {yaw:atan2(e.o.px-x,e.o.pz-z),clip:speaker?.o===o?'talk':'chat'}
    },()=>{if(c_.ring.every(e=>!e.m||e.m.over))pairs.delete(c_)});slot.i=i}
   c_.enter=enter;enter(p,0);enter(q,1);pairs.add(c_);pair++
   for(const [x,y] of [[p,q],[q,p]]){const w=will(x);w.company=max(0,w.company-.75);w.bored*=.5;note(w,'greet',y.a.id)}
@@ -195,6 +196,15 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    return {yaw:atan2(-dx,-dz),clip:why==='visit'&&m.t-m.said<1.6?'salam':(m.t-m.said)%4<2.6?'talk':'idle'}
   });return true
  }
+ // Something he has promised to somebody, or a mission wants of him: npc/brain/deeds.js
+ // says step by step where he goes and what he does; he is the one who does it.
+ const idle=f=>!f||!f.mind&&!f.tend&&!f.hit&&(f.will||f.home),able=p=>idle(p.fray)&&!p.foe?.away&&!p.foe?.quarrel&&!(p.foe?.angry>0)&&!p.down&&!p.hid&&!p.afloat&&p.px===p.px&&p.px!==undefined&&p.py!==undefined&&!p.leg?.pray&&!p.leg?.bed&&!p.leg?.room&&!p.leg?.rig&&!p.leg?.wet&&!p.leg?.bathing
+ function deed(p,w){
+  const d=w.deed;if(!d||!able(p))return false;p.heed=null
+  // While nobody saw him he has gone on: there he is now.
+  if(d.x!==undefined&&!d.drawn&&p.dist>30&&hypot(d.x-p.px,d.z-p.pz)>4){p.px=d.x;p.pz=d.z;p.ground=p.py=ph.level?.(d.x,d.z)??p.ground}
+  const at={x:0,y:0,z:0};note(w,'deed',d.kind);begin(p,'deed',d.till+30,(m,x,y,z,dt)=>{if(w.deed!==d)return null;at.x=x;at.y=y;at.z=z;const o=F.deeds.step(d,at,dt);return o&&(o.go?to(x,z,o.x,o.z,o.pace):{yaw:o.yaw??p.yaw,clip:o.clip})});return true
+ }
  // ---- what he sees, and what he makes of it -------------------------------------------
  function think(p){
   const w=will(p),n=w.nature,t=now(),moving=p.leg.k==='move',wishes=[];w.next=t+1.1+1.4*n.calm
@@ -250,12 +260,13 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
   if(!quiet())return
   let busy=0;for(const p of fight.active)if(p.fray?.mind?.will||p.fray?.will)busy++
   // Nobody goes on chatting while somebody lies in the road beside him.
-  if(F)for(const p of fight.active){const m=p.fray?.mind,ev=m&&/^(greet|look|see|tea|play|rest|join|visit|duty|watch)$/.test(m.will)&&!p.fray.home&&!p.down&&will(p).event;if(!ev||!/^(accident|hit|run|fight|rob|danger)$/.test(ev.e.kind)||m.hears===ev.e||!p.px)continue
+  if(F)for(const p of fight.active){const m=p.fray?.mind,ev=m&&/^(greet|look|see|tea|play|rest|join|visit|duty|watch|deed)$/.test(m.will)&&!p.fray.home&&!p.down&&will(p).event;if(!ev||!/^(accident|hit|run|fight|rob|danger)$/.test(ev.e.kind)||m.hears===ev.e||!p.px)continue
    m.hears=ev.e;if(m.will==='watch'&&!ev.asked)continue
    if(stirred(p)&&p.fray.mind!==m){m.over=m.ended=true;m.live=false}}
   // At a counter, or with somebody on a bench: he cannot leave it, but he turns and looks.
   if(F)for(const p of l){const g=p.leg,ev=p.dist<48&&g?.k==='stay'&&!p.fray&&!p.down&&!p.hid&&!g.room&&!g.pray&&/^(talk|chat|idle)$/.test(g.clip||'')&&p.a?.id!==undefined&&will(p).event;if(!ev||p.stare?.e===ev.e||!/^(accident|hit|run|fight|rob|quarrel|danger)$/.test(ev.e.kind)||free(p))continue
    const d=hypot(ev.e.x-p.px,ev.e.z-p.pz);if(d>22||!ev.saw&&d>12)continue;const n=will(p).nature;p.stare={e:ev.e,x:ev.e.x,z:ev.e.z,from:now()+.2+.7*hash(p.a.id+'s'),till:now()+3+8*n.curious*(1-d/40)};note(will(p),'watch',ev.e.kind)}
+  if(F)for(const d of F.deeds.live)if(!d.drawn||F.age-d.held>.5){const b=F.deeds.body(d.w);if(b?.par&&b.dist<190)deed(b,d.w)}
   // Two or three thoughts a frame are enough; near him first come, first served.
   let left=2;for(let i=0;i<l.length&&left&&busy<9&&fight.active.size<13;i++){const p=l[(i+(tick.at||0))%l.length];if(p.dist<48&&p.a?.id!==undefined&&free(p)&&now()>will(p).next&&!(p.wx?.k&&p.wx.k!=='under'&&!will(p).event)){left--;tick.at=(i+(tick.at||0)+1)%l.length;const was=fight.active.size;think(p);if(fight.active.size>was)busy+=fight.active.size-was}}
   // What they say to each other, when nobody else is speaking.

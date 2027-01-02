@@ -303,7 +303,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       a.model.position.set(p.x,p.y-a.h/2-a.cfg.skinWidth,p.z)
       if(a.shift){a.shift.multiplyScalar(Math.exp(-dt*5));a.model.position.add(a.shift);if(a.shift.lengthSq()<1e-5)a.shift=null}
       a.devout?.undo();a.pose(a,s,dt)
-      a.model.updateMatrixWorld(true);if(!a.devout?.w)mind.gesture(a,dt);a.after?.(a,dt);if(a.devout?.busy){a.devout.update(dt);a.model.updateMatrixWorld(true)}
+      a.model.updateMatrixWorld(true);if(!a.devout?.w)mind.gesture(a,dt);ph.manner?.bones(a,dt);a.after?.(a,dt);if(a.devout?.busy){a.devout.update(dt);a.model.updateMatrixWorld(true)}
       a.flesh?.update(dt)
     }
     for(const a of [...residents])if(a.leaving)a.home(a)
@@ -359,7 +359,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       }
       // A word with him, and then he has his work to go on with.
       const stays=near&&!craft.busy(a)&&(!a.work||a.cooldown<=0||a.cooldown>27||s.voice?.talking(a.id)||a.talk?.until>mind.clock)
-      const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),mood=(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
+      const choice=a.brain.decide({actors:residents,p,s,near:stays},dt),mood=(a.police&&(a.soul?.deed||a.post)&&a.plan&&!s.custody&&!(a.angry>0)&&!a.knock?a.plan(a,p,range,dt):null)||(a.duty&&!a.knock&&!a.strike?a.duty(a,p,range,dt,brawl):null)||brawl.tick(a,p,range,dt)||mind.tick(a,p,range,dt)||a.plan?.(a,p,range,dt);if(!a.model)continue
       a.pace=mood?.pace??(!mood&&!a.police&&a.mood&&a.cfg.walkSpeed?a.cfg.walkSpeed*STEP[a.mood]:undefined);{const w=ph.folk&&!a.keeper&&ph.folk.of(a);if(w)a.pace=a.pace===undefined?(a.police||!a.cfg.walkSpeed?undefined:a.cfg.walkSpeed*ph.folk.vigour(w)):a.pace*(a.police?Math.max(.88,Math.min(1.05,ph.folk.vigour(w))):ph.folk.vigour(w))}if(mood)a.pause=0
       let {dx,dz,free}=choice
       if(mood?.dx!==undefined)({dx,dz,free}=mood)
@@ -367,7 +367,7 @@ export function villagers(scene,ph,s,tell,sound,cam,now){
       const yaw=mood?.yaw!==undefined?mood.yaw:craft.facing(a)!==null?craft.facing(a):greet?Math.atan2(s.p.x-p.x,s.p.z-p.z):a.pause>0?m.rotation.y:Math.atan2(dx,dz)
       const turn=Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y))
       // At ease one turns by stepping round, not like a top.
-      const spin=a.cfg.calm&&!mood&&!free?Math.min(2.6,.5+3*Math.abs(turn)):a.cfg.turnSpeed
+      const spin=a.cfg.calm&&!mood&&!free?Math.min(2.6,.5+3*Math.abs(turn)):mood?a.cfg.turnSpeed||6:a.cfg.turnSpeed
       m.rotation.y+=T.MathUtils.clamp(turn,-spin*dt,spin*dt)
       const move=mood?mood.go&&(mood.face||mood.yaw!==undefined||Math.abs(turn)<.9):!greet&&a.pause<=0&&Math.abs(turn)<.25
       const delta=velocity(a,dt,dx,dz,move,free)

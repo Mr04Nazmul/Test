@@ -86,14 +86,25 @@ export function routine({residents,s,ph,cam,now,clear}){
   if(m.t-m.there>(m.k==='help'&&b?16:m.k==='aside'?2.5:m.long)){a.stir=null;if(!a.goal){a.goal=a.day.at;a.path=journey(a,a.goal);a.late=0}return null}
   const X=m.k==='flee'||m.k==='aside'?m.e:at;return {...still(atan2(X.x-f.x,X.z-f.z)),low:m.k==='help'&&!!b}
  }
+ // What he has taken on for somebody: step by step from npc/brain/deeds.js.
+ const doesDeed=(a,p,dt)=>{
+  const F=ph.folk,d=F.of(a)?.deed;if(!d)return null;const f=foot(a,p),o=F.deeds.step(d,f,dt);a.acting?.stop();if(!o){a.signs=null;if(!a.goal&&a.day){a.goal=a.day.at;a.path=journey(a,a.goal);a.late=0}a.deedNav=null;return null}
+  if(!o.go){a.signs=o.clip;return {...still(o.yaw??a.model.rotation.y),low:/ground|attend/.test(o.clip)}}a.signs=null
+  const g=ph.temper.walk.toward(a.deedNav??={},f,o.x,o.z,dt,{self:a.body,collider:a.collider,stop:o.stop});return !g||g.waiting?still(a.model.rotation.y):{face:false,go:true,dx:g.x,dz:g.z,free:true,pace:min(3.1,o.pace,.5+g.l*1.8)}
+ }
+ // The police at their post: they leave it only for what they have taken on, and come back to it.
+ function duties(a,p,range,dt){
+  const w=ph.folk?.of(a);if(!w||a.fall||a.follow)return null;if(w.deed){a.post??={x:p.x,z:p.z,yaw:a.model.rotation.y};return doesDeed(a,p,dt)}
+  const q=a.post;if(!q)return null;const f=foot(a,p),g=(q.t=(q.t||0)+dt)<60&&ph.temper.walk.toward(q.nav??={},f,q.x,q.z,dt,{self:a.body,collider:a.collider,stop:.35});if(!g){a.post=null;return still(q.yaw)}return g.waiting?still(a.model.rotation.y):{face:false,go:true,dx:g.x,dz:g.z,free:true,pace:min(1.3,.5+g.l)}
+ }
  function mood(a,p,range,dt){
-  if(!a.follow&&ph.folk&&!a.devout?.busy&&!a.meet){const q=stirred(a,p,dt)||shelter(a,p,dt);if(q)return q}
+  if(!a.follow&&ph.folk&&!a.devout?.busy&&!a.meet){const q=stirred(a,p,dt)||doesDeed(a,p,dt)||shelter(a,p,dt);if(q)return q}
   return a.goal?walk(a,p,range,dt):null
  }
  function update(dt){
   if((wait-=dt)>0)return;wait=.12;const t=now();if(!residents.length)return
   // One of them at a time is enough.
-  for(let n=0;n<8;n++){const a=residents[turn=(turn+1)%residents.length];if(!own(a))continue
+  for(let n=0;n<8;n++){const a=residents[turn=(turn+1)%residents.length];if(a.police&&a.model&&!a.plan)a.plan=duties;if(!own(a))continue
    a.day??=plan(a);const w=want(a,t)
    if(!a.model){if(a.loading)continue;a.goal=a.path=null;if(w!==a.day.at||!a.settled){a.settled=true;a.day.at=w;route(a,w)}a.inside=w==='home';continue}
    a.settled=true;a.plan=mood

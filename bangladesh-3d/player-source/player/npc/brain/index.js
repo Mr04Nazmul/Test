@@ -15,12 +15,14 @@ import {house,enter,kinship,closeness,bring,provide,serve,packed,unpacked,MEAL} 
 import {spec,doing,redirect} from './bodies.js'
 import {news} from './news.js'
 import {ties} from './ties.js'
+import {deeds,missions} from './deeds.js'
 import {duty,fulfil,respond,shaken,grave} from './life.js'
 const {min,max,abs,hypot}=Math
-export const VERSION=2
+export const VERSION=3
 // Older forms of the saved list are brought up to the present one here, step by step.
 // 1: nobody knew any news yet.
-const UPDATE={1:o=>({...o,v:2})}
+// 2: there were no missions yet.
+const UPDATE={1:o=>({...o,v:2}),2:o=>({...o,v:3})}
 export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:0}),sources=()=>[],harm=null,sight,dark,believed}={}){
  const people=new Map(),houses=new Map(),waiting=new Map(),purses=new Map(),hooks=new Map(),offers=new Map()
  const out={people,houses,cost:{ms:0,lived:0},errors:[],done:{},day:0,age:0,hour,time}
@@ -39,7 +41,8 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  Object.assign(out,{news:N,ties:T,gossip:(a,b,o)=>{a=W(a);b=W(b);return a&&b?N.gossip(a,b,o):0},happen:(k,o)=>N.happen(k,o)})
  // kin, friend, enemy, known or stranger; `b` may be 'player'.
  out.standing=(a,b)=>{a=W(a);b=b==='player'?b:W(b);return a&&b&&a!==b?T.standing(a,b):null}
- out.kept=take(saved)
+ Object.assign(out,{cry:tell,fail,me,learn});out.deeds=deeds(out);out.missions=missions(out);out.ask=out.deeds.ask;out.deed=out.deeds.give
+ out.kept=take(saved);if(out.kept)out.missions.load(saved.q)
  // ---- who is who ------------------------------------------------------------------------
  const home=id=>{let h=houses.get(id);if(!h){h=house(id);h.day=out.day-1;const o=purses.get(id);if(o){unpacked(h,o);purses.delete(id)}houses.set(id,h)}return h}
  function make(id,o,passing){
@@ -66,8 +69,8 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  // blood, and what has been between them.
  out.like=(a,b)=>{a=W(a);b=W(b);if(!a||!b)return .4;if(a.m&&b.m)return a.m.opinion(b.id);return liking(a.id,b.id,a.who.house!=null&&a.house===b.house,bond(a,b.id).like)}
  // ---- between two ----------------------------------------------------------------------------
- const tell=(k,e)=>{for(const f of hooks.get(k)||[])try{f(e)}catch(x){fail(x)}}
- const fail=e=>{if(out.errors.length<20)out.errors.push(String(e?.stack||e))}
+ function tell(k,e){for(const f of hooks.get(k)||[])try{f(e)}catch(x){fail(x)}}
+ function fail(e){if(out.errors.length<20)out.errors.push(String(e?.stack||e))}
  out.on=(k,f)=>{(hooks.get(k)||hooks.set(k,[]).get(k)).push(f);return()=>{const l=hooks.get(k);l.splice(l.indexOf(f),1)}}
  out.offer=(k,f)=>{offers.set(k,f);return()=>offers.delete(k)}
  out.offered=(w,ctx)=>{const l=[];for(const [k,f] of offers){const o=f(w,ctx);if(o)l.push({k,...o})}return l}
@@ -95,7 +98,7 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  // ---- what happens before them --------------------------------------------------------------
  // Whoever saw or heard it has it on his mind for a moment: those who move him ask
  // `answer` what he does about it. One that is no news (a horn, a speech) is `notice`d.
- const struck=(w,e,saw)=>{if(w.doing==='sleep'||w.passing&&!w.body)return;if(w.event&&w.event.e!==e&&grave(w.event.e.kind)>grave(e.kind)&&out.age-w.event.t<8)return;if(w.event?.e===e&&w.event.saw>=saw)return;w.event={e,saw,t:out.age};w.next=0;shaken(w,{kind:e.kind,saw},{d:w.at?hypot(w.at.x-e.x,w.at.z-e.z):20})}
+ const struck=(w,e,saw)=>{if(w.doing==='sleep'||w.passing&&!w.body)return;if(w.event&&w.event.e!==e&&grave(w.event.e.kind)>grave(e.kind)&&out.age-w.event.t<8)return;if(w.event?.e===e&&w.event.saw>=saw)return;w.event={e,saw,t:out.age};w.next=0;if(w.eyes?.e!==e&&(saw||w.at&&hypot(w.at.x-e.x,w.at.z-e.z)<16))w.eyes={e,x:e.x,z:e.z,kind:e.kind,t:out.age,till:out.age+3+5*w.nature.curious};shaken(w,{kind:e.kind,saw},{d:w.at?hypot(w.at.x-e.x,w.at.z-e.z):20})}
  const LIVE=new Set(['accident','run','hit','fight','quarrel','rob'])
  out.on('news',({i})=>{if(!LIVE.has(i.kind)||i.at_&&out.age-i.at_<9)return;i.at_=out.age;const e=i.event=!i.event||out.age-i.event.t>25?{kind:i.kind,i,x:i.x,z:i.z,who:i.who,whom:i.whom,t:out.age,helped:null,fetched:null,stirred:0}:i.event;for(const w of i.saw||[])if(w.id!==e.who&&w.id!==e.whom)struck(w,e,1);for(const w of i.heard||[])struck(w,e,0)})
  out.notice=(kind,{x,z,loud=20,who=null}={})=>{const e={kind,x,z,who,whom:null,t:out.age,stirred:0};for(const q of queue)if(q.w.at&&hypot(q.w.at.x-x,q.w.at.z-z)<loud*(q.b.inside||q.b.hid?.3:1)){const m=q.w.noticed??={};if(out.age-(m[kind]??-999)<(kind==='horn'?7:50))continue;m[kind]=out.age;struck(q.w,e,1)}return e}
@@ -145,7 +148,7 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
   queue.sort((a,b)=>a.d-b.d)
  }
  const where=b=>b.px!==undefined&&b.px===b.px?{x:b.px,y:b.py,z:b.pz}:b.model?.position||(b.traits&&b.x!==undefined?b:b.x!==undefined&&b.z!==undefined&&!b.b?b:null)
- out.where=where
+ out.where=where;out.sight=sight
  // Out of sight people meet too: now and then one tells the next what he knows.
  function meets(w){if(w.passing||w.doing==='sleep'||out.age-(w.chats||-99)<14)return;w.chats=out.age;if(passer&&passer!==w&&(w.knows?.size||passer.knows?.size)&&Math.random()<.1+.15*w.nature.social)N.gossip(w,passer,{again:200});passer=w}
  // Who stands there talking with somebody else, in whatever part of the game.
@@ -157,6 +160,7 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
     // He slept, or the clock was put on: all of them have lived through these hours too.
     if(j>40&&j<DAY)for(const w of people.values()){away(w,j,(h-j/DAY*24+24)%24);w.t=out.age}}last=t
    if((look-=dt)<0){look=.45;gather();at=0}
+   out.deeds.tick(dt);out.missions.tick(dt)
    const budget=26;for(;at<queue.length&&n<budget;at++){const e=queue[at],w=e.w,d=out.age-w.t;if(d<near(e.d))continue;w.t=out.age;n++;stay(w,min(d,12),doing(e.b,w,h),h);if(w.doing==='talk'&&e.d<95&&w.knows?.size&&out.age-(w.chats||-99)>20)beside(w);else if(e.b.b===undefined&&e.b.model===null||e.b.hull&&!e.b.model)meets(w);if(w.at&&harm)harm(w,e)}
    // Those without a body, two at a time, and the houses, one at a time.
    for(let i=0;i<2&&people.size;i++){idle??=people.values();const r=idle.next();if(r.done){idle=null;break}const w=r.value,d=out.age-w.t;if(out.age-(w.body||0)<3||d<15)continue;if(w.passing&&out.age-(w.body||0)>40){people.delete(w.id);w.house.of.delete(w.id);w.house.kin=null;if(!w.house.of.size)houses.delete(w.house.id);continue}w.t=out.age;n++;away(w,d,(h-d/DAY*24+24)%24);meets(w)}
@@ -174,7 +178,7 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
   const p={},h={},l=[...people.values()].filter(w=>!w.passing).sort((a,b)=>(b.body||0)-(a.body||0)||(b.long.length-a.long.length)).slice(0,most)
   for(const w of l){const o=pack(w),k=N.pack(w);if(k.length){while(o.length<5)o.push(0);o.push(k)}p[w.id]=o;h[w.house.id]=packed(w.house)}
   let n=l.length;for(const [id,o] of waiting){if(n++>=most)break;p[id]=o}for(const [id,o] of purses)if(Object.keys(h).length<most)h[id]??=o
-  return {v:VERSION,d:out.day,n:N.save(),p,h}
+  return {v:VERSION,d:out.day,n:N.save(),q:out.missions.save(),p,h}
  }
  // The game is saved every few seconds; the list need not be made anew each time.
  let list=null,made=-99;out.record={toJSON(){if(!list||out.age-made>12){made=out.age;list=out.save()}return list}}

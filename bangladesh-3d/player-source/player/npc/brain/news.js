@@ -12,7 +12,7 @@ const {min,max,abs,hypot,exp,atan2,sin,cos}=Math
 export const NEWS={
  run:{weight:.95,loud:38,good:-1},hit:{weight:.85,loud:24,good:-1},rob:{weight:.85,loud:20,good:-1},home:{weight:.4,loud:0,good:-.5},
  fight:{weight:.7,loud:28,good:-.6},quarrel:{weight:.42,loud:13,good:-.35},accident:{weight:.6,loud:38,good:0},
- treat:{weight:.4,loud:0,good:.8},refused:{weight:.26,loud:0,good:-.3},sorry:{weight:.55,loud:0,good:.7},peace:{weight:.4,loud:0,good:.7}}
+ treat:{weight:.4,loud:0,good:.8},refused:{weight:.26,loud:0,good:-.3},brought:{weight:.75,loud:0,good:1},sorry:{weight:.55,loud:0,good:.7},peace:{weight:.4,loud:0,good:.7}}
 const DAY=2727,LIVES=2.2*DAY,MOST=36,HOLDS=9
 export function news({people,person,like,queue,age,sight=()=>true,dark=()=>false,place,note,tell:cry,believed=()=>{}}){
  const list=new Map(),out={list,stats:{saw:0,heard:0,told:0,false:0,righted:0,doubted:0,rays:0}};let last=0
@@ -77,7 +77,7 @@ export function news({people,person,like,queue,age,sight=()=>true,dark=()=>false
   const was=o?.who,n=put(b,i,{sure:max(sure,o?.how==='heard'?.45:0),how:'told',from:a.id,size,who:sure>.24?who:null,told:o?.told||0,...(false_?{false:true}:{})})
   if(was&&was!==n.who&&n.who){if(!b.m)relate(b,was,-i.good*i.weight*.10);out.stats.righted++}
   if(n.who&&n.who!==b.id&&n.who!==was){if(sure>.3)relate(b,n.who,i.good*i.weight*size*sure*(b.m?.07:.16));home(b,i,n);believed(b,i,n)}else home(b,i,n)
-  cry('told',{a,b,i,e:n});return true
+  a.told=b.told={kind:i.kind,who:n.who,t:age()};cry('told',{a,b,i,e:n});return true
  }
  // It was one of his own it happened to: that is how the family learns of it.
  function home(b,i,n){
