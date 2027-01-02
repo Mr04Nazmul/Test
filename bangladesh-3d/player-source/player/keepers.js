@@ -197,6 +197,8 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   const l=ph.village?.buyers?.(a.b.id)||[];if(!l.length)return
   const p=l[Math.floor(Math.random()*l.length)],b=a.b,q=local(b,new V(p.px,p.py,p.pz)),here=()=>p.leg?.shop===b.id&&p.leg.k==='stay'&&!p.hid&&!p.down&&!p.fray
   if(!sells(a,p))return
+  // The tea stall is where the news of the village meets: he hears it and passes it on.
+  {const F=ph.folk,w=F?.of(a),v=F?.of(p);if(w&&v){F.met(a,p);if((w.did??={}).news!==p.leg){w.did.news=p.leg;F.gossip(v,w,{most:a.b.type===0?3:1});F.note('duty serve',w)}}}
   if(p.leg.chair){
    if(b.type!==9)return
    const f=[sin(p.yaw-b.a),cos(p.yaw-b.a)],k=-.90,w=.40,x=q.x+f[0]*k-f[1]*w,z=q.z+f[1]*k+f[0]*w,cut=act('trim',()=>({until:16+Math.random()*10,scalp:()=>new V(p.px,p.py+1.36,p.pz)}))
@@ -206,6 +208,18 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
   const x=T.MathUtils.clamp(q.x,-2.1,.5),X=T.MathUtils.clamp(x+(Math.random()-.5)*1.2,-2.0,.4)
   a.steps=[go(x,-1.02),face(0),pause(1+Math.random()),go(X,-1.15),face(PI),act('work',a=>({point:at(b,X,1.25,-1.7),until:1.6+Math.random(),pace:.7})),go(x,-1.02),face(0),busy(x,-.5,2+Math.random()*2),pause(1.5)]
  }
+ // Something happens in front of his shop: he has his goods to mind, and his own heart.
+ // In the rain he draws what stands at the edge in under the roof.
+ function stirred(a){
+  const F=ph.folk,w=F?.of(a);if(!w?.event)return false
+  const e=w.event.e,q=local(a.b,new V(e.x,s.p.y,e.z)),c=F.answer(w,{post:true,d:0});if(!c||c.k==='ignore'||a.b.type===9)return false
+  const x=T.MathUtils.clamp(q.x,-2.1,.5),look=()=>face(T.MathUtils.clamp(atan2(q.x-x,q.z+1.02),-1.2,1.2)),hold=t=>{let n=t;return (a,dt)=>(n-=dt)<0};a.acting.stop();a.does=a.chore=null
+  if(c.k==='flee')a.steps=[go(x,-1.45),look(),hold(4+4*(1-w.nature.courage)),go(x,-1.02),look(),hold(2)]
+  else if(c.k==='guard')a.steps=[go(x,-1.02),look(),hold(2),act('work',()=>({point:at(a.b,x,1.05,-.5),until:3,pace:1})),look(),hold(5)]
+  else{a.steps=[go(x,-1.02),look(),hold(5+4*w.nature.curious)];if(c.k==='help'||c.k==='fetch'){const o=F.around(e.x,e.z,24,(o,b)=>b!==a&&o.sort!=='child'&&!b.down)[0];if(o){F.summon(o.w,c.e);F.note('calls help',w)}}}
+  F.note('keeper '+c.k,w);return true
+ }
+ function rained(a){const F=ph.folk,w=F?.of(a);if(!w||a.b.type===9||!ph.sky?.raining()){a.cleared=false;return false}if(a.cleared)return false;a.cleared=true;a.steps=[-1.7,-.6,.4].flatMap(x=>[go(x,-1.02),face(0),act('work',()=>({point:at(a.b,x,1.05,-.45),until:2.2,pace:1}))]);F.note('keeper rain',w);return true}
  // Between two customers he looks to himself: eats what he has brought along, has
  // his tea, or sits it out on his feet when he is worn out. Else there is work.
  function own(a){
@@ -239,6 +253,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
    a.want=0;devout(a,d);if(a.chore&&(a.order||a.steps.length)){if(a.does&&a.acting.id===a.does)a.acting.stop();a.does=a.chore=null}
    if(a.steps.length){if(a.steps[0](a,dt))a.steps.shift()}
    else if(!a.devout?.w&&!(a.chore&&busied(a,dt))){
+    if(!a.steps.length&&!a.acting.id||ph.folk?.of(a)?.event)if(stirred(a)||rained(a)){place(a);continue}
     turn(a,d<5&&p.z>-1?T.MathUtils.clamp(atan2(p.x-a.x,p.z-a.z),-1.1,1.1):0,dt)
     if(d<3.4&&clock-a.said>240&&!s.message&&!s.riding&&(!s.voice||s.voice.quiet)){a.said=clock;s.voice?.aired();ph.temper.say(a,calls[a.b.type])}
     if(!a.steps.length&&!a.acting.id){const l=ph.brain?.shop(a.b);if(l){const q=local(a.b,s.p),x=T.MathUtils.clamp(q.x,-2.1,.5);a.serves=9;if(a.b.type!==9)a.steps=[go(x,-1.02),face(0),run(a=>{if(l!==true)voiced(a,l)}),...Array.from({length:5},()=>(a,dt)=>{const q=local(a.b,s.p);return turn(a,T.MathUtils.clamp(atan2(q.x-a.x,q.z-a.z),-1.1,1.1),dt)}),pause(4)]}}

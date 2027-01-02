@@ -71,5 +71,24 @@ export function props(draw){
  O.mushaf=draw.things(join([leaf(-1),leaf(1)]),solid,4)
  O.rehal=draw.things(join([-1,1].map(s=>tint(new T.BoxGeometry(.018,.36,.21),'#6a4022').rotateZ(s*.72).translate(0,.135,s*.004))),solid,4)
  O.sandals=draw.things(join([-1,1].map(s=>join([tint(new T.CylinderGeometry(.5,.5,.025,14).scale(.095,1,.26),'#4a3222').translate(s*.065,.013,0),tint(new T.TorusGeometry(.036,.008,5,8,Math.PI),'#2a1c14').translate(s*.065,.02,.035)]))),solid,80,false)
+ // Against the rain: a black umbrella with eight ribs, or the leaf of a kochu plant.
+ // The hand holds both where the origin is.
+ {const R=.52,H=.64,n=8,P=[],C=[],tone=new T.Color('#17191d'),edge=new T.Color('#2a2e35'),at3=(i,v)=>{const a=i/(n*4)*2*PI,rib=Math.abs(Math.cos(a*n/2)),r=R*v*(1-.045*(1-rib)*v);return [r*Math.cos(a),H+.17*(1-v*v)+.018*(1-rib)*v,r*Math.sin(a)]}
+  for(let i=0;i<n*4;i++)for(let j=0;j<4;j++){const a=at3(i,j/4),b=at3(i+1,j/4),c=at3(i,(j+1)/4),d=at3(i+1,(j+1)/4);P.push(...a,...c,...b,...b,...c,...d);const k=i%4<1?edge:tone;for(let q=0;q<6;q++)C.push(k.r,k.g,k.b)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(P.length/3*2),2));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.computeVertexNormals()
+  O.umbrella=draw.things(soft([g,tint(cyl(.006,.006,H+.22,6),'#8b9096').translate(0,H/2+.06,0),tint(cyl(.013,.012,.13,8),'#4a2c18').translate(0,-.01,0)]),solid,40)}
+ // Its blade is a heart that hangs down all round, the ribs lighter and sunk in, the
+ // rim in soft waves; the stalk comes up to it near the notch.
+ {const N=56,M=14,P=[],C=[],I=[],dark=new T.Color('#1f3b18'),mid=new T.Color('#34542a'),vein=new T.Color('#8fa56a'),k=new T.Color()
+  for(let j=0;j<=M;j++)for(let i=0;i<N;i++){
+   const a=i/N*2*PI,t=j/M,c=Math.cos(a),n=Math.sin(a),notch=Math.exp(-Math.pow((a>PI?2*PI-a:a)/.30,2)),tip=Math.pow(Math.max(0,-c),9)
+   const R=.235*(1+.10*Math.max(0,c))*(1-.50*notch)+.10*tip+.05*Math.max(0,-c),r=R*t
+   // Ribs run from the stalk outwards; between them the blade stands up a little.
+   const w=Math.abs(((a/(2*PI)*11+.5)%1)-.5)*2,rib=Math.exp(-Math.pow(w/(.10+.05/(t+.15)),2))*(1-.35*t)
+   P.push(r*n,.055*(1-t*t)-.075*t*t*t+.016*(1-rib)*t+.008*t*t*Math.sin(a*7+1.3)-.05*tip*t*t,-r*c+.02)
+   k.copy(dark).lerp(mid,.35+.4*Math.sin(a*3+t*5)*.5+.25*t).lerp(vein,.75*rib);C.push(k.r,k.g,k.b)}
+  for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=j*N+i,b=j*N+(i+1)%N,c=a+N,d=b+N;I.push(a,c,b,b,c,d)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(P.length/3*2),2));g.setIndex(I);g.computeVertexNormals()
+  O.leaf=draw.things(soft([g.toNonIndexed()]),solid,40);O.stalk=draw.things(soft([tint(cyl(.0045,.0075,1,7),'#6c8a45').translate(0,.5,0)]),solid,40)}
  return O
 }

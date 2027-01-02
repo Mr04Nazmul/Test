@@ -110,6 +110,9 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
  }
  // ---- one step of him -------------------------------------------------------------------
  function walls(p,x,z){return mind().walk.clear({x:p.px,y:p.ground,z:p.pz},x,z,null)}
+ // A bench, a table, the edge of a trough: one could step up there, but it falls off again
+ // on both sides, and nobody walks over it as over a stair.
+ function perch(p,x,z){const h=level(x,z,p.ground);if(h-p.ground<.3)return false;for(const [a,b] of [[1,0],[0,1],[.7,.7],[.7,-.7]])if(level(x+a*.62,z+b*.62,h)<h-.25&&level(x-a*.62,z-b*.62,h)<h-.25)return true;return false}
  function drive(p,dt,o){
   const f=p.fray,a=actor(p),d=hypot(p.px-me.x,p.pz-me.z),t=a.body.translation();f.t+=dt;if(folk(p)){p.lag+=dt;p.hid=false}p.near=true
   if(p.dist>75&&!(d<40)){release(p,o);p.astray=null;return false}
@@ -151,7 +154,7 @@ export function fray({out,s,ph,me,cam,level,now,speak}){
    if(mood.push){const u=mood.push.x*dt,w=mood.push.z*dt;const l=hypot(u,w)||1;if(walls(p,x+u+u/l*.3,z+w+w/l*.3)){x+=u;z+=w}}
    else if(mood.go){
     const l=hypot(mood.dx,mood.dz)||1,pace=mood.pace??1.3,ux=mood.dx/l,uz=mood.dz/l;let go=null
-    for(const turn of [0,.7,-.7,1.3,-1.3]){const c=cos(turn),n=sin(turn),q_=ux*c+uz*n,w=uz*c-ux*n;if(walls(p,x+q_*.32,z+w*.32)){go=[q_,w];break}}
+    for(const turn of [0,.7,-.7,1.3,-1.3]){const c=cos(turn),n=sin(turn),q_=ux*c+uz*n,w=uz*c-ux*n;if(walls(p,x+q_*.32,z+w*.32)&&!perch(p,x+q_*.3,z+w*.3)){go=[q_,w];break}}
     if(go){x+=go[0]*pace*dt;z+=go[1]*pace*dt;sp=pace;f.blocked=0;if(!mood.face)yaw=atan2(go[0],go[1])}else f.blocked=(f.blocked||0)+dt
    }
    if(mood.yaw!==undefined)yaw=mood.yaw;else if(mood.face)yaw=atan2(me.x-x,me.z-z)

@@ -2,9 +2,10 @@
 // want to and not because the plan of the day has it so: what each lacks and feels
 // is known to npc/brain; here is what there is to be had at a school for it. They
 // leave what they are at only when there is time enough left to come back to it.
+import {weather,umbrella,patience} from '../npc/brain/life.js'
 const {hypot,atan2,min,max,floor}=Math
 export function ownWill({out,ph,s,me,now,mind,lanes,level}){
- const F=ph.folk,done={snack:0,share:0,rest:0,comfort:0,drink:0,call:0,bite:0,mend:0,sit:0,without:0,treat:0},last=new WeakMap();let turn=0
+ const F=ph.folk,done={dry:0,romp:0,event:0,gather:0,duty:0,snack:0,share:0,rest:0,comfort:0,drink:0,call:0,bite:0,mend:0,sit:0,without:0,treat:0},last=new WeakMap();let turn=0
  const {acts,begin,face,say,pick}=mind,of=p=>F.of(p),d2=(p,q)=>hypot(p.px-q.px,p.pz-q.pz),note=(k,p)=>{done[k]++;F.note(k,of(p))}
  // The children have a bite of their own; grown people eat as they do at home.
  const chew=p=>p.lib?.clips.bite?'bite':'eat'
@@ -37,10 +38,49 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
   const q=a.mate,w=of(p);if(!a.there){if(q.px!==q.px||d2(q,{px:a.x,pz:a.z})>16||a.t>14||a.held>2||q.act&&q.act.k!=='friendly')return over(p,a,'greet',-1);if(!go(p,a,q.px,q.pz,1.4,dt,1))return;a.there=a.t;if(!q.act)begin(q,'friendly',{mate:p,need:'greet'})}
   face(a,dt,atan2(q.px-a.x,q.pz-a.z));a.v=0;const t=a.t-a.there;a.clip=t%4.6<2.6?'talk':'chat'
   if(t>(a.asks?2.6:6)){
-   if(a.asks){if(F.share(q,p,a.price)){note('share',p);a.k='snack';a.t=0;a.there=a.paid=a.nav=null;a.held=0;return}note('without',p)}else if(a.mends){if(F.ties.accept(w,of(q))){F.ties.mend(w,of(q));F.met(p,q);note('mend',p);F.happen('peace',{who:p,whom:q,x:a.x,y:p.py,z:a.z})}else F.feel(w,'refused')}else{F.met(p,q);note('comfort',p)}
+   if(a.duty){a.duty();note('duty',p)}else if(a.asks){if(F.share(q,p,a.price)){note('share',p);a.k='snack';a.t=0;a.there=a.paid=a.nav=null;a.held=0;return}note('without',p)}else if(a.mends){if(F.ties.accept(w,of(q))){F.ties.mend(w,of(q));F.met(p,q);note('mend',p);F.happen('peace',{who:p,whom:q,x:a.x,y:p.py,z:a.z})}else F.feel(w,'refused')}else{F.met(p,q);note('comfort',p)}
    over(p,a,'greet',1)}
  }
  acts.friendly=(p,a,dt)=>{const q=a.mate;face(a,dt,atan2(q.px-a.x,q.pz-a.z));a.v=0;a.clip=a.t%4.6>2.6?'talk':'idle';if(a.t>8||!q.act||q.act.mate!==p){a.need=null;a.k='back';a.t=0;a.stuck=0}}
+ // ---- rain: under the nearest roof till it is over, or right out into it
+ acts.dry=(p,a,dt)=>{
+  if(!a.there){if(a.t>16||a.held>3)return off(p,a);if(!go(p,a,a.gx,a.gz,p.a.teacher?1.9:2.6,dt))return;a.there=a.t}
+  a.v=0;const q=near(p,1.7);face(a,dt,q?atan2(q.px-a.x,q.pz-a.z):a.look);a.clip=q&&(a.t+(p.a.i??0))%7<3?'talk':'idle';if(q&&!a.met){a.met=true;F.met(p,q)}
+  if(!ph.sky.raining()&&a.t-a.there>2+((p.a.i??0)%5)||a.t>a.long)off(p,a)
+ }
+ const off=(p,a)=>{if(a.slot){ph.shelter.leave(a.slot);a.slot=null}a.k='return';a.t=0;a.held=0;a.nav=null}
+ const near=(p,m)=>{let b=null;for(const q of out.people)if(q!==p&&q.px===q.px&&q.px!==undefined&&!seated(q)){const d=d2(p,q);if(d<m){m=d;b=q}}return b}
+ acts.romp=(p,a,dt)=>{
+  const w=of(p);if(a.t>a.long||!ph.sky.raining()||left(p)<5){w.play=0;a.k='return';a.t=0;a.held=0;a.nav=null;return}
+  w.joy=min(1,w.joy+dt*.012);if(a.still){a.v=0;a.clip='idle';return}
+  if(!a.goal||a.held>.6||hypot(a.goal[0]-a.x,a.goal[1]-a.z)<.5){a.held=0;const i=a.hops=(a.hops||0)+1,u=(p.a.i??0)*1.7+i*2.2,r=2+2.4*((i*37+(p.a.i??0)*13)%10)/10;a.cx??=a.x;a.cz??=a.z;a.goal=[a.cx+r*Math.sin(u),a.cz+r*Math.cos(u)];if(!ph.ways.free(...a.goal,p.ground??p.py)||ph.shelter.over(a.goal[0],p.ground??p.py,a.goal[1])){a.goal=null;a.v=0;a.clip='idle';return}}
+  go(p,a,a.goal[0],a.goal[1],2.3,dt,.4)
+ }
+ function wet(p){
+  const w=of(p),y=p.ground??p.py;if(!w||p.o.y===p.o.y||seated(p)||p.leg.k!=='stay')return
+  const x=p.rains??={until:0};if(x.until>now())return
+  const roof=ph.shelter.over(p.px,y,p.pz);if(roof===null)return;if(roof){x.until=now()+5;return}
+  if(x.q===undefined){x.seek??={};x.q=ph.shelter.find(x.seek,p.px,p.pz,y,{far:true});if(x.q===undefined)return}
+  const a=weather(w,{hard:ph.sky.shower.k,storm:ph.sky.stormy(),school:true,cover:!!p.a.teacher&&umbrella(w),dry:x.q?hypot(x.q.x-p.px,x.q.z-p.pz):null}),q=x.q;p.rains=null
+  if(a.k==='shelter'&&q){if(begin(p,'dry',{gx:q.x,gz:q.z,look:q.yaw,slot:ph.shelter.take(q),long:patience(w,ph.sky.stormy())})){note('dry',p);F.aim(w,'home',a.worth,'rain')}}
+  else if(a.k==='play'){if(begin(p,'romp',{need:'play',long:14+16*w.nature.play})){note('romp',p);F.aim(w,'play',a.worth,'rain')}}
+  ;(p.rains={}).until=now()+20
+ }
+ // ---- what happens before them: to him who lies there, or away, or only to look; the
+ // teacher takes the children off with him.
+ acts.to=(p,a,dt)=>{const q=a.at();if(!a.there){if(!q||a.t>14||a.held>2)return off(p,a);if(!go(p,a,q.x,q.z,a.pace||2.3,dt,a.stop||1.2))return;a.there=a.t;a.act?.()}a.v=0;if(q)face(a,dt,atan2(q.x-a.x,q.z-a.z));const t=a.t-a.there;a.clip=a.squat&&t<5?'ground':t%4.4<2.4?'talk':'idle';if(t>(a.long||6))off(p,a)}
+ acts.off=(p,a,dt)=>{if(!a.there&&!go(p,a,a.gx,a.gz,2.9,dt,.6)&&a.t<11&&!(a.held>1.5))return;a.there??=a.t;a.v=0;face(a,dt,atan2(a.ex-a.x,a.ez-a.z));a.clip=a.t-a.there<2?'cower':'idle';if(a.t-a.there>6)off(p,a)}
+ acts.stare=(p,a,dt)=>{a.v=0;face(a,dt,atan2(a.ex-a.x,a.ez-a.z));a.clip='idle';if(a.t>a.long)off(p,a)}
+ const room=(p,x,z)=>{for(let i=0;i<9;i++){const u=atan2(p.px-x,p.pz-z)+(i%2?1:-1)*Math.ceil(i/2)*.4,X=p.px+9*Math.sin(u),Z=p.pz+9*Math.cos(u);if(ph.ways.free(X,Z,p.ground??p.py))return {x:X,z:Z}}return null}
+ function startled(p){
+  const w=of(p),e0=w?.event?.e;if(!e0)return false;const g=p.a.teacher,body=()=>{const v=e0.whom&&F.queue.find(q=>q.w.id===e0.whom)?.b;return v&&v.down?v:null},a=F.answer(w,{lying:!!body(),school:true,reach:g?null:!!out.people.find(q=>q.a.teacher&&q.px===q.px&&d2(p,q)<30)});if(!a||a.k==='ignore')return false
+  const {x,z}=a.e,at=()=>{const v=body();return v?{x:v.px,z:v.pz}:{x,z}};note('event',p)
+  if(a.k==='help'||a.k==='part')return begin(p,'to',{at,squat:!!body(),act:()=>{const v=a.v;if(v){F.event('helped',v,{who:w.id});F.relate(v,w.id,.12)}}})
+  if(a.k==='fetch'){const t=out.people.filter(q=>q.a.teacher&&q.px===q.px).sort((m,n)=>d2(p,m)-d2(p,n))[0];if(t)return begin(p,'to',{at:()=>({x:t.px,z:t.pz}),pace:2.8,long:3,act:()=>{F.gossip(w,of(t),{again:1});F.summon(of(t),a.e)}})}
+  if(a.k==='gather'){let n=0;for(const q of out.people)if(!q.a.teacher&&q.px===q.px&&d2(p,q)<16&&hypot(q.px-x,q.pz-z)<22&&!seated(q)&&(!q.act||q.act.k==='stare')&&n<8){const r=room(q,x,z);if(r&&mind.free(q)){q.act=null;if(begin(q,'off',{gx:r.x,gz:r.z,ex:x,ez:z}))n++}}note('gather',p);return begin(p,'to',{at,stop:7,long:8})}
+  if(a.k==='flee'){const r=room(p,x,z);return r&&begin(p,'off',{gx:r.x,gz:r.z,ex:x,ez:z})}
+  return begin(p,'stare',{ex:x,ez:z,long:4+5*w.nature.curious})
+ }
  // Down on the ground for a while, where he is or beside the way.
  acts.sit=(p,a,dt)=>{a.v=0;const long=a.long??14;a.clip=a.t<long?'ground':'idle';if(a.t>long+.8){of(p).tired*=.55;F.learn(of(p),'rest',1);if(p.stray){a.k='return';a.t=0;return}a.need=null;a.k='back';a.t=0;a.stuck=0}}
  // ---- one who stands behind his goods stays there
@@ -67,13 +107,14 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
   if(w.nature.kind>.5)for(const q of out.people){if(q===p||q.act||!(q.dist<60)||d2(p,q)>11||seated(q)||!mind.free(q))continue;const v=of(q);if(v&&v.sad>.3)add('comfort',F.weigh(w,'comfort',.3+.45*w.nature.kind+.35*v.sad+.25*F.like(p,q)),()=>begin(p,'friend',{need:'comfort',mate:q}))}
   if(w.bonds.size&&w.anger<.3&&(p.made||-99)<now())for(const q of out.people){if(q===p||q.act||!(q.dist<60)||d2(p,q)>10||seated(q)||!mind.free(q)||F.bond(w,of(q).id).like>-.06)continue;add('mend',F.weigh(w,'greet',.28+.42*w.nature.kind+.25*w.nature.patient-.3*w.nature.pride),()=>{p.made=now()+200;return begin(p,'friend',{need:'greet',mate:q,mends:true})})}
   for(const o of F.offered(w,{p,begin:(k,m)=>begin(p,k,m),school:true}))if(o.go)wishes.push(o)
+  {const l=[];for(const q of out.people)if(q!==p&&!q.act&&q.dist<60&&!seated(q)&&mind.free(q)){const d=d2(p,q);if(d<12)l.push({w:of(q),b:q,d})}const c=F.duty(w,{list:l,school:true});if(c)add('duty',c.worth,()=>begin(p,'friend',{need:'greet',mate:c.with.b,duty:()=>F.fulfil(w,c.with.w,c.k)}))}
   for(const x of wishes.sort((a,b)=>b.worth-a.worth))if(x.worth>=.62&&x.go()){F.aim(w,x.k,x.worth);return}
  }
  function stall(p){
   const w=of(p),busy=out.people.some(q=>q.leg?.shop===p.a.seller.id&&q.dist<60||q.act?.seller===p),wishes=[],add=(k,worth,does,long)=>wishes.push({k,worth,does,long})
   add('eat',F.weigh(w,'eat',.16+.74*w.hunger-(busy?.2:0)),'bite',9);add('rest',F.weigh(w,'rest',.3+.45*w.tired+.1*w.nature.lazy-(busy?.4:0)),'sit',16+14*w.nature.lazy)
   // The less he has taken today the louder he calls.
-  if(!busy)add('call',F.weigh(w,'call',.42+.26*w.nature.social+.25*(w.money<120)),'call',4.5)
+  if(!busy)add('call',F.weigh(w,'call',(ph.sky.raining()?.1:.42)+.26*w.nature.social+.25*(w.money<120)),'call',4.5)
   const x=F.decide(wishes);if(!x)return;p.act={k:'stall',t:0,x:p.px,z:p.pz,yaw:p.yaw??0,v:0,clip:'idle',still:true,does:x.does,long:x.long,need:x.k==='call'?null:x.k};F.aim(w,x.k,x.worth);note(x.does,p);if(x.does==='call'&&p.dist<12&&now()-(p.said||-99)>45&&(!s.voice||s.voice.quiet)){p.said=now();say(p,p.a.seller.say,3)}
  }
  // His passenger is in class: time enough for a bite, if he can pay for it.
@@ -91,7 +132,7 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
  let next=0
  function tick(){
   if(!out.ready||!ph.temper?.walk)return
-  const l=out.people;for(let i=0;i<4&&l.length;i++){const p=l[turn=(turn+1)%l.length];if(!(p.dist<70)||p.px!==p.px)continue;buys(p);if(p.act||seated(p)||p.leg.k!=='stay'||p.leg.home||p.leg.shop||!mind.free(p)||(p.thinks||0)>now())continue;const w=of(p);p.thinks=now()+3+3*w.nature.calm;if(me.on&&!s.custody&&!ph.fray?.tense&&!out.people.some(q=>q.act?.k==='flee'))pupil(p)}
+  const l=out.people;for(let i=0;i<4&&l.length;i++){const p=l[turn=(turn+1)%l.length];if(!(p.dist<70)||p.px!==p.px)continue;buys(p);if(of(p)?.event&&!p.act&&!seated(p)&&mind.free(p)&&!ph.fray?.tense&&!s.custody&&startled(p))continue;if(ph.sky.raining()&&!p.act&&mind.free(p)&&left(p)>12)wet(p);if(p.act||seated(p)||p.leg.k!=='stay'||p.leg.home||p.leg.shop||!mind.free(p)||(p.thinks||0)>now())continue;const w=of(p);p.thinks=now()+3+3*w.nature.calm;if(me.on&&!s.custody&&!ph.fray?.tense&&!out.people.some(q=>q.act?.k==='flee'))pupil(p)}
   if(now()<next)return;next=now()+1.1
   // One who was frightened off on his way still goes back to his rickshaw.
   for(const p of out.strays){const k=p.stray;if(p.act?.k==='idle'&&p.act.t>2&&k?.a&&!k.taken&&!k.over&&!p.fray&&!p.down){p.act.k='return';p.act.t=0;p.act.held=0;p.act.nav=null}}

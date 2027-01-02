@@ -26,7 +26,7 @@ import {
   bank,
   height,
 } from "./world.js";
-import {takeTurns, sunlight, climate, climates, weather, dawn } from "./sky.js";
+import {takeTurns, sunlight, climate, climates, weather, dawn, raining } from "./sky.js";
 import {
   createElement,
   Sunset,
@@ -643,7 +643,7 @@ function draw(ms) {
   if (ms - last > 30 && ms - last < 37) evenly++;
   last = ms;
   time.value += dt;
-  blow(dt, weather === 'Rain');
+  blow(dt, raining());
   fly(dt, cam);
   if(game){advance(dt);if(opening){opening.update(dt);if(!opening.active)opening=null}}else if (inspect.active) inspect.update(dt);
   else navigate(dt);

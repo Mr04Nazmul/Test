@@ -1,4 +1,5 @@
 import {shared} from '../lean.js'
+import {shelters} from './shelter.js'
 import {asides} from './aside.js'
 import {instinct} from './instinct.js'
 import {melee} from './melee.js'
@@ -17,7 +18,7 @@ import {beam} from '../transport/headlight.js'
 import {onRoad} from './school/plan.js'
 import {ways} from './ways.js'
 import {tread,walkIn,nobody,springBack,wader} from '../real.js'
-import {brush} from '../rural.js'
+import {brush,taken} from '../rural.js'
 import {life} from './life'
 import {villagers} from './villagers'
 import {overview} from "./overview"
@@ -29,7 +30,8 @@ import {state,controller,cartMode,vehicle} from './controller'
 import {hud} from './hud'
 import {soundscape} from './soundscape'
 import {schoolLife} from './school/index.js'
-import {second,setSecond} from '../sky.js'
+import {second,setSecond,skies,shower,gloomy,raining,stormy} from '../sky.js'
+import {roofs} from '../rainfall.js'
 import {height,bank} from '../world.js'
 import {sight} from '../sight.js'
 import {blocking} from './blocking.js'
@@ -114,7 +116,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
  scene.add(man.root)
  const c=controller(s,ph,bank),ui=hud(s,c,canvas),display=props(scene,man,s,c)
  s.voice=voices(s,c.a.world);ph.danger=danger(s,ph);ph.attention=attention(s);ph.runover=runover(s,ph,(x,z)=>ph.floor(new T.Vector3(x,s.p.y+.7,z),.9,3.4)?.y??ph.floor(new T.Vector3(x,3.2,z),.5,4)?.y??s.p.y)
- ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.folk=everybody(s,ph);s.folk=ph.folk.record;ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
+ ph.wreck=wrecks(scene,ph,s);ph.memory=memory(s,ph);ph.sky={shower,gloomy,raining,stormy};ph.folk=everybody(s,ph);s.folk=ph.folk.record;ph.brain=brain({s,ph,cam});ph.said=sayings(()=>s.voice.clock,(k,l)=>!!s.voice.file(k,l))
  const people=villagers(scene,ph,s,c.tell,id=>c.a.play(id==='shove'?'cloth':id),cam,second)
  ph.beforeStep=people.tick;ph.residents=people.residents;ph.people=people
  if(cartMode)ph.transport=await (await import('../transport/cart')).manual(scene,s,ph,man,vehicle)
@@ -134,7 +136,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
  // put up by themselves is on it too, but for doors and gates, which move.
  {const land=(x,z)=>Math.max(height(x,z),roadLevel(x,z)),more=[]
   ph.world.forEachCollider(c=>{const p=c.translation(),h=c.halfExtents?.();if(h&&(!c.parent()||c.parent().userData?.fixture)&&!ph.surface(c)&&!(Math.abs(p.z-96)<1.6&&Math.abs(p.x-102)<2.7&&h.y>.5)&&!(Math.abs(p.z-83.6)<.3&&Math.abs(p.x-105.9)<.6))more.push({pos:p,size:{x:h.x*2,y:h.y*2,z:h.z*2},q:c.rotation()})})
-  ph.ways=ways(ph.boxes().concat(more),land);onRoad(0,0);ph.onRoad=onRoad;ph.aside=asides(ph)}
+  ph.ways=ways(ph.boxes().concat(more),land);roofs.at=ph.roof;roofs.ground=land;onRoad(0,0);ph.onRoad=onRoad;ph.aside=asides(ph);ph.shelter=shelters(ph,s)}
  ph.law=(await import('./law.js')).law({scene,s,c,ph,man,people,bank,police:ph.police,cam,school,ground:(x,z)=>Math.max(height(x,z),roadLevel(x,z))})
  // Those who live round the mosques, and their day.
  const w=c.a.world,village=(await import('./village/index.js')).villageLife({scene,ph,s,cam,tell:c.tell,now:second,height,road:roadLevel,school,sound:{get ctx(){return w.out?.context},get master(){return w.out},once:w.once},night:()=>c.life.night(),tier:window.terrainQuality?.current??1});ph.village=village
@@ -183,6 +185,7 @@ export async function start({scene,cam,canvas,bank,renderer}){
   ph.danger.tick(dt);ph.attention.tick(dt)
   // Drawn between the last two steps of the world, so that it glides.
   seated?.();seated=null
+  skies(dt);ph.shelter.tick();{const g=gloomy();taken.value+=Math.max(-dt/80,Math.min(dt/24,(g>.3?1:0)-taken.value))}
   ph.folk.tick(dt)
   const part=c.update(dt);c.glass.show(manual?1:part)
   people.update(dt);duel(dt)

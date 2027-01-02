@@ -21,7 +21,7 @@ export function news({people,person,like,queue,age,sight=()=>true,dark=()=>false
  out.known=known
  function put(w,i,o){
   const m=w.knows??=new Map();m.set(i.i,{i:i.i,sure:1,how:'saw',from:null,size:1,who:null,told:0,at:age(),...o})
-  if(m.size>HOLDS){let k=null,v=9;for(const [id,e] of m){const n=list.get(id),x=n?n.weight*fresh(n)*e.sure:0;if(x<v){v=x;k=id}}m.delete(k)}return m.get(i.i)
+  if(m.size>HOLDS){let k=null,v=9;for(const [id,e] of m){if(id===i.i)continue;const n=list.get(id),x=n?n.weight*fresh(n)*e.sure:0;if(x<v){v=x;k=id}}m.delete(k)}return m.get(i.i)
  }
  // ---- it happens --------------------------------------------------------------------
  // Whoever is near looks or listens. Not behind a wall, not asleep, not with his back

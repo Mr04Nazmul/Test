@@ -1,7 +1,8 @@
 import {wind} from './wind.js'
 import * as T from "three";
 import { scene, V, smoke, rand } from "./world.js";
-import { weather } from "./sky.js";
+import { weather, shower, uniforms } from "./sky.js";
+import { rainfall } from "./rainfall.js";
 let c = document.createElement("canvas");
 c.width = c.height = 64;
 let ctx = c.getContext("2d"),
@@ -11,22 +12,9 @@ g.addColorStop(1, "transparent");
 ctx.fillStyle = g;
 ctx.fillRect(0, 0, 64, 64);
 let map = new T.CanvasTexture(c);
-let wisps = [],
-  rainG = new T.BufferGeometry(),
-  r = [];
-for (let i = 0; i < 1800; i++)
-  r.push(rand() * 50 - 25, rand() * 25, rand() * 50 - 25);
-rainG.setAttribute("position", new T.Float32BufferAttribute(r, 3));
-let rain = new T.Points(
-  rainG,
-  new T.PointsMaterial({
-    size: 0.056,
-    opacity: 0.5,
-    transparent: true,
-    color: 0xb3cedd,
-  }),
-);
-scene.add(rain);
+let wisps = [];
+for (let i = 0; i < 5400; i++) rand(); // what comes after stays as it was
+const pour = rainfall(scene);
 let birds = [];
 for (let i = 0; i < 24; i++) {
   let o = new T.Group(),
@@ -89,13 +77,5 @@ export function animate(t, cam) {
     o.children[0].rotation.z = Math.sin(t * (small ? 23 : 5) + i) * 0.64;
     o.children[1].rotation.z = -o.children[0].rotation.z;
   });
-  rain.visible = weather === "Rain";
-  if (rain.visible) {
-    rain.position.copy(cam.position);
-    rain.position.y -= 12;
-    let p = rainG.attributes.position;
-    for (let i = 0; i < p.count; i++)
-      p.setY(i, (r[i * 3 + 1] + 25 - ((t * 13) % 25)) % 25);
-    p.needsUpdate = true;
-  }
+  pour(t, cam, weather === "Rain" ? .8 : weather === "Cycle" ? shower.k : 0, uniforms.power.value);
 }

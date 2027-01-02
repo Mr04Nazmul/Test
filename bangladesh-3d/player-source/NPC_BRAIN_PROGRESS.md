@@ -1,8 +1,9 @@
 # Universal NPC Brain – progress
 
 Phase 1 of 4: one brain for everybody – done. Phase 2: what they see and hear,
-rumours, friendship and enmity – done. Phases 3 and 4 are **not started**; they begin
-only when the owner of the game says so.
+rumours, friendship and enmity – done. Phase 3: work of each trade, weather, accidents
+and fights – done. Phase 4 is **not started**; it begins only when the owner of the
+game says so.
 
 ## Architecture
 
@@ -67,6 +68,35 @@ small thing in the other direction, and fade a little with every day.
 | Pupils | make it up at break |
 | Shopkeepers, drivers | credit or a free ride for a friend, never for an enemy |
 | A fight | friends and kin of the beaten come to help; a friend of the player stays out |
+
+## Phase 3: trades, weather and what happens on the road
+
+| File | What it does |
+| --- | --- |
+| `npc/brain/life.js` | Decisions only, no movement: `weather` (what he does in the rain), `DUTIES`/`duty`/`fulfil` (what his trade asks of him now, and what comes of it), `respond` (what he does about something that happens before him) |
+| `npc/brain/index.js` | `news` of an accident, a fight, a quarrel or a robbery puts an `event` on the mind of those who saw or heard it; `notice` does the same for what is no news (horn, procession, loudspeaker, police); `answer` takes it up; `summon` is for one who has been fetched; `around` lists who is near |
+| `shelter.js` | Looks for dry places a little in every frame (at most 22 rays), remembers them, and keeps two from standing in one place |
+| `sky.js`, `rainfall.js` | Showers that gather, fall and pass by themselves; drops and splashes that stop at the roofs |
+| `village/rain.js` | The village in the rain: eaves, umbrella, taro leaf, working on, play, and back |
+
+Who does what:
+
+| | In the rain | Duties of his trade | At an accident, a fight, a quarrel |
+| --- | --- | --- | --- |
+| Farmers, labourers | with a hat they work on, a lazy one stops, in a storm all stop | hiring and wage, asking for work, selling the harvest, looking after the crop | all below, by nature |
+| Villagers, elders, imam | nearest eaves, umbrella, hurry, tea where there is tea | counsel to one who is angry or sad, hearing the news | help, fetch somebody, go between, watch, run, take no notice |
+| Housewives | as above, home first | calling the children in at dusk | as above |
+| Children, pupils | some play in it, some run for the veranda | errand with the money of the family, stories, helping each other to learn | look or run |
+| Teachers | veranda | looking after a sad, worried or hungry pupil | take the pupils away from it |
+| Shopkeepers, tea stall | draw in what stands at the edge | serve and pass on the news | mind their goods, call others to help |
+| Rickshaw, CNG | slower; in a storm a timid one waits | cleaning the vehicle between two fares, free ride for a poor friend | as before (they brake, get off, are frightened) |
+| Police at the station | no rounds | hearing the news | the one at the gate goes there, looks to it, asks, comes back |
+| Residents | roof or home | their own trades, as before | as the villagers |
+| Chairman, party, voters | roof, umbrella | the chairman hears out who is in trouble and helps a poor one | their own, as before |
+
+Who sees it, how near he is, whether the man is of his family, his friend or his enemy,
+whether somebody is already helping, and his courage, kindness and curiosity decide.
+Afterwards everybody goes back to where his day has him.
 
 ## What decides what
 
@@ -154,6 +184,39 @@ Found by these tests and put right: a crash when a driver looked for a shop; res
 shopkeepers and police could see nothing because their own bodies stood in the way of
 their eyes; onlookers walked into walls; residents who are not drawn met nobody.
 
+## Test results (Phase 3)
+
+Measured as before in a browser without a graphics card, not on a phone. New groups of
+`check-universal.mjs`: `life` (decisions, without the game), `rain`, `duty`, `react`.
+On the final build all groups and all regular checks pass, but for:
+
+- `sense` ("aside"): now and then the player has moved 1.13 m before the check expects
+  it. The game without Phase 3 does the same.
+- `react`: one run of the last seven had three failures, the other six none; who happens to be
+  near, and whether he is one who looks away, is chance.
+
+| Step of the game, ms (mean) | Phase 2 | Phase 3, dry | Phase 3, rain |
+| --- | --- | --- | --- |
+| village (parish) | 7.7 | 7.6 | 7.2 |
+| bazaar | 12.7 | 11.6 | 12.6 |
+| school | 6.4 | 6.5 | 6.3 |
+| police station | 8.2 | 8.1 | 8.1 |
+| evening | 13.0 | 11.5 | 13.0 |
+
+One run each: no slower; differences of a millisecond are chance. The column for rain was
+taken shortly before the last two changes (who chats or buys reacts too). Script memory
+205–221 MB in both; in the long run 581–618 MB and 581–615 MB, no reload. Last file loaded at
+20 Mbit 35–36 s in both; the scripts grew by 16 KB. Save 45 KB in both; one made by the
+live game is taken up as it was.
+
+Found by these tests and put right:
+
+- From Phase 1: women of the village were taken for teachers.
+- From Phase 2: the game threw an error when one whose memory was full heard something new.
+- People on a detour climbed onto benches.
+- Those who were talking or buying took no notice of a man knocked down next to them.
+- The guard could not leave, the gate being shut.
+
 ## Known issues
 
 - There are few recorded lines about rumours: what is passed on is mostly seen in how
@@ -161,6 +224,9 @@ their eyes; onlookers walked into walls; residents who are not drawn met nobody.
 - The police act on what they see and on calls, as before; a rumour alone does not set
   them going.
 
+- There are hardly any recorded lines about rain and accidents either.
+- Who is at prayer does not break it off for an accident.
+- Customers at a counter turn and look, they do not leave it.
 - Not tested on a real iPhone.
 - The earnings of those members of a family who are never seen are an estimate.
 - Drivers rest and eat in their seats, they do not get off for it. The officer at the
@@ -170,5 +236,4 @@ their eyes; onlookers walked into walls; residents who are not drawn met nobody.
 
 ## Remaining
 
-- Phase 3: work of each trade; reactions to rain, accidents, fights.
 - Phase 4: face, eyes and hands; an interface for missions.

@@ -1,5 +1,5 @@
 import {MathUtils as M} from 'three'
-import {weather,hour} from '../sky'
+import {weather, raining,shower,gloomy,hour} from '../sky'
 import {wind} from '../wind'
 import {time,river,bank,height} from '../world'
 import trees from '../grove'
@@ -58,7 +58,7 @@ export function soundscape(s,c,ph,cam){
  return dt=>{
   w.hear(cam)
   if(!w.ready||!(dt>0))return
-  const p=s.p,t=s.t,dark=c.life.night(),rain=weather==='Rain',at=hour()*1200
+  const p=s.p,t=s.t,dark=c.life.night(),rain=raining(),at=hour()*1200
   const dawn=weather==='Sunrise'||weather==='Cycle'&&at>900&&at<1060
   if(t>=look){
    look=t+2
@@ -93,9 +93,9 @@ export function soundscape(s,c,ph,cam){
   const cart=!car&&(s.riding||s.pushing)?ph.transport:null,v=abs(cart?.cart?.speed||0),go=min(1,v/3.5)
 
   // Sky.
-  w.bed('rain',rain?.8:0)
+  w.bed('rain',rain?weather==='Rain'?.8:.28+.55*shower.k:0)
   w.bed('wind',(rain?.2:.03)+wind.strength*(.3+.2*min(1,around.length/8))+.1*min(1,v/6)+(cart?.ride?.motor?.5*min(1,v/26):car?.12*min(1,k/22):0))
-  if(rain&&t>=storm)storm=t+(w.once(any(['thunder1','thunder2']),{gain:.75*vary(.3),rate:vary(.08)})?26*vary(.5):.5)
+  if((weather==='Rain'||shower.storm&&gloomy()>.5)&&t>=storm)storm=t+(w.once(any(['thunder1','thunder2']),{gain:.75*vary(.3),rate:vary(.08)})?26*vary(.5):.5)
 
   // Water: the river is heard, a pond hardly.
   const stream=abs(p.x-river(p.z))-20

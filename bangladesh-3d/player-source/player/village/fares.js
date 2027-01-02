@@ -217,14 +217,15 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
  }
  // How the man at the wheel is: a tired one drives slower, and between two fares he
  // pulls up for a rest or a bite, unless he has not earned enough for that yet.
- const F=ph.folk,TAKA=[20,30,40],soul=p=>F?.of(p),spirit=f=>{const w=f.driver&&soul(f.driver);return w?min(1.05,max(.82,F.vigour(w))):1}
- out.chores={rest:0,eat:0,tea:0,'works on':0,share:0,free:0,refused:0,paid:0}
+ const F=ph.folk,TAKA=[20,30,40],soul=p=>F?.of(p),spirit=f=>{const w=f.driver&&soul(f.driver);return (w?min(1.05,max(.82,F.vigour(w))):1)*(ph.sky?.raining()?ph.sky.stormy()?.66:.82-.1*(w?1-w.nature.courage:.5):1)}
+ out.chores={clean:0,'waits out the storm':0,rest:0,eat:0,tea:0,'works on':0,share:0,free:0,refused:0,paid:0}
  out.breather=f=>breather(f)
  const did=(k,p)=>{out.chores[k]++;F.note('fare '+k,soul(p))}
  function*breather(f){
   const p=f.driver,w=p&&soul(p);if(!w||f.id==='family')return
   const at=w.hunger>.6||w.thirst>.75?ph.village?.will?.stall?.({px:p.px,pz:p.pz,ground:p.py},w.money):null,poor=w.money<50?.18:0
-  const o=F.decide([at&&{k:'eat',worth:F.weigh(w,'eat',.14+.74*w.hunger,{cost:at.price})},at&&{k:'tea',worth:F.weigh(w,'tea',.8*w.thirst,{cost:10})},{k:'rest',worth:F.weigh(w,'rest',.26+.45*w.tired+.1*w.nature.lazy)-poor}])
+  const storm=ph.sky?.stormy(),o=F.decide([storm&&{k:'waits out the storm',worth:F.weigh(w,'rest',.52+.35*(1-w.nature.courage))-poor*.6},!ph.sky?.raining()&&(w.polished||-1)<F.age&&{k:'clean',worth:F.weigh(w,'work',.34+.3*(1-w.nature.lazy)+(F.soaked?.18:0)+.1*w.nature.pride)},at&&{k:'eat',worth:F.weigh(w,'eat',.14+.74*w.hunger,{cost:at.price})},at&&{k:'tea',worth:F.weigh(w,'tea',.8*w.thirst,{cost:10})},{k:'rest',worth:F.weigh(w,'rest',.26+.45*w.tired+.1*w.nature.lazy)-poor}])
+  if(o?.k==='clean'||o?.k==='waits out the storm'){F.aim(w,o.k==='clean'?'work':'rest',o.worth);p.chore=o.k==='clean'?'stand':'rest';w.polished=F.age+400;try{yield*(o.k==='clean'?rest(8):until(()=>!ph.sky.stormy(),60));w.bored*=.5;did(o.k,p)}finally{p.chore=null}return}
   if(!o){if(w.tired>.8&&poor)did('works on',p);return}
   F.aim(w,o.k,o.worth);p.chore=o.k==='rest'?'rest':'stand'
   try{if(o.k!=='rest'&&!F.pay(w,at.shop,o.k==='eat'?at.price:10,o.k))return;yield*rest(o.k==='rest'?16:11);if(o.k==='eat')F.eat(w);else if(o.k==='tea')w.thirst=0;else w.tired*=.55;did(o.k,p)}finally{p.chore=null}

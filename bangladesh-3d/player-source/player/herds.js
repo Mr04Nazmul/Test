@@ -2,7 +2,7 @@ import { pasture, farms, quietIn } from "./habitat";
 import * as T from "three";
 import { height, bank } from "../world";
 import { clearance } from "../nature";
-import { weather } from "../sky";
+import { raining } from "../sky";
 import trees from "../grove";
 import layout from "../layout.json";
 const { sin, cos, atan2, hypot, PI, max, min } = Math;
@@ -174,7 +174,7 @@ export function herds(scene, s, night) {
     });
   function tick(dt) {
     const dark = night(),
-      rain = weather === "Rain";
+      rain = raining();
     for (const b of animals) {
       const { kind, id, fly } = b;
       if (fly) {

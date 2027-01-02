@@ -32,7 +32,7 @@ new RGBELoader().load("./dawn.hdr", (t) => {
   scene.environment = handOver(t);
 });
 const akash=new T.TextureLoader().load('./akash.webp');akash.colorSpace=T.SRGBColorSpace;akash.wrapS=T.RepeatWrapping
-const uniforms = {
+export const uniforms = {
   akash:{value:akash},
   clock: time,
   sunDir: { value: new V() },
@@ -305,6 +305,15 @@ function cycle(){
   for(const [col,j] of [[sun.color,1],[uniforms.haze.value,3],[uniforms.zenith.value,4]])col.lerp(nextTint.set(D[j]),k)
   uniforms.sunDir.value.lerp(early,k).normalize()
  }
+ const g=shower.gloom;uniforms.wet.value=g
+ if(g>0){
+  // As bright as the hour lets it be: a grey noon, and at night black.
+  const R=climates.Rain,bright=Math.max(.16,Math.min(1,v[6]/.36)),dark=shower.storm?1.02:1.3
+  // No sun, but light from the whole of the sky.
+  v[2]*=1-.86*g;v[6]*=1+((shower.storm?1.4:1.65)-1)*g;v[5]=T.MathUtils.lerp(v[5],Math.max(v[5],.0068+.0042*shower.k),g)
+  sun.color.lerp(nextTint.set(R[1]),g)
+  uniforms.haze.value.lerp(nextTint.set(R[3]).multiplyScalar(bright*dark*1.12),g);uniforms.zenith.value.lerp(nextTint.set(R[4]).multiplyScalar(bright*dark),g)
+ }
  uniforms.lightCol.value.copy(sun.color)
  scene.fog.color.copy(uniforms.haze.value)
  uniforms.power.value=fill.intensity=v[6]*2
@@ -336,12 +345,30 @@ export function climate(name) {
   scene.fog = new T.FogExp2(name === "Sunset" ? 0xcfaa8c : f, d);
 }
 climate(weather);
+// A shower in the middle of an ordinary day: it draws over, the wind gets up, it
+// rains for some minutes, and it clears again, by day and by night. `gloom` is how
+// far the sky is closed, `k` how hard it rains. In a storm it thunders and nobody
+// stays out in the fields. Pictures and checks have their weather as they ask for it.
+export const shower={gloom:0,k:0,storm:false,t:-1,long:0,wait:260+Math.random()*420,held:/capture/.test(location.search),
+ begin(long=150+Math.random()*130,storm=Math.random()<.3){shower.t=0;shower.long=long;shower.storm=storm},
+ end(){if(shower.t>=0)shower.t=Math.max(shower.t,GATHER+shower.long)}}
+const GATHER=42,CLEAR=55
+export const raining=()=>weather==='Rain'||weather==='Cycle'&&shower.k>.18
+export const gloomy=()=>weather==='Rain'?1:weather==='Cycle'?shower.gloom:0
+export const stormy=()=>weather==='Cycle'&&shower.storm&&shower.k>.18
+export function skies(dt){
+ const o=shower;if(weather!=='Cycle'||!(dt>0))return
+ if(o.t<0){if(o.held||dawn.hold)return;if((o.wait-=dt)<0)o.begin();return}
+ o.t+=dt;const a=T.MathUtils.smoothstep(o.t,0,GATHER),out=o.t-GATHER-o.long,b=1-T.MathUtils.smoothstep(out,0,CLEAR)
+ o.gloom=a*b;o.k=T.MathUtils.smoothstep(o.t,GATHER-9,GATHER+14)*(1-T.MathUtils.smoothstep(out,-16,10))*(o.storm?1:.62+.18*Math.sin(o.t*.05))
+ if(out>CLEAR){o.t=-1;o.gloom=o.k=0;o.storm=false;o.wait=900+Math.random()*1100}
+}
 const toSun = new V(), across = new V(), along = new V(), nudge = new V();
 export function sunlight(cam, q) {
   if(weather==="Cycle")cycle()
   water.material.uniforms.mudBed.value = mud.map;
   cam.layers.enable(1);
-  rain.value = T.MathUtils.lerp(rain.value, weather === "Rain" ? 1 : 0, 0.01);
+  {const to=weather==="Rain"?1:weather==="Cycle"?Math.min(1,shower.k*1.3):0;rain.value+=(to-rain.value)*(to>rain.value?.006:.0012);if(rain.value<.002&&!to)rain.value=0}
   let v = cam.position,
     high = v.y > 180;
   flotilla.forEach(({ group }, i) =>

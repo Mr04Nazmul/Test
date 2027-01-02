@@ -150,6 +150,8 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
  const armed={hoop:['run',h=>{stand(h);h.hips(0,hipY,0);h.body(.05);h.hold(1,[-.24*u,.80*u,.34*u],[1,-.5,-.5]);h.arm(0,[.35,-.9,-.1],[.1,-.35,.9])}],
   // Grown men: a load on the head, the bars of a tiller.
   load:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.02);h.hold(1,[-.17*u,1.60*u,.05*u],[1,.2,-.3])}],
+  // An umbrella before the shoulder, the arm bent.
+  shade:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.02);h.hold(1,[-.13*u,1.19*u,.23*u],[.45,-1,-.25])}],
   steer:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.10);for(const s of [0,1])h.hold(s,[(s?-1:1)*.50,1.115,.46],[1,-.7,-.5])}],
   pull:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.05);for(const s of [0,1])h.hold(s,[(s?-1:1)*.10*u,.58*u,-.22*u],[1,-.1,.2])}],
   shove:['walk',h=>{stand(h);h.hips(0,hipY,0);h.body(.05);for(const s of [0,1])h.hold(s,[(s?-1:1)*.12*u,.86*u,.42*u],[1,-.5,-.3])}]}
@@ -185,10 +187,10 @@ export function library(source,pack,{adult=false,girl=false,cycle,extra,pick,mea
   for(const [name,m] of Object.entries(blows)){const n=max(10,Math.round((m.to-m.from)*26));clip('f-'+name,n,m.to-m.from,false);for(let i=0;i<n;i++){const o=rig.sample(m.clip,m.from+(m.to-m.from)*i/(n-1),[]);set(arms(o,lead[name]),v(o.hips.x*.6,o.hips.y,o.hips.z*.6))}}
  }
  for(const [name,[from,fill]] of Object.entries(armed)){
-  if(pick||/^(load|steer)$/.test(name)===!adult)continue
+  if(pick||/^(load|steer|shade)$/.test(name)===!adult)continue
   const [over]=pose(fill),c=made[from],take=from==='run'?'Run':'Stride',q=pack.clips[take],low={y:0};for(let i=0;i<q.n;i++)low.y+=rig.sample(take,i/q.fps,[]).hips.y/q.n
   clip(name,c.n,c.dur,true,{stride:c.stride})
-  for(let i=0;i<c.n;i++){const o=rig.sample(take,i/c.n*q.duration,[]);names.forEach((n,j)=>{if((name==='load'?/Right(Shoulder|Arm|ForeArm|Hand)$/:/Shoulder$|Arm$|Hand$/).test(n))o[j].copy(over[j])});keep(o,v(o.hips.x,rig.stand(take,ankle)+o.hips.y-low.y,0))}
+  for(let i=0;i<c.n;i++){const o=rig.sample(take,i/c.n*q.duration,[]);names.forEach((n,j)=>{if((name==='load'||name==='shade'?/Right(Shoulder|Arm|ForeArm|Hand)$/:/Shoulder$|Arm$|Hand$/).test(n))o[j].copy(over[j])});keep(o,v(o.hips.x,rig.stand(take,ankle)+o.hips.y-low.y,0))}
  }
  for(const [name,[n,dur,fill,once]] of Object.entries(hand)){const loop=!once&&!LED.includes(name)&&name!=='net-throw';clip(name,n,dur,loop);for(let i=0;i<n;i++)keep(...pose(h=>fill(h,once?i/(n-1):i/n)))}
  made.wait=made.seat

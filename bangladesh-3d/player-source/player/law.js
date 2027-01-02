@@ -274,11 +274,22 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
  // What the two at the station do when nothing else is asked of them: a round when
  // the post grows dull, tea or a bite when they need it, a rest against the wall.
  // Anything that happens calls them back at once.
+ const pos0=a=>a.body.translation(),post=(still)=>still?{k:'stand',yaw:0}:{k:'go',x:YARD.x-3.7,z:YARD.z+7.4,yaw:0,pace:1.3}
  let off=3;const ROUND=[[3.7,7.4],[3.4,4.6],[3.7,7.4]]
  function breaks(){
   const F=ph.folk;if(!F)return
   for(const a of [guard,desk]){
    const w=a.model&&F.of(a);if(!w)continue;const busy=a.fall||a.angry>0||state.play||s.custody||state.stage
+   // Somebody has been run over, two are at each other: the one at the gate goes there,
+   // looks to it, writes down what people say, and comes back to his post.
+   if(w.event&&!busy){const r=F.answer(w,{lying:false});if(r&&a===guard&&!/ignore|flee/.test(r.k)&&r.d<62&&r.e.kind!=='horn'){if(a.acting?.id)a.acting.stop();a.does=a.round=null;a.chored=0;a.chore='case';a.case={e:r.e,v:r.v,t:0};const b=r.e,u=atan2(pos0(a).x-b.x,pos0(a).z-b.z),at=walk.refuge?{x:b.x+1.5*sin(u),z:b.z+1.5*cos(u)}:b;a.task={k:'go',x:at.x,z:at.z,pace:2.7};police.gate(true);F.note('guard case',w);F.aim(w,'help',r.worth,b.kind)}}
+   if(a.shuts&&!busy&&a.task?.done){a.shuts=false;police.gate(false)}
+   if(a.chore==='case'){
+    const c=a.case;c.t+=.5;if(busy||c.t>70){a.chore=a.case=null;if(!busy){a.task=post();a.shuts=true}continue}
+    if(c.back){if(a.task.done||a.task.k!=='go'){a.chore=a.case=null;a.task=post(true);police.gate(false)}continue}
+    if(a.task.done||c.t>34){c.there??=c.t;if(!c.did&&c.t-c.there>1.5){c.did=true;const o=c.e.who&&F.people.get(c.e.who);if(c.v&&!c.v.m){F.event('helped',c.v,{who:w.id})}if(o&&!o.m){o.anger*=.3;o.stress=min(1,o.stress+.2)}for(const q of F.around(c.e.x,c.e.z,9,x=>x!==w&&x.sort!=='child').slice(0,2))F.gossip(q.w,w,{again:1,most:2})}if(c.t-c.there>9){c.back=true;a.task={...post(),k:'go',pace:1.4}}}
+    continue
+   }
    if(a.chore){
     a.chored+=.5;if(busy){if(a.acting?.id===a.does)a.acting.stop();a.chore=a.round=null;continue}
     if(a.does){if(!a.acting.id){if(a.does==='eat')F.eat(w);else w.thirst=0;a.chore=a.does=null}}
@@ -288,7 +299,7 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
    }
    if(busy||a.acting?.id||far(a)<2.6||state.clock<(a.pausing??=12))continue
    const l=[{k:'eat',worth:F.weigh(w,'eat',.12+.74*w.hunger,{cost:20})},{k:'tea',worth:F.weigh(w,'tea',.84*w.thirst,{cost:10})},{k:'rest',worth:F.weigh(w,'rest',.24+.45*w.tired+.1*w.nature.lazy)}]
-   if(a===guard)l.push({k:'round',worth:F.weigh(w,'round',.3+.42*w.bored)})
+   if(a===guard)l.push({k:'round',worth:F.weigh(w,'round',.3+.42*w.bored)-(ph.sky?.raining()?.35:0)})
    const o=F.decide(l);a.pausing=state.clock+14;if(!o)continue;F.aim(w,o.k,o.worth);F.note('guard '+o.k,w);a.chored=0
    if(o.k==='eat'||o.k==='tea'){if(a===desk&&o.k==='eat'){F.pay(w,null,20,'food');F.eat(w);continue}if(a===desk){F.pay(w,null,10,'tea');w.thirst=0;continue}if(F.pay(w,null,o.k==='eat'?20:10,o.k)&&a.acting){a.acting.start(o.k);a.does=o.k;a.chore='stand'}}
    else if(o.k==='round'){a.chore='walk';a.round=ROUND.map(q=>[...q]);a.task={k:'stand',done:true,yaw:0}}

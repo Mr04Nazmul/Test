@@ -44,6 +44,7 @@ export const chores=({u,hipY,stand,wave})=>{
   // Setting a sheaf down on the heap and pressing it firm.
   stack:[16,1.5,(h,f)=>{const a=.5+.5*wave(f);h.hips(0,hipY-.03*u,-.04*u);h.pelvis(.20);h.body(.24+.16*a);h.head(.16);stand(h);for(const s of [0,1])h.hold(s,[S(s)*.16*u,(.98-.10*a)*u,.42*u],[1,-.7,-.3])}],
   // Standing with a load on his head, one hand up to it; and at the bars of the tiller.
+  shaded:[12,4.4,(h,f)=>{h.hips(.010*wave(f),hipY,0);h.body(.02+.01*wave(f,1,.2));h.head(.02,.16*wave(f,1,.3));stand(h);h.hold(1,[-.13*u,(1.19+.004*wave(f,2))*u,.23*u],[.45,-1,-.25]);h.arm(0,[.13,-1,-.05],[.05,-1,.2])}],
   loaded:[12,4,(h,f)=>{h.hips(.008*wave(f),hipY,0);h.body(.02);h.head(0);stand(h);h.hold(1,[-.17*u,1.60*u,.05*u],[1,.2,-.3]);h.arm(0,[.2,-1,.05],[.06,-1,.18])}],
   steady:[10,1.4,(h,f)=>{h.hips(.006*wave(f,2),hipY-.01*u,0);h.pelvis(.06);h.body(.10+.005*wave(f,3));h.head(.10,.12*wave(f));stand(h);for(const s of [0,1])h.hold(s,[S(s)*.50,1.115+.004*wave(f,4),.46],[1,-.7,-.5])}],
   weed:[18,2.8,(h,f)=>{const a=part(f,.10,.30)*(1-part(f,.55,.80)),w=wave(f,3)*a;low(h,.55+.14*a);h.head(.34,.10*wave(f));h.hold(1,[(-.07+.02*w)*u,mix(.34,.10,a)*u,mix(.30,.46,a)*u],[1,-.3,-.3]);h.hold(0,[.12*u,mix(.36,.16,a)*u,mix(.26,.40,a)*u],[1,-.3,-.3])}],

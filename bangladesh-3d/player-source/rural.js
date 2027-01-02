@@ -82,6 +82,8 @@ export function worn(material, size, ribs, paint) {
   return m;
 }
 // Whoever walks through the washing: where he is, and which way he came.
+// When the sky draws over the women take the washing in, one piece after the other.
+export const taken={value:0};
 export const passer={value:new T.Vector4(0,-99,0,0)},passing={value:new T.Vector2(1,0)};
 export function brush(x,y,z,dx,dz){
   passer.value.set(x,y,z,1);
@@ -112,9 +114,9 @@ export function gamcha(time) {
   });
   m.onBeforeCompile = (s) => {
     airUniforms(s);
-    s.uniforms.passer=passer;s.uniforms.passing=passing;
+    s.uniforms.taken=taken;s.uniforms.passer=passer;s.uniforms.passing=passing;
     s.vertexShader =
-      airCode + "uniform vec4 passer;uniform vec2 passing;\n" +
+      airCode + "uniform float taken;uniform vec4 passer;uniform vec2 passing;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -125,7 +127,8 @@ export function gamcha(time) {
   float side=dot(passing,n)<0.?-1.:1.,u=dot(d,t),low=P.y-passer.y,wide=low>1.42?.17:.31,body=wide*sqrt(max(0.,1.-u*u/(.2+wide*wide*1.6)));
   float push=body-side*dot(d,n),past=-side*dot(d,n);
   float k=smoothstep(0.,.17,-position.y*length(instanceMatrix[1].xyz))*step(low,1.95)*step(-.6,low)*(1.-smoothstep(.40,.62,past));
-  if(push>0.&&body>0.)transformed.z+=side*push*k/length(instanceMatrix[2].xyz);}`,
+  if(push>0.&&body>0.)transformed.z+=side*push*k/length(instanceMatrix[2].xyz);}
+ {float one=.84*fract(sin(dot(floor(instanceMatrix[3].xz*2.),vec2(12.99,78.23)))*43758.5),off=smoothstep(one,one+.15,taken);transformed*=1.-off;}`,
       );
   };
   return { g, m };

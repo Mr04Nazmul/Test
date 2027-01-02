@@ -2,7 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { duckPonds } from "./habitat";
 import { bank } from "../world";
-import { weather } from "../sky";
+import { raining } from "../sky";
 const { sin, cos, atan2, PI, hypot } = Math;
 // Sections run along the bird's axis. Each is [forward, elevation, width radius, vertical radius].
 export function form(sections, paint, n = 24) {
@@ -170,7 +170,7 @@ export function swimming(scene, s, night) {
       const { mesh, x, z, w, d, i } = b;
       mesh.visible = hypot(s.p.x - x, s.p.z - z) < Math.max(w, d) + 38;
       if (!mesh.visible) continue;
-      const slow = night() || weather === "Rain";
+      const slow = night() || raining();
       const shy = mesh.position.distanceTo(s.p) < 5;
       b.phase += dt * (shy ? 0.068 : slow ? 0.003 : 0.019);
       const a = b.phase - 0.056 * i,

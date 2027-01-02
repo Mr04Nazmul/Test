@@ -15,6 +15,7 @@ import {house,enter,kinship,closeness,bring,provide,serve,packed,unpacked,MEAL} 
 import {spec,doing,redirect} from './bodies.js'
 import {news} from './news.js'
 import {ties} from './ties.js'
+import {duty,fulfil,respond,shaken,grave} from './life.js'
 const {min,max,abs,hypot}=Math
 export const VERSION=2
 // Older forms of the saved list are brought up to the present one here, step by step.
@@ -91,6 +92,25 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
   N.gossip(a,b,{most:out.like(a,b)>.6?2:1});T.standing(a,b);T.standing(b,a)
  }
  const spot=p=>({x:p.x,z:p.z})
+ // ---- what happens before them --------------------------------------------------------------
+ // Whoever saw or heard it has it on his mind for a moment: those who move him ask
+ // `answer` what he does about it. One that is no news (a horn, a speech) is `notice`d.
+ const struck=(w,e,saw)=>{if(w.doing==='sleep'||w.passing&&!w.body)return;if(w.event&&w.event.e!==e&&grave(w.event.e.kind)>grave(e.kind)&&out.age-w.event.t<8)return;if(w.event?.e===e&&w.event.saw>=saw)return;w.event={e,saw,t:out.age};w.next=0;shaken(w,{kind:e.kind,saw},{d:w.at?hypot(w.at.x-e.x,w.at.z-e.z):20})}
+ const LIVE=new Set(['accident','run','hit','fight','quarrel','rob'])
+ out.on('news',({i})=>{if(!LIVE.has(i.kind)||i.at_&&out.age-i.at_<9)return;i.at_=out.age;const e=i.event=!i.event||out.age-i.event.t>25?{kind:i.kind,i,x:i.x,z:i.z,who:i.who,whom:i.whom,t:out.age,helped:null,fetched:null,stirred:0}:i.event;for(const w of i.saw||[])if(w.id!==e.who&&w.id!==e.whom)struck(w,e,1);for(const w of i.heard||[])struck(w,e,0)})
+ out.notice=(kind,{x,z,loud=20,who=null}={})=>{const e={kind,x,z,who,whom:null,t:out.age,stirred:0};for(const q of queue)if(q.w.at&&hypot(q.w.at.x-x,q.w.at.z-z)<loud*(q.b.inside||q.b.hid?.3:1)){const m=q.w.noticed??={};if(out.age-(m[kind]??-999)<(kind==='horn'?7:50))continue;m[kind]=out.age;struck(q.w,e,1)}return e}
+ // He has been told of it by one who ran for help.
+ out.summon=(w,e)=>{w.event={e,saw:0,t:out.age,asked:true};w.next=0}
+ out.answer=(w,c={})=>{
+  const q=w.event;if(!q)return null;w.event=null;const e=q.e;if(out.age-q.t>9||!w.at)return null
+  const d=hypot(w.at.x-e.x,w.at.z-e.z),v=e.whom&&people.get(e.whom)||null,o={kind:e.kind,saw:q.saw,whom:e.whom,who:e.who,helped:!!e.helped&&e.helped!==w.id,fetched:!!e.fetched}
+  if(q.asked){const r=respond(w,{...o,fetched:true,helped:false,saw:1},out,{...c,d:min(d,8),victim:v,reach:false});return r&&{...r,k:r.k==='flee'||r.k==='ignore'&&w.nature.kind>.45?'help':r.k,e,d,v,asked:true}}
+  const r=respond(w,o,out,{...c,d,victim:v});if(!r)return null;note('sees '+r.k,w);e.stirred++;if(r.k==='help')e.helped??=w.id;if(r.k==='fetch')e.fetched=w.id
+  if(r.k!=='ignore')out.aim(w,r.k,r.worth,e.kind);return {...r,e,d,v}
+ }
+ out.duty=(w,c)=>duty(w,out,{hour:hour(),list:[],...c});out.fulfil=(w,v,k)=>fulfil(w,v,out,k)
+ // Those near a place, the nearest first: who could come and help, whom one may ask for work.
+ out.around=(x,z,r,f=()=>true)=>{const l=[];for(const q of queue){const p=q.w.at;if(!p||q.w.doing==='sleep'||q.b.inside||q.b.hid)continue;const d=hypot(p.x-x,p.z-z);if(d<r&&f(q.w,q.b))l.push({w:q.w,b:q.b,d})}return l.sort((a,b)=>a.d-b.d)}
  out.serve=w=>serve(w.house,w)
  // ---- their hours ------------------------------------------------------------------------------
  const meals=h=>h>=6.8&&h<8.6||h>=12.6&&h<14.6||h>=19.8&&h<22

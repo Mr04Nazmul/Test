@@ -242,6 +242,16 @@ export async function physics(scene,p){
   const hit=world.castShape(origin,still,dir,ball(size),0,length,false,undefined,undefined,capsule,mounted||body,open)
   return aloft(origin,dir,hit?Math.min(length,hit.time_of_impact):length,size)
  }
+ // What the rain falls on there, looked at from far above: a roof, an awning, a wall,
+ // the ground. And whether somebody who stands there has anything over his head.
+ const plumb=new R.Ray({x:0,y:0,z:0},{x:0,y:-1,z:0})
+ function shed(x,y,z,dir,far){
+  plumb.origin.x=x;plumb.origin.y=y;plumb.origin.z=z;plumb.dir.y=dir
+  let d=world.castRay(plumb,far,true,R.QueryFilterFlags.EXCLUDE_DYNAMIC|R.QueryFilterFlags.EXCLUDE_KINEMATIC|R.QueryFilterFlags.EXCLUDE_SENSORS,undefined,capsule)?.timeOfImpact??-1
+  for(const {c,at,r} of under){if((at.x-x)**2+(at.z-z)**2>r*r)continue;const t=c.castRay(plumb,far,true);if(t>=0&&(d<0||t<d))d=t}
+  return d
+ }
+ const roof=(x,y,z)=>{const d=shed(x,y+11,z,-1,15);return d<0?null:y+11-d},dry=(x,y,z)=>shed(x,y+1.72,z,1,7)>0
  // The same with roofs and awnings alone.
  function aloft(origin,dir,far,size){
   for(const {c,at,r} of under){
@@ -324,7 +334,7 @@ export async function physics(scene,p){
   runtime.fixedUpdate(dt)
   return {...result,short:h<cfg.height}
  }
- const simulation={R,unlaid,set afield(f){afield=f},near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,get carrier(){return bearer},advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
+ const simulation={R,roof,dry,unlaid,set afield(f){afield=f},near,shatter,actor,boxes:()=>[...index.values()].flat(),runtime,footing,foothold,route,standing,sunk,safe,onBoard,offBoard,get carrier(){return bearer},advanceRide,surface:c=>roadMaterials.get(roadType.get(c.handle))||material.get(c.handle),world,get capsule(){return capsule},cast,floor,step,moving,place,sweep,aloft,inside,crate(pos){
   const b=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...pos).setLinearDamping(1).lockRotations())
   world.createCollider(R.ColliderDesc.cuboid(.23,.21,.23).setMass(9).setFriction(.37),b);crates.push(b)
   return b

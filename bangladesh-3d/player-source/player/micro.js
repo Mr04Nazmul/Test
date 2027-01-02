@@ -1,7 +1,7 @@
 import * as T from "three";
 import { form, join } from "./waterfowl";
 import { height, bank } from "../world";
-import { weather } from "../sky";
+import { raining } from "../sky";
 import { pasture, farms } from "./habitat";
 import { ponds } from "../land.js";
 const { sin, cos, hypot, PI } = Math;
@@ -128,7 +128,7 @@ export function micro(scene, s, night) {
       near = edges.filter(([u, v]) => hypot(x - u, z - v) < 10);
     }
     insects.forEach((g, i) => {
-      g.visible = !!site && !night() && weather !== "Rain";
+      g.visible = !!site && !night() && !raining();
       if (!g.visible) return;
       const u = site[0] + 3 * sin(i * 4) + sin(t + i),
         v = site[1] + 3 * cos(i) + cos(t * 0.73 + i);
@@ -141,7 +141,7 @@ export function micro(scene, s, night) {
       const pt = near?.[i];
       g.visible = !!pt;
       if (!pt) return;
-      let phase = t % (weather === "Rain" ? 3 : 8),
+      let phase = t % (raining() ? 3 : 8),
         leap = Math.max(0, sin(Math.min(1, phase / 0.47) * PI));
       g.position.set(pt[0], height(...pt) + 0.012 + 0.18 * leap, pt[1]);
       g.rotation.y = i * 3;

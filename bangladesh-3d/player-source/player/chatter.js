@@ -3,7 +3,7 @@
 import book from './talk.json'
 import {calls} from './keepers'
 import {now as air,fits,reply} from './sense.js'
-import {hour,weather} from '../sky.js'
+import {hour,raining} from '../sky.js'
 import {secondOf} from './school/clock.js'
 import {line as spirit,LINES as SPIRIT,BACK} from './moods.js'
 import {register} from './said.js'
@@ -91,7 +91,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
   topic(){const l=book.V.filter(([q])=>fits(q)&&clock-(used.get(q)??-999)>120);if(!l.length)return null;const v=pick(l);used.set(v[0],clock);return v},
   met(a,line){line=ph.said?.last(a.id)??line;answer(line,spoken(a.id,line)+.35,.85)},buy(){own('buy')},own,village,yard,police,plan,
   tick(dt){
-   clock+=dt;{const h=hour();air.dark=h>.25&&h<.71;air.rain=weather==='Rain';air.t=secondOf(h)}
+   clock+=dt;{const h=hour();air.dark=h>.25&&h<.71;air.rain=raining();air.t=secondOf(h)}
    for(let i=plan.length;i--;)if(plan[i][0]<=clock){const [[,f]]=plan.splice(i,1);f()}
    himself(dt)
    if(clock<next)return

@@ -68,7 +68,7 @@ export async function politics(G){
  function listen(dt){
   if((ears-=dt)>0)return;ears=.3
   const at={who:'player',x:s.p.x,z:s.p.z,y:s.p.y}
-  if(s.bell&&!was.bell)S.emit('horn',at);was.bell=s.bell;s.bell&&setTimeout(()=>s.bell=false,300)
+  if(s.bell&&!was.bell||s.horn&&!was.horn){S.emit('horn',at);if((was.beep||-9)<(ph.folk?.age??0)-1.5&&ph.folk){was.beep=ph.folk.age;ph.folk.notice('horn',{x:at.x??s.p.x,z:at.z??s.p.z,loud:s.bell?9:16})}}was.horn=s.horn;was.bell=s.bell;s.bell&&setTimeout(()=>s.bell=false,300)
   const f=s.fight>0||!!s.strike&&ph.fray?.tense;if(f&&!was.fight){const o=nearest(at,4);S.emit('fight',{...at,whom:o?.id});}was.fight=f
   for(const p of [...school.guests,...school.strays,...school.people])if(p.down&&!p.told&&p.dist<70){p.told=true;S.emit(p.fray?'injured':'accident',{x:p.px,z:p.pz,whom:p.mind?.id})}else if(!p.down)p.told=false
   const men=ph.law?.field?.men?.length||0;if(men&&!was.men)S.emit('police',at);was.men=men

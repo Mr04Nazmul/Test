@@ -21,7 +21,7 @@ export function spec(b){
  // ---- of the crowd
  if(a.teacher===true&&b.guest!==undefined||b.stray?.guest||b.par?.guest){const drives=a.role==='driver',woman=a.role==='woman';return {id:b.who_||(drives?'hire-':'ride-')+a.i,passing:!b.who_,woman,job:drives?'driver':woman?'housewife':'other',title:a.role,age:25+a.i*7%33,traits:drives?SORT[b.nature]:undefined}}
  if(a.seller)return {id:'seller-'+a.seller.id,job:'seller',title:'seller',woman:['02','04'].includes(a.look),age:24+a.i*11%34,traits:{calm:.6}}
- if(a.teacher)return {id:a.id,job:'teacher',title:'teacher',woman:['02','04'].includes(a.look),old:a.look==='03',age:a.look==='03'?54:30+a.i*7%18,house:a.home?.id,traits:SORT[b.nature]}
+ if(a.teacher&&a.role!=='woman')return {id:a.id,job:'teacher',title:'teacher',woman:['02','04'].includes(a.look),old:a.look==='03',age:a.look==='03'?54:30+a.i*7%18,house:a.home?.id,traits:SORT[b.nature]}
  if(a.room)return {id:a.id,job:'pupil',title:'pupil',sort:'child',woman:a.kind==='girl',age:clampAge(a.room.grade+5,6,18),house:a.home?.id,traits:SORT[b.nature]}
  const r=a.role,house=a.home&&!['river','none'].includes(a.home.id)?a.home.id:null
  if(r==='talib'||a.student)return {id:a.id,job:'pupil',title:r,sort:'child',age:YOUNG[a.look]||10,house:house??(r==='talib'?'mosque '+String(a.id).replace(/-\d+$/,''):null)}

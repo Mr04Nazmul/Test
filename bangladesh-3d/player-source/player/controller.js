@@ -8,7 +8,7 @@ import {time} from '../world.js'
 import {Engine} from './rge/core.js'
 import {between} from './between.js'
 import {friction,PACE} from './body/momentum.js'
-import {weather} from '../sky'
+import {raining} from '../sky'
 import {profile as cfg} from './profile'
 import {review,runWeight} from './capture'
 import * as T from 'three'
@@ -281,8 +281,8 @@ export function controller(s,ph,bank){
   if(s.down){const d=s.down;s.down=null;s.strike=null;if(s.ground&&!s.fall)falls('ko',2.2,d.x,d.z)}
   if(s.limp)s.limp=max(0,s.limp-dt*(s.rest?.12:.06))
   if(s.hobble&&!s.fall)s.hobble=max(0,s.hobble-dt*(s.rest?3:1))
-  s.wetGround=weather==='Rain'
-  s.damp=weather==='Rain'?1:s.swim?1:max(0,(s.damp||0)-dt/45)
+  s.wetGround=raining()
+  s.damp=raining()?1:s.swim?1:max(0,(s.damp||0)-dt/45)
   const locked=s.seat||task||s.fall>0||s.strike||s.rest
   s.hunger=min(100,s.hunger+dt*.014);s.thirst=min(100,s.thirst+dt*.021)
   s.fatigue=clamp(s.fatigue+dt*(s.sleep?-4:s.seat||s.seated==='lie'?-2.4:s.seated==='sit'?-.6:.009),0,100)

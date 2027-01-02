@@ -1,7 +1,7 @@
 import { angling } from "./angling";
 import * as T from "three";
 import { shops, product } from "./goods";
-import { weather } from "../sky";
+import { raining } from "../sky";
 import { river } from "../world";
 import { ponds } from "../land.js";
 const { sin, cos } = Math;
@@ -58,7 +58,7 @@ export function waterLife(scene, s, bank, night, c, man) {
       t = s.t,
       wet = bank(x, z),
       dark = night();
-    glow.visible = dark && weather !== "Rain" && wet > 0;
+    glow.visible = dark && !raining() && wet > 0;
     if (glow.visible) {
       for (let i = 0; i < 36; i++) {
         dummy.position.set(
@@ -96,7 +96,7 @@ export function waterLife(scene, s, bank, night, c, man) {
     }
     fishing.tick();
     bugs.forEach((o, i) => {
-      o.visible = !dark && weather !== "Rain" && Math.abs(wet) < 12;
+      o.visible = !dark && !raining() && Math.abs(wet) < 12;
       if (!o.visible) return;
       let a =
         Math.round(Math.atan2((z - cz) / h, (x - cx) / w) * 8) / 8 + i * 0.032;

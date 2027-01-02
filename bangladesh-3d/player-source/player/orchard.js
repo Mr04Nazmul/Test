@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { form as fine, join as whole } from "./waterfowl";
 import trees from "../grove";
 import { bank, height } from "../world";
-import { weather } from "../sky";
+import { raining } from "../sky";
 const { sin, cos, PI, hypot } = Math;
 // A hand long and never nearer than some metres: a third of the rings do, and no shadow.
 const form = (sections, paint) => fine(sections, paint, 9);
@@ -215,7 +215,7 @@ export function orchard(scene, s, night) {
       if (
         b.phase <= 0 &&
         (d < 2.6 ||
-          (!night() && weather !== "Rain" && sin(0.36 * s.t + i) > 0.987))
+          (!night() && !raining() && sin(0.36 * s.t + i) > 0.987))
       )
         b.phase = 0.001;
       const t = b.phase,
