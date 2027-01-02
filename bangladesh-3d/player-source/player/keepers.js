@@ -223,7 +223,7 @@ export function keepers(scene,ph,s,tell,sound,skull=()=>null,now=()=>800){
  const COSTS=[20,10,25,30,20,15,40,30,25,30,50,20]
  function sells(a,p){
   const F=ph.folk;if(!F||p.leg===p.bought)return true;p.bought=p.leg;const v=COSTS[a.b.type]||20;if(F.pay(p,a,v,'goods'))return true
-  const w=F.of(a),q=F.of(p);if(w&&q&&w.nature.kind+.4*F.like(w,q)>.85){F.feel(q,'treat',.6);F.relate(q,w.id,.06);F.note('on credit',w);return true}
+  const w=F.of(a),q=F.of(p);const is=w&&q?F.standing(w,q):null;if(is!=='enemy'&&w&&q&&(is==='friend'||w.nature.kind+.4*F.like(w,q)>.85)){F.feel(q,'treat',.6);F.relate(q,w.id,.06);F.note('on credit',w);return true}
   if(q)F.feel(q,'refused');F.note('cannot pay',q);return false
  }
  function update(dt){

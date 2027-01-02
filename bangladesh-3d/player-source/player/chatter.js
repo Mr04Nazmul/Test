@@ -35,7 +35,7 @@ export function chatter(s,ph,{people,school,shops,tell}){
   return l.filter(x=>x.d<15).sort((x,y)=>x.d-y.d)
  }
  function talk(x,y,q,a){
-  mind().say(x.a,q);const t=spoken(x.a.id,q)+.25
+  ph.folk?.met(x.a,y.a);mind().say(x.a,q);const t=spoken(x.a.id,q)+.25
   const until=mind().clock+t+length(a)+1.2;if(!x.shop)x.a.talk={who:y.a,until};if(!y.shop)y.a.talk={who:x.a,until}
   later(t,()=>{if(y.a.model&&!y.a.away&&!y.a.fall&&!(s.fight>0)&&!ph.fray?.tense)mind().say(y.a,a)})
   return t+length(a)

@@ -11,13 +11,16 @@
 // Near him who plays they are thought about three times a second, further off once
 // in some seconds, and those without a body in long strides, by the hour of day.
 import {person,live,wage,feel,remember,relate,bond,weigh,learn,aim,means,eat,vigour,mood,confidence,clamp,pack,unpack,liking,hash,plan,decide,felt,recall,memories,dreads,EVENTS,JOBS} from './person.js'
-import {house,enter,kinship,closeness,bring,provide,serve,tidings,packed,unpacked,MEAL} from './house.js'
+import {house,enter,kinship,closeness,bring,provide,serve,packed,unpacked,MEAL} from './house.js'
 import {spec,doing,redirect} from './bodies.js'
+import {news} from './news.js'
+import {ties} from './ties.js'
 const {min,max,abs,hypot}=Math
-export const VERSION=1
+export const VERSION=2
 // Older forms of the saved list are brought up to the present one here, step by step.
-const UPDATE={}
-export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:0}),sources=()=>[],harm=null}={}){
+// 1: nobody knew any news yet.
+const UPDATE={1:o=>({...o,v:2})}
+export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:0}),sources=()=>[],harm=null,sight,dark,believed}={}){
  const people=new Map(),houses=new Map(),waiting=new Map(),purses=new Map(),hooks=new Map(),offers=new Map()
  const out={people,houses,cost:{ms:0,lived:0},errors:[],done:{},day:0,age:0,hour,time}
  const note=(k,w)=>{out.done[k]=(out.done[k]||0)+1;const l=w&&(w.acts??=[]);if(l){l.push([k,Math.round(out.age)]);if(l.length>10)l.shift()}}
@@ -27,14 +30,20 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  function take(o){
   if(!o||typeof o!=='object'||!Number.isFinite(o.v)||o.v>VERSION)return false
   for(let v=o.v;v<VERSION;v++){if(!UPDATE[v])return false;o=UPDATE[v](o)}
-  if(Number.isFinite(o.d))out.day=o.d;for(const [id,p] of Object.entries(o.p||{}))waiting.set(id,p);for(const [id,h] of Object.entries(o.h||{}))purses.set(id,h);return true
+  if(Number.isFinite(o.d))out.day=o.d;N.load(o.n);for(const [id,p] of Object.entries(o.p||{}))waiting.set(id,p);for(const [id,h] of Object.entries(o.h||{}))purses.set(id,h);return true
  }
+ // What is known of what has happened, and who stands how with whom.
+ const N=news({people,person:b=>W(b),like:(a,b)=>out.like(a,b),queue:()=>queue,age:()=>out.age,sight,dark,place:b=>where(b),note:(k,w)=>note(k,w),tell:(k,e)=>tell(k,e),believed:(w,i,e)=>believed?.(w,i,e)})
+ const T=ties({like:(a,b)=>out.like(a,b),opinion:(a,id)=>N.opinion(a,id),note:(k,w)=>note(k,w),tell:(k,e)=>tell(k,e)})
+ Object.assign(out,{news:N,ties:T,gossip:(a,b,o)=>{a=W(a);b=W(b);return a&&b?N.gossip(a,b,o):0},happen:(k,o)=>N.happen(k,o)})
+ // kin, friend, enemy, known or stranger; `b` may be 'player'.
+ out.standing=(a,b)=>{a=W(a);b=b==='player'?b:W(b);return a&&b&&a!==b?T.standing(a,b):null}
  out.kept=take(saved)
  // ---- who is who ------------------------------------------------------------------------
  const home=id=>{let h=houses.get(id);if(!h){h=house(id);h.day=out.day-1;const o=purses.get(id);if(o){unpacked(h,o);purses.delete(id)}houses.set(id,h)}return h}
  function make(id,o,passing){
   let w=people.get(id);if(w)return w
-  w=person(id,o);w.passing=!!passing;w.t=out.age;w.seen=out.age;const p=waiting.get(id);if(p){unpack(w,p);waiting.delete(id);w.back=true}
+  w=person(id,o);w.passing=!!passing;w.t=out.age;w.seen=out.age;const p=waiting.get(id);if(p){unpack(w,p);if(p[5])N.unpack(w,p[5]);waiting.delete(id);w.back=true}
   w.house=home(w.who.house??'of '+id);enter(w.house,w);people.set(id,w);return w
  }
  // One of the society of politics thinks with a mind of his own: what he feels and
@@ -63,15 +72,15 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  out.offered=(w,ctx)=>{const l=[];for(const [k,f] of offers){const o=f(w,ctx);if(o)l.push({k,...o})}return l}
  out.event=(kind,b,{who=null,k=1,x,z}={})=>{
   const w=W(b);if(!w||!EVENTS[kind])return null;feel(w,kind,k);remember(w,kind,{who,x:x??w.at?.x,z:z??w.at?.z});if(who&&who!==w.id)relate(w,who,EVENTS[kind].good*.1)
-  if(['hit','run','rob'].includes(kind))tidings(w.house,w,'kin',who,k);tell(kind,{w,who,k,x,z});tell('*',{kind,w,who,k,x,z});return w
+  tell(kind,{w,who,k,x,z});tell('*',{kind,w,who,k,x,z});return w
  }
  out.seen=(kind,x,z,r=12,o={})=>{let n=0;for(const e of queue)if(e.w&&e.w.at&&e.w!==o.not&&hypot(e.w.at.x-x,e.w.at.z-z)<r&&e.w.doing!=='sleep'){const k=(o.k??1)*(1-.6*hypot(e.w.at.x-x,e.w.at.z-z)/r);feel(e.w,kind,k);remember(e.w,kind,{who:o.who,x,z});n++}return n}
- out.pay=(a,b,v,what='paid')=>{a=W(a);b=b&&W(b);v=Math.round(v);if(!a||!(v>=0)||a.money<v)return false;a.money-=v;if(b){b.money+=v;feel(b,'paid')}note('pay',a);tell('pay',{a,b,v,what});return true}
+ out.pay=(a,b,v,what='paid')=>{a=W(a);b=b&&W(b);v=Math.round(v);if(!a||!(v>=0)||a.money<v)return false;a.money-=v;if(b){b.money+=v;feel(b,'paid');if(what!=='fare'||hash(a.id+b.id)<.6)N.gossip(a,b)}note('pay',a);tell('pay',{a,b,v,what});return true}
  // Who has enough and a heart for the other one gives him what he lacks.
  out.gives=(a,b,v)=>{a=W(a);b=W(b);if(!a||!b||a===b||a.m&&a.m.frozen)return false;const l=out.like(a,b),kin=out.kin(a,b);return a.money>=v*(kin?1.3:2.2)&&weigh(a,'share',.28+.45*a.nature.kind+.45*l+(kin?.25:0)-.35*a.nature.thrift)>.62}
  out.share=(a,b,v)=>{
-  a=W(a);b=W(b);if(!out.gives(a,b,v)){if(a&&b){feel(b,'refused');relate(b,a.id,-.05);note('refuse',a)}return false}
-  a.money-=v;b.money+=v;feel(a,'gave');feel(b,'treat');remember(b,'treat',{who:a.id});remember(a,'gave',{who:b.id});relate(b,a.id,.12);relate(a,b.id,.04);note('share',a);return true
+  a=W(a);b=W(b);if(!out.gives(a,b,v)){if(a&&b){feel(b,'refused');relate(b,a.id,-.07);note('refuse',a);const p=a.at;if(p)N.happen('refused',{who:a,whom:b,...spot(p),k:1})}return false}
+  a.money-=v;b.money+=v;feel(a,'gave');feel(b,'treat');remember(b,'treat',{who:a.id});remember(a,'gave',{who:b.id});relate(b,a.id,.12);relate(a,b.id,.04);note('share',a);if(a.at)N.happen('treat',{who:a,whom:b,...spot(a.at)});N.gossip(b,a);T.standing(b,a);return true
  }
  // Two have talked: it does both good, the sad one most, if the other has a heart.
  out.met=(a,b)=>{
@@ -79,7 +88,9 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
   for(const [x,y] of [[a,b],[b,a]]){const sad=x.sad>.3||x.stress>.55;feel(x,sad&&y.nature.kind>.5?'comfort':'talk');if(sad&&y.nature.kind>.5){remember(x,'comfort',{who:y.id});note('comfort',y)}relate(x,y.id,sad&&y.nature.kind>.5?.07:.03)
    // An angry man spoils the temper of the other one a little, a merry one lifts it.
    x.joy=clamp(x.joy+.08*(y.joy-.5));if(y.anger>.4)x.anger=clamp(x.anger+.08*x.nature.temper)}
+  N.gossip(a,b,{most:out.like(a,b)>.6?2:1});T.standing(a,b);T.standing(b,a)
  }
+ const spot=p=>({x:p.x,z:p.z})
  out.serve=w=>serve(w.house,w)
  // ---- their hours ------------------------------------------------------------------------------
  const meals=h=>h>=6.8&&h<8.6||h>=12.6&&h<14.6||h>=19.8&&h<22
@@ -106,15 +117,19 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  }
  out.away=away
  // ---- a little in every frame -------------------------------------------------------------------
- let queue=[],look=0,at=0,last=null,idle=null,turn=null
+ let queue=[],look=0,at=0,last=null,idle=null,turn=null,passer=null
  const near=d=>d<32?.34:d<95?1:5
  function gather(){
-  const P=me();queue=[]
+  const P=me();queue=[];N.tick()
   for(const l of sources())for(const b of l||[]){if(!b)continue;const w=out.of(b);if(!w)continue;const q=where(b);if(q){(w.at??={x:0,z:0}).x=q.x;w.at.z=q.z}queue.push({w,b:redirect(b),d:q?hypot(q.x-P.x,q.z-P.z):999});w.seen=out.age;w.body=out.age}
   queue.sort((a,b)=>a.d-b.d)
  }
- const where=b=>b.px!==undefined&&b.px===b.px?{x:b.px,z:b.pz}:b.model?.position||(b.traits&&b.x!==undefined?b:b.x!==undefined&&b.z!==undefined&&!b.b?b:null)
+ const where=b=>b.px!==undefined&&b.px===b.px?{x:b.px,y:b.py,z:b.pz}:b.model?.position||(b.traits&&b.x!==undefined?b:b.x!==undefined&&b.z!==undefined&&!b.b?b:null)
  out.where=where
+ // Out of sight people meet too: now and then one tells the next what he knows.
+ function meets(w){if(w.passing||w.doing==='sleep'||out.age-(w.chats||-99)<14)return;w.chats=out.age;if(passer&&passer!==w&&(w.knows?.size||passer.knows?.size)&&Math.random()<.1+.15*w.nature.social)N.gossip(w,passer,{again:200});passer=w}
+ // Who stands there talking with somebody else, in whatever part of the game.
+ function beside(w){w.chats=out.age;for(const q of queue)if(q.w!==w&&/talk|stand|rest|sit/.test(q.w.doing)&&q.w.at&&hypot(q.w.at.x-w.at.x,q.w.at.z-w.at.z)<2.3){N.gossip(w,q.w);relate(w,q.w.id,.008);return}}
  out.tick=dt=>{
   if(!(dt>0))return;const t0=performance.now();out.age+=dt;let n=0
   try{
@@ -122,10 +137,12 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
     // He slept, or the clock was put on: all of them have lived through these hours too.
     if(j>40&&j<DAY)for(const w of people.values()){away(w,j,(h-j/DAY*24+24)%24);w.t=out.age}}last=t
    if((look-=dt)<0){look=.45;gather();at=0}
-   const budget=26;for(;at<queue.length&&n<budget;at++){const e=queue[at],w=e.w,d=out.age-w.t;if(d<near(e.d))continue;w.t=out.age;n++;stay(w,min(d,12),doing(e.b,w,h),h);if(w.at&&harm)harm(w,e)}
+   const budget=26;for(;at<queue.length&&n<budget;at++){const e=queue[at],w=e.w,d=out.age-w.t;if(d<near(e.d))continue;w.t=out.age;n++;stay(w,min(d,12),doing(e.b,w,h),h);if(w.doing==='talk'&&e.d<95&&w.knows?.size&&out.age-(w.chats||-99)>20)beside(w);else if(e.b.b===undefined&&e.b.model===null||e.b.hull&&!e.b.model)meets(w);if(w.at&&harm)harm(w,e)}
    // Those without a body, two at a time, and the houses, one at a time.
-   for(let i=0;i<2&&people.size;i++){idle??=people.values();const r=idle.next();if(r.done){idle=null;break}const w=r.value,d=out.age-w.t;if(out.age-(w.body||0)<3||d<15)continue;if(w.passing&&out.age-(w.body||0)>40){people.delete(w.id);w.house.of.delete(w.id);w.house.kin=null;if(!w.house.of.size)houses.delete(w.house.id);continue}w.t=out.age;n++;away(w,d,(h-d/DAY*24+24)%24)}
-   turn??=houses.values();const r=turn.next();if(r.done)turn=null;else if(h>=6.2)provide(r.value,out.day)
+   for(let i=0;i<2&&people.size;i++){idle??=people.values();const r=idle.next();if(r.done){idle=null;break}const w=r.value,d=out.age-w.t;if(out.age-(w.body||0)<3||d<15)continue;if(w.passing&&out.age-(w.body||0)>40){people.delete(w.id);w.house.of.delete(w.id);w.house.kin=null;if(!w.house.of.size)houses.delete(w.house.id);continue}w.t=out.age;n++;away(w,d,(h-d/DAY*24+24)%24);meets(w)}
+   turn??=houses.values();const r=turn.next();if(r.done)turn=null;else{const o=r.value;if(h>=6.2)provide(o,out.day);if(o.faded!==out.day){if(o.faded!==undefined)for(const w of o.of.values())T.fade(w);o.faded=out.day}
+    // Those who sit at home together talk of what the day has brought.
+    if(o.of.size>1){const l=[...o.of.values()].filter(w=>w.in&&w.doing!=='sleep');if(l.length>1){const i=Math.random()*l.length|0,j=(i+1+(Math.random()*(l.length-1)|0))%l.length;N.gossip(l[i],l[j],{again:30,most:2})}}}
   }catch(e){fail(e)}
   out.cost.lived=n;out.cost.ms+=(performance.now()-t0-out.cost.ms)*.05
  }
@@ -135,14 +152,14 @@ export function folk({time=()=>0,hour=()=>12,DAY=2727,saved=null,me=()=>({x:0,z:
  // when the game is saved: the list makes itself at that moment.
  out.save=(most=420)=>{
   const p={},h={},l=[...people.values()].filter(w=>!w.passing).sort((a,b)=>(b.body||0)-(a.body||0)||(b.long.length-a.long.length)).slice(0,most)
-  for(const w of l){p[w.id]=pack(w);h[w.house.id]=packed(w.house)}
+  for(const w of l){const o=pack(w),k=N.pack(w);if(k.length){while(o.length<5)o.push(0);o.push(k)}p[w.id]=o;h[w.house.id]=packed(w.house)}
   let n=l.length;for(const [id,o] of waiting){if(n++>=most)break;p[id]=o}for(const [id,o] of purses)if(Object.keys(h).length<most)h[id]??=o
-  return {v:VERSION,d:out.day,p,h}
+  return {v:VERSION,d:out.day,n:N.save(),p,h}
  }
  // The game is saved every few seconds; the list need not be made anew each time.
  let list=null,made=-99;out.record={toJSON(){if(!list||out.age-made>12){made=out.age;list=out.save()}return list}}
  // What one may be told of him, for whoever shows or asks it later.
- out.report=b=>{const w=W(b);if(!w)return null;const r=v=>+v.toFixed(2);return {id:w.id,...w.who,nature:undefined,mood:mood(w),confidence:r(confidence(w)),needs:{hunger:r(w.hunger),thirst:r(w.thirst),tired:r(w.tired),company:r(w.company),bored:r(w.bored),play:r(w.play)},feels:{joy:r(w.joy),sad:r(w.sad),anger:r(w.anger),fear:r(w.fear),stress:r(w.stress)},health:r(w.health),money:w.money,purse:w.house.purse,pantry:w.house.pantry,family:[...w.house.of.values()].filter(o=>o!==w).map(o=>[o.id,kinship(w.house,w,o)]),goal:w.goal,doing:w.doing,memories:memories(w).map(e=>[e.kind,e.who])}}
+ out.report=b=>{const w=W(b);if(!w)return null;const r=v=>+v.toFixed(2);return {id:w.id,...w.who,nature:undefined,mood:mood(w),confidence:r(confidence(w)),needs:{hunger:r(w.hunger),thirst:r(w.thirst),tired:r(w.tired),company:r(w.company),bored:r(w.bored),play:r(w.play)},feels:{joy:r(w.joy),sad:r(w.sad),anger:r(w.anger),fear:r(w.fear),stress:r(w.stress)},health:r(w.health),money:w.money,purse:w.house.purse,pantry:w.house.pantry,family:[...w.house.of.values()].filter(o=>o!==w).map(o=>[o.id,kinship(w.house,w,o)]),goal:w.goal,doing:w.doing,memories:memories(w).map(e=>[e.kind,e.who]),friends:[...w.ties||[]].filter(e=>e[1]==='friend').map(e=>e[0]),enemies:[...w.ties||[]].filter(e=>e[1]==='enemy').map(e=>e[0]),knows:[...w.knows?.values()||[]].map(e=>({...N.list.get(e.i),saw:undefined,heard:undefined,...e}))}}
  Object.assign(out,{weigh,learn,aim,means,eat,vigour,mood,confidence,feel,remember,relate,bond,plan,decide,felt,recall,memories,dreads,closeness,MEAL,hash,JOBS})
  return out
 }

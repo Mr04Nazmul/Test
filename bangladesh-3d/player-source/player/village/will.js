@@ -9,12 +9,13 @@
 // only says what those of the village can do about it.
 import {onRoad,sites} from '../school/plan.js'
 import {nature,liking,grow,decide,hash} from '../npc/brain/person.js'
+import {TALK} from '../brain.js'
 export {nature,liking,grow,decide,hash}
 const {sin,cos,atan2,hypot,min,max,abs,PI,floor}=Math
 
 const TEA=10,WORKS=/sow|weed|hoe/
 export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
- const book=new Map(),since=new Map(),met=new Map(),done={greet:0,join:0,play:0,look:0,rest:0,tea:0,help:0,care:0,visit:0,snub:0,news:0,eat:0,quarrel:0,endure:0,shared:0},pairs=new Set(),F=ph.folk
+ const book=new Map(),since=new Map(),met=new Map(),done={greet:0,join:0,play:0,look:0,rest:0,tea:0,help:0,care:0,visit:0,snub:0,news:0,eat:0,quarrel:0,endure:0,shared:0,see:0,mend:0,part:0},pairs=new Set(),F=ph.folk
  let turn=0,visited=-60,cared=-60,pair=0
  const key=(a,b)=>a<b?a+'|'+b:b+'|'+a,d2=(p,q)=>hypot(p.px-q.px,p.pz-q.pz)
  const sortOf=p=>p.a.student?'child':p.a.role==='woman'?'woman':'man'
@@ -61,7 +62,9 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    },()=>{if(c_.ring.every(e=>!e.m||e.m.over))pairs.delete(c_)});slot.i=i}
   c_.enter=enter;enter(p,0);enter(q,1);pairs.add(c_);pair++
   for(const [x,y] of [[p,q],[q,p]]){const w=will(x);w.company=max(0,w.company-.75);w.bored*=.5;note(w,'greet',y.a.id)}
-  warm(p,q,.04);F?.met(p,q);met.set(key(p.a.id,q.a.id),now());tell(p,q);tell(q,p);return true
+  warm(p,q,.04);const before=F?.news.stats.told;F?.met(p,q);met.set(key(p.a.id,q.a.id),now());if(F){const n=F.news.stats.told-before;done.news+=n;if(n)c_.long+=5
+   // It is he who plays they talk about, and he stands near enough to hear it.
+   c_.about=n>0&&[p,q].some(o=>[...will(o).knows?.values()||[]].some(e=>e.who==='player'&&/hit|run|rob/.test(F.news.list.get(e.i)?.kind)))}else{tell(p,q);tell(q,p)}return true
  }
  // What one has lived through with him who plays, the other knows afterwards.
  function tell(p,q){const M=ph.memory,bad=M?.bad(p)||0;if(bad>3&&like(p,q)>.45&&!(M.bad(q)>1)){M.heard?.(q);done.news++}}
@@ -87,7 +90,8 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
  // Hungry he looks where there is something to be had: bought at a stall, at home,
  // or with what a friend gives him. He has thought out the whole way before he goes.
  const FOOD={1:15,10:50,11:20},HOMES=new Map(sites.map(h=>[h.id,h]))
- function stall(p,money){let b=null,m=26;for(const o of ph.village?.stores||[]){const price=FOOD[o.type];if(!price||price>money)continue;const e=o.matrix.elements,d=hypot(e[12]-p.px,e[14]-p.pz);if(d<m+6)for(const x of [-.8,.5,1.7,-1.9]){const X=e[0]*x+e[8]*2.5+e[12],Z=e[2]*x+e[10]*2.5+e[14],l=hypot(X-p.px,Z-p.pz);if(l<m&&open(X,Z,p.ground)){m=l;b={x:X,z:Z,fx:e[12],fz:e[14],price,d:l,shop:'shop-'+o.id};break}}}return b}
+ // He goes out of his way for a shop whose keeper he likes, and past the one of his enemy.
+ function stall(p,money){let b=null,m=26;for(const o of ph.village?.stores||[]){const at=F?.people.get('shop-'+o.id),is=at&&F.standing(p,at),far=is==='enemy'?20:is==='friend'?-5:0;const price=FOOD[o.type];if(!price||price>money)continue;const e=o.matrix.elements,d=hypot(e[12]-p.px,e[14]-p.pz);if(d<m+6)for(const x of [-.8,.5,1.7,-1.9]){const X=e[0]*x+e[8]*2.5+e[12],Z=e[2]*x+e[10]*2.5+e[14],l=hypot(X-p.px,Z-p.pz)+far;if(l<m&&open(X,Z,p.ground)){m=l;b={x:X,z:Z,fx:e[12],fz:e[14],price,d:max(0,l-far),shop:'shop-'+o.id};break}}}return b}
  function yard(p){const h=HOMES.get(p.a.home?.id);if(!h)return null;const d=hypot(h.gate[0]-p.px,h.gate[1]-p.pz);if(d>34)return null;for(const k of [.55,.35,.2]){const x=h.gate[0]+(h.door[0]-h.gate[0])*k,z=h.gate[1]+(h.door[1]-h.gate[1])*k;if(open(x,z,p.ground))return {x,z,fx:h.gate[0],fz:h.gate[1],d}}return null}
  function hungry(p){
   const w=will(p),all=stall(p,1e9),own=stall(p,w.money),home=yard(p);let from=null
@@ -108,10 +112,40 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    return {yaw:atan2(at.fx-x,at.fz-z),clip:t0%4.2<3?(p.lib?.clips.bite?'bite':'eat'):'idle'}
   });return true
  }
+ const rows=new Set()
  // Two who cannot stand each other, and one of them in a rage: words, no fists.
  function quarrel(p,q){
-  const w=will(p);note(w,'quarrel',q.a.id);for(const [x,o] of [[p,q],[q,p]])begin(x,'quarrel',7+2*hash(x.a.id),(m,X,_,Z)=>o.fray&&!o.down?{yaw:atan2(o.px-X,o.pz-Z),clip:(m.t%4.4<2.2)===(x===p)?'scold':'idle'}:null)
-  for(const [x,o] of [[p,q],[q,p]]){F.feel(will(x),'quarrel',.5);F.remember(will(x),'quarrel',{who:o.a.id})}w.anger*=.55;warm(p,q,-.08);met.set(key(p.a.id,q.a.id),now());return true
+  const row={p,q,t:now(),over:false};rows.add(row);F.happen('quarrel',{who:p,whom:q,x:p.px,y:p.ground,z:p.pz})
+  const w=will(p);note(w,'quarrel',q.a.id);for(const [x,o] of [[p,q],[q,p]])begin(x,'quarrel',7+2*hash(x.a.id),(m,X,_,Z)=>o.fray&&!o.down&&!row.over?{yaw:atan2(o.px-X,o.pz-Z),clip:(m.t%4.4<2.2)===(x===p)?'scold':'idle'}:null)
+  for(const [x,o] of [[p,q],[q,p]]){F.feel(will(x),'quarrel',.5);F.remember(will(x),'quarrel',{who:o.a.id})}w.anger*=.55;warm(p,q,-.10);F.standing(p,q);F.standing(q,p);met.set(key(p.a.id,q.a.id),now());return true
+ }
+ // Somebody who is fond of both goes between them, and they let it be.
+ function part(p,row){
+  const w=will(p);note(w,'part',row.p.a.id);begin(p,'part',16,(m,x,y,z)=>{
+   const a=row.p,b=row.q,X=(a.px+b.px)/2,Z=(a.pz+b.pz)/2,l=hypot(X-x,Z-z);if(!m.there&&l>1.15){if(row.over||!a.fray&&!b.fray)return null;return to(x,z,X,Z,2)}
+   if(!m.there){m.there=m.t;if(!row.over){row.over=true;F.ties.mend(will(a),will(b),.07);for(const o of [a,b]){F.relate(will(o),w.id,.06);F.happen('peace',{who:p,whom:o,x,y,z})}}}
+   return m.t-m.there>4?null:{yaw:atan2(X-x,Z-z),clip:'talk'}});return true
+ }
+ // He goes over to the one he fell out with; the other takes his hand, or does not.
+ function mend(p,q){
+  const w=will(p),v=will(q),yes=F.ties.accept(w,v);note(w,'mend',q.a.id);met.set(key(p.a.id,q.a.id),now())
+  const other=begin(q,'greet',26,(m,x,y,z)=>m.t>20||m.off?null:{yaw:atan2(p.px-x,p.pz-z),clip:m.near?m.t%4<2.2?'talk':'chat':'idle'})
+  begin(p,'mend',26,(m,x,y,z)=>{const l=hypot(q.px-x,q.pz-z);if(!m.there&&l>.95){if(other.over)return null;return to(x,z,q.px,q.pz,1.3)}m.there??=m.t;other.near=true
+   const t=m.t-m.there;if(t>2.5&&!m.done){m.done=true;if(yes){F.ties.mend(w,v);F.standing(w,v);F.standing(v,w);F.gossip(w,v);F.happen('peace',{who:p,whom:q,x,y,z})}else{F.feel(w,'refused');F.relate(w,v.id,-.02);other.off=true}}
+   if(t>(yes?9:3.6)){other.off=true;return null}return {yaw:atan2(q.px-x,q.pz-z),clip:t<1.6?'salam':t%4<2?'talk':'chat'}});return true
+ }
+ // A cry, and he has not seen what it was: he goes to where it came from, asks those
+ // who were there, and stands about for a while.
+ // Only as far as the way is open before him: he need not stand there, he wants to see.
+ function wayTo(p,c){
+  const dx=c.i.x-p.px,dz=c.i.z-p.pz,l=hypot(dx,dz)||1,most=min(17,l-3-2*hash(p.a.id+'r'));let to=null
+  for(let d=.6;d<most;d+=.6){const X=p.px+dx/l*d,Z=p.pz+dz/l*d;if(!ph.ways.free(X,Z,p.ground)||ph.danger.over(X,p.ground,Z,.5))break;if(d>1.5&&open(X,Z,p.ground))to={x:X,z:Z}}
+  return to
+ }
+ function see(p,c){
+  const w=will(p),{x:X,z:Z}=c.to;c.e.looked=true;note(w,'see');w.bored=0
+  begin(p,'see',46,(m,x,y,z)=>{if(!m.there&&hypot(X-x,Z-z)>.5)return to(x,z,X,Z,1.7);m.there??=m.t;const t=m.t-m.there;if(t>1.5&&!m.asked){m.asked=true;let b=null,d=8;for(const q of out.people)if(q!==p&&!q.hid&&d2(p,q)<d&&F.news.known(will(q),c.i)?.who){d=d2(p,q);b=q}if(b){m.by=b;F.gossip(will(b),w,{again:3,most:2})}}
+   return t>7+6*w.nature.curious?null:m.by&&t<5?{yaw:atan2(m.by.px-x,m.by.pz-z),clip:'talk'}:{yaw:atan2(c.i.x-x,c.i.z-z),clip:'watch'}});return true
  }
  // He goes up to him who plays: because he likes him, or because he lies there.
  function visit(p,why){
@@ -139,13 +173,18 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
    const kin=like(p,q),k=key(p.a.id,q.a.id),last=met.get(k)??-999
    if(!free(q)||will(q).nature.sort==='child'!==(n.sort==='child'))continue
    if(n.sort==='child'){if(l<8&&fresh('play',75)&&will(q).play>.3&&w.play>.45)wishes.push({k:'play',worth:worth(w,'play',.35+.5*w.play+.3*kin-l*.02),go:()=>play(p,q)});continue}
-   if(F&&w.anger>.45&&kin<.3&&l<4.5&&n.sort==='man'&&will(q).nature.sort==='man'&&t-last>60&&fresh('quarrel',120))wishes.push({k:'quarrel',worth:.3+.75*w.anger*(.6+.6*n.temper)-.3*n.calm,go:()=>quarrel(p,q)})
+   if(F&&(w.anger>.45&&kin<.3||w.anger>.2&&F.standing(w,will(q))==='enemy')&&l<4.5&&n.sort==='man'&&will(q).nature.sort==='man'&&t-last>60&&fresh('quarrel',120))wishes.push({k:'quarrel',worth:.3+.75*w.anger*(.6+.6*n.temper)-.3*n.calm,go:()=>quarrel(p,q)})
+   if(F&&n.sort===will(q).nature.sort&&l<8&&abs(p.ground-q.ground)<.6&&w.anger<.3&&F.bond(w,q.a.id).like<-.06&&t-last>150&&fresh('mend',300))wishes.push({k:'mend',worth:worth(w,'greet',.28+.42*n.kind+.25*n.patient-.35*n.pride+(F.kin(p,q)?.25:0)),go:()=>mend(p,q)})
    if(t-last<240||abs(p.ground-q.ground)>.6)continue
    if(kin<.2){if(l<3&&moving){met.set(k,t);done.snub++}continue}
    // A man does not stop a woman of another house on the road.
    if(n.sort!==will(q).nature.sort&&p.a.home!==q.a.home)continue
    // Somebody he is fond of looks sad: he does not go by.
    const low=F?max(0,will(q).sad-.25):0;wishes.push({k:'greet',worth:worth(w,'greet',.55*w.company+.25*will(q).company+.45*kin-l*.035+slack+.8*low*n.kind),go:()=>meet(p,q)})
+  }
+  if(F&&n.sort!=='child'){
+   for(const r of rows){if(t-r.t>12){rows.delete(r);continue}if(r.over||r.p===p||r.q===p||d2(p,r.p)>13)continue;wishes.push({k:'part',worth:worth(w,'help',.22+.4*n.kind+.3*n.courage+.25*max(like(p,r.p),like(p,r.q))),go:()=>part(p,r)})}
+   const c=F.news.wonder(w,p.px,p.pz,24);if(c&&(c.to=wayTo(p,c))&&!out.people.some(o=>o.fray?.mind?.will==='see'&&++c.n>3))wishes.push({k:'see',worth:worth(w,'look',.34+.5*n.curious+.1*n.courage-c.d*.005,{at:null}),go:()=>see(p,c)})
   }
   for(const c of pairs)if(c.ring.length<4&&c.till-t>6&&n.sort!=='child'&&c.ring.every(e=>!e.m.over&&will(e.o).nature.sort===n.sort)){const l=hypot(c.at.x-p.px,c.at.z-p.pz);if(l<9)wishes.push({k:'join',worth:worth(w,'join',.6*w.company+.4*max(...c.who.map(o=>like(p,o)))-l*.03),go:()=>{const a=c.a+(c.ring.length===2?PI/2:-PI/2);if(!open(c.at.x+sin(a)*.58,c.at.z+cos(a)*.58,p.ground))return false;c.enter(p,c.ring.length);c.till+=5;w.company=max(0,w.company-.6);note(w,'join');return true}})}
   if(F&&w.hunger>.6&&!p.a.room){
@@ -154,7 +193,7 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
   if(w.thirst>.75){const l=p.par?.places?.tea||[];let b=null,m=22;for(const q of l){const e=q.out?.[0]||q.p,r=hypot(e[0]-p.px,e[1]-p.pz);if(r<m&&open(e[0],e[1],p.ground)){m=r;b={x:e[0],z:e[1],fx:q.p[0],fz:q.p[1]}}}if(!b&&F){const q=stall(p,1e9);if(q)b=q}if(b&&n.sort==='man')wishes.push({k:'tea',worth:worth(w,'tea',w.thirst*.85-m*.008,{cost:TEA,at:b}),go:()=>tea(p,b)})}
   if((moving||F&&(p.leg.work||WORKS.test(p.leg.clip||'')))&&w.tired>.8&&n.sort!=='woman'&&fresh('rest',60))wishes.push({k:'rest',worth:worth(w,'rest',.4+.3*w.tired+.15*n.lazy+(n.sort==='child'?.05:0)),go:()=>rest(p)})
   // He stands there quite alone, and is somebody one likes to talk to.
-  if(same&&d<9&&d>1.5&&me.speed<.3&&near()>5&&t-visited>150&&n.sort==='man'&&!s.riding&&!s.visit&&!s.sleep&&!s.fall&&(ph.memory?.bad(p)||0)<1&&fresh('visit',600))wishes.push({k:'visit',worth:worth(w,'visit',.3+.5*n.social+(ph.memory?.recall(p)?.[0]==='good'?.4:0)-d*.02),go:()=>visit(p,'visit')})
+  if(same&&d<9&&d>1.5&&me.speed<.3&&near()>5&&t-visited>150&&n.sort==='man'&&!s.riding&&!s.visit&&!s.sleep&&!s.fall&&(ph.memory?.bad(p)||0)<1&&fresh('visit',600))wishes.push({k:'visit',worth:worth(w,'visit',.3+.5*n.social+(ph.memory?.recall(p)?.[0]==='good'?.4:0)+(F?.standing(w,'player')==='friend'?.35:0)-d*.02),go:()=>visit(p,'visit')})
   if(w.bored>.7&&fresh('look',26)){
    const c=ph.danger.list?.find(c=>c.v>1.5&&hypot(c.x-p.px,c.z-p.pz)<15&&abs(c.y-p.ground)<2);if(c)wishes.push({k:'look',worth:worth(w,'look',.3+.45*n.curious),go:()=>look(p,()=>({x:c.x,z:c.z}))})
    else if(same&&d<10&&(me.speed>3.2||s.riding)&&me.on)wishes.push({k:'look',worth:worth(w,'look',.25+.45*n.curious),go:()=>look(p,()=>me)})
@@ -176,7 +215,7 @@ export function wills({out,s,ph,me,now,fight,say,lines,told,near}){
   // What they say to each other, when nobody else is speaking.
   for(const c of pairs){if(!c.till||c.said>2||now()<(c.next||0))continue;const h=c.ring.filter(e=>e.there&&!e.m.over);if(h.length<2||h[0].o.dist>15)continue
    if(s.voice&&!s.voice.quiet)continue;if(h[0].o.a.role==='woman'||h[0].o.a.student){c.said=9;continue}
-   const [q,a]=lines.pairs[floor(Math.random()*lines.pairs.length)];c.said+=1;s.voice?.aired?.();if(say(h[0].o,q)){c.next=now()+max(2.4,q.length*.1)+8;c.reply={o:h[1].o,line:a,at:now()+max(2.2,q.length*.1)}}}
+   const [q,a]=c.about&&!c.said?[TALK.whisper[1],TALK.whisper[3]]:lines.pairs[floor(Math.random()*lines.pairs.length)];c.said+=1;s.voice?.aired?.();if(say(h[0].o,q)){c.next=now()+max(2.4,q.length*.1)+8;c.reply={o:h[1].o,line:a,at:now()+max(2.2,q.length*.1)}}}
   for(const c of pairs)if(c.reply&&now()>c.reply.at){const r=c.reply;c.reply=null;if(r.o.dist<16&&r.o.fray?.mind)say(r.o,r.line)}
  }
  return {tick,will,hungry,stall,free,like,done,pairs,think,get busy(){return [...fight.active].filter(p=>p.fray?.mind?.will||p.fray?.will).length}}

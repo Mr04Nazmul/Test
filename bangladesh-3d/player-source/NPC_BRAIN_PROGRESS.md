@@ -1,6 +1,7 @@
 # Universal NPC Brain – progress
 
-Phase 1 of 4: one brain for everybody. Phases 2–4 are **not started**; they begin
+Phase 1 of 4: one brain for everybody – done. Phase 2: what they see and hear,
+rumours, friendship and enmity – done. Phases 3 and 4 are **not started**; they begin
 only when the owner of the game says so.
 
 ## Architecture
@@ -12,8 +13,10 @@ the registry what the person wants and can do, and tell it what happened.
 | File | What it holds |
 | --- | --- |
 | `npc/brain/person.js` | One person, pure logic: identity, trade, nature, needs, feelings, health, money, memory (short, long), relations, habits, `weigh` (utility), `plan`/`means` (GOAP), `vigour`, `confidence`, `pack`/`unpack` |
-| `npc/brain/house.js` | Those who live together: kinship, one purse, one larder, meals, shopping, news of a wrong done to one of them |
+| `npc/brain/house.js` | Those who live together: kinship, one purse, one larder, meals, shopping |
 | `npc/brain/index.js` | The registry: bodies to persons, hours lived near and far, frame budget, paying, sharing, talking, save, `report()` |
+| `npc/brain/news.js` | What people know of what happened: who saw it, who heard it, who was told; how it is passed on, believed, distorted, put right and forgotten |
+| `npc/brain/ties.js` | Friends and enemies: how they become so, how it fades, how it is mended |
 | `npc/brain/bodies.js` | Which person is in which kind of body, and what he is at just now |
 | `school/own.js` | What pupils, teachers, sellers and rickshaw pullers do by their own will |
 | `village/will.js` | The same for those of the village (was there; now uses the one brain) |
@@ -35,6 +38,36 @@ frame. When the clock jumps (sleep) all of them live through these hours.
 - `ph.folk.report(body)` – who he is, needs, feelings, family, goal, memories.
 - `UPDATE` in `index.js` – one step for each new version of the save.
 
+## Phase 2: news and ties
+
+`ph.folk.happen(kind, {who, whom, x, y, z})` – something happens in the open: a blow,
+a theft, somebody run over, a quarrel, an accident, a treat, a refusal, an apology,
+a peace. Each person near by looks or listens for himself:
+
+- **Saw**: within 26 m (11 m by night), facing it or turned by the noise, no wall
+  between (a real ray). Beyond 19 m (7 m by night) he cannot tell who it was.
+- **Heard**: within the reach of the noise, less indoors or asleep. He knows that
+  something happened and where, not who did it, and may go and look.
+- **Told**: when two talk (greeting, at home, at the shop, in a hired vehicle, pupils
+  at break, residents, the cast), each tells what weighs most and the other has not
+  heard. It is believed by trust in the teller and by what he thinks of the one it is
+  told of; certainty falls with every mouth. A hot-headed liar makes it bigger, or puts
+  his enemy's name into it; one who saw it puts it right. Nobody tells a bad thing of
+  himself. After about two days it is forgotten.
+
+The player's name (`player/memory.js`) now follows from this. Before, everybody within
+12 m knew it, walls or not, and the family at home at the same moment.
+
+Friend: many good hours, or help. Enemy: wrongs again and again. Both hold through a
+small thing in the other direction, and fade a little with every day.
+
+| Friend or enemy | changes |
+| --- | --- |
+| Villagers | enemies quarrel sooner; a third who likes them steps between; one of good heart goes to make peace, and is accepted or not; shops of a friend preferred, of an enemy passed by |
+| Pupils | make it up at break |
+| Shopkeepers, drivers | credit or a free ride for a friend, never for an enemy |
+| A fight | friends and kin of the beaten come to help; a friend of the player stays out |
+
 ## What decides what
 
 | Category | Needs, money and feelings change |
@@ -51,7 +84,8 @@ frame. When the clock jumps (sleep) all of them live through these hours.
 
 ## Save
 
-Key `folk` in the game's save, version 1: at most 420 persons and their houses.
+Key `folk` in the game's save, version 2 (version 1 is brought up to it, and the
+news and what each knows of it are added): at most 420 persons and their houses.
 A game saved before this has no such key: everybody begins anew, the rest loads as
 it was. A broken or newer entry is ignored.
 
@@ -87,7 +121,45 @@ Found by these tests and put right: pupils had no will at break; the cast's meal
 were cut off; a puller who was frightened off his way never went back; courage
 changed in the middle of a fight; a crash when a grown person ate at the school.
 
+## Test results (Phase 2)
+
+Measured as before in a browser without a graphics card, not on a phone.
+
+`check-universal.mjs <url> news` (20 checks without the game) and `rumour` (in the
+game, every category: villagers, families, pupils, residents, shopkeepers, drivers,
+police, party and voters) pass. So do all earlier groups and all regular checks; those
+that failed in the long run were looked into one by one:
+
+- `thana`: the guard sometimes never came back from his round. This was already so in
+  Phase 1. Put right: he goes back the way he came.
+- `guise`: a resident had gone home to rest before his turn came. The check now sees to
+  it that he is rested.
+- `sense` ("aside") and `will` (children's game of catch) depend on chance; passed
+  when repeated.
+
+| Step of the game, ms (mean) | Phase 1 | Phase 2 |
+| --- | --- | --- |
+| village (parish) | 7.8 | 7.2 |
+| bazaar | 14.1 | 13.4 |
+| school | 7.5 | 5.8 |
+| police station | 10.3 | 8.0 |
+| evening | 12.3 | 11.5 |
+
+One run each, and another program was still running at the beginning of the first: this
+shows that it has not become slower, not that it is faster. Script memory 205–220 MB
+in both. Last file loaded at 20 Mbit: 34.9 s. A save of Phase 1, made by the game that
+was live, is taken up as it was.
+
+Found by these tests and put right: a crash when a driver looked for a shop; residents,
+shopkeepers and police could see nothing because their own bodies stood in the way of
+their eyes; onlookers walked into walls; residents who are not drawn met nobody.
+
 ## Known issues
+
+- There are few recorded lines about rumours: what is passed on is mostly seen in how
+  people behave, not heard word for word.
+- The police act on what they see and on calls, as before; a rumour alone does not set
+  them going.
 
 - Not tested on a real iPhone.
 - The earnings of those members of a family who are never seen are an estimate.
@@ -98,6 +170,5 @@ changed in the middle of a fight; a crash when a grown person ate at the school.
 
 ## Remaining
 
-- Phase 2: perception, rumours, friendship and enmity.
 - Phase 3: work of each trade; reactions to rain, accidents, fights.
 - Phase 4: face, eyes and hands; an interface for missions.

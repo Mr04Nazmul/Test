@@ -274,7 +274,7 @@ export function law({scene,s,c,ph,man,people,bank,police,cam,ground,school}){
  // What the two at the station do when nothing else is asked of them: a round when
  // the post grows dull, tea or a bite when they need it, a rest against the wall.
  // Anything that happens calls them back at once.
- let off=3;const ROUND=[[3.7,7.4],[3.4,4.6],[-3.4,4.6]]
+ let off=3;const ROUND=[[3.7,7.4],[3.4,4.6],[3.7,7.4]]
  function breaks(){
   const F=ph.folk;if(!F)return
   for(const a of [guard,desk]){

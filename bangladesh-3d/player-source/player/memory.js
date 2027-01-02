@@ -32,10 +32,19 @@ export function memory(s,ph){
  function wrong(kind,who){
   const v=id(who);if(v!==null)keep(v,kind)
   const F=ph.folk;F?.event(kind,who,{who:'player',x:s.p.x,z:s.p.z})
+  if(kind==='home')F?.happen(kind,{who:'player',whom:who,x:s.p.x,y:s.p.y,z:s.p.z})
   if(kind==='push'||kind==='home')return
-  for(const p of around(12))if(p!==who){if(!p.police)keep(id(p),'seen');F?.event('seen',p,{who:'player',x:s.p.x,z:s.p.z})}
-  // At home he tells of it.
-  const h=who?.a?.home?.id;if(h!==undefined)for(const p of ph.village?.people||[])if(p!==who&&p.a.home?.id===h)keep(id(p),'kin')
+  // Who has seen it knows him from now on; who was behind a wall has only heard
+  // a cry, and his family knows nothing until somebody tells them (npc/brain/news.js).
+  const at=F?.happen(kind,{who:'player',whom:who,x:s.p.x,y:s.p.y,z:s.p.z})
+  for(const p of around(12))if(p!==who&&(!F||at&&F.news.sawIt(at,p))){if(!p.police)keep(id(p),'seen');F?.event('seen',p,{who:'player',x:s.p.x,z:s.p.z})}
+ }
+ // It was told him: he believes it, but it does not stay as long as what he saw.
+ function told(k,kind,sure){
+  const m=live(k),F=ph.folk,w=F?.people.get(k)
+  if(kind==='sorry'){if(m&&(m[0]==='seen'||m[0]==='kin'))delete book[k];return}
+  if(!['hit','run','rob'].includes(kind)||sure<.34||!w||F.standing(w,'player')==='friend')return
+  const mine=w.knows&&[...w.knows.values()].some(e=>e.kin&&e.who==='player'&&e.how==='told'&&F.news.list.get(e.i)?.kind===kind&&F.people.get(F.news.list.get(e.i).whom)?.house===w.house);if(!m||m[0]==='good'&&mine){keep(k,mine?'kin':'seen');const n=book[k];if(n&&n[0]!=='good')n[2]-=LASTS[n[0]]*.45}
  }
  // A neighbour has told him.
  const heard=p=>{const k=id(p);if(!live(k))keep(k,'seen')}
@@ -43,7 +52,7 @@ export function memory(s,ph){
  // He greets him or puts it right: what was, weighs less.
  function amends(p){
   ph.folk?.event('good',p,{who:'player'});const k=id(p),m=live(k);if(!m||m[0]==='good'){keep(k,'good');return null}
-  m[1]-=WEIGHT[m[0]]>4?.6:1;if(m[1]<=.01)delete book[k];else m[2]-=LASTS[m[0]]*.3
+  m[1]-=WEIGHT[m[0]]>4?.6:1;if(m[1]<=.01){delete book[k];ph.folk?.happen('sorry',{who:'player',whom:p,x:s.p.x,y:s.p.y,z:s.p.z})}else m[2]-=LASTS[m[0]]*.3
   return m[0]
  }
  // The words for it, or null. `sort`: bold, timid, woman, child.
@@ -57,5 +66,5 @@ export function memory(s,ph){
  }
  const bad=p=>{const m=recall(p);return m&&m[0]!=='good'?WEIGHT[m[0]]:0}
  const age=p=>{const m=recall(p);return m?s.lived-m[2]:1e9}
- return {heard,id,age,wrong,keep,recall,amends,word,bad,book,sorry:sort=>pick(sort==='woman'?RECALL.woman.sorry:RECALL.sorry),tick(dt){s.lived+=dt}}
+ return {heard,told,id,age,wrong,keep,recall,amends,word,bad,book,sorry:sort=>pick(sort==='woman'?RECALL.woman.sorry:RECALL.sorry),tick(dt){s.lived+=dt}}
 }

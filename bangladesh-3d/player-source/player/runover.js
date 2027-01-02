@@ -40,6 +40,8 @@ export function runover(s,ph,level){
   p.down={k:'fly',t:0,quiet:0,body,force:v,pos:new V(x,y,z),q:new Q().setFromAxisAngle(Y,yaw),at:{x,y,z,yaw},rest:1.1+v*.3}
   p.heed=null;down.add(p);slow(c,mass)
   if(c.mine||c.own){ph.law?.crime('hit',p,2.5);p.pushedAt=undefined}
+  // Somebody else's wheels: nobody is to blame by name, but all speak of it.
+  else if(c.live)ph.folk?.happen('accident',{whom:p,x,y,z})
   s.volume&&ph.thud?.(v);return true
  }
  function free(p){const d=p.down;if(!d)return;if(d.body)world.removeRigidBody(d.body);p.down=null;down.delete(p)}

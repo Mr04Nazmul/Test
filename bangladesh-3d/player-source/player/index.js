@@ -94,8 +94,16 @@ const crate=new T.Group();scene.add(crate)
   portion.scale.y=.4*(1-(s.action?.id==='rice'?s.action.elapsed/s.action.duration:0))
  }
 }
+const eye_=new T.Vector3(),way_=new T.Vector3()
 // All who live here, whoever draws them, are one people with one kind of mind.
-const everybody=(s,ph)=>folk({time:second,hour:()=>clock(second()),saved:s.folk,me:()=>s.p,sources:()=>{
+const everybody=(s,ph)=>folk({time:second,hour:()=>clock(second()),saved:s.folk,
+ dark:()=>{const h=clock(second())%24;return h<5.7||h>18.7},
+ // Can the one see the other from there: no wall between their heads.
+ sight:(p,q)=>{const y=(p.y??q.y??s.p.y)+1.45,dx=q.x-p.x,dz=q.z-p.z,l=Math.hypot(dx,dz);if(l<1.2)return true;const u=dx/l,v=dz/l,hit=ph.cast(eye_.set(p.x,y,p.z),way_.set(u,0,v),l-.6)
+  // What is right at his eyes is his own body: the ray begins again before it.
+  return !hit||hit.timeOfImpact<.34&&l>1.4&&!ph.cast(eye_.set(p.x+u*.36,y,p.z+v*.36),way_.set(u,0,v),l-.96)},
+ // What is told of him who plays changes how they meet him.
+ believed:(w,i,e)=>{if(e.who==='player')ph.memory?.told(w.id,i.kind,e.sure)},me:()=>s.p,sources:()=>{
  const o=s.school,v=ph.village,S=ph.politics?.S
  return [v?.people,o?.ready&&o.people,o?.ready&&o.sellers,o?.ready&&o.ricks,o?.guests?.filter(p=>!p.mind?.traits),o?.strays,ph.residents?.filter(a=>!a.mind_),ph.staff&&[...ph.staff.values()],S?.list].filter(Boolean)}})
 const sole=new T.Vector3(),soles=[{x:0,z:0,up:9},{x:0,z:0,up:9}]

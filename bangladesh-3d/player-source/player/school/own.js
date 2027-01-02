@@ -4,7 +4,7 @@
 // leave what they are at only when there is time enough left to come back to it.
 const {hypot,atan2,min,max,floor}=Math
 export function ownWill({out,ph,s,me,now,mind,lanes,level}){
- const F=ph.folk,done={snack:0,share:0,rest:0,comfort:0,drink:0,call:0,bite:0,sit:0,without:0,treat:0},last=new WeakMap();let turn=0
+ const F=ph.folk,done={snack:0,share:0,rest:0,comfort:0,drink:0,call:0,bite:0,mend:0,sit:0,without:0,treat:0},last=new WeakMap();let turn=0
  const {acts,begin,face,say,pick}=mind,of=p=>F.of(p),d2=(p,q)=>hypot(p.px-q.px,p.pz-q.pz),note=(k,p)=>{done[k]++;F.note(k,of(p))}
  // The children have a bite of their own; grown people eat as they do at home.
  const chew=p=>p.lib?.clips.bite?'bite':'eat'
@@ -37,7 +37,7 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
   const q=a.mate,w=of(p);if(!a.there){if(q.px!==q.px||d2(q,{px:a.x,pz:a.z})>16||a.t>14||a.held>2||q.act&&q.act.k!=='friendly')return over(p,a,'greet',-1);if(!go(p,a,q.px,q.pz,1.4,dt,1))return;a.there=a.t;if(!q.act)begin(q,'friendly',{mate:p,need:'greet'})}
   face(a,dt,atan2(q.px-a.x,q.pz-a.z));a.v=0;const t=a.t-a.there;a.clip=t%4.6<2.6?'talk':'chat'
   if(t>(a.asks?2.6:6)){
-   if(a.asks){if(F.share(q,p,a.price)){note('share',p);a.k='snack';a.t=0;a.there=a.paid=a.nav=null;a.held=0;return}note('without',p)}else{F.met(p,q);note('comfort',p)}
+   if(a.asks){if(F.share(q,p,a.price)){note('share',p);a.k='snack';a.t=0;a.there=a.paid=a.nav=null;a.held=0;return}note('without',p)}else if(a.mends){if(F.ties.accept(w,of(q))){F.ties.mend(w,of(q));F.met(p,q);note('mend',p);F.happen('peace',{who:p,whom:q,x:a.x,y:p.py,z:a.z})}else F.feel(w,'refused')}else{F.met(p,q);note('comfort',p)}
    over(p,a,'greet',1)}
  }
  acts.friendly=(p,a,dt)=>{const q=a.mate;face(a,dt,atan2(q.px-a.x,q.pz-a.z));a.v=0;a.clip=a.t%4.6>2.6?'talk':'idle';if(a.t>8||!q.act||q.act.mate!==p){a.need=null;a.k='back';a.t=0;a.stuck=0}}
@@ -65,6 +65,7 @@ export function ownWill({out,ph,s,me,now,mind,lanes,level}){
   }
   if(w.tired>.74&&!grown&&p.o.y!==p.o.y)add('rest',F.weigh(w,'rest',.42+.3*w.tired+.12*w.nature.lazy),()=>begin(p,'sit',{need:'rest',long:9+12*w.nature.lazy})&&(note('rest',p),true))
   if(w.nature.kind>.5)for(const q of out.people){if(q===p||q.act||!(q.dist<60)||d2(p,q)>11||seated(q)||!mind.free(q))continue;const v=of(q);if(v&&v.sad>.3)add('comfort',F.weigh(w,'comfort',.3+.45*w.nature.kind+.35*v.sad+.25*F.like(p,q)),()=>begin(p,'friend',{need:'comfort',mate:q}))}
+  if(w.bonds.size&&w.anger<.3&&(p.made||-99)<now())for(const q of out.people){if(q===p||q.act||!(q.dist<60)||d2(p,q)>10||seated(q)||!mind.free(q)||F.bond(w,of(q).id).like>-.06)continue;add('mend',F.weigh(w,'greet',.28+.42*w.nature.kind+.25*w.nature.patient-.3*w.nature.pride),()=>{p.made=now()+200;return begin(p,'friend',{need:'greet',mate:q,mends:true})})}
   for(const o of F.offered(w,{p,begin:(k,m)=>begin(p,k,m),school:true}))if(o.go)wishes.push(o)
   for(const x of wishes.sort((a,b)=>b.worth-a.worth))if(x.worth>=.62&&x.go()){F.aim(w,x.k,x.worth);return}
  }

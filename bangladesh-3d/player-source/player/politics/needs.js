@@ -28,6 +28,11 @@ export function needs({S,ph,P,hour}){
   tea:{id:'tea',score:m=>{const w=of(m);if(m.sipping)return .97;if(w.thirst<.72||bad(m)||m.sort==='child'||!open()||(m.sipped||-1)>F.age)return -1;const q=stall(m);return q.d>55?-1:F.weigh(w,'tea',.84*w.thirst-q.d*.003,{cost:TEA})},task:m=>({key:'tea',*run(){const w=of(m);F.aim(w,'tea',w.thirst);m.sipped=F.age+200;yield*S.go(m,stall(m),{pace:1.15*F.vigour(w)});if(!F.pay(w,null,TEA,'tea'))return;m.sipping=true;try{yield*S.stay(m,{time:12,clip:'eat',state:'seated'})}finally{m.sipping=false}w.thirst=0;w.stress*=.7;count('tea',m)}})},
   comfort:{id:'comfort',score:m=>{const w=of(m);if(w.nature.kind<.5||bad(m)||(m.cheered||-1)>F.age||m.lod>1)return -1;let b=0;m.sorry=null;S.grid.near(m.x,m.z,9,o=>{if(o===m||o.gone||o.frozen||o.lod>1||(o.doing()?.pri??0)>1)return;const v=of(o);if(v.sad>.3){const x=.3+.45*w.nature.kind+.35*v.sad+.25*F.like(m,o);if(x>b){b=x;m.sorry=o}}});return m.sorry?F.weigh(w,'comfort',b):-1},task:m=>{const o=m.sorry;m.cheered=F.age+150;if(!o)return null;return {key:'comfort',*run(){yield*S.go(m,()=>o,{pace:1.3,stop:1.3,most:12});if(S.chat(m,o,8)){F.met(m,o);count('comfort',m)}}}}},
  }
+ // What two of them say to each other is news for the one brain as well, and what
+ // the cast does in the open the village sees. Of the schemes of a mission nobody
+ // learns in this way: those are told by the mission itself.
+ const chat=S.chat;S.chat=(a,b,t)=>{const r=chat(a,b,t);if(r)F.gossip(of(a),of(b));return r}
+ const TOLD={fight:'fight',argument:'quarrel'};S.on('*',e=>{const k=TOLD[e.kind];if(k&&e.who&&e.who!=='player'&&!e.quiet)F.happen(k,{who:S.of(e.who),whom:e.whom&&S.of(e.whom),x:e.x,z:e.z})})
  S.wishes.push(L.eat,L.tea,L.comfort)
  // What was there already now asks how he is as well.
  const by=id=>S.wishes.find(w=>w.id===id),day=by('routine'),rest=by('rest'),d0=day.score,r0=rest.score,t0=rest.task

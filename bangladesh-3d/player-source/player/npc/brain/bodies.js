@@ -39,7 +39,7 @@ const WORK=/sow|weed|hoe|plough|net|angle|row|cook|dishes|sweep|cut|stack|scrub|
 export function doing(b,w,hour){
  const a=b.a;if(b.down||b.fall)return 'down'
  if(b.chore)return b.chore
- const wish=b.fray?.mind?.will||b.act?.need;if(wish)return wish==='rest'?'rest':wish==='play'?'play':wish==='greet'||wish==='comfort'?'talk':wish==='eat'||wish==='snack'?'stand':'walk'
+ const wish=b.fray?.mind?.will||b.act?.need;if(wish)return wish==='rest'?'rest':wish==='play'?'play':wish==='greet'||wish==='comfort'||wish==='mend'||wish==='part'?'talk':wish==='eat'||wish==='snack'?'stand':'walk'
  if(!a){
   if(b.traits){const s=b.fsm.state;return s==='sleeping'&&(hour>21||hour<7)?'sleep':b.dining||b.sipping?'stand':b.inside?'home':b.clip==='eat'?'eat':s==='seated'||b.seat?'sit':s==='going'||s==='fleeing'?'walk':s==='talking'?'talk':s==='working'&&b.clip&&b.clip!=='idle'?'work':'stand'}
   if(b.inside)return hour>21.5||hour<5.6?'sleep':'home'

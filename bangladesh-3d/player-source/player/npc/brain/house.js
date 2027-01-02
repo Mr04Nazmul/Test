@@ -45,8 +45,5 @@ export function provide(h,day){
 }
 // He sits down to eat at home. 1: enough for him; less: not enough for all.
 export function serve(h,w){const v=h.pantry>=1?1:h.purse>=MEAL?(h.purse-=MEAL,h.pantry++,1):.35;h.pantry=max(0,h.pantry-(v<1?0:1));return v}
-// Something was done to one of them: the others hear of it, and how it goes to
-// their hearts depends on who he is to them.
-export function tidings(h,w,kind,who,k=1){for(const o of h.of.values())if(o!==w){const c=closeness(kinship(h,o,w));feel(o,kind,k*(.4+c));remember(o,kind,{who:who??null});if(who)relate(o,who,-.25*(.4+c))}}
 export const packed=h=>[round(h.purse),round(h.pantry),h.day]
 export function unpacked(h,o){if(!Array.isArray(o)||!Number.isFinite(o[0]))return false;h.purse=clamp(o[0],0,60000);h.pantry=clamp(Number.isFinite(o[1])?o[1]:4,0,60);h.day=Number.isFinite(o[2])?o[2]:-1;return true}

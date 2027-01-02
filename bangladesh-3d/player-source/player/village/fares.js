@@ -235,7 +235,7 @@ export function fares({scene,ph,s,cam,school,height,road,night,tier=1}){
   if(!F||f.id==='family'||!f.driver)return true
   const v=TAKA[f.fee||0],p=soul(w[0]);if(!p||p.money>=v)return true
   for(const q of w.slice(1))if(F.share(q,w[0],v)){did('share',q);return true}
-  const d=soul(f.driver);if(d&&F.weigh(d,'share',.3+.55*d.nature.kind-.2*d.nature.thrift)>=.62){f.free=true;did('free',f.driver);F.feel(p,'treat');F.relate(p,d.id,.15);return true}
+  const d=soul(f.driver);const is=d&&F.standing(d,p);if(d&&is!=='enemy'&&(is==='friend'||F.weigh(d,'share',.3+.55*d.nature.kind-.2*d.nature.thrift)>=.62)){f.free=true;did('free',f.driver);F.feel(p,'treat');F.relate(p,d.id,.15);return true}
   F.feel(p,'refused');did('refused',w[0]);return false
  }
  function*life(f){

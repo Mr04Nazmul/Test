@@ -21,9 +21,12 @@ export function createBrawl(s,ph,residents,sound=()=>{},mind=null){
   function rally(v){
     if(v.police||s.custody)return
     let n=all().filter(b=>b.model&&!b.fall&&b.angry>0&&away(b)<14).length
+    const F=ph.folk,ofHis=b=>F?F.standing(b,v):null,mine=b=>F?.standing(b,'player')==='friend'&&!/kin|friend/.test(ofHis(b))
     for(const b of [...residents,...ph.fray?.mates(15)||[]].filter(b=>b.model&&!b.far&&b!==v&&!b.fall&&!b.police&&!b.meet&&!b.away&&!b.aboard&&!b.out&&!(b.angry>0)&&!mind.lady(b)&&(!b.keeper||mind.bold(b))).sort((x,y)=>away(x)-away(y))){
       if(n>=5||away(b)>15)break
-      if(!mind.bold(b)&&(b.i*7+3)%5>2)continue
+      // A friend of him who plays keeps out of it; a friend of the beaten one does not.
+      if(mine(b)){F.note('stays out',F.of(b));continue}
+      if(!mind.bold(b)&&(b.i*7+3)%5>2&&!/kin|friend/.test(ofHis(b)))continue
       n++;if(b.crowd)ph.fray.enlist(b.crowd).watch=0;b.riled=mind.clock+50;b.angry=12;b.alarm=.7+Math.random()*1.4;b.quarrel=null;b.acting?.stop()
       if(n<4)mind.say(b,FRAY.help[n%3],2.2)
     }
