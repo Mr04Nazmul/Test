@@ -192,8 +192,11 @@ On the final build all groups and all regular checks pass, but for:
 
 - `sense` ("aside"): now and then the player has moved 1.13 m before the check expects
   it. The game without Phase 3 does the same.
-- `react`: one run of the last seven had three failures, the other six none; who happens to be
-  near, and whether he is one who looks away, is chance.
+- `react`, twelve finished runs: once the guard was not back at his gate in time, once three
+  of its checks failed together (accident, horn, knock-down); the last four runs in a row
+  had no failure. Who happens to be near, and whether he is one who looks away, is chance.
+  The check of the resident failed more often, because he was at prayer or chose to take
+  no notice; the check, not the game, was changed for that.
 
 | Step of the game, ms (mean) | Phase 2 | Phase 3, dry | Phase 3, rain |
 | --- | --- | --- | --- |
